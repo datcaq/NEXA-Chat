@@ -5,7 +5,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.nexa.chat.backend.conversation.*;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -16,6 +22,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
@@ -66,6 +74,7 @@ class GroupPostgresTest {
   @Autowired GroupService service;
   @Autowired JdbcTemplate jdbc;
   @Autowired TestRestTemplate http;
+  @Autowired PlatformTransactionManager transactionManager;
   UUID owner, invitee;
 
   @BeforeEach
@@ -229,6 +238,57 @@ class GroupPostgresTest {
       assertEquals(
           2, jdbc.queryForObject("select count(*) from conversation_members", Integer.class));
     }
+  }
+
+  @ParameterizedTest(name = "first response accepts: {0}")
+  @ValueSource(booleans = {true, false})
+  void concurrentAcceptAndReject(boolean firstAccepts) throws Exception {
+    var invitation = create().invitations().getFirst();
+    String expectedStatus = firstAccepts ? "ACCEPTED" : "REJECTED";
+    var tx = new TransactionTemplate(transactionManager);
+    var contenderPid = new CompletableFuture<Integer>();
+    var worker = Executors.newSingleThreadExecutor();
+    try {
+      Future<?> contender = tx.execute(status -> {
+        Integer winnerPid = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+        assertEquals(expectedStatus, service.respond(invitee, invitation.id, firstAccepts).status);
+        Future<?> response = worker.submit(() -> {
+          GroupProblem conflict =
+              assertThrows(GroupProblem.class, () -> tx.executeWithoutResult(loser -> {
+                jdbc.execute("SET LOCAL lock_timeout = '10s'");
+                contenderPid.complete(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                service.respond(invitee, invitation.id, !firstAccepts);
+              }));
+          assertEquals(409, conflict.status);
+          assertEquals("INVITATION_PROCESSED", conflict.code);
+        });
+        // The first response still holds the row lock. PostgreSQL confirms the other
+        // connection is blocked before this transaction is allowed to commit.
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(6), () -> {
+          int waitingPid = contenderPid.get(5, TimeUnit.SECONDS);
+          assertNotEquals(winnerPid, waitingPid);
+          while (!Boolean.TRUE.equals(jdbc.queryForObject(
+              "SELECT ? = ANY(pg_blocking_pids(?))", Boolean.class, winnerPid, waitingPid))) {
+            Thread.sleep(20);
+          }
+        });
+        return response;
+      });
+      assertNotNull(contender);
+      contender.get(10, TimeUnit.SECONDS);
+    } finally {
+      worker.shutdownNow();
+      assertTrue(worker.awaitTermination(12, TimeUnit.SECONDS), "response worker did not settle");
+    }
+
+    assertEquals(expectedStatus, jdbc.queryForObject(
+        "SELECT status FROM group_invitations WHERE id = ?", String.class, invitation.id));
+    assertEquals(1, jdbc.queryForObject(
+        "SELECT count(*) FROM group_invitations WHERE id = ? AND responded_at IS NOT NULL",
+        Integer.class, invitation.id));
+    assertEquals(firstAccepts ? List.of("MEMBER:ACTIVE") : List.of(), jdbc.queryForList(
+        "SELECT role || ':' || status FROM conversation_members WHERE conversation_id = ? AND user_id = ?",
+        String.class, invitation.conversationId, invitee));
   }
 
   @Test
