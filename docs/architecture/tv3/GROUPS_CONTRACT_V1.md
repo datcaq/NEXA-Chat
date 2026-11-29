@@ -1,0 +1,22 @@
+# Groups Contract V1 — phạm vi TV3
+
+TV3 · 29/11/2026 ICT · **COMPLETE để review**. Implementation pin `2e804c033631049683cffd1d7500bb7406658bfa`. Policy pin `89dbc824c76618d278398a96dd4777dcf8ee3f3b`. TV2 integration pin `c2cec3a981dfc2aedfb18faa57ff08ab7727a4d0`. Acceptance của tài liệu là đối chiếu route và behavior hiện tại với các policy đã chọn, có gate cho mọi thay đổi. Shared exact contract OPEN, production runtime NOT RUN.
+
+| Chủ đề | Hiện tại tại #6 | Policy TV3 và phần còn mở |
+| --- | --- | --- |
+| Lifecycle | Create nhóm, owner ACTIVE, danh sách/chi tiết member, invite/accept/reject | Leave/remove/rejoin, owner succession, archive/disband còn OPEN về exact command và lifecycle implementation |
+| Roles | OWNER quản lý invite, ACTIVE member xem metadata. Có enum ADMIN | Current ACTIVE OWNER quản lý và cancel. ADMIN không có quyền mới. Xem [permission matrix](GROUPS_PERMISSION_MATRIX_V1.md) |
+| Invite | Resource riêng, PENDING rồi ACCEPTED hoặc REJECTED qua API. Có enum CANCELLED | Chỉ valid accept tạo quyền và period. Cancel bởi current ACTIVE OWNER là policy, route OPEN. No automatic expiry phase này |
+| Identity và periods | Stable UUID phía row, unique conversation/user. Accept từ chối mọi existing row | JOIN/REJOIN period UUID mới, giữ member UUID, role change giữ period. Rejoin LEFT/REMOVED qua new invitation. Exact schema OPEN |
+| History | Không có GROUP message allocator/history | Latest authorized ACTIVE period. Inclusive J+1 theo committed message watermark. S cắt snapshot message, H cho event. Remove đóng tại committed L để audit, deny tiếp cận. No legacy guess hoặc P1 carry |
+| Authorization | JWT sub UUID, directory port, metadata ACTIVE và owner checks | TrustedPrincipal/current server authority, recipient eligibility, resource/period/ACL tại admission và disclosure. Local account epoch fence riêng. TV1 principal/host/runtime và TX còn gate |
+| Errors | `code/message/requestId`. 401 auth, 404 hidden, 403 visible action denied, 409 conflict, 503 directory unavailable ở các nhánh hiện có | Preserve Groups behavior. Common envelope, localization, nullability, concealment và retry mapping PROPOSED/OPEN |
+| Idempotency | Create key theo actor và payload, same-key same-payload replay, mismatch conflict. Processed invite 409 | Unknown commit giữ operation identity. Current authorization khi reconcile. Exact recovery contract OPEN |
+| Audit | Invitation created/responded, status và member timestamps. No durable shared activity log | Ghi actor/resource/period và committed transition facts trong boundary đã duyệt. Retention, schema và redaction OPEN, tránh ghi credential/private content |
+| Messaging | Groups entry dùng existing conversation ID. Server Messages chưa có | TV2 sở hữu sequence, Message/ACK và replay. GroupInvitation tách Message Request. DIRECT dùng current independent authority. Exact mapping OPEN |
+| Auth/Session | Groups local scope UUID/epoch, route/repo/adapters | TV1 quản lý Auth/Session, current principal và directory. Retirement theo account và current ACL độc lập. Real final admission/termination BLOCKED |
+| P0/P1 | Local baseline trước integration | Giữ full P0 obligations. Scoped phases cần team record. Translation P1 và aggregate implementation DEFER |
+
+REST base hiện có `/api/v1`. GET/POST `/groups`, GET `/groups/{id}`, GET `/groups/{id}/members`, GET/POST `/groups/{id}/invitations`, GET `/group-invitations`, POST `/group-invitations/{id}/accept` và `/reject`. Các path là inventory của existing controller. Pagination Groups dùng page/size. Share DTO/cursor/route adapters chỉ sau affected-owner review. [Controller](https://github.com/datcaq/NEXA-Chat/blob/2e804c033631049683cffd1d7500bb7406658bfa/backend/src/main/java/com/nexa/chat/backend/groups/GroupController.java) · [Service](https://github.com/datcaq/NEXA-Chat/blob/2e804c033631049683cffd1d7500bb7406658bfa/backend/src/main/java/com/nexa/chat/backend/groups/GroupService.java) · [TV3 decisions](https://github.com/datcaq/NEXA-Chat/blob/89dbc824c76618d278398a96dd4777dcf8ee3f3b/docs/architecture/tv3/TV3_OWNER_DECISION_RECORD_01E3.md).
+
+Design acceptance sau sign-off cần chứng minh pending deny, wrong invitee concealment, both-order lifecycle, no pre-join disclosure, M/P2 sau rejoin, no cross-account apply, approved error/recovery, no premature event. Physical TX **DEFER**. Delivery sequence nằm trong [invitation handoff](TV3_GROUPINVITATION_MEMBERSHIP_HANDOFF.md).
