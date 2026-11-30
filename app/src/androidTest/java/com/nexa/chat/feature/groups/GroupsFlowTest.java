@@ -1,11 +1,14 @@
 package com.nexa.chat.feature.groups;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.assertion.ViewAssertions.*;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 
 import android.graphics.Bitmap;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -199,6 +202,48 @@ public class GroupsFlowTest {
   }
 
   @Test
+  public void listRetryShowsContentAndBackRestoresScrollAfterDetailRecreation() throws Exception {
+    groups.groupRows = 24;
+    groups.failList = true;
+    try (ActivityScenario<GroupsActivity> scenario =
+        ActivityScenario.launch(GroupsActivity.class)) {
+      onView(withText(R.string.groups_network_error)).check(matches(isDisplayed()));
+      groups.failList = false;
+      onView(withText(R.string.groups_retry)).perform(click());
+      onView(withSubstring("Study 0")).check(matches(isDisplayed()));
+
+      scenario.onActivity(
+          activity -> {
+            RecyclerView list = activity.findViewById(R.id.groups_list);
+            ((LinearLayoutManager) list.getLayoutManager()).scrollToPositionWithOffset(12, 0);
+          });
+      onView(withSubstring("Study 12")).check(matches(isDisplayed()));
+      capture("05-groups-list-scrolled");
+      scenario.onActivity(
+          activity -> {
+            RecyclerView list = activity.findViewById(R.id.groups_list);
+            RecyclerView.ViewHolder row = list.findViewHolderForAdapterPosition(12);
+            Assert.assertNotNull(row);
+            row.itemView.findViewById(R.id.groups_row_action).performClick();
+          });
+      onView(withText("Study 12")).check(matches(isDisplayed()));
+      onView(withSubstring("member-group-12")).check(matches(isDisplayed()));
+      scenario.recreate();
+      onView(withText("Study 12")).check(matches(isDisplayed()));
+      capture("06-group-detail-member");
+      pressBack();
+      onView(withSubstring("Study 12")).check(matches(isDisplayed()));
+      scenario.onActivity(
+          activity -> {
+            RecyclerView list = activity.findViewById(R.id.groups_list);
+            Assert.assertEquals(
+                12, ((LinearLayoutManager) list.getLayoutManager()).findFirstVisibleItemPosition());
+          });
+      Assert.assertEquals(2, groups.listCalls);
+    }
+  }
+
+  @Test
   public void failedCreateKeepsDraftAndCanRetry() {
     groups.fail = true;
     try (ActivityScenario<GroupsActivity> ignored = ActivityScenario.launch(GroupsActivity.class)) {
@@ -208,6 +253,7 @@ public class GroupsFlowTest {
       onView(withText(R.string.groups_submit)).perform(click());
       onView(withId(android.R.id.button1)).perform(click());
       onView(withId(R.id.groups_name_input)).check(matches(withText("Retry group")));
+      onView(withId(R.id.groups_name_input)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
       String key = groups.key;
       groups.fail = false;
       onView(withText(R.string.groups_retry)).perform(click());
@@ -334,6 +380,8 @@ public class GroupsFlowTest {
   static class Fixture implements GroupRepository {
     boolean closed;
     int listCalls;
+    int groupRows;
+    boolean failList;
 
     public void close() {
       closed = true;
@@ -347,7 +395,25 @@ public class GroupsFlowTest {
 
     public void groups(int p, Result<Page<Summary>> c) {
       listCalls++;
-      c.success(new Page<>());
+      if (failList) {
+        c.failure("NETWORK_ERROR");
+        return;
+      }
+      Page<Summary> result = new Page<>();
+      List<Summary> rows = new ArrayList<>();
+      for (int i = 0; i < groupRows; i++) rows.add(summary(i));
+      result.items = rows;
+      c.success(result);
+    }
+
+    private Summary summary(int index) {
+      Summary value = new Summary();
+      value.conversation = new Conversation();
+      value.conversation.id = "group-" + index;
+      value.conversation.title = "Study " + index;
+      value.myRole = "MEMBER";
+      value.memberCount = 1;
+      return value;
     }
 
     public void create(String k, Create r, Result<Created> c) {
@@ -376,11 +442,18 @@ public class GroupsFlowTest {
     }
 
     public void details(String id, Result<Summary> c) {
-      c.failure("HTTP_404");
+      if (groupRows == 0) c.failure("HTTP_404");
+      else c.success(summary(Integer.parseInt(id.substring("group-".length()))));
     }
 
     public void members(String id, int p, Result<Page<Member>> c) {
-      c.success(new Page<>());
+      Page<Member> result = new Page<>();
+      Member member = new Member();
+      member.userId = "member-" + id;
+      member.role = "MEMBER";
+      member.status = "ACTIVE";
+      result.items = List.of(member);
+      c.success(result);
     }
 
     public void outgoing(String id, int p, Result<Page<Invitation>> c) {
