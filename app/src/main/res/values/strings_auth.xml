@@ -32,4 +32,5 @@
     <string name="auth_password">Password</string>
     <string name="auth_error_password_required">Enter your password.</string>
     <string name="auth_password_preview_description">Enter an international phone number and a password to try the sign-in preview.</string>
+    <string name="auth_retry">Try again</string>
 </resources>
