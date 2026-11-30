@@ -139,6 +139,44 @@ public class GroupsViewModelTest {
     assertEquals(key, repository.key);
     assertEquals("Study", repository.request.name);
     assertEquals(List.of("friend"), repository.request.inviteeUserIds);
+    repository.pending.failure("HTTP_408");
+    assertTrue(vm.hasPendingCreate());
+    vm.retry();
+    assertEquals(3, repository.submissions);
+    assertEquals(key, repository.key);
+    assertEquals("Study", repository.request.name);
+    assertEquals(List.of("friend"), repository.request.inviteeUserIds);
+  }
+
+  @Test
+  public void networkRetryRejectedWithHttp400ReleasesPendingCreate() {
+    assertNetworkRetryValidationReleasesPendingCreate("HTTP_400");
+  }
+
+  @Test
+  public void networkRetryRejectedWithHttp422ReleasesPendingCreate() {
+    assertNetworkRetryValidationReleasesPendingCreate("HTTP_422");
+  }
+
+  private void assertNetworkRetryValidationReleasesPendingCreate(String code) {
+    vm.show("create");
+    vm.name(" Study ");
+    assertTrue(vm.toggle(new Person("friend", "Friend", true)));
+    vm.create();
+    String key = repository.key;
+    assertNotNull(key);
+    repository.pending.failure("NETWORK_ERROR");
+    assertTrue(vm.hasPendingCreate());
+
+    vm.retry();
+    assertEquals(2, repository.submissions);
+    assertEquals(key, repository.key);
+    assertEquals("Study", repository.request.name);
+    assertEquals(List.of("friend"), repository.request.inviteeUserIds);
+    repository.pending.failure(code);
+
+    assertFalse(vm.hasPendingCreate());
+    assertEditableAfterValidation(vm, code, key);
   }
 
   @Test
@@ -172,7 +210,27 @@ public class GroupsViewModelTest {
     assertEquals("Study", repository.request.name);
     assertEquals(List.of("friend"), repository.request.inviteeUserIds);
     repository.pending.failure("HTTP_422");
-    assertTrue(restored.hasPendingCreate());
+    assertFalse(restored.hasPendingCreate());
+    assertEditableAfterValidation(restored, "HTTP_422", key);
+  }
+
+  private void assertEditableAfterValidation(GroupsViewModel target, String code, String oldKey) {
+    assertFalse(target.busy);
+    assertEquals(code, target.error);
+    assertFalse(saved.contains("create.title"));
+    assertFalse(saved.contains("create.ids"));
+    assertFalse(saved.contains("key"));
+    assertTrue(target.toggle(new Person("friend", "Friend", true)));
+    assertTrue(target.toggle(new Person("other", "Other", true)));
+    target.name("Revised");
+    assertEquals("Revised", target.name());
+
+    target.create();
+    assertEquals(3, repository.submissions);
+    assertNotNull(repository.key);
+    assertNotEquals(oldKey, repository.key);
+    assertEquals("Revised", repository.request.name);
+    assertEquals(List.of("other"), repository.request.inviteeUserIds);
   }
 
   @Test

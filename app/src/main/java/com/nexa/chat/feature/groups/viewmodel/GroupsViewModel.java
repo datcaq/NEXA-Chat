@@ -372,7 +372,11 @@ public final class GroupsViewModel extends ViewModel {
               },
               () -> load(0),
               code -> {
-                if (!pending && isCreateValidationError(code)) clearPendingCreate();
+                if (isCreateValidationError(code)) {
+                  createFailed = false;
+                  clearPendingCreate();
+                  saved.remove("key");
+                }
               }));
     } catch (java.util.concurrent.RejectedExecutionException rejected) {
       if (!pending) clearPendingCreate();
