@@ -7,6 +7,7 @@ import android.text.method.PasswordTransformationMethod;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.ArrayAdapter;
 import android.widget.TextView;
 
@@ -90,7 +91,11 @@ public final class AuthFragment extends Fragment {
         TextInputLayout otpField = view.findViewById(R.id.auth_otp_field);
 
         setupCountries(country, countryField, phoneField);
-        view.findViewById(R.id.auth_submit).setOnClickListener(v -> {
+        View submit = view.findViewById(R.id.auth_submit);
+        submit.setOnClickListener(v -> {
+            if (!submit.isEnabled()) {
+                return;
+            }
             countryField.setError(null);
             phoneField.setError(null);
             otpField.setError(null);
@@ -133,6 +138,17 @@ public final class AuthFragment extends Fragment {
                     .hide(WindowInsetsCompat.Type.ime());
         });
 
+        phone.setOnEditorActionListener((field, action, event) -> {
+            if (action == EditorInfo.IME_ACTION_NEXT
+                    && viewModel.screen() == AuthViewModel.Screen.SIGN_IN) {
+                password.requestFocus();
+                return true;
+            }
+            return submitFromKeyboard(submit, action);
+        });
+        password.setOnEditorActionListener((field, action, event) -> submitFromKeyboard(submit, action));
+        otp.setOnEditorActionListener((field, action, event) -> submitFromKeyboard(submit, action));
+
         view.findViewById(R.id.auth_switch).setOnClickListener(v -> {
             countryField.setError(null);
             phoneField.setError(null);
@@ -157,17 +173,32 @@ public final class AuthFragment extends Fragment {
         viewModel.state().observe(getViewLifecycleOwner(), state -> render(view, state));
     }
 
+    private static boolean submitFromKeyboard(View submit, int action) {
+        if (action != EditorInfo.IME_ACTION_DONE) {
+            return false;
+        }
+        if (submit.isEnabled()) {
+            submit.performClick();
+        }
+        return true;
+    }
+
     @Override
     public void onViewStateRestored(@Nullable Bundle savedInstanceState) {
         super.onViewStateRestored(savedInstanceState);
         // Restored widget text is not a new edit and must not cancel a retained attempt.
-        TextInputEditText phone = requireView().findViewById(R.id.auth_phone);
+        View view = requireView();
+        TextInputEditText phone = view.findViewById(R.id.auth_phone);
+        TextInputLayout phoneField = view.findViewById(R.id.auth_phone_field);
+        TextInputLayout countryField = view.findViewById(R.id.auth_country_field);
         phoneWatcher = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
 
             @Override
             public void onTextChanged(CharSequence text, int start, int before, int count) {
+                phoneField.setError(null);
+                countryField.setError(null);
                 viewModel.phoneChanged();
             }
 
@@ -272,7 +303,15 @@ public final class AuthFragment extends Fragment {
         } else {
             description.setText(otp ? R.string.auth_otp_description
                     : signIn ? R.string.auth_password_preview_description : R.string.auth_phone_description);
-            submit.setText(otp ? R.string.auth_verify_preview : R.string.auth_continue);
+            submit.setText(otp ? R.string.auth_verify_preview
+                    : state.failure == AuthFailure.UNAVAILABLE ? R.string.auth_retry
+                    : R.string.auth_continue);
+        }
+        TextInputEditText phone = view.findViewById(R.id.auth_phone);
+        int phoneAction = signIn ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE;
+        int currentImeOptions = phone.getImeOptions();
+        if ((currentImeOptions & EditorInfo.IME_MASK_ACTION) != phoneAction) {
+            phone.setImeOptions((currentImeOptions & ~EditorInfo.IME_MASK_ACTION) | phoneAction);
         }
         TextInputLayout otpField = view.findViewById(R.id.auth_otp_field);
         otpField.setHint(getText(challengeReady ? R.string.auth_verification_code : R.string.auth_otp));

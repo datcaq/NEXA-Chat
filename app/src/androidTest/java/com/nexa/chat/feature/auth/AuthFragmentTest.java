@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.text.method.PasswordTransformationMethod;
 import android.view.WindowManager;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Checkable;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -128,6 +129,54 @@ public final class AuthFragmentTest {
                 activity.findViewById(R.id.auth_submit).performClick();
                 assertFailure(activity, AuthFailure.REJECTED, R.string.auth_challenge_rejected);
                 assertEquals(3, repository.starts);
+            });
+        }
+    }
+
+    @Test
+    public void registrationKeyboardValidatesInternationalPhoneAndOnlySubmitsOnce() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                activity.findViewById(R.id.auth_switch).performClick();
+                EditText phone = activity.findViewById(R.id.auth_phone);
+                TextInputLayout phoneField = activity.findViewById(R.id.auth_phone_field);
+                phone.setText("+44");
+                phone.onEditorAction(EditorInfo.IME_ACTION_DONE);
+                assertEquals(activity.getString(R.string.auth_error_phone_invalid), phoneField.getError());
+                assertEquals(0, repository.starts);
+
+                phone.setText("+44 20 7946 0958");
+                assertNull(phoneField.getError());
+                phone.onEditorAction(EditorInfo.IME_ACTION_DONE);
+                assertEquals("+442079460958", repository.lastPhone);
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.auth_progress).getVisibility());
+                phone.onEditorAction(EditorInfo.IME_ACTION_DONE);
+                assertEquals(1, repository.starts);
+
+                assertFailure(activity, AuthFailure.UNAVAILABLE, R.string.auth_challenge_unavailable);
+                TextView submit = activity.findViewById(R.id.auth_submit);
+                assertEquals(activity.getString(R.string.auth_retry), submit.getText().toString());
+                phone.onEditorAction(EditorInfo.IME_ACTION_DONE);
+                assertEquals(2, repository.starts);
+                assertNull(activity.findViewById(R.id.home_navigation));
+            });
+        }
+    }
+
+    @Test
+    public void signInKeyboardMovesToPasswordAndValidatesBeforePreview() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                EditText phone = activity.findViewById(R.id.auth_phone);
+                EditText password = activity.findViewById(R.id.auth_password);
+                phone.setText(PHONE);
+                phone.onEditorAction(EditorInfo.IME_ACTION_NEXT);
+                assertTrue(password.hasFocus());
+                password.onEditorAction(EditorInfo.IME_ACTION_DONE);
+                TextInputLayout passwordField = activity.findViewById(R.id.auth_password_field);
+                assertEquals(activity.getString(R.string.auth_error_password_required), passwordField.getError());
+                assertEquals(0, repository.starts);
+                assertNull(activity.findViewById(R.id.home_navigation));
             });
         }
     }
@@ -330,6 +379,7 @@ public final class AuthFragmentTest {
     }
 
     private static final class TestRepository implements AuthRepository {
+        String lastPhone;
         ChallengeCallback callback;
         int starts;
         volatile int cancellations;
@@ -337,6 +387,7 @@ public final class AuthFragmentTest {
         @Override
         public Request startRegistrationChallenge(String phoneE164, ChallengeCallback callback) {
             this.callback = callback;
+            lastPhone = phoneE164;
             starts++;
             return () -> cancellations++;
         }
