@@ -3,6 +3,8 @@ package com.nexa.chat.feature.messaging;
 import com.nexa.chat.feature.messaging.model.*;
 import com.nexa.chat.feature.messaging.repository.*;
 import com.nexa.chat.feature.messaging.ui.MessagingController;
+import com.nexa.chat.feature.messaging.ui.MessagingExecution;
+import com.nexa.chat.feature.messaging.ui.MessagingRouter;
 
 import org.junit.Test;
 
@@ -20,6 +22,112 @@ public class MessagingControllerTest {
     private final MessagingController controller =
             com.nexa.chat.feature.messaging.ui.TestScopes.create(USER, UUID.randomUUID(), repository);
     private final String conversation = repository.conversation;
+
+    @Test public void conversationSnapshotDeduplicatesDirectIds() throws Exception {
+        Conversation first = new Conversation("direct-id", ConversationType.DIRECT, "first", null, null, null);
+        Conversation other = new Conversation("other-id", ConversationType.DIRECT, "first", null, null, null);
+        Conversation duplicate = new Conversation("direct-id", ConversationType.DIRECT, "later", null, null, null);
+        repository.conversationRows = Arrays.asList(first, other, duplicate);
+
+        List<Conversation> snapshot = controller.listConversations().toCompletableFuture().get(5, TimeUnit.SECONDS);
+
+        assertEquals(Arrays.asList(first, other), snapshot);
+    }
+
+    @Test public void conversationSnapshotKeepsFirstDirectRowAndLeavesRepositoryRowsUntouched() throws Exception {
+        Conversation first = new Conversation("shared-id", ConversationType.DIRECT, "first", null, null, null);
+        Conversation group = new Conversation("group-id", ConversationType.GROUP);
+        Conversation second = new Conversation("second-id", ConversationType.DIRECT);
+        Conversation duplicate = new Conversation("shared-id", ConversationType.DIRECT, "later", null, null, null);
+        List<Conversation> original = Arrays.asList(first, group, second, duplicate);
+        repository.conversationRows = new ArrayList<>(original);
+
+        List<Conversation> snapshot = controller.listConversations().toCompletableFuture().get(5, TimeUnit.SECONDS);
+
+        assertEquals(Arrays.asList(first, group, second), snapshot);
+        assertSame(first, snapshot.get(0));
+        assertThrows(UnsupportedOperationException.class, () -> snapshot.add(duplicate));
+        assertEquals(original, repository.conversationRows);
+        repository.conversationRows.clear();
+        assertEquals(Arrays.asList(first, group, second), snapshot);
+    }
+
+    @Test public void conversationSnapshotPreservesGroupRowsAndRepositoryFailure() throws Exception {
+        Conversation direct = new Conversation("same-id", ConversationType.DIRECT);
+        Conversation firstGroup = new Conversation("same-id", ConversationType.GROUP, "first", null, null, null);
+        Conversation laterGroup = new Conversation("same-id", ConversationType.GROUP, "later", null, null, null);
+        repository.conversationRows = Arrays.asList(firstGroup, direct, laterGroup, direct);
+
+        List<Conversation> snapshot = controller.listConversations().toCompletableFuture().get(5, TimeUnit.SECONDS);
+
+        assertEquals(Arrays.asList(firstGroup, direct, laterGroup), snapshot);
+        repository.conversationRows = null;
+        repository.fake.setFailure(FakeConversationRepository.Failure.OFFLINE);
+        assertFailure(controller.listConversations(), ChatFailure.Code.OFFLINE);
+    }
+
+    @Test public void lateDirectCompletionCannotChangeReplacementAccount() throws Exception {
+        UUID replacementUser = UUID.fromString("f25dd668-821b-42ae-a0bf-277a9a35d93a");
+        FakeConversationRepository.DirectIdentityRegistry registry = new FakeConversationRepository.DirectIdentityRegistry();
+        FakeConversationRepository replacementRepository = new FakeConversationRepository(replacementUser.toString(), registry);
+        ControlledRepository retiredRepository = new ControlledRepository(new FakeConversationRepository(USER.toString(), registry));
+        CountDownLatch callbacksAttached = new CountDownLatch(2);
+        CompletableFuture<Conversation> delayed = new CompletableFuture<Conversation>() {
+            @Override public CompletableFuture<Conversation> whenComplete(
+                    java.util.function.BiConsumer<? super Conversation, ? super Throwable> action) {
+                CompletableFuture<Conversation> stage = super.whenComplete(action);
+                callbacksAttached.countDown();
+                return stage;
+            }
+        };
+        retiredRepository.delayedDirect = delayed;
+        MessagingExecution runtime = new MessagingExecution();
+        try {
+            UUID retiredEpoch = UUID.randomUUID();
+            MessagingController retired = new MessagingController(USER, retiredEpoch, retiredRepository,
+                    runtime.acquire(USER, retiredEpoch));
+            CompletionStage<Conversation> oldOpen = retired.openDirectAndNavigate(replacementUser.toString());
+            await(callbacksAttached);
+
+            retired.invalidate();
+            assertFailure(oldOpen, CancellationException.class);
+            assertFalse(delayed.isDone());
+            MessagingRouter.Route retiredRoute = retired.getRouter().currentRoute();
+            assertNull(retiredRoute.getConversationId());
+
+            UUID replacementEpoch = UUID.randomUUID();
+            MessagingController replacement = new MessagingController(replacementUser, replacementEpoch,
+                    replacementRepository, runtime.acquire(replacementUser, replacementEpoch));
+            Conversation row = replacement.openDirectAndNavigate(USER.toString()).toCompletableFuture()
+                    .get(5, TimeUnit.SECONDS);
+            String id = row.getId();
+            replacement.editDraft(id, "replacement draft");
+            long revision = replacement.draftRevision(id);
+            MessagingRouter.Route replacementRoute = replacement.getRouter().currentRoute();
+
+            Conversation lateRow = retiredRepository.fake.openDirect(replacementUser.toString())
+                    .toCompletableFuture().get(5, TimeUnit.SECONDS);
+            assertEquals(id, lateRow.getId());
+            assertTrue(delayed.complete(lateRow));
+
+            assertFalse(retired.isActive());
+            assertSame(retiredRoute, retired.getRouter().currentRoute());
+            assertNull(retired.getRouter().currentRoute().getConversationId());
+            assertTrue(replacement.isActive());
+            assertSame(replacementRoute, replacement.getRouter().currentRoute());
+            assertEquals(id, replacementRoute.getConversationId());
+            assertEquals(USER.toString(), replacementRoute.getTitle());
+            assertEquals("replacement draft", replacement.draft(id));
+            assertEquals(revision, replacement.draftRevision(id));
+            assertTrue(replacement.localEntries(id).isEmpty());
+            assertEquals(Collections.singletonList(row), replacement.listConversations().toCompletableFuture()
+                    .get(5, TimeUnit.SECONDS));
+        } finally {
+            delayed.completeExceptionally(new CancellationException("Test cleanup"));
+            runtime.close();
+            assertTrue("Both leases must retire", runtime.awaitTermination(5, TimeUnit.SECONDS));
+        }
+    }
 
     @Test public void detachDoesNotDiscardValidAck() {
         QueueExecutor ui = new QueueExecutor();
@@ -573,6 +681,8 @@ public class MessagingControllerTest {
         final List<Message> sent = new ArrayList<>();
         final List<CompletableFuture<OutboxEntry>> replies = new ArrayList<>();
         CompletableFuture<List<ServerMessage>> delayedHistory;
+        CompletableFuture<Conversation> delayedDirect;
+        List<Conversation> conversationRows;
         boolean inline;
         RuntimeException dispatchFailure;
         CountDownLatch sendEntered;
@@ -580,7 +690,11 @@ public class MessagingControllerTest {
         int calls;
 
         ControlledRepository(UUID user) {
-            fake = new FakeConversationRepository(user.toString());
+            this(new FakeConversationRepository(user.toString()));
+        }
+
+        ControlledRepository(FakeConversationRepository fake) {
+            this.fake = fake;
             conversation = fake.openDirect("peer").toCompletableFuture().join().getId();
         }
 
@@ -604,10 +718,13 @@ public class MessagingControllerTest {
             replies.get(index).completeExceptionally(new ChatFailure(code));
         }
         @Override public CompletionStage<List<Conversation>> listConversations() {
-            calls++; return fake.listConversations();
+            calls++;
+            return conversationRows == null ? fake.listConversations()
+                    : CompletableFuture.completedFuture(conversationRows);
         }
         @Override public CompletionStage<Conversation> openDirect(String peer) {
-            calls++; return fake.openDirect(peer);
+            calls++;
+            return delayedDirect == null ? fake.openDirect(peer) : delayedDirect;
         }
         @Override public CompletionStage<List<ServerMessage>> listMessages(String id) {
             calls++; return delayedHistory == null ? fake.listMessages(id) : delayedHistory;

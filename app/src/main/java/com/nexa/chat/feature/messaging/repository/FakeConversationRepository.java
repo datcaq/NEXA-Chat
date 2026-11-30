@@ -5,14 +5,41 @@ import java.util.concurrent.*;
 /** In-memory fake client AND server; scoped to one user, never production authentication. */
 public final class FakeConversationRepository implements ConversationRepository {
  public enum Failure { NONE, UNAUTHENTICATED, FORBIDDEN, CONFLICT, OFFLINE, TIMEOUT }
+
+ /** Share this registry explicitly between cooperating fake accounts. */
+ public static final class DirectIdentityRegistry {
+  private final Map<List<String>, String> idsByPair = new HashMap<>();
+  private final Set<String> allocatedIds = new HashSet<>();
+
+  private synchronized String idFor(String user, String peer) {
+   // A structured key preserves both exact identities, even if they contain delimiters.
+   List<String> pair = user.compareTo(peer) < 0 ? Arrays.asList(user, peer) : Arrays.asList(peer, user);
+   return idsByPair.computeIfAbsent(pair, ignored -> {
+    String id;
+    do {
+     id = UUID.randomUUID().toString();
+    } while (!allocatedIds.add(id));
+    return id;
+   });
+  }
+ }
+
  private final String user;
+ private final DirectIdentityRegistry directIdentities;
  private final Map<String,Conversation> conversations=new LinkedHashMap<>(), peers=new HashMap<>();
  private final Map<String,OutboxEntry> outbox=new LinkedHashMap<>();
  private final Map<String,List<ServerMessage>> history=new HashMap<>();
  private final Map<String,ServerMessage> persisted=new HashMap<>();
  private final Map<String,Long> read=new HashMap<>();
  private Failure failure=Failure.NONE; private boolean loseAck;
- public FakeConversationRepository(String user){if(user==null||user.trim().isEmpty())throw new IllegalArgumentException("user");this.user=user;}
+ public FakeConversationRepository(String user) {
+  this(user, new DirectIdentityRegistry());
+ }
+ public FakeConversationRepository(String user, DirectIdentityRegistry directIdentities) {
+  if (user == null || user.trim().isEmpty()) throw new IllegalArgumentException("user");
+  this.user = user;
+  this.directIdentities = Objects.requireNonNull(directIdentities);
+ }
  public synchronized void setFailure(Failure value){failure=Objects.requireNonNull(value);}
  public synchronized void loseNextAcknowledgement(){loseAck=true;}
  private <T> CompletionStage<T> error(ChatFailure.Code code){
@@ -28,7 +55,7 @@ public final class FakeConversationRepository implements ConversationRepository 
   if(peer==null||peer.trim().isEmpty()||peer.equals(user))return error(ChatFailure.Code.INVALID_ARGUMENT);
   Conversation c=peers.get(peer);
   if(c==null){String now=java.time.Instant.now().toString();
-   c=new Conversation(UUID.randomUUID().toString(),ConversationType.DIRECT,peer,null,now,now);
+   c=new Conversation(directIdentities.idFor(user, peer),ConversationType.DIRECT,peer,null,now,now);
    peers.put(peer,c);conversations.put(c.getId(),c);history.put(c.getId(),new ArrayList<>());read.put(c.getId(),0L);
   }return CompletableFuture.completedFuture(c);
  }
