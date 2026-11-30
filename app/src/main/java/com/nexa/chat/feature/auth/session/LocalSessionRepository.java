@@ -15,7 +15,17 @@ import java.util.concurrent.Executor;
 public final class LocalSessionRepository implements SessionRepository {
     private final Object lock = new Object();
     private final List<Observation> observations = new ArrayList<>();
+    private final Runnable afterAdmissionForTest;
     private SessionSnapshot snapshot = new SessionSnapshot(State.CHECKING, null, UUID.randomUUID());
+
+    public LocalSessionRepository() {
+        this(null);
+    }
+
+    // Package-private seam to pause a test after admission and before observer entry.
+    LocalSessionRepository(Runnable afterAdmissionForTest) {
+        this.afterAdmissionForTest = afterAdmissionForTest;
+    }
 
     @Override
     public SessionSnapshot currentSnapshot() {
@@ -113,8 +123,11 @@ public final class LocalSessionRepository implements SessionRepository {
                         scheduled = false;
                         return;
                     }
-                    // Claim delivery before releasing the lock; close suppresses unclaimed work.
+                    // Admission linearizes at dequeue, using the same lock as close.
                     next = pending.removeFirst();
+                }
+                if (afterAdmissionForTest != null) {
+                    afterAdmissionForTest.run();
                 }
                 observer.onSnapshotChanged(next);
             }
