@@ -64,7 +64,8 @@ public final class GroupRowsAdapter
   public void onBindViewHolder(@NonNull Holder h, int position) {
     Row row = getItem(position);
     h.text.setText(row.title);
-    h.avatar.setText(row.title.isEmpty() ? "N" : row.title.substring(0, 1));
+    h.avatar.setText(
+        row.title.isEmpty() ? "N" : row.title.substring(0, row.title.offsetByCodePoints(0, 1)));
     h.action.setText(row.action);
     h.action.setVisibility(row.action.isEmpty() ? View.GONE : View.VISIBLE);
     h.action.setEnabled(row.click != null);

@@ -27,6 +27,8 @@ public class GroupsActivity extends AppCompatActivity {
   private TextView status;
   private View progress;
   private GroupRowsAdapter adapter;
+  private LinearLayoutManager listLayout;
+  private boolean restoreListScroll = true;
   private String renderedScreen;
   private com.nexa.chat.feature.groups.GroupsAccountScope.Registration scopeClosure;
   private com.nexa.chat.feature.groups.GroupsAccountScope.Registration scopeAccess;
@@ -54,7 +56,7 @@ public class GroupsActivity extends AppCompatActivity {
     toolbar.setTitle(R.string.groups_title);
     toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
     toolbar.setNavigationContentDescription(R.string.groups_cancel);
-    toolbar.setNavigationOnClickListener(v -> finish());
+    toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
     dependencies = GroupsIntegration.get();
     if (dependencies == null || !dependencies.scope.isCurrent()) {
       progress.setVisibility(View.GONE);
@@ -78,9 +80,20 @@ public class GroupsActivity extends AppCompatActivity {
                 })
             .get(GroupsViewModel.class);
     RecyclerView list = findViewById(R.id.groups_list);
-    list.setLayoutManager(new LinearLayoutManager(this));
+    listLayout = new LinearLayoutManager(this);
+    list.setLayoutManager(listLayout);
     adapter = new GroupRowsAdapter();
     list.setAdapter(adapter);
+    getOnBackPressedDispatcher()
+        .addCallback(
+            this,
+            new androidx.activity.OnBackPressedCallback(true) {
+              @Override
+              public void handleOnBackPressed() {
+                if (!dependencies.scope.hasAccess() || vm.screen().equals("groups")) finish();
+                else navigateBack();
+              }
+            });
     scopeClosure =
         dependencies.scope.onClosed(
             () -> {
@@ -98,7 +111,28 @@ public class GroupsActivity extends AppCompatActivity {
               vm.ensureInitialLoad();
               render();
             });
-    if (state == null || (!vm.busy && vm.detail == null && vm.groups.isEmpty())) vm.load(0);
+    vm.ensureInitialLoad();
+  }
+
+  private void navigateBack() {
+    if ("outgoing".equals(vm.screen()) || "members".equals(vm.screen())) vm.open(vm.groupId());
+    else vm.show("groups");
+  }
+
+  private void rememberListScroll() {
+    if (vm == null || !vm.screen().equals("groups")) return;
+    int position = listLayout.findFirstVisibleItemPosition();
+    View first = listLayout.findViewByPosition(position);
+    if (first != null) {
+      RecyclerView list = findViewById(R.id.groups_list);
+      vm.rememberListScroll(position, listLayout.getDecoratedTop(first) - list.getPaddingTop());
+    }
+  }
+
+  @Override
+  protected void onSaveInstanceState(@NonNull Bundle outState) {
+    rememberListScroll();
+    super.onSaveInstanceState(outState);
   }
 
   private void render() {
@@ -132,31 +166,21 @@ public class GroupsActivity extends AppCompatActivity {
     status.setText(vm.busy ? getString(R.string.groups_loading) : "");
     if ("create".equals(renderedScreen) && "detail".equals(vm.screen()))
       status.setText(R.string.groups_success);
+    if ("groups".equals(vm.screen()) && !"groups".equals(renderedScreen)) restoreListScroll = true;
     renderedScreen = vm.screen();
     if (!vm.error.isEmpty()) {
-      status.setText(
-          vm.error.equals("INVALID_NAME")
-              ? getString(R.string.groups_invalid)
-              : vm.error.equals("BATCH_LIMIT")
-                  ? getString(R.string.groups_limit)
-                  : getString(R.string.groups_error, vm.error));
-      button(controls, R.string.groups_retry, () -> vm.retry());
+      status.setText(errorMessage());
+      if (!vm.error.equals("INVALID_NAME")
+          && !vm.error.equals("INVALID_INVITEES")
+          && !vm.error.equals("BATCH_LIMIT")) button(controls, R.string.groups_retry, vm::retry);
     }
     List<GroupRowsAdapter.Row> rows = new ArrayList<>();
     switch (vm.screen()) {
       case "create":
-        TextView avatar = new TextView(this);
-        avatar.setText("N");
-        avatar.setTextColor(android.graphics.Color.WHITE);
-        avatar.setTextSize(24);
-        avatar.setGravity(Gravity.CENTER);
-        avatar.setBackgroundResource(R.drawable.groups_avatar);
-        avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(dp(48), dp(48));
-        avatarParams.gravity = Gravity.CENTER_HORIZONTAL;
-        avatarParams.bottomMargin = dp(8);
-        controls.addView(avatar, avatarParams);
+        avatar("");
         TextInputEditText name = input(R.string.groups_name, vm.name());
+        boolean frozen = vm.hasPendingCreate();
+        name.setEnabled(!vm.busy && !frozen);
         name.setId(R.id.groups_name_input);
         name.setFilters(new InputFilter[] {new InputFilter.LengthFilter(120)});
         name.addTextChangedListener(
@@ -172,8 +196,10 @@ public class GroupsActivity extends AppCompatActivity {
         TextInputEditText phone = input(R.string.groups_phone, vm.query());
         phone.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
         phone.setId(R.id.groups_phone_input);
-        button(controls, R.string.groups_search, () -> vm.search(phone.getText().toString()));
-        button(controls, R.string.groups_friends, () -> vm.friends());
+        phone.setEnabled(!vm.busy && !frozen);
+        button(controls, R.string.groups_search, () -> vm.search(phone.getText().toString()))
+            .setEnabled(!vm.busy && !frozen);
+        button(controls, R.string.groups_friends, vm::friends).setEnabled(!vm.busy && !frozen);
         MaterialButton selected =
             button(
                 controls,
@@ -190,20 +216,21 @@ public class GroupsActivity extends AppCompatActivity {
                                         .collect(java.util.stream.Collectors.joining("\n")))
                             .setPositiveButton(android.R.string.ok, null)));
         selected.setText(getString(R.string.groups_review, vm.selected().size()));
-        button(
-            controls,
-            R.string.groups_submit,
-            () ->
-                showDialog(
-                    new MaterialAlertDialogBuilder(this)
-                        .setTitle(R.string.groups_confirm_title)
-                        .setMessage(
-                            getString(
-                                R.string.groups_confirm, vm.name().trim(), vm.selected().size()))
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(R.string.groups_submit, (d, w) -> vm.create())));
+        if (!frozen)
+          button(
+              controls,
+              R.string.groups_submit,
+              () ->
+                  showDialog(
+                      new MaterialAlertDialogBuilder(this)
+                          .setTitle(R.string.groups_confirm_title)
+                          .setMessage(
+                              getString(
+                                  R.string.groups_confirm, vm.createTitle(), vm.selected().size()))
+                          .setNegativeButton(android.R.string.cancel, null)
+                          .setPositiveButton(R.string.groups_submit, (d, w) -> vm.create())));
         for (Person p : vm.people) {
-          boolean eligible = p.eligible && !p.id.equals(dependencies.people.currentUserId());
+          boolean eligible = p.eligible && !p.id.equals(dependencies.scope.userId().toString());
           String label =
               p.displayName + (p.publicIdentifier == null ? "" : "\n" + p.publicIdentifier);
           rows.add(
@@ -216,15 +243,17 @@ public class GroupsActivity extends AppCompatActivity {
                               ? R.string.groups_unselect
                               : R.string.groups_select)
                           : R.string.groups_ineligible),
-                  eligible && !vm.busy ? () -> vm.toggle(p) : null));
+                  eligible && !vm.busy && !frozen ? () -> vm.toggle(p) : null));
         }
         break;
       case "detail":
         if (vm.detail != null) {
+          avatar(vm.detail.conversation.title);
           text(vm.detail.conversation.title);
           text(getString(R.string.groups_count, vm.detail.memberCount));
+          if (vm.detail.myRole != null && !vm.detail.myRole.isEmpty())
+            text(getString(R.string.groups_my_role, vm.detail.myRole));
           if ("OWNER".equals(vm.detail.myRole)) text(getString(R.string.groups_owner));
-          button(controls, R.string.groups_members, () -> vm.show("members"));
           if ("OWNER".equals(vm.detail.myRole))
             button(controls, R.string.groups_pending, () -> vm.show("outgoing"));
           button(
@@ -240,7 +269,9 @@ public class GroupsActivity extends AppCompatActivity {
                           dependencies.chat.open(this, vm.groupId());
                       });
               });
+          text(getString(R.string.groups_members));
         }
+        appendMembers(rows);
         break;
       case "incoming":
       case "outgoing":
@@ -264,32 +295,146 @@ public class GroupsActivity extends AppCompatActivity {
         }
         break;
       case "members":
-        for (Member m : vm.members)
-          rows.add(
-              new GroupRowsAdapter.Row(
-                  m.userId,
-                  getString(R.string.groups_member, m.userId, m.role) + " • " + m.status,
-                  "",
-                  null));
+        appendMembers(rows);
         break;
       default:
-        button(controls, R.string.groups_create, () -> vm.show("create"));
-        button(controls, R.string.groups_incoming, () -> vm.show("incoming"));
+        button(
+            controls,
+            R.string.groups_create,
+            () -> {
+              rememberListScroll();
+              vm.show("create");
+            });
+        button(
+            controls,
+            R.string.groups_incoming,
+            () -> {
+              rememberListScroll();
+              vm.show("incoming");
+            });
         for (Summary g : vm.groups)
           rows.add(
               new GroupRowsAdapter.Row(
                   g.conversation.id,
-                  g.conversation.title + "\n" + getString(R.string.groups_count, g.memberCount),
+                  summaryLabel(g),
                   getString(R.string.groups_detail),
-                  vm.busy ? null : () -> vm.open(g.conversation.id)));
+                  vm.busy
+                      ? null
+                      : () -> {
+                        rememberListScroll();
+                        vm.open(g.conversation.id);
+                      }));
     }
-    if (!vm.screen().equals("groups"))
-      button(controls, R.string.groups_cancel, () -> vm.show("groups"));
-    adapter.submitList(rows);
+    if (!vm.screen().equals("groups")) button(controls, R.string.groups_cancel, this::navigateBack);
+    adapter.submitList(
+        rows,
+        () -> {
+          if (restoreListScroll
+              && "groups".equals(vm.screen())
+              && !vm.busy
+              && !rows.isEmpty()
+              && dependencies.scope.hasAccess()) {
+            listLayout.scrollToPositionWithOffset(
+                Math.min(vm.listScrollPosition(), rows.size() - 1), vm.listScrollOffset());
+            restoreListScroll = false;
+          }
+        });
     if (rows.isEmpty() && !vm.screen().equals("detail") && !vm.busy && vm.error.isEmpty())
-      status.setText(R.string.groups_empty);
-    if (vm.page > 0) button(pages, R.string.groups_prev, () -> vm.load(vm.page - 1));
-    if (vm.hasNext) button(pages, R.string.groups_next, () -> vm.load(vm.page + 1));
+      status.setText(
+          "groups".equals(vm.screen()) ? R.string.groups_no_groups : R.string.groups_empty);
+    if (!"create".equals(vm.screen()) || !vm.hasPendingCreate()) {
+      if (vm.page > 0) button(pages, R.string.groups_prev, () -> pageTo(vm.page - 1));
+      if (vm.hasNext) button(pages, R.string.groups_next, () -> pageTo(vm.page + 1));
+    }
+  }
+
+  private void pageTo(int page) {
+    if ("groups".equals(vm.screen())) restoreListScroll = true;
+    vm.load(page);
+  }
+
+  private void appendMembers(List<GroupRowsAdapter.Row> rows) {
+    for (Member m : vm.members) {
+      rows.add(
+          new GroupRowsAdapter.Row(
+              m.userId,
+              getString(R.string.groups_member, m.userId, m.role) + " • " + m.status,
+              "",
+              null));
+    }
+  }
+
+  private void avatar(String title) {
+    TextView avatar = new TextView(this);
+    avatar.setText(title.isEmpty() ? "N" : title.substring(0, title.offsetByCodePoints(0, 1)));
+    avatar.setTextColor(android.graphics.Color.WHITE);
+    avatar.setTextSize(24);
+    avatar.setGravity(Gravity.CENTER);
+    avatar.setBackgroundResource(R.drawable.groups_avatar);
+    avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(48), dp(48));
+    params.gravity = Gravity.CENTER_HORIZONTAL;
+    params.bottomMargin = dp(8);
+    controls.addView(avatar, params);
+  }
+
+  private String summaryLabel(Summary group) {
+    String label =
+        group.conversation.title + "\n" + getString(R.string.groups_count, group.memberCount);
+    if (group.myRole != null && !group.myRole.isEmpty())
+      label += " • " + getString(R.string.groups_my_role, group.myRole);
+    // Timestamp is optional. Render only the server-provided value in the user's locale.
+    if (group.conversation.updatedAt != null) {
+      try {
+        java.util.Date date =
+            java.util.Date.from(java.time.Instant.parse(group.conversation.updatedAt));
+        label +=
+            "\n"
+                + getString(
+                    R.string.groups_updated,
+                    java.text.DateFormat.getDateTimeInstance(
+                            java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                        .format(date));
+      } catch (java.time.format.DateTimeParseException ignored) {
+        // An absent or unusable timestamp does not change the group row.
+      }
+    }
+    return label;
+  }
+
+  private String errorMessage() {
+    switch (vm.error) {
+      case "INVALID_NAME":
+        return getString(R.string.groups_invalid);
+      case "INVALID_INVITEES":
+        return getString(R.string.groups_invalid_invitees);
+      case "BATCH_LIMIT":
+        return getString(R.string.groups_limit);
+      case "CREATE_PENDING":
+        return getString(R.string.groups_create_pending);
+      case "NETWORK_ERROR":
+        return getString(R.string.groups_network_error);
+      case "REQUEST_TIMEOUT":
+      case "HTTP_408":
+        return getString(R.string.groups_timeout);
+      case "HTTP_401":
+        return getString(R.string.groups_auth_error);
+      case "HTTP_403":
+      case "HTTP_404":
+        return getString(R.string.groups_access_error);
+      case "HTTP_400":
+      case "HTTP_422":
+        return getString(R.string.groups_request_invalid);
+      case "HTTP_409":
+        return getString(R.string.groups_conflict);
+      default:
+        if (vm.error.equals("DIRECTORY_UNAVAILABLE")
+            || (vm.error.equals("HTTP_503")
+                && "create".equals(vm.screen())
+                && !vm.hasPendingCreate())) return getString(R.string.groups_directory_missing);
+        if (vm.error.startsWith("HTTP_5")) return getString(R.string.groups_server_error);
+        return getString(R.string.groups_error, vm.error);
+    }
   }
 
   private int invitationStatus(String status) {

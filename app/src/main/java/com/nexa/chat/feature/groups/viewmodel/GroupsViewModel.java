@@ -25,6 +25,9 @@ public final class GroupsViewModel extends ViewModel {
   private boolean createFailed;
   private boolean disposed;
   private boolean initialLoadStarted;
+  private boolean groupsLoaded;
+  private boolean refreshGroups;
+  private int requestedPage;
 
   public GroupsViewModel(
       SavedStateHandle saved,
@@ -65,7 +68,7 @@ public final class GroupsViewModel extends ViewModel {
   }
 
   public void name(String value) {
-    if (!ensureScope()) return;
+    if (!ensureScope() || busy || hasPendingCreate()) return;
     if (!name().equals(value)) {
       saved.set("name", value);
       saved.set("key", null);
@@ -85,6 +88,7 @@ public final class GroupsViewModel extends ViewModel {
   public boolean toggle(Person person) {
     if (!ensureScope()
         || busy
+        || hasPendingCreate()
         || person == null
         || person.id == null
         || !person.eligible
@@ -112,11 +116,43 @@ public final class GroupsViewModel extends ViewModel {
     people = Collections.emptyList();
     invitations = Collections.emptyList();
     members = Collections.emptyList();
-    load(0);
+    hasNext = false;
+    if ("groups".equals(screen)) {
+      page = groupsPage();
+      hasNext = groupsLoaded && Boolean.TRUE.equals(saved.get("groups.hasNext"));
+      if (!groupsLoaded || refreshGroups) load(page);
+      else notifyChange();
+    } else if ("create".equals(screen) && hasPendingCreate()) {
+      error = "CREATE_PENDING";
+      notifyChange();
+    } else {
+      load(0);
+    }
+  }
+
+  private int groupsPage() {
+    Integer value = saved.get("groups.page");
+    return value == null ? 0 : value;
+  }
+
+  public void rememberListScroll(int position, int offset) {
+    if (!ensureScope() || !screen().equals("groups") || position < 0) return;
+    saved.set("groups.position", position);
+    saved.set("groups.offset", offset);
+  }
+
+  public int listScrollPosition() {
+    Integer value = saved.get("groups.position");
+    return ownsSavedAccount() && value != null ? value : 0;
+  }
+
+  public int listScrollOffset() {
+    Integer value = saved.get("groups.offset");
+    return ownsSavedAccount() && value != null ? value : 0;
   }
 
   public void search(String phone) {
-    if (!ensureScope() || busy) return;
+    if (!ensureScope() || busy || hasPendingCreate()) return;
     people = Collections.emptyList();
     saved.set("query", phone.trim());
     saved.set("screen", "create");
@@ -124,7 +160,7 @@ public final class GroupsViewModel extends ViewModel {
   }
 
   public void friends() {
-    if (!ensureScope() || busy) return;
+    if (!ensureScope() || busy || hasPendingCreate()) return;
     people = Collections.emptyList();
     saved.set("query", "");
     load(0);
@@ -132,8 +168,8 @@ public final class GroupsViewModel extends ViewModel {
 
   public void retry() {
     if (!ensureScope()) return;
-    if (createFailed) create();
-    else load(page);
+    if (createFailed || ("create".equals(screen()) && hasPendingCreate())) create();
+    else load(requestedPage);
   }
 
   public void open(String id) {
@@ -141,12 +177,16 @@ public final class GroupsViewModel extends ViewModel {
     saved.set("group", id);
     saved.set("screen", "detail");
     detail = null;
+    members = Collections.emptyList();
+    page = 0;
+    hasNext = false;
     load(0);
   }
 
   public void load(int requestedPage) {
     if (!ensureScope() || busy || requestedPage < 0) return;
     initialLoadStarted = true;
+    this.requestedPage = requestedPage;
     busy = true;
     error = "";
     createFailed = false;
@@ -202,14 +242,20 @@ public final class GroupsViewModel extends ViewModel {
                   }));
           break;
         case "detail":
-          repository.details(
-              groupId(),
-              result(
-                  token,
-                  v -> {
-                    detail = v;
-                    hasNext = false;
-                  }));
+          if (detail == null) {
+            repository.details(groupId(), result(token, v -> detail = v, () -> load(0)));
+          } else {
+            repository.members(
+                groupId(),
+                requestedPage,
+                result(
+                    token,
+                    v -> {
+                      members = v.items;
+                      page = v.page;
+                      hasNext = v.hasNext;
+                    }));
+          }
           break;
         default:
           repository.groups(
@@ -217,9 +263,17 @@ public final class GroupsViewModel extends ViewModel {
               result(
                   token,
                   v -> {
+                    if (v.page != groupsPage()) {
+                      saved.remove("groups.position");
+                      saved.remove("groups.offset");
+                    }
                     groups = v.items;
                     page = v.page;
                     hasNext = v.hasNext;
+                    saved.set("groups.page", v.page);
+                    saved.set("groups.hasNext", v.hasNext);
+                    groupsLoaded = true;
+                    refreshGroups = false;
                   }));
       }
     } catch (java.util.concurrent.RejectedExecutionException rejected) {
@@ -229,16 +283,62 @@ public final class GroupsViewModel extends ViewModel {
 
   /** Opening while CHECKING must defer, not permanently lose, the first authorized load. */
   public void ensureInitialLoad() {
-    if (!initialLoadStarted) load(0);
+    if (initialLoadStarted || !ensureScope()) return;
+    if ("create".equals(screen()) && hasPendingCreate()) {
+      initialLoadStarted = true;
+      error = "CREATE_PENDING";
+      notifyChange();
+    } else {
+      load("groups".equals(screen()) ? groupsPage() : 0);
+    }
+  }
+
+  public boolean hasPendingCreate() {
+    return ownsSavedAccount() && saved.get("create.title") != null;
+  }
+
+  public String createTitle() {
+    if (hasPendingCreate()) return saved.get("create.title");
+    String value = name();
+    int start = 0;
+    int end = value.length();
+    while (start < end && Character.isWhitespace(value.charAt(start))) start++;
+    while (end > start && Character.isWhitespace(value.charAt(end - 1))) end--;
+    return value.substring(start, end);
   }
 
   public void create() {
     if (!ensureScope() || busy) return;
-    String title = name().trim();
+    boolean pending = hasPendingCreate();
+    String title = createTitle();
     if (title.isEmpty() || title.length() > 120) {
       error = "INVALID_NAME";
       notifyChange();
       return;
+    }
+    ArrayList<String> ids = saved.get("create.ids");
+    if (!pending) {
+      LinkedHashSet<String> unique = new LinkedHashSet<>();
+      for (Person person : selected()) {
+        if (person == null
+            || person.id == null
+            || person.id.isEmpty()
+            || !person.eligible
+            || person.id.equals(scope.userId().toString())
+            || !unique.add(person.id)) {
+          error = "INVALID_INVITEES";
+          notifyChange();
+          return;
+        }
+      }
+      if (unique.size() > 100) {
+        error = "BATCH_LIMIT";
+        notifyChange();
+        return;
+      }
+      ids = new ArrayList<>(unique);
+      saved.set("create.title", title);
+      saved.set("create.ids", ids);
     }
     String key = saved.get("key");
     if (key == null) {
@@ -253,9 +353,7 @@ public final class GroupsViewModel extends ViewModel {
     try {
       repository.create(
           key,
-          new Create(
-              title,
-              selected().stream().map(p -> p.id).collect(java.util.stream.Collectors.toList())),
+          new Create(title, new ArrayList<>(ids)),
           result(
               token,
               v -> {
@@ -266,11 +364,29 @@ public final class GroupsViewModel extends ViewModel {
                 saved.set("selected", new ArrayList<Person>());
                 saved.set("name", "");
                 saved.set("key", null);
+                clearPendingCreate();
+                refreshGroups = true;
+                members = Collections.emptyList();
+                page = 0;
                 hasNext = false;
+              },
+              () -> load(0),
+              code -> {
+                if (!pending && isCreateValidationError(code)) clearPendingCreate();
               }));
     } catch (java.util.concurrent.RejectedExecutionException rejected) {
+      if (!pending) clearPendingCreate();
       admissionRejected();
     }
+  }
+
+  private static boolean isCreateValidationError(String code) {
+    return "HTTP_400".equals(code) || "HTTP_422".equals(code);
+  }
+
+  private void clearPendingCreate() {
+    saved.remove("create.title");
+    saved.remove("create.ids");
   }
 
   public void respond(Invitation invitation, boolean accept) {
@@ -307,6 +423,15 @@ public final class GroupsViewModel extends ViewModel {
   }
 
   private <T> GroupRepository.Result<T> result(int token, Apply<T> apply) {
+    return result(token, apply, null, null);
+  }
+
+  private <T> GroupRepository.Result<T> result(int token, Apply<T> apply, Runnable next) {
+    return result(token, apply, next, null);
+  }
+
+  private <T> GroupRepository.Result<T> result(
+      int token, Apply<T> apply, Runnable next, Apply<String> onFailure) {
     return new GroupRepository.Result<T>() {
       public void success(T value) {
         scope.dispatch(
@@ -314,7 +439,8 @@ public final class GroupsViewModel extends ViewModel {
               if (token != generation || !ownsSavedAccount()) return;
               apply.accept(value);
               busy = false;
-              notifyChange();
+              if (next == null) notifyChange();
+              else next.run();
             });
       }
 
@@ -323,11 +449,30 @@ public final class GroupsViewModel extends ViewModel {
             () -> {
               if (token != generation || !ownsSavedAccount()) return;
               busy = false;
+              if (onFailure != null) onFailure.accept(code);
+              if (isAccessError(code)) {
+                String screen = screen();
+                if ("groups".equals(screen) || "detail".equals(screen)) {
+                  groups = Collections.emptyList();
+                  groupsLoaded = false;
+                  hasNext = false;
+                }
+                if ("detail".equals(screen)) {
+                  detail = null;
+                  members = Collections.emptyList();
+                  page = 0;
+                  requestedPage = 0;
+                }
+              }
               error = code;
               notifyChange();
             });
       }
     };
+  }
+
+  private static boolean isAccessError(String code) {
+    return "HTTP_401".equals(code) || "HTTP_403".equals(code) || "HTTP_404".equals(code);
   }
 
   private void notifyChange() {
@@ -353,8 +498,20 @@ public final class GroupsViewModel extends ViewModel {
   private void clearSavedAccount() {
     for (String key :
         Arrays.asList(
-            "scope.user", "scope.epoch", "screen", "name", "query", "selected", "key", "group"))
-      saved.remove(key);
+            "scope.user",
+            "scope.epoch",
+            "screen",
+            "name",
+            "query",
+            "selected",
+            "key",
+            "group",
+            "create.title",
+            "create.ids",
+            "groups.page",
+            "groups.hasNext",
+            "groups.position",
+            "groups.offset")) saved.remove(key);
   }
 
   private void invalidate() {
@@ -364,6 +521,8 @@ public final class GroupsViewModel extends ViewModel {
     hasNext = false;
     page = 0;
     createFailed = false;
+    groupsLoaded = false;
+    refreshGroups = false;
     groups = Collections.emptyList();
     people = Collections.emptyList();
     invitations = Collections.emptyList();

@@ -106,7 +106,7 @@ public class GroupsViewModelTest {
 
   @Test
   public void blankNameDoesNotCallServer() throws Exception {
-    vm.name("  ");
+    vm.name(" \u2003 ");
     vm.create();
     assertEquals("INVALID_NAME", vm.error);
     assertEquals(0, repository.submissions);
@@ -142,14 +142,126 @@ public class GroupsViewModelTest {
   }
 
   @Test
-  public void changedRequestGetsNewKey() throws Exception {
+  public void correctedRejectedRequestGetsNewKey() throws Exception {
     vm.name("First");
     vm.create();
     String first = repository.key;
-    repository.pending.failure("NETWORK_ERROR");
+    repository.pending.failure("HTTP_422");
     vm.name("Second");
     vm.create();
     assertNotEquals(first, repository.key);
+  }
+
+  @Test
+  public void uncertainCreateRejectsEditsAndRetriesFrozenOperationAfterRecreation() {
+    vm.show("create");
+    vm.name(" \u2003Study\u2003 ");
+    assertTrue(vm.toggle(new Person("friend", "Friend", true)));
+    vm.create();
+    String key = repository.key;
+    repository.pending.failure("REQUEST_TIMEOUT");
+
+    GroupsViewModel restored = new GroupsViewModel(saved, repository, directory, scope);
+    restored.ensureInitialLoad();
+    assertEquals("CREATE_PENDING", restored.error);
+    restored.name("Accidental duplicate");
+    assertFalse(restored.toggle(new Person("other", "Other", true)));
+    restored.retry();
+    assertEquals(2, repository.submissions);
+    assertEquals(key, repository.key);
+    assertEquals("Study", repository.request.name);
+    assertEquals(List.of("friend"), repository.request.inviteeUserIds);
+    repository.pending.failure("HTTP_422");
+    assertTrue(restored.hasPendingCreate());
+  }
+
+  @Test
+  public void listRetryUsesFailedPageAndDetailBackPreservesListAnchor() {
+    ManualGroups repository = new ManualGroups();
+    vm = new GroupsViewModel(saved, repository, directory, scope);
+    vm.ensureInitialLoad();
+    assertTrue(vm.busy);
+    repository.listResult.success(new Page<>());
+    assertFalse(vm.busy);
+    assertTrue(vm.groups.isEmpty());
+    vm.load(2);
+    repository.listResult.failure("NETWORK_ERROR");
+    assertEquals("NETWORK_ERROR", vm.error);
+    vm.retry();
+    assertEquals(2, repository.requestedListPage);
+    Page<Summary> loaded = new Page<>();
+    loaded.page = 2;
+    loaded.items = List.of(summary("group-1"));
+    loaded.hasNext = true;
+    repository.listResult.success(loaded);
+    vm.rememberListScroll(0, -27);
+    vm.open("group-1");
+    assertTrue(vm.busy);
+    assertEquals("group-1", repository.requestedGroup);
+    repository.detailResult.success(loaded.items.get(0));
+    assertTrue(vm.busy);
+    Member member = new Member();
+    member.userId = "member-1";
+    Page<Member> roster = new Page<>();
+    roster.items = List.of(member);
+    repository.memberResult.success(roster);
+    assertFalse(vm.busy);
+    assertEquals(List.of(member), vm.members);
+    vm.show("groups");
+    assertEquals(2, vm.page);
+    assertTrue(vm.hasNext);
+    assertEquals(-27, vm.listScrollOffset());
+    assertEquals(loaded.items, vm.groups);
+    assertEquals(3, repository.listRequests);
+  }
+
+  @Test
+  public void lostDetailAuthorizationClearsRosterAndRetriesFromDetail() {
+    ManualGroups repository = new ManualGroups();
+    vm = new GroupsViewModel(saved, repository, directory, scope);
+    vm.open("group-1");
+    repository.detailResult.success(summary("group-1"));
+    repository.memberResult.failure("HTTP_404");
+    assertNull(vm.detail);
+    assertTrue(vm.members.isEmpty());
+    assertEquals("HTTP_404", vm.error);
+    vm.retry();
+    assertEquals(2, repository.detailRequests);
+    assertTrue(vm.busy);
+  }
+
+  private static Summary summary(String id) {
+    Summary value = new Summary();
+    value.conversation = new Conversation();
+    value.conversation.id = id;
+    return value;
+  }
+
+  private static final class ManualGroups extends TestGroups {
+    int requestedListPage, listRequests, detailRequests;
+    String requestedGroup;
+    Result<Page<Summary>> listResult;
+    Result<Summary> detailResult;
+    Result<Page<Member>> memberResult;
+
+    @Override
+    public void groups(int page, Result<Page<Summary>> callback) {
+      requestedListPage = page;
+      listRequests++;
+      listResult = callback;
+    }
+
+    @Override
+    public void details(String id, Result<Summary> callback) {
+      requestedGroup = id;
+      detailRequests++;
+      detailResult = callback;
+    }
+
+    @Override
+    public void members(String id, int page, Result<Page<Member>> callback) {
+      memberResult = callback;
+    }
   }
 
   @Test
