@@ -22,6 +22,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentFactory;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.test.core.app.ActivityScenario;
@@ -234,6 +235,68 @@ public final class AuthFragmentTest {
                 assertTrue(activity.findViewById(R.id.auth_submit).isEnabled());
                 assertNull(activity.findViewById(R.id.home_navigation));
                 assertEquals(0, repository.starts);
+            });
+        }
+    }
+
+    @Test
+    public void pausingSignInClearsPasswordAndResetsMaskWithoutRecreation() {
+        AtomicReference<EditText> originalPassword = new AtomicReference<>();
+        for (boolean hostSecure : new boolean[] { false, true }) {
+            try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+                scenario.onActivity(activity -> {
+                    if (hostSecure) {
+                        activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    }
+                    EditText phone = activity.findViewById(R.id.auth_phone);
+                    phone.setText(PHONE);
+                    EditText password = activity.findViewById(R.id.auth_password);
+                    originalPassword.set(password);
+                    password.setText(Character.toString('x'));
+                    passwordToggle(activity).performClick();
+                    assertTrue(((Checkable) passwordToggle(activity)).isChecked());
+                    assertTrue(isWindowSecure(activity));
+                });
+
+                scenario.moveToState(Lifecycle.State.STARTED);
+                scenario.moveToState(Lifecycle.State.RESUMED);
+
+                scenario.onActivity(activity -> {
+                    EditText password = activity.findViewById(R.id.auth_password);
+                    assertTrue(originalPassword.get() == password);
+                    assertEquals(0, password.length());
+                    assertPasswordMasked(password, passwordToggle(activity));
+                    EditText phone = activity.findViewById(R.id.auth_phone);
+                    assertEquals(PHONE, phone.getText().toString());
+                    assertEquals(hostSecure, isWindowSecure(activity));
+                    assertNull(activity.findViewById(R.id.home_navigation));
+                });
+            }
+        }
+    }
+
+    @Test
+    public void pausingOtpClearsCodeWithoutLeavingChallengeOrOpeningHome() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                beginRegistration(activity);
+                repository.callback.onChallenge(new RegistrationChallenge("opaque-test-reference"));
+                EditText otp = activity.findViewById(R.id.auth_otp);
+                otp.setText("123456");
+                assertEquals(6, otp.length());
+            });
+
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+
+            scenario.onActivity(activity -> {
+                EditText otp = activity.findViewById(R.id.auth_otp);
+                TextView title = activity.findViewById(R.id.auth_title);
+                assertEquals(activity.getString(R.string.auth_otp_title), title.getText().toString());
+                assertEquals(0, otp.length());
+                assertFalse(activity.findViewById(R.id.auth_submit).isEnabled());
+                assertNull(activity.findViewById(R.id.home_navigation));
+                assertEquals(1, repository.starts);
             });
         }
     }

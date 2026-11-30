@@ -209,6 +209,19 @@ public final class AuthFragment extends Fragment {
     }
 
     @Override
+    public void onPause() {
+        View view = getView();
+        if (view != null) {
+            TextInputEditText password = view.findViewById(R.id.auth_password);
+            TextInputLayout passwordField = view.findViewById(R.id.auth_password_field);
+            resetPassword(password, passwordField);
+            TextInputEditText otp = view.findViewById(R.id.auth_otp);
+            otp.setText(null);
+        }
+        super.onPause();
+    }
+
+    @Override
     public void onDestroyView() {
         if (phoneWatcher != null) {
             TextInputEditText phone = requireView().findViewById(R.id.auth_phone);
