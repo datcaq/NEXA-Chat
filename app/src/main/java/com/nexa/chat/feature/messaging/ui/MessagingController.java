@@ -179,8 +179,16 @@ public final class MessagingController {
     }
 
     public CompletionStage<List<Conversation>> listConversations() {
-        return request(resource -> resource.source(repository::listConversations),
-                rows -> Collections.unmodifiableList(new ArrayList<>(rows)));
+        return request(resource -> resource.source(repository::listConversations), rows -> {
+            List<Conversation> snapshot = new ArrayList<>();
+            Set<String> directIds = new HashSet<>();
+            for (Conversation row : rows) {
+                if (row == null || row.getType() != ConversationType.DIRECT || directIds.add(row.getId())) {
+                    snapshot.add(row);
+                }
+            }
+            return Collections.unmodifiableList(snapshot);
+        });
     }
 
     public CompletionStage<Conversation> openDirect(String peerUserId) {
