@@ -2,6 +2,7 @@ package com.nexa.chat.backend.groups;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.nexa.chat.backend.conversation.*;
 import java.time.Instant;
 import java.util.*;
@@ -335,6 +336,84 @@ class GroupPostgresTest {
                 GroupProblem.class,
                 () -> service.invite(invitee, group, new GroupContracts.Invite(List.of(owner))))
             .status);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ADMIN", "MEMBER"})
+  void creationReplayRequiresCurrentOwnerToReadInvitations(String currentRole) {
+    var group = create().group().conversation().id;
+    jdbc.update(
+        "update conversation_members set role=? where conversation_id=? and user_id=?",
+        currentRole,
+        group,
+        owner);
+
+    assertEquals(currentRole, service.detail(owner, group).myRole());
+    var denied = assertThrows(GroupProblem.class, this::create);
+    assertEquals(403, denied.status);
+    assertEquals("FORBIDDEN", denied.code);
+    assertEquals(1, jdbc.queryForObject("select count(*) from group_invitations", Integer.class));
+  }
+
+  @Test
+  void restRosterPaginatesActiveRolesAndConcealsGroupAfterMembershipEnds() {
+    var created = create();
+    UUID group = created.group().conversation().id;
+    UUID admin = UUID.randomUUID();
+    jdbc.update("insert into users(id) values (?)", admin);
+    jdbc.update(
+        "insert into conversation_members(id,conversation_id,user_id,role,status,joined_at)"
+            + " values (?,?,?,'ADMIN','ACTIVE',now())",
+        UUID.randomUUID(), group, admin);
+    String roster = "/api/v1/groups/" + group + "/members";
+
+    assertEquals(404, getAs(invitee, roster).getStatusCode().value());
+    service.respond(invitee, created.invitations().getFirst().id, true);
+
+    for (var viewer : Map.of(owner, "OWNER", admin, "ADMIN", invitee, "MEMBER").entrySet()) {
+      var detail = getAs(viewer.getKey(), "/api/v1/groups/" + group);
+      assertEquals(200, detail.getStatusCode().value());
+      assertEquals(viewer.getValue(), detail.getBody().path("myRole").asText());
+    }
+    Map<String, String> activeRoles = new HashMap<>();
+    for (int page = 0; page < 3; page++) {
+      var result = getAs(invitee, roster + "?size=1&page=" + page);
+      assertEquals(200, result.getStatusCode().value());
+      var response = result.getBody();
+      assertEquals(page, response.path("page").asInt());
+      assertEquals(page < 2, response.path("hasNext").asBoolean());
+      var items = response.path("items");
+      assertEquals(1, items.size());
+      var member = items.get(0);
+      assertEquals("ACTIVE", member.path("status").asText());
+      assertNull(activeRoles.put(member.path("userId").asText(), member.path("role").asText()));
+    }
+    assertEquals(
+        Map.of(owner.toString(), "OWNER", admin.toString(), "ADMIN", invitee.toString(), "MEMBER"),
+        activeRoles);
+    assertEquals(400, getAs(admin, roster + "?size=101").getStatusCode().value());
+
+    jdbc.update(
+        "update conversation_members set status='REMOVED', left_at=now()"
+            + " where conversation_id=? and user_id=?",
+        group,
+        invitee);
+    var revoked = getAs(invitee, roster);
+    var missing = getAs(invitee, "/api/v1/groups/" + UUID.randomUUID() + "/members");
+    assertEquals(404, revoked.getStatusCode().value());
+    assertEquals(404, missing.getStatusCode().value());
+    assertEquals("NOT_FOUND", revoked.getBody().path("code").asText());
+    assertEquals(missing.getBody().path("message"), revoked.getBody().path("message"));
+    assertTrue(getAs(invitee, "/api/v1/groups").getBody().path("items").isEmpty());
+    var ownerRoster = getAs(owner, roster);
+    assertEquals(200, ownerRoster.getStatusCode().value());
+    assertEquals(2, ownerRoster.getBody().path("items").size());
+  }
+
+  private ResponseEntity<JsonNode> getAs(UUID user, String uri) {
+    var headers = new HttpHeaders();
+    headers.setBearerAuth(user.toString());
+    return http.exchange(uri, HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
   }
 
   @Test
