@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.nexa.chat.backend.conversation.*;
+import java.io.IOException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -58,23 +60,22 @@ class GroupPostgresTest {
       };
     }
 
-    // Test-only decoder. No such token format exists in production.
+    @Bean(destroyMethod = "close")
+    TestJwtIssuer testJwtIssuer() throws IOException {
+      return new TestJwtIssuer(Clock.systemUTC());
+    }
+
     @Bean
     @Primary
-    JwtDecoder decoder() {
-      return token ->
-          Jwt.withTokenValue(token)
-              .header("alg", "test")
-              .subject(token)
-              .issuedAt(Instant.now())
-              .expiresAt(Instant.now().plusSeconds(60))
-              .build();
+    JwtDecoder decoder(TestJwtIssuer issuer) {
+      return issuer.verifier();
     }
   }
 
   @Autowired GroupService service;
   @Autowired JdbcTemplate jdbc;
   @Autowired TestRestTemplate http;
+  @Autowired TestJwtIssuer jwtIssuer;
   @Autowired PlatformTransactionManager transactionManager;
   UUID owner, invitee;
 
@@ -168,7 +169,7 @@ class GroupPostgresTest {
   void restAuthPaginationAndValidation() {
     assertEquals(401, http.getForEntity("/api/v1/groups", String.class).getStatusCode().value());
     HttpHeaders headers = new HttpHeaders();
-    headers.setBearerAuth(owner.toString());
+    headers.setBearerAuth(jwtIssuer.token(owner));
     headers.set("Idempotency-Key", "rest-create-key-001");
     var result =
         http.exchange(
@@ -183,7 +184,7 @@ class GroupPostgresTest {
                 "/api/v1/groups?size=1", HttpMethod.GET, new HttpEntity<>(headers), String.class)
             .getStatusCode()
             .value());
-    headers.setBearerAuth(invitee.toString());
+    headers.setBearerAuth(jwtIssuer.token(invitee));
     assertEquals(
         404,
         http.exchange(
@@ -376,8 +377,9 @@ class GroupPostgresTest {
       assertEquals(viewer.getValue(), detail.getBody().path("myRole").asText());
     }
     Map<String, String> activeRoles = new HashMap<>();
+    String memberToken = jwtIssuer.token(invitee);
     for (int page = 0; page < 3; page++) {
-      var result = getAs(invitee, roster + "?size=1&page=" + page);
+      var result = getWithToken(memberToken, roster + "?size=1&page=" + page);
       assertEquals(200, result.getStatusCode().value());
       var response = result.getBody();
       assertEquals(page, response.path("page").asInt());
@@ -398,7 +400,7 @@ class GroupPostgresTest {
             + " where conversation_id=? and user_id=?",
         group,
         invitee);
-    var revoked = getAs(invitee, roster);
+    var revoked = getWithToken(memberToken, roster);
     var missing = getAs(invitee, "/api/v1/groups/" + UUID.randomUUID() + "/members");
     assertEquals(404, revoked.getStatusCode().value());
     assertEquals(404, missing.getStatusCode().value());
@@ -410,9 +412,57 @@ class GroupPostgresTest {
     assertEquals(2, ownerRoster.getBody().path("items").size());
   }
 
+  @Test
+  void signedIdentityControlsAccessAcrossAccountsAndExpiredTokenIsDenied() {
+    UUID group = create().group().conversation().id;
+    String path = "/api/v1/groups/" + group;
+    String ownerToken = jwtIssuer.token(owner);
+    String otherToken = jwtIssuer.token(invitee);
+    assertEquals(200, getWithToken(ownerToken, path).getStatusCode().value());
+
+    var otherHeaders = new HttpHeaders();
+    otherHeaders.setBearerAuth(otherToken);
+    otherHeaders.set("X-User-Id", owner.toString());
+    assertEquals(
+        404,
+        http.exchange(
+                path + "?userId=" + owner,
+                HttpMethod.GET,
+                new HttpEntity<>(otherHeaders),
+                JsonNode.class)
+            .getStatusCode().value());
+
+    Instant expiredAt = Instant.now().minusSeconds(31);
+    var expired =
+        jwtIssuer.claims(owner, UUID.randomUUID())
+            .issueTime(Date.from(expiredAt.minusSeconds(900)))
+            .expirationTime(Date.from(expiredAt))
+            .build();
+    assertEquals(401, getWithToken(jwtIssuer.sign(expired), path).getStatusCode().value());
+  }
+
+  @Test
+  void isolatedFlywayHistoryContainsExactlyTheSuccessfulV1() {
+    var migrations =
+        jdbc.queryForList(
+            "select version, script, checksum, success from flyway_schema_history"
+                + " where version is not null order by installed_rank");
+    assertEquals(1, migrations.size());
+    var v1 = migrations.getFirst();
+    assertEquals("1", v1.get("version"));
+    assertEquals("V1__shared_conversations_and_group_invitations.sql", v1.get("script"));
+    assertNotNull(v1.get("checksum"));
+    assertEquals(true, v1.get("success"));
+    System.out.println("Isolated Flyway schema history: " + v1);
+  }
+
   private ResponseEntity<JsonNode> getAs(UUID user, String uri) {
+    return getWithToken(jwtIssuer.token(user), uri);
+  }
+
+  private ResponseEntity<JsonNode> getWithToken(String token, String uri) {
     var headers = new HttpHeaders();
-    headers.setBearerAuth(user.toString());
+    headers.setBearerAuth(token);
     return http.exchange(uri, HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
   }
 
@@ -436,7 +486,7 @@ class GroupPostgresTest {
   @Test
   void oversizedJsonBodyRejected() {
     HttpHeaders headers = new HttpHeaders();
-    headers.setBearerAuth(owner.toString());
+    headers.setBearerAuth(jwtIssuer.token(owner));
     headers.setContentType(MediaType.APPLICATION_JSON);
     headers.set("Idempotency-Key", "oversized-body-key");
     assertEquals(
