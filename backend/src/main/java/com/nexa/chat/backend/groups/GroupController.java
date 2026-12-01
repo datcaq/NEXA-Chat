@@ -18,11 +18,11 @@ public class GroupController {
     this.service = service;
   }
 
-  private UUID user(Jwt jwt) {
+  private GroupPrincipal principal(Jwt jwt) {
     try {
-      return UUID.fromString(jwt.getSubject());
-    } catch (RuntimeException e) {
-      throw new GroupProblem(401, "UNAUTHENTICATED", "Invalid user identity");
+      return GroupPrincipal.from(jwt);
+    } catch (IllegalArgumentException e) {
+      throw new GroupProblem(401, "UNAUTHENTICATED", "Invalid user or session identity");
     }
   }
 
@@ -31,7 +31,7 @@ public class GroupController {
       @AuthenticationPrincipal Jwt jwt,
       @RequestHeader("Idempotency-Key") String key,
       @Valid @RequestBody Create request) {
-    Created created = service.create(user(jwt), key, request);
+    Created created = service.create(principal(jwt).userId(), key, request);
     return ResponseEntity.created(
             java.net.URI.create("/api/v1/groups/" + created.group().conversation().id))
         .body(created);
@@ -42,12 +42,12 @@ public class GroupController {
       @AuthenticationPrincipal Jwt jwt,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "30") int size) {
-    return service.list(user(jwt), page, size);
+    return service.list(principal(jwt).userId(), page, size);
   }
 
   @GetMapping("/groups/{id}")
   public Summary detail(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-    return service.detail(user(jwt), id);
+    return service.detail(principal(jwt).userId(), id);
   }
 
   @GetMapping("/groups/{id}/members")
@@ -56,13 +56,13 @@ public class GroupController {
       @PathVariable UUID id,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "30") int size) {
-    return service.members(user(jwt), id, page, size);
+    return service.members(principal(jwt).userId(), id, page, size);
   }
 
   @PostMapping("/groups/{id}/invitations")
   public java.util.List<GroupMapper.InvitationView> invite(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody Invite request) {
-    return service.invite(user(jwt), id, request);
+    return service.invite(principal(jwt).userId(), id, request);
   }
 
   @GetMapping("/groups/{id}/invitations")
@@ -71,7 +71,7 @@ public class GroupController {
       @PathVariable UUID id,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "30") int size) {
-    return service.outgoing(user(jwt), id, page, size);
+    return service.outgoing(principal(jwt).userId(), id, page, size);
   }
 
   @GetMapping("/group-invitations")
@@ -80,18 +80,18 @@ public class GroupController {
       @RequestParam(defaultValue = "PENDING") String status,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "30") int size) {
-    return service.incoming(user(jwt), status, page, size);
+    return service.incoming(principal(jwt).userId(), status, page, size);
   }
 
   @PostMapping("/group-invitations/{id}/accept")
   public GroupMapper.InvitationView accept(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-    return service.respond(user(jwt), id, true);
+    return service.respond(principal(jwt).userId(), id, true);
   }
 
   @PostMapping("/group-invitations/{id}/reject")
   public GroupMapper.InvitationView reject(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-    return service.respond(user(jwt), id, false);
+    return service.respond(principal(jwt).userId(), id, false);
   }
 }

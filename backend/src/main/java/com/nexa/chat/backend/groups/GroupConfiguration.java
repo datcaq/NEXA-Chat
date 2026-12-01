@@ -1,12 +1,13 @@
 package com.nexa.chat.backend.groups;
 
+import java.net.URI;
+import java.time.Clock;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.web.SecurityFilterChain;
 
@@ -35,21 +36,23 @@ public class GroupConfiguration {
   @ConditionalOnMissingBean
   JwtDecoder jwtDecoder(
       @Value("${NEXA_AUTH_ISSUER:}") String issuer,
-      @Value("${NEXA_AUTH_AUDIENCE:nexa-api}") String audience) {
-    if (issuer.isBlank())
+      @Value("${NEXA_AUTH_JWK_SET_URI:}") String jwkSetUri) {
+    if (issuer.isBlank() || jwkSetUri.isBlank()) {
       return token -> {
-        throw new BadJwtException("Authentication integration is not configured");
+        throw new BadJwtException("JWT issuer and JWK Set URI must be configured");
       };
-    NimbusJwtDecoder decoder = JwtDecoders.fromIssuerLocation(issuer);
-    OAuth2TokenValidator<Jwt> aud =
-        jwt ->
-            jwt.getAudience().contains(audience)
-                ? OAuth2TokenValidatorResult.success()
-                : OAuth2TokenValidatorResult.failure(
-                    new OAuth2Error("invalid_token", "Invalid audience", null));
-    decoder.setJwtValidator(
-        new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer), aud));
-    return decoder;
+    }
+    URI jwks = URI.create(jwkSetUri);
+    if (!"https".equalsIgnoreCase(jwks.getScheme()) || jwks.getHost() == null
+        || jwks.getUserInfo() != null || jwks.getFragment() != null) {
+      throw new IllegalArgumentException("NEXA_AUTH_JWK_SET_URI must be an HTTPS JWK Set URI");
+    }
+    JwtDecoder verifier = GroupResourceJwt.verifier(issuer, jwkSetUri, Clock.systemUTC());
+    return token -> {
+      verifier.decode(token);
+      // AUTH-D4-R2 session authority must be wired before admitting authenticated requests.
+      throw new BadJwtException("Session authority integration is not configured");
+    };
   }
 
   @Bean
