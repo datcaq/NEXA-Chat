@@ -1,0 +1,87 @@
+package com.nexa.chat.backend.messaging;
+
+import com.nexa.chat.backend.messaging.DirectMessagingService.Admission;
+import com.nexa.chat.backend.messaging.DirectMessagingService.Authority;
+import com.nexa.chat.backend.messaging.DirectMessagingService.Caller;
+import com.nexa.chat.backend.messaging.DirectMessagingService.Message;
+import com.nexa.chat.backend.messaging.DirectMessagingService.Send;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Isolated send boundary. Its authority adapter must participate in the DIRECT pair fence. */
+public final class DirectResponseAdmission {
+  public enum Failure {
+    DENIED, AUTHORITY_UNAVAILABLE
+  }
+
+  public static final class Rejected extends RuntimeException {
+    private final Failure failure;
+
+    private Rejected(Failure failure) {
+      super(failure.name());
+      this.failure = failure;
+    }
+
+    public Failure failure() {
+      return failure;
+    }
+  }
+
+  private final DirectMessagingService storage;
+  private final DirectMessageStore store;
+  private final Authority authority;
+  private final TransactionTemplate admission;
+
+  public DirectResponseAdmission(JdbcTemplate jdbc, PlatformTransactionManager transactionManager,
+                                 Authority authority) {
+    this.authority = Objects.requireNonNull(authority);
+    this.storage = new DirectMessagingService(jdbc, transactionManager, authority);
+    this.store = new DirectMessageStore(jdbc);
+    this.admission = new TransactionTemplate(transactionManager);
+    admission.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+    admission.setTimeout(10);
+  }
+
+  public Message send(Caller caller, Send operation) {
+    // Storage owns its commit and rejects an ambient transaction.
+    Message committed = storage.send(caller, operation);
+    try {
+      return admission.execute(status -> admitCommitted(caller, operation, committed));
+    } catch (Rejected denied) {
+      throw denied;
+    } catch (RuntimeException unavailable) {
+      // Keep adapter, database, and commit diagnostics out of the caller-visible result.
+      throw new Rejected(Failure.AUTHORITY_UNAVAILABLE);
+    }
+  }
+
+  private Message admitCommitted(Caller caller, Send operation, Message committed) {
+    store.limitLockWait();
+    var pair = store.findPair(committed.conversationId())
+        .orElseThrow(() -> new Rejected(Failure.DENIED));
+    store.lockAuthority(pair);
+
+    UUID sender = authority.authenticate(caller);
+    if (!committed.senderId().equals(sender) || !pair.contains(sender)) {
+      throw new Rejected(Failure.DENIED);
+    }
+
+    Admission current = authority.admission(caller, sender, pair, operation.originalBinding());
+    if ((current != Admission.ACTIVE && current != Admission.RETIRED)
+        || !authority.mayDisclose(caller, sender, pair)) {
+      throw new Rejected(Failure.DENIED);
+    }
+
+    var stored = store.findMessage(sender, operation.clientMessageId())
+        .orElseThrow(() -> new Rejected(Failure.DENIED));
+    if (!stored.message().equals(committed)
+        || !stored.authorityBinding().equals(operation.originalBinding())) {
+      throw new Rejected(Failure.DENIED);
+    }
+    return stored.message();
+  }
+}
