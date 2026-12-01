@@ -10,7 +10,8 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -27,19 +28,34 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
           rs.getObject("id", UUID.class),
           rs.getObject("absolute_expires_at", OffsetDateTime.class).toInstant(),
           rs.getBoolean("enabled"), rs.getObject("revoked_at") != null);
+  private final DataSource dataSource;
   private final JdbcTemplate jdbc;
   private final TransactionTemplate writes;
   private final SessionLifecycle lifecycle;
 
-  PostgresAuthStore(DataSource dataSource, Clock clock) {
+  PostgresAuthStore(DataSource dataSource, PlatformTransactionManager transactionManager, Clock clock) {
+    this.dataSource = dataSource;
     jdbc = new JdbcTemplate(dataSource);
-    writes = new TransactionTemplate(new JdbcTransactionManager(dataSource));
+    writes = new TransactionTemplate(transactionManager);
     writes.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     writes.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     lifecycle = new SessionLifecycle(this, clock);
   }
 
   SessionLifecycle authority() { return lifecycle; }
+
+  boolean lockCurrentSession(UUID user, UUID session) {
+    if (!TransactionSynchronizationManager.isActualTransactionActive()
+        || !TransactionSynchronizationManager.hasResource(dataSource)
+        || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+      throw new IllegalStateException("Session fence requires a writable transaction on the shared DataSource");
+    }
+    // Same account/session row locks as refresh and logout, held until the caller commits.
+    // Validate ownership before locking so mismatched claims cannot lock another account's rows.
+    return first(SESSION_STATE + " AND s.user_id = ? FOR UPDATE OF s, a", SESSION, session, user)
+        .isPresent() && lifecycle.isCurrent(user, session);
+  }
+
 
   @Override
   public Optional<AccountPasswordCheck.Account> findByCanonicalPhone(String phone) {

@@ -3,6 +3,10 @@ package com.nexa.chat.backend.auth;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.nexa.chat.backend.messaging.CombinedDirectBackend;
+import com.nexa.chat.backend.messaging.DirectMessagingService;
+import com.nexa.chat.backend.messaging.DirectMessagingService.*;
+import com.nexa.chat.backend.messaging.DirectResponseAdmission;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -27,16 +31,22 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpEntity;
@@ -44,16 +54,24 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TEST_URL",
     matches = "jdbc:postgresql://127[.]0[.]0[.]1:[0-9]+/nexa_auth_combined_disposable")
-@Sql(scripts = "/auth-schema/schema-candidate.sql", executionPhase = ExecutionPhase.BEFORE_TEST_CLASS)
+@Import(PostgresAuthCandidateTest.DirectFixtures.class)
+@Sql(scripts = {"/auth-schema/schema-candidate.sql", "/db/direct-candidate/relationship-test-fixture.sql"},
+    executionPhase = ExecutionPhase.BEFORE_TEST_CLASS)
 class PostgresAuthCandidateTest {
   private static final String PHONE_A = "+442079460958";
   private static final String PHONE_B = "+12025550123";
@@ -67,6 +85,9 @@ class PostgresAuthCandidateTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired PostgresAuthStore store;
   @Autowired AccessTokens access;
+  @Autowired JwtDecoder decoder;
+  @Autowired CombinedDirectBackend direct;
+  @Autowired FixtureRelationship relationship;
   private UUID a;
   private UUID b;
 
@@ -76,6 +97,7 @@ class PostgresAuthCandidateTest {
     properties.add("spring.datasource.username", () -> System.getenv("NEXA_DISPOSABLE_AUTH_TEST_USER"));
     properties.add("spring.datasource.password", () -> System.getenv("NEXA_DISPOSABLE_AUTH_TEST_PASSWORD"));
     properties.add("nexa.auth.postgres-candidate.enabled", () -> "true");
+    properties.add("spring.flyway.locations", () -> "classpath:db/migration,classpath:db/direct-candidate");
     properties.add("NEXA_AUTH_ISSUER", () -> ISSUER);
     properties.add("spring.datasource.hikari.connection-timeout", () -> "2000");
     properties.add("NEXA_AUTH_SIGNING_KID", () -> KID);
@@ -128,6 +150,8 @@ class PostgresAuthCandidateTest {
 
   @BeforeEach
   void provisionDisposableAccounts() {
+    relationship.onAdmission = () -> {};
+    jdbc.update("DELETE FROM direct_test_relationship");
     jdbc.update("DELETE FROM nexa_auth_candidate.sessions");
     jdbc.update("DELETE FROM nexa_auth_candidate.accounts");
     a = provision(PHONE_A, PASSWORD_A, "Account A");
@@ -301,6 +325,224 @@ class PostgresAuthCandidateTest {
       }
     }
     assertEquals(200, protectedGet(route, bearer).getStatusCode().value());
+  }
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
+  void directPersistsAndEnforcesPairAccessUsingThreeRealLogins() {
+    UUID c = provision("+12025550144", "disposable-fixture-c", "Account C");
+    Jwt first = verified(PHONE_A, PASSWORD_A);
+    Jwt second = verified(PHONE_B, PASSWORD_B);
+    Jwt outsider = verified("+12025550144", "disposable-fixture-c");
+    assertEquals(c.toString(), outsider.getSubject());
+    UUID binding = grant(a, b);
+    UUID conversation = as(first, () -> direct.open(b));
+    assertEquals(conversation, as(second, () -> direct.open(a)));
+    Send send = new Send(conversation, UUID.randomUUID(), binding, "first");
+    var original = as(first, () -> direct.send(send));
+    assertEquals(a, original.senderId());
+    assertEquals(original, as(first, () -> direct.send(send)));
+    assertEquals(1, messageCount(conversation));
+    var conflict = assertThrows(DirectMessagingService.Rejected.class,
+        () -> as(first, () -> direct.send(new Send(conversation, send.clientMessageId(), binding, "other"))));
+    assertEquals(DirectMessagingService.Failure.IDEMPOTENCY_CONFLICT, conflict.failure());
+
+    as(second, () -> direct.send(new Send(conversation, UUID.randomUUID(), binding, "reply")));
+    var firstPage = as(second, () -> direct.history(conversation, null, 1));
+    assertEquals(List.of(original), firstPage.messages());
+    var secondPage = as(second, () -> direct.history(conversation, firstPage.next(), 1));
+    assertEquals(b, secondPage.messages().getFirst().senderId());
+    assertThrows(DirectMessagingService.Rejected.class,
+        () -> as(outsider, () -> direct.history(conversation, null, 20)));
+    assertThrows(DirectMessagingService.Rejected.class,
+        () -> as(outsider, () -> direct.send(new Send(conversation, UUID.randomUUID(), binding, "denied"))));
+    assertEquals(2, messageCount(conversation));
+
+    for (String blockColumn : List.of("block_low", "block_high")) {
+      jdbc.update("UPDATE direct_test_relationship SET " + blockColumn + " = true WHERE binding = ?", binding);
+      assertThrows(DirectMessagingService.Rejected.class, () -> as(first, () -> direct.open(b)));
+      assertThrows(DirectMessagingService.Rejected.class,
+          () -> as(second, () -> direct.history(conversation, null, 20)));
+      jdbc.update("UPDATE direct_test_relationship SET " + blockColumn + " = false WHERE binding = ?", binding);
+    }
+  }
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
+  void logoutWaitsForSendCommitAndDeniesItsPostCommitResponse() throws Exception {
+    JsonNode auth = success(login(PHONE_A, PASSWORD_A));
+    Jwt first = decoder.decode(text(auth, "accessToken"));
+    UUID binding = grant(a, b);
+    UUID conversation = as(first, () -> direct.open(b));
+    Send send = new Send(conversation, UUID.randomUUID(), binding, "committed");
+    var entered = new java.util.concurrent.CompletableFuture<Integer>();
+    var finishStorage = new CountDownLatch(1);
+    var logoutCommitted = new CountDownLatch(1);
+    relationship.onAdmission = () -> {
+      if (entered.complete(backendPid())) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+          @Override public void afterCommit() { await(logoutCommitted); }
+        });
+        await(finishStorage);
+      }
+    };
+    try (var workers = Executors.newFixedThreadPool(2)) {
+      var sent = workers.submit(() -> assertThrows(DirectResponseAdmission.Rejected.class,
+          () -> as(first, () -> direct.send(send))));
+      try {
+        int holder = entered.get(6, TimeUnit.SECONDS);
+        var logout = workers.submit(() -> {
+          try {
+            return tokenPost(AuthRestController.LOGOUT, text(auth, "refreshToken")).getStatusCode().value();
+          } finally {
+            logoutCommitted.countDown();
+          }
+        });
+        assertRowLockWait(holder, "logout after DIRECT write admission");
+        finishStorage.countDown();
+        assertEquals(204, logout.get(8, TimeUnit.SECONDS));
+        assertEquals(DirectResponseAdmission.Failure.DENIED, sent.get(8, TimeUnit.SECONDS).failure());
+      } finally {
+        finishStorage.countDown();
+        logoutCommitted.countDown();
+      }
+    }
+    assertEquals(1, messageCount(conversation));
+    assertThrows(DirectMessagingService.Rejected.class,
+        () -> as(first, () -> direct.history(conversation, null, 20)));
+    assertEquals(401, profile(auth, a).getStatusCode().value());
+  }
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
+  void sendWaitsForRevocationCommitAndDoesNotWrite() throws Exception {
+    JsonNode auth = success(login(PHONE_A, PASSWORD_A));
+    Jwt first = decoder.decode(text(auth, "accessToken"));
+    UUID binding = grant(a, b);
+    UUID conversation = as(first, () -> direct.open(b));
+    Send send = new Send(conversation, UUID.randomUUID(), binding, "must not commit");
+    var entered = new java.util.concurrent.CompletableFuture<Integer>();
+    var finishRevoke = new CountDownLatch(1);
+    String hash = hash(text(auth, "refreshToken"));
+    try (var workers = Executors.newFixedThreadPool(2)) {
+      var revoking = workers.submit(() -> store.withLockedCredential(hash, (credential, mutation) -> {
+        mutation.revokeFamilyAndSession(Instant.now());
+        entered.complete(backendPid());
+        await(finishRevoke);
+        return true;
+      }).orElseThrow());
+      try {
+        int holder = entered.get(6, TimeUnit.SECONDS);
+        var sent = workers.submit(() -> assertThrows(DirectMessagingService.Rejected.class,
+            () -> as(first, () -> direct.send(send))));
+        assertRowLockWait(holder, "DIRECT admission after Auth revocation");
+        finishRevoke.countDown();
+        assertTrue(revoking.get(8, TimeUnit.SECONDS));
+        assertEquals(DirectMessagingService.Failure.DENIED, sent.get(8, TimeUnit.SECONDS).failure());
+      } finally {
+        finishRevoke.countDown();
+      }
+    }
+    assertEquals(0, messageCount(conversation));
+  }
+
+  private Jwt verified(String phone, String password) {
+    return decoder.decode(text(success(login(phone, password)), "accessToken"));
+  }
+
+  private static <T> T as(Jwt jwt, Supplier<T> action) {
+    var previous = SecurityContextHolder.getContext();
+    var context = SecurityContextHolder.createEmptyContext();
+    context.setAuthentication(new JwtAuthenticationToken(jwt, List.of()));
+    SecurityContextHolder.setContext(context);
+    try {
+      return action.get();
+    } finally {
+      SecurityContextHolder.setContext(previous);
+    }
+  }
+
+  private UUID grant(UUID left, UUID right) {
+    boolean ascending = left.toString().compareTo(right.toString()) < 0;
+    UUID binding = UUID.randomUUID();
+    jdbc.update("""
+        INSERT INTO direct_test_relationship(account_low, account_high, binding) VALUES (?, ?, ?)
+        """, ascending ? left : right, ascending ? right : left, binding);
+    return binding;
+  }
+
+  private int messageCount(UUID conversation) {
+    return jdbc.queryForObject("SELECT count(*) FROM direct_text_messages WHERE conversation_id = ?",
+        Integer.class, conversation);
+  }
+
+  private int backendPid() {
+    return jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+  }
+
+  private void assertRowLockWait(int holder, String scenario) throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+    do {
+      var waiters = jdbc.queryForList("""
+          SELECT pid FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))
+            AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE OF s, a%'
+          """, Integer.class, holder);
+      if (!waiters.isEmpty()) {
+        System.out.printf("C5 %s: PostgreSQL waiter pid=%d blocked by pid=%d%n",
+            scenario, waiters.getFirst(), holder);
+        return;
+      }
+      Thread.sleep(20);
+    } while (System.nanoTime() < deadline);
+    fail("Expected Auth row lock contention for " + scenario);
+  }
+
+  private static void await(CountDownLatch signal) {
+    try {
+      assertTrue(signal.await(8, TimeUnit.SECONDS));
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AssertionError(e);
+    }
+  }
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class DirectFixtures {
+    @Bean FixtureRelationship directTestRelationship(JdbcTemplate jdbc) {
+      return new FixtureRelationship(jdbc);
+    }
+  }
+
+  // Test policy only. Both block directions and the current grant live in disposable PostgreSQL.
+  static final class FixtureRelationship implements Authority {
+    private final JdbcTemplate jdbc;
+    volatile Runnable onAdmission = () -> {};
+
+    FixtureRelationship(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    @Override public UUID authenticate(Caller caller) {
+      throw new AssertionError("Only the verified principal may establish caller identity");
+    }
+
+    @Override public boolean mayOpen(Caller caller, UUID account, AccountPair pair) {
+      return mayDisclose(caller, account, pair);
+    }
+
+    @Override public boolean mayDisclose(Caller caller, UUID account, AccountPair pair) {
+      return binding(pair).isPresent();
+    }
+
+    @Override public Admission admission(Caller caller, UUID account, AccountPair pair, UUID original) {
+      onAdmission.run();
+      return binding(pair).filter(original::equals).isPresent() ? Admission.ACTIVE : Admission.DENIED;
+    }
+
+    private Optional<UUID> binding(AccountPair pair) {
+      return jdbc.query("""
+          SELECT binding FROM direct_test_relationship WHERE account_low = ? AND account_high = ?
+            AND NOT block_low AND NOT block_high
+          """, (row, index) -> row.getObject(1, UUID.class), pair.low(), pair.high()).stream().findFirst();
+    }
   }
 
   private UUID groupOf(UUID owner, String title) {

@@ -1,6 +1,7 @@
 package com.nexa.chat.backend.auth;
 
 import com.nexa.chat.backend.security.SessionAuthority;
+import com.nexa.chat.backend.security.TransactionSessionFence;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,14 +21,21 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /** Explicit opt-in for disposable deployments. Does not create or migrate a schema. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "nexa.auth.postgres-candidate.enabled", havingValue = "true")
 class PostgresAuthConfiguration {
   @Bean
-  PostgresAuthStore postgresAuthStore(DataSource dataSource) {
-    return new PostgresAuthStore(dataSource, Clock.systemUTC());
+  PostgresAuthStore postgresAuthStore(
+      DataSource dataSource, PlatformTransactionManager transactionManager) {
+    return new PostgresAuthStore(dataSource, transactionManager, Clock.systemUTC());
+  }
+
+  @Bean
+  TransactionSessionFence transactionSessionFence(PostgresAuthStore store) {
+    return store::lockCurrentSession;
   }
 
   @Bean
