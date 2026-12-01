@@ -23,6 +23,13 @@ public class PhoneNumberValidatorTest {
     }
 
     @Test
+    public void ukNationalTrunkPrefixRequiresMatchingSelectedRegion() {
+        assertEquals("+442079460958", PhoneNumberValidator.toE164("020 7946 0958", "GB"));
+        assertEquals("+442079460958", PhoneNumberValidator.toE164("+44 20 7946 0958", "US"));
+        assertNull(PhoneNumberValidator.toE164("020 7946 0958", "US"));
+    }
+
+    @Test
     public void rejectsInvalidNumbersAndExtensions() {
         assertNull(PhoneNumberValidator.toE164("", "VN"));
         assertNull(PhoneNumberValidator.toE164("0912", "VN"));
