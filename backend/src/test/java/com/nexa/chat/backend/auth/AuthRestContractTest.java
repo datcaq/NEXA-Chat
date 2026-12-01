@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nexa.chat.backend.groups.GroupConfiguration;
+import com.nexa.chat.backend.security.SessionAuthority;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
@@ -44,7 +45,7 @@ class AuthRestContractTest {
   @Autowired ObjectMapper json;
   @Autowired AccessTokens access;
   @MockitoBean AuthRestService.Store store;
-  @MockitoBean AccessTokens.SessionAuthority authority;
+  @MockitoBean SessionAuthority authority;
 
   @Test
   void loginValidatesBodyAndDoesNotAcceptCallerIdentity() throws Exception {
@@ -207,7 +208,7 @@ class AuthRestContractTest {
           new PasswordVerification(encoder, encoder.encode("dummy-fixture")));
     }
 
-    @Bean AccessTokens accessTokens(Clock clock, AccessTokens.SessionAuthority authority) throws Exception {
+    @Bean AccessTokens accessTokens(Clock clock, SessionAuthority authority) throws Exception {
       var key = new RSAKeyGenerator(2048).generate();
       return new AccessTokens("test-issuer", "test-key", key.toRSAPrivateKey(),
           Map.of("test-key", key.toRSAPublicKey()), clock, authority);

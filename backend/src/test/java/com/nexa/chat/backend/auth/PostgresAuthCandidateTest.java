@@ -3,6 +3,22 @@ package com.nexa.chat.backend.auth;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsServer;
+import java.net.InetSocketAddress;
+import java.security.KeyStore;
+import java.security.interfaces.RSAPublicKey;
+import java.sql.DriverManager;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import org.junit.jupiter.api.AfterAll;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,13 +52,17 @@ import org.springframework.test.context.jdbc.Sql.ExecutionPhase;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TEST_URL",
-    matches = "jdbc:postgresql://127[.]0[.]0[.]1:[0-9]+/nexa_auth_disposable")
+    matches = "jdbc:postgresql://127[.]0[.]0[.]1:[0-9]+/nexa_auth_combined_disposable")
 @Sql(scripts = "/auth-schema/schema-candidate.sql", executionPhase = ExecutionPhase.BEFORE_TEST_CLASS)
 class PostgresAuthCandidateTest {
   private static final String PHONE_A = "+442079460958";
   private static final String PHONE_B = "+12025550123";
   private static final String PASSWORD_A = "disposable-fixture-a";
   private static final String PASSWORD_B = "disposable-fixture-b";
+  private static final String ISSUER = "urn:nexa:disposable-auth-test";
+  private static final String KID = "disposable-test-key";
+  private static java.security.KeyPair signingKeys;
+  private static HttpsServer jwks;
   @Autowired TestRestTemplate http;
   @Autowired JdbcTemplate jdbc;
   @Autowired PostgresAuthStore store;
@@ -56,16 +76,54 @@ class PostgresAuthCandidateTest {
     properties.add("spring.datasource.username", () -> System.getenv("NEXA_DISPOSABLE_AUTH_TEST_USER"));
     properties.add("spring.datasource.password", () -> System.getenv("NEXA_DISPOSABLE_AUTH_TEST_PASSWORD"));
     properties.add("nexa.auth.postgres-candidate.enabled", () -> "true");
-    properties.add("NEXA_AUTH_ISSUER", () -> "");
-    properties.add("NEXA_AUTH_CANDIDATE_ISSUER", () -> "urn:nexa:disposable-auth-test");
-    properties.add("NEXA_AUTH_SIGNING_KID", () -> "disposable-test-key");
+    properties.add("NEXA_AUTH_ISSUER", () -> ISSUER);
+    properties.add("spring.datasource.hikari.connection-timeout", () -> "2000");
+    properties.add("NEXA_AUTH_SIGNING_KID", () -> KID);
     KeyPairGenerator rsa = KeyPairGenerator.getInstance("RSA");
     rsa.initialize(2048);
     var keys = rsa.generateKeyPair();
+    signingKeys = keys;
     Path privateKey = pem("PRIVATE KEY", keys.getPrivate().getEncoded());
     Path publicKey = pem("PUBLIC KEY", keys.getPublic().getEncoded());
     properties.add("NEXA_AUTH_PRIVATE_KEY_FILE", privateKey::toString);
     properties.add("NEXA_AUTH_PUBLIC_KEY_FILE", publicKey::toString);
+    if (System.getenv("NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE") != null) {
+      startJwks((RSAPublicKey) keys.getPublic());
+      properties.add("NEXA_AUTH_JWK_SET_URI",
+          () -> "https://127.0.0.1:" + jwks.getAddress().getPort() + "/jwks");
+    } else {
+      properties.add("NEXA_AUTH_JWK_SET_URI", () -> "");
+    }
+  }
+
+  private static void startJwks(RSAPublicKey publicKey) throws Exception {
+    char[] password = System.getenv("NEXA_DISPOSABLE_TLS_PASSWORD").toCharArray();
+    var store = KeyStore.getInstance("PKCS12");
+    try (var in = Files.newInputStream(Path.of(System.getenv("NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE")))) {
+      store.load(in, password);
+    }
+    var managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+    managers.init(store, password);
+    var tls = SSLContext.getInstance("TLS");
+    tls.init(managers.getKeyManagers(), null, null);
+    java.util.Arrays.fill(password, (char) 0);
+    byte[] data = new JWKSet(new RSAKey.Builder(publicKey).keyID(KID)
+        .algorithm(JWSAlgorithm.RS256).build()).toString().getBytes(StandardCharsets.UTF_8);
+    jwks = HttpsServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    jwks.setHttpsConfigurator(new HttpsConfigurator(tls));
+    jwks.createContext("/jwks", exchange -> {
+      try (exchange) {
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, data.length);
+        exchange.getResponseBody().write(data);
+      }
+    });
+    jwks.start();
+  }
+
+  @AfterAll
+  static void closeJwks() {
+    if (jwks != null) jwks.stop(0);
   }
 
   @BeforeEach
@@ -175,6 +233,106 @@ class PostgresAuthCandidateTest {
         """, String.class, UUID.fromString(text(auth, "sessionId")));
     assertEquals(hash(text(auth, "refreshToken")), persisted);
     assertNotEquals(text(auth, "refreshToken"), persisted);
+  }
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
+  void resourceServerUsesRealAuthTokensAndPreservesGroupAclAfterLogout() throws Exception {
+    UUID groupA = groupOf(a, "group A");
+    UUID groupB = groupOf(b, "group B");
+    JsonNode first = success(login(PHONE_A, PASSWORD_A));
+    JsonNode second = success(login(PHONE_B, PASSWORD_B));
+    assertNotEquals(text(first, "sessionId"), text(second, "sessionId"));
+    assertEquals(a.toString(), text(success(profile(first, b)), "id"));
+    assertEquals(b.toString(), text(success(profile(second, a)), "id"));
+
+    String bearerA = text(first, "accessToken");
+    String bearerB = text(second, "accessToken");
+    String route = "/api/v1/groups/";
+    var aDetail = success(protectedGet(route + groupA, bearerA));
+    assertEquals(groupA.toString(), aDetail.required("conversation").required("id").textValue());
+    assertEquals("OWNER", text(aDetail, "myRole"));
+    assertEquals(404, protectedGet(route + groupB, bearerA).getStatusCode().value());
+    assertEquals(404, protectedGet(route + groupA, bearerB).getStatusCode().value());
+
+    JWTClaimsSet claims = SignedJWT.parse(bearerA).getJWTClaimsSet();
+    var other = KeyPairGenerator.getInstance("RSA");
+    other.initialize(2048);
+    assertRejected(route + groupA, signed(claims, other.generateKeyPair().getPrivate()));
+    assertRejected(route + groupA, signed(new JWTClaimsSet.Builder(claims)
+        .issuer("urn:other-test-issuer").build(), signingKeys.getPrivate()));
+    assertRejected(route + groupA, signed(new JWTClaimsSet.Builder(claims)
+        .audience("other-api").build(), signingKeys.getPrivate()));
+    assertRejected(route + groupA, signed(new JWTClaimsSet.Builder(claims)
+        .claim("sid", UUID.randomUUID().toString()).build(), signingKeys.getPrivate()));
+    assertRejected(route + groupA, signed(new JWTClaimsSet.Builder(claims)
+        .claim("sid", text(second, "sessionId")).build(), signingKeys.getPrivate()));
+
+    assertEquals(204, tokenPost(AuthRestController.LOGOUT, text(first, "refreshToken"))
+        .getStatusCode().value());
+    assertRejected(route + groupA, bearerA);
+    assertEquals(401, profile(first, a).getStatusCode().value());
+    assertEquals(200, protectedGet(route + groupB, bearerB).getStatusCode().value());
+  }
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
+  void persistentAuthorityFailsClosedWhileDisposableDatabaseRejectsConnections() throws Exception {
+    UUID group = groupOf(a, "outage group");
+    JsonNode auth = success(login(PHONE_A, PASSWORD_A));
+    String bearer = text(auth, "accessToken");
+    String route = "/api/v1/groups/" + group;
+    assertEquals(200, protectedGet(route, bearer).getStatusCode().value());
+    String adminUrl = System.getenv("NEXA_DISPOSABLE_AUTH_TEST_URL")
+        .replace("/nexa_auth_combined_disposable", "/postgres");
+    try (var db = DriverManager.getConnection(adminUrl, System.getenv("NEXA_DISPOSABLE_AUTH_TEST_USER"),
+             System.getenv("NEXA_DISPOSABLE_AUTH_TEST_PASSWORD"));
+         var admin = db.createStatement()) {
+      admin.execute("ALTER DATABASE nexa_auth_combined_disposable ALLOW_CONNECTIONS false");
+      try {
+        admin.execute("""
+            SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+            WHERE datname = 'nexa_auth_combined_disposable'
+            """);
+        assertRejected(route, bearer);
+        assertEquals(503, profile(auth, a).getStatusCode().value());
+      } finally {
+        admin.execute("ALTER DATABASE nexa_auth_combined_disposable ALLOW_CONNECTIONS true");
+      }
+    }
+    assertEquals(200, protectedGet(route, bearer).getStatusCode().value());
+  }
+
+  private UUID groupOf(UUID owner, String title) {
+    UUID group = UUID.randomUUID();
+    jdbc.update("""
+        INSERT INTO public.conversations(id, type, title, created_at, updated_at)
+        VALUES (?, 'GROUP', ?, now(), now())
+        """, group, title);
+    jdbc.update("""
+        INSERT INTO public.conversation_members
+        (id, conversation_id, user_id, role, status, joined_at)
+        VALUES (?, ?, ?, 'OWNER', 'ACTIVE', now())
+        """, UUID.randomUUID(), group, owner);
+    return group;
+  }
+
+  private ResponseEntity<JsonNode> protectedGet(String path, String bearer) {
+    var headers = new HttpHeaders();
+    headers.setBearerAuth(bearer);
+    return http.exchange(path, HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
+  }
+
+  private void assertRejected(String route, String bearer) {
+    var response = protectedGet(route, bearer);
+    assertEquals(401, response.getStatusCode().value());
+    assertEquals("UNAUTHENTICATED", text(response.getBody(), "code"));
+  }
+
+  private static String signed(JWTClaimsSet claims, java.security.PrivateKey key) throws Exception {
+    var token = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KID).build(), claims);
+    token.sign(new RSASSASigner(key));
+    return token.serialize();
   }
 
   private boolean rotateTogether(String previous, String replacement, CountDownLatch ready,

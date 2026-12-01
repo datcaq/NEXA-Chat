@@ -118,8 +118,8 @@ class GroupResourceJwtTest {
   void absentRuntimeIssuerOrJwksFailsClosed() {
     var config = new GroupConfiguration();
     var token = issuer.sign(claims().build());
-    assertThrows(JwtException.class, () -> config.jwtDecoder("", "").decode(token));
+    assertThrows(JwtException.class, () -> config.jwtDecoder("", "", null).decode(token));
     assertThrows(
-        JwtException.class, () -> config.jwtDecoder(TestJwtIssuer.ISSUER, "").decode(token));
+        JwtException.class, () -> config.jwtDecoder(TestJwtIssuer.ISSUER, "", null).decode(token));
   }
 }

@@ -1,5 +1,6 @@
 package com.nexa.chat.backend.auth;
 
+import com.nexa.chat.backend.security.SessionAuthority;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -127,8 +128,4 @@ final class AccessTokens {
 
   record Identity(UUID userId, UUID sessionId) {}
 
-  interface SessionAuthority {
-    /** Checks the bound user and session together, including current revocation and expiry. */
-    boolean isCurrent(UUID userId, UUID sessionId);
-  }
 }

@@ -1,5 +1,6 @@
 package com.nexa.chat.backend.auth;
 
+import com.nexa.chat.backend.security.SessionAuthority;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,8 +38,13 @@ class PostgresAuthConfiguration {
   }
 
   @Bean
-  AccessTokens postgresAccessTokens(PostgresAuthStore store,
-      @Value("${NEXA_AUTH_CANDIDATE_ISSUER}") String issuer,
+  SessionAuthority postgresSessionAuthority(PostgresAuthStore store) {
+    return store.authority();
+  }
+
+  @Bean
+  AccessTokens postgresAccessTokens(SessionAuthority authority,
+      @Value("${NEXA_AUTH_ISSUER}") String issuer,
       @Value("${NEXA_AUTH_SIGNING_KID}") String kid,
       @Value("${NEXA_AUTH_PRIVATE_KEY_FILE}") String privateKeyFile,
       @Value("${NEXA_AUTH_PUBLIC_KEY_FILE}") String publicKeyFile)
@@ -49,7 +55,7 @@ class PostgresAuthConfiguration {
     var publicKey = (RSAPublicKey) rsa.generatePublic(
         new X509EncodedKeySpec(pem(publicKeyFile, "PUBLIC KEY")));
     return new AccessTokens(issuer, kid, privateKey, Map.of(kid, publicKey),
-        Clock.systemUTC(), store.authority());
+        Clock.systemUTC(), authority);
   }
 
   private static byte[] pem(String file, String label) throws IOException {

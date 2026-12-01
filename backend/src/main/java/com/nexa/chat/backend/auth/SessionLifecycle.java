@@ -1,5 +1,6 @@
 package com.nexa.chat.backend.auth;
 
+import com.nexa.chat.backend.security.SessionAuthority;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
@@ -9,7 +10,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /** Refresh and revoke orchestration over a transaction supplied by the persistence adapter. */
-final class SessionLifecycle implements AccessTokens.SessionAuthority {
+final class SessionLifecycle implements SessionAuthority {
   private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
   private final Persistence persistence;
   private final Clock clock;

@@ -15,7 +15,7 @@ record GroupPrincipal(UUID userId, UUID sessionId) {
       throw new IllegalArgumentException("Expected a UUID claim");
     }
     UUID id = UUID.fromString(value);
-    if (!id.toString().equalsIgnoreCase(value)) {
+    if (!id.toString().equals(value)) {
       throw new IllegalArgumentException("Expected a canonical UUID claim");
     }
     return id;

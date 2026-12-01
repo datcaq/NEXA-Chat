@@ -1,11 +1,14 @@
 package com.nexa.chat.backend.groups;
 
+import com.nexa.chat.backend.security.SessionAuthority;
 import java.net.URI;
 import java.time.Clock;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.*;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.*;
@@ -36,7 +39,8 @@ public class GroupConfiguration {
   @ConditionalOnMissingBean
   JwtDecoder jwtDecoder(
       @Value("${NEXA_AUTH_ISSUER:}") String issuer,
-      @Value("${NEXA_AUTH_JWK_SET_URI:}") String jwkSetUri) {
+      @Value("${NEXA_AUTH_JWK_SET_URI:}") String jwkSetUri,
+      ObjectProvider<SessionAuthority> authorities) {
     if (issuer.isBlank() || jwkSetUri.isBlank()) {
       return token -> {
         throw new BadJwtException("JWT issuer and JWK Set URI must be configured");
@@ -49,9 +53,17 @@ public class GroupConfiguration {
     }
     JwtDecoder verifier = GroupResourceJwt.verifier(issuer, jwkSetUri, Clock.systemUTC());
     return token -> {
-      verifier.decode(token);
-      // AUTH-D4-R2 session authority must be wired before admitting authenticated requests.
-      throw new BadJwtException("Session authority integration is not configured");
+      Jwt verified = verifier.decode(token);
+      GroupPrincipal principal = GroupPrincipal.from(verified);
+      try {
+        SessionAuthority authority = authorities.getIfAvailable();
+        if (authority == null || !authority.isCurrent(principal.userId(), principal.sessionId())) {
+          throw new BadJwtException("Session is not current");
+        }
+      } catch (DataAccessException unavailable) {
+        throw new BadJwtException("Session authority is unavailable");
+      }
+      return verified;
     };
   }
 
