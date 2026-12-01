@@ -2,10 +2,19 @@ package com.nexa.chat.backend.groups;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.nexa.chat.backend.conversation.*;
+import java.io.IOException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -16,6 +25,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
@@ -49,23 +60,23 @@ class GroupPostgresTest {
       };
     }
 
-    // Test-only decoder. No such token format exists in production.
+    @Bean(destroyMethod = "close")
+    TestJwtIssuer testJwtIssuer() throws IOException {
+      return new TestJwtIssuer(Clock.systemUTC());
+    }
+
     @Bean
     @Primary
-    JwtDecoder decoder() {
-      return token ->
-          Jwt.withTokenValue(token)
-              .header("alg", "test")
-              .subject(token)
-              .issuedAt(Instant.now())
-              .expiresAt(Instant.now().plusSeconds(60))
-              .build();
+    JwtDecoder decoder(TestJwtIssuer issuer) {
+      return issuer.verifier();
     }
   }
 
   @Autowired GroupService service;
   @Autowired JdbcTemplate jdbc;
   @Autowired TestRestTemplate http;
+  @Autowired TestJwtIssuer jwtIssuer;
+  @Autowired PlatformTransactionManager transactionManager;
   UUID owner, invitee;
 
   @BeforeEach
@@ -158,7 +169,7 @@ class GroupPostgresTest {
   void restAuthPaginationAndValidation() {
     assertEquals(401, http.getForEntity("/api/v1/groups", String.class).getStatusCode().value());
     HttpHeaders headers = new HttpHeaders();
-    headers.setBearerAuth(owner.toString());
+    headers.setBearerAuth(jwtIssuer.token(owner));
     headers.set("Idempotency-Key", "rest-create-key-001");
     var result =
         http.exchange(
@@ -173,7 +184,7 @@ class GroupPostgresTest {
                 "/api/v1/groups?size=1", HttpMethod.GET, new HttpEntity<>(headers), String.class)
             .getStatusCode()
             .value());
-    headers.setBearerAuth(invitee.toString());
+    headers.setBearerAuth(jwtIssuer.token(invitee));
     assertEquals(
         404,
         http.exchange(
@@ -231,6 +242,57 @@ class GroupPostgresTest {
     }
   }
 
+  @ParameterizedTest(name = "first response accepts: {0}")
+  @ValueSource(booleans = {true, false})
+  void concurrentAcceptAndReject(boolean firstAccepts) throws Exception {
+    var invitation = create().invitations().getFirst();
+    String expectedStatus = firstAccepts ? "ACCEPTED" : "REJECTED";
+    var tx = new TransactionTemplate(transactionManager);
+    var contenderPid = new CompletableFuture<Integer>();
+    var worker = Executors.newSingleThreadExecutor();
+    try {
+      Future<?> contender = tx.execute(status -> {
+        Integer winnerPid = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+        assertEquals(expectedStatus, service.respond(invitee, invitation.id, firstAccepts).status);
+        Future<?> response = worker.submit(() -> {
+          GroupProblem conflict =
+              assertThrows(GroupProblem.class, () -> tx.executeWithoutResult(loser -> {
+                jdbc.execute("SET LOCAL lock_timeout = '10s'");
+                contenderPid.complete(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                service.respond(invitee, invitation.id, !firstAccepts);
+              }));
+          assertEquals(409, conflict.status);
+          assertEquals("INVITATION_PROCESSED", conflict.code);
+        });
+        // The first response still holds the row lock. PostgreSQL confirms the other
+        // connection is blocked before this transaction is allowed to commit.
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(6), () -> {
+          int waitingPid = contenderPid.get(5, TimeUnit.SECONDS);
+          assertNotEquals(winnerPid, waitingPid);
+          while (!Boolean.TRUE.equals(jdbc.queryForObject(
+              "SELECT ? = ANY(pg_blocking_pids(?))", Boolean.class, winnerPid, waitingPid))) {
+            Thread.sleep(20);
+          }
+        });
+        return response;
+      });
+      assertNotNull(contender);
+      contender.get(10, TimeUnit.SECONDS);
+    } finally {
+      worker.shutdownNow();
+      assertTrue(worker.awaitTermination(12, TimeUnit.SECONDS), "response worker did not settle");
+    }
+
+    assertEquals(expectedStatus, jdbc.queryForObject(
+        "SELECT status FROM group_invitations WHERE id = ?", String.class, invitation.id));
+    assertEquals(1, jdbc.queryForObject(
+        "SELECT count(*) FROM group_invitations WHERE id = ? AND responded_at IS NOT NULL",
+        Integer.class, invitation.id));
+    assertEquals(firstAccepts ? List.of("MEMBER:ACTIVE") : List.of(), jdbc.queryForList(
+        "SELECT role || ':' || status FROM conversation_members WHERE conversation_id = ? AND user_id = ?",
+        String.class, invitation.conversationId, invitee));
+  }
+
   @Test
   void moreThanOneBatchWithoutGroupMemberCap() {
     var group = create().group().conversation().id;
@@ -277,6 +339,133 @@ class GroupPostgresTest {
             .status);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"ADMIN", "MEMBER"})
+  void creationReplayRequiresCurrentOwnerToReadInvitations(String currentRole) {
+    var group = create().group().conversation().id;
+    jdbc.update(
+        "update conversation_members set role=? where conversation_id=? and user_id=?",
+        currentRole,
+        group,
+        owner);
+
+    assertEquals(currentRole, service.detail(owner, group).myRole());
+    var denied = assertThrows(GroupProblem.class, this::create);
+    assertEquals(403, denied.status);
+    assertEquals("FORBIDDEN", denied.code);
+    assertEquals(1, jdbc.queryForObject("select count(*) from group_invitations", Integer.class));
+  }
+
+  @Test
+  void restRosterPaginatesActiveRolesAndConcealsGroupAfterMembershipEnds() {
+    var created = create();
+    UUID group = created.group().conversation().id;
+    UUID admin = UUID.randomUUID();
+    jdbc.update("insert into users(id) values (?)", admin);
+    jdbc.update(
+        "insert into conversation_members(id,conversation_id,user_id,role,status,joined_at)"
+            + " values (?,?,?,'ADMIN','ACTIVE',now())",
+        UUID.randomUUID(), group, admin);
+    String roster = "/api/v1/groups/" + group + "/members";
+
+    assertEquals(404, getAs(invitee, roster).getStatusCode().value());
+    service.respond(invitee, created.invitations().getFirst().id, true);
+
+    for (var viewer : Map.of(owner, "OWNER", admin, "ADMIN", invitee, "MEMBER").entrySet()) {
+      var detail = getAs(viewer.getKey(), "/api/v1/groups/" + group);
+      assertEquals(200, detail.getStatusCode().value());
+      assertEquals(viewer.getValue(), detail.getBody().path("myRole").asText());
+    }
+    Map<String, String> activeRoles = new HashMap<>();
+    String memberToken = jwtIssuer.token(invitee);
+    for (int page = 0; page < 3; page++) {
+      var result = getWithToken(memberToken, roster + "?size=1&page=" + page);
+      assertEquals(200, result.getStatusCode().value());
+      var response = result.getBody();
+      assertEquals(page, response.path("page").asInt());
+      assertEquals(page < 2, response.path("hasNext").asBoolean());
+      var items = response.path("items");
+      assertEquals(1, items.size());
+      var member = items.get(0);
+      assertEquals("ACTIVE", member.path("status").asText());
+      assertNull(activeRoles.put(member.path("userId").asText(), member.path("role").asText()));
+    }
+    assertEquals(
+        Map.of(owner.toString(), "OWNER", admin.toString(), "ADMIN", invitee.toString(), "MEMBER"),
+        activeRoles);
+    assertEquals(400, getAs(admin, roster + "?size=101").getStatusCode().value());
+
+    jdbc.update(
+        "update conversation_members set status='REMOVED', left_at=now()"
+            + " where conversation_id=? and user_id=?",
+        group,
+        invitee);
+    var revoked = getWithToken(memberToken, roster);
+    var missing = getAs(invitee, "/api/v1/groups/" + UUID.randomUUID() + "/members");
+    assertEquals(404, revoked.getStatusCode().value());
+    assertEquals(404, missing.getStatusCode().value());
+    assertEquals("NOT_FOUND", revoked.getBody().path("code").asText());
+    assertEquals(missing.getBody().path("message"), revoked.getBody().path("message"));
+    assertTrue(getAs(invitee, "/api/v1/groups").getBody().path("items").isEmpty());
+    var ownerRoster = getAs(owner, roster);
+    assertEquals(200, ownerRoster.getStatusCode().value());
+    assertEquals(2, ownerRoster.getBody().path("items").size());
+  }
+
+  @Test
+  void signedIdentityControlsAccessAcrossAccountsAndExpiredTokenIsDenied() {
+    UUID group = create().group().conversation().id;
+    String path = "/api/v1/groups/" + group;
+    String ownerToken = jwtIssuer.token(owner);
+    String otherToken = jwtIssuer.token(invitee);
+    assertEquals(200, getWithToken(ownerToken, path).getStatusCode().value());
+
+    var otherHeaders = new HttpHeaders();
+    otherHeaders.setBearerAuth(otherToken);
+    otherHeaders.set("X-User-Id", owner.toString());
+    assertEquals(
+        404,
+        http.exchange(
+                path + "?userId=" + owner,
+                HttpMethod.GET,
+                new HttpEntity<>(otherHeaders),
+                JsonNode.class)
+            .getStatusCode().value());
+
+    Instant expiredAt = Instant.now().minusSeconds(31);
+    var expired =
+        jwtIssuer.claims(owner, UUID.randomUUID())
+            .issueTime(Date.from(expiredAt.minusSeconds(900)))
+            .expirationTime(Date.from(expiredAt))
+            .build();
+    assertEquals(401, getWithToken(jwtIssuer.sign(expired), path).getStatusCode().value());
+  }
+
+  @Test
+  void isolatedFlywayHistoryContainsExactlyTheSuccessfulV1() {
+    var migrations =
+        jdbc.queryForList(
+            "select version, script, checksum, success from flyway_schema_history"
+                + " where version is not null order by installed_rank");
+    assertEquals(1, migrations.size());
+    var v1 = migrations.getFirst();
+    assertEquals("1", v1.get("version"));
+    assertEquals("V1__shared_conversations_and_group_invitations.sql", v1.get("script"));
+    assertNotNull(v1.get("checksum"));
+    assertEquals(true, v1.get("success"));
+    System.out.println("Isolated Flyway schema history: " + v1);
+  }
+
+  private ResponseEntity<JsonNode> getAs(UUID user, String uri) {
+    return getWithToken(jwtIssuer.token(user), uri);
+  }
+
+  private ResponseEntity<JsonNode> getWithToken(String token, String uri) {
+    var headers = new HttpHeaders();
+    headers.setBearerAuth(token);
+    return http.exchange(uri, HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
+  }
+
   @Test
   void rateLimitIsTransactionalAndShared() {
     for (int n = 0; n < 30; n++)
@@ -297,7 +486,7 @@ class GroupPostgresTest {
   @Test
   void oversizedJsonBodyRejected() {
     HttpHeaders headers = new HttpHeaders();
-    headers.setBearerAuth(owner.toString());
+    headers.setBearerAuth(jwtIssuer.token(owner));
     headers.setContentType(MediaType.APPLICATION_JSON);
     headers.set("Idempotency-Key", "oversized-body-key");
     assertEquals(

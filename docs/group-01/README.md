@@ -111,7 +111,7 @@ See [Session V2 integration](session-v2-integration.md) for the required latest-
 
 - Implement GroupDirectory as a bean backed by authoritative users/privacy/block policy, preferably participating in the same database transaction.
 - Require a real existing user row for the caller and every invitee. Do not provision users from group requests.
-- Configure NEXA_AUTH_ISSUER and NEXA_AUTH_AUDIENCE or integrate TV1's verified JwtDecoder and shared security configuration.
+- Set the approved issuer and HTTPS JWKS endpoint through `NEXA_AUTH_ISSUER` and `NEXA_AUTH_JWK_SET_URI`. AUTH-D4-R2 fixes RS256, audience `nexa-api` and 30 seconds of skew. Protected runtime admission requires the TV1 session authority. See the [demo account runbook](demo-auth-provisioning.md).
 - Agree on the initial users identity table and evolve it through additional migrations. No phone/profile search endpoints were invented here.
 - Review the shared Gradle additions, manifest entry/Internet permission, dedicated feature theme and proposed Home mount. No skeleton launch button remains.
 

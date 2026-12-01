@@ -82,9 +82,11 @@ public class GroupService {
   }
 
   private Created created(UUID id, UUID user) {
+    Summary group = detail(user, id);
+    requireInvitationReader(group);
     // Creation batches are bounded; later detail pages are always paginated.
     return new Created(
-        detail(user, id),
+        group,
         GroupMapper.member(members.findByConversationIdAndUserId(id, user).orElseThrow()),
         invitations
             .findByConversationId(id, PageRequest.of(0, 100, Sort.by("createdAt", "id")))
@@ -133,12 +135,15 @@ public class GroupService {
   }
 
   public Page<GroupMapper.InvitationView> outgoing(UUID user, UUID group, int page, int size) {
-    detail(user, group);
-    if (!"OWNER".equals(members.findByConversationIdAndUserId(group, user).orElseThrow().role))
-      throw new GroupProblem(403, "FORBIDDEN", "Only the owner can inspect invitations");
+    requireInvitationReader(detail(user, group));
     return GroupContracts.page(
         invitations.findByConversationId(group, paging(page, size)).map(GroupMapper::invitation),
         page);
+  }
+
+  private void requireInvitationReader(Summary group) {
+    if (!"OWNER".equals(group.myRole()))
+      throw new GroupProblem(403, "FORBIDDEN", "Only the owner can inspect invitations");
   }
 
   public Page<GroupMapper.InvitationView> incoming(UUID user, String status, int page, int size) {

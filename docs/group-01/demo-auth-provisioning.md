@@ -1,0 +1,11 @@
+# AUTH-D4-R2 demo account provisioning
+
+Status: blocked pending the TV1 provisioning operation, session authority, and an authorized environment. No demo accounts have been created by this work.
+
+1. Ask TV1 to provide the approved registration/provisioning operation for the demo environment, its secret-delivery channel, and the account/session revocation procedure. Ask the environment custodian to confirm the deployment revision, API base URL, issuer, HTTPS JWKS URI, and authorized database/environment identity.
+2. Provide the verifier with `NEXA_AUTH_ISSUER` and `NEXA_AUTH_JWK_SET_URI`. Use the platform secret store for `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` where this deployment requires them. TV1 supplies signing key storage and the approved auth runtime configuration. Use distinct, permitted E.164 identifiers and a different random password for each account. Keep passwords, tokens and private keys out of shell arguments, logs, artifacts and commits.
+3. Through the approved TV1 operation, provision A and B. Coordinate an authorized third account when testing nonmember C. Record only redacted operator evidence that the account UUIDs differ. Confirm login and `GET /api/v1/users/me` for each account, verify distinct session UUIDs and the corresponding `sub` and `sid` through the approved inspection tooling, and confirm issuer/audience/expiry. Compare responses for unknown phone and wrong password, and verify no account is provisioned by login.
+4. With the issued access tokens, A creates and invites B. Verify B has concealed access to the group until accepting, then both see their expected roles. Verify C is denied, membership revocation denies the same bearer on a subsequent request, and server logout/revocation makes the old session fail across Groups and Messaging. Validate timeout/retry according to the approved session policy. Record endpoints, HTTP results, redacted fixture labels, and commit/environment reference.
+5. Revoke the demo sessions and retire the accounts according to the TV1/environment policy. Never provision accounts by writing directly to shared PostgreSQL. Shared migrations require separate authorization.
+
+The local test JWKS and ephemeral accounts exercise the Resource Server and Groups ACL. Demo verification uses only tokens issued by the approved TV1 runtime.
