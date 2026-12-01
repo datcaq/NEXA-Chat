@@ -1,0 +1,230 @@
+package com.nexa.chat.backend.messaging;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Isolated DIRECT/TEXT persistence. Construction requires a trusted authority adapter. */
+public final class DirectMessagingService {
+  private static final int MAX_TEXT_BYTES = 16_000;
+  private static final int MAX_PAGE_SIZE = 100;
+  private static final int MAX_SEND_ATTEMPTS = 3;
+  private static final Pattern WHITE_SPACE_ONLY = Pattern.compile("\\p{IsWhite_Space}*");
+
+  /** Opaque caller evidence interpreted by the injected authority. */
+  public interface Caller {}
+
+  public interface Authority {
+    UUID authenticate(Caller caller);
+
+    // Pair checks run under the transaction-scoped fence and must check current session authority.
+    boolean mayOpen(Caller caller, UUID account, AccountPair pair);
+
+    boolean mayDisclose(Caller caller, UUID account, AccountPair pair);
+
+    Admission admission(Caller caller, UUID account, AccountPair pair, UUID originalBinding);
+  }
+
+  public enum Admission {
+    ACTIVE, RETIRED, DENIED
+  }
+
+  public record AccountPair(UUID low, UUID high) {
+    public AccountPair {
+      if (low.toString().compareTo(high.toString()) >= 0) {
+        throw new IllegalArgumentException("Expected two distinct accounts in PostgreSQL UUID order");
+      }
+    }
+
+    static AccountPair of(UUID first, UUID second) {
+      return first.toString().compareTo(second.toString()) < 0
+          ? new AccountPair(first, second) : new AccountPair(second, first);
+    }
+
+    boolean contains(UUID account) {
+      return low.equals(account) || high.equals(account);
+    }
+  }
+
+  public record Send(UUID conversationId, UUID clientMessageId, UUID originalBinding, String text) {}
+
+  public record Message(UUID id, UUID conversationId, UUID senderId, UUID clientMessageId,
+                        String text, Instant createdAt, long serverSequence) {}
+
+  public record Continuation(long after, long watermark) {}
+
+  public record History(List<Message> messages, long watermark, Continuation next) {}
+
+  public enum Failure {
+    DENIED, IDEMPOTENCY_CONFLICT, INVALID_TEXT, SEQUENCE_EXHAUSTED, CONTENTION
+  }
+
+  public static final class Rejected extends RuntimeException {
+    private final Failure failure;
+
+    private Rejected(Failure failure) {
+      super(failure.name());
+      this.failure = failure;
+    }
+
+    public Failure failure() {
+      return failure;
+    }
+  }
+
+  private static final class LockSetExpanded extends RuntimeException {}
+
+  private final DirectMessageStore store;
+  private final Authority authority;
+  private final TransactionTemplate transaction;
+
+  public DirectMessagingService(JdbcTemplate jdbc, PlatformTransactionManager transactionManager,
+                                Authority authority) {
+    this.store = new DirectMessageStore(jdbc);
+    this.authority = Objects.requireNonNull(authority);
+    this.transaction = new TransactionTemplate(transactionManager);
+    transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+  }
+
+  public UUID open(Caller caller, UUID other) {
+    Objects.requireNonNull(other);
+    return committed(() -> {
+      UUID sender = authenticate(caller);
+      AccountPair pair = AccountPair.of(sender, other);
+      store.lockAuthority(pair);
+      if (!authority.mayOpen(caller, sender, pair)) {
+        throw new Rejected(Failure.DENIED);
+      }
+      return store.findConversation(pair).orElseGet(() -> store.createConversation(pair));
+    });
+  }
+
+  public Message send(Caller caller, Send operation) {
+    Objects.requireNonNull(operation.conversationId());
+    Objects.requireNonNull(operation.clientMessageId());
+    Objects.requireNonNull(operation.originalBinding());
+    validateText(operation.text());
+    for (int attempt = 0; attempt < MAX_SEND_ATTEMPTS; attempt++) {
+      try {
+        return committed(() -> sendInTransaction(caller, operation));
+      } catch (LockSetExpanded retry) {
+        // The failed transaction released its locks. Discover the set again in a fresh transaction.
+      }
+    }
+    throw new Rejected(Failure.CONTENTION);
+  }
+
+  private Message sendInTransaction(Caller caller, Send operation) {
+    UUID sender = authenticate(caller);
+    UUID clientKey = operation.clientMessageId();
+    AccountPair requested = requireMemberPair(operation.conversationId(), sender);
+    AccountPair discovered = store.findMessagePair(sender, clientKey).orElse(requested);
+
+    store.lockAuthority(requested, discovered);
+    store.lockClientKey(sender, clientKey);
+    var original = store.findMessagePair(sender, clientKey);
+    if (original.isPresent() && !original.get().equals(requested)
+        && !original.get().equals(discovered)) {
+      throw new LockSetExpanded();
+    }
+
+    Admission admission = authority.admission(caller, sender, requested, operation.originalBinding());
+    if ((admission != Admission.ACTIVE && admission != Admission.RETIRED)
+        || !authority.mayDisclose(caller, sender, requested)) {
+      throw new Rejected(Failure.DENIED);
+    }
+
+    if (original.isPresent()) {
+      AccountPair originalPair = original.get();
+      if (!originalPair.equals(requested)
+          && !authority.mayDisclose(caller, sender, originalPair)) {
+        throw new Rejected(Failure.DENIED);
+      }
+
+      var stored = store.findMessage(sender, clientKey).orElseThrow();
+      Message message = stored.message();
+      // Exact retired-grant replay is isolated pilot behavior pending an owner policy decision.
+      if (message.conversationId().equals(operation.conversationId())
+          && stored.authorityBinding().equals(operation.originalBinding())
+          && message.text().equals(operation.text())) {
+        return message;
+      }
+      throw new Rejected(admission == Admission.RETIRED
+          ? Failure.DENIED : Failure.IDEMPOTENCY_CONFLICT);
+    }
+
+    if (admission != Admission.ACTIVE) {
+      throw new Rejected(Failure.DENIED);
+    }
+    long sequence = store.allocateSequence(operation.conversationId())
+        .orElseThrow(() -> new Rejected(Failure.SEQUENCE_EXHAUSTED));
+    return store.insertMessage(sender, operation, sequence);
+  }
+
+  public History history(Caller caller, UUID conversationId, Continuation page, int size) {
+    if (size < 1 || size > MAX_PAGE_SIZE) {
+      throw new IllegalArgumentException("Page size must be between 1 and " + MAX_PAGE_SIZE);
+    }
+    return committed(() -> {
+      UUID account = authenticate(caller);
+      AccountPair pair = requireMemberPair(conversationId, account);
+      store.lockAuthority(pair);
+      if (!authority.mayDisclose(caller, account, pair)) {
+        throw new Rejected(Failure.DENIED);
+      }
+      long committedWatermark = store.watermark(conversationId);
+      long watermark = page == null ? committedWatermark : page.watermark();
+      long after = page == null ? 0 : page.after();
+      if (after < 0 || after > watermark || watermark > committedWatermark) {
+        throw new IllegalArgumentException("Invalid history continuation");
+      }
+      var rows = store.history(conversationId, after, watermark, size + 1);
+      if (rows.size() <= size) {
+        return new History(List.copyOf(rows), watermark, null);
+      }
+      return new History(List.copyOf(rows.subList(0, size)), watermark,
+          new Continuation(rows.get(size - 1).serverSequence(), watermark));
+    });
+  }
+
+  private UUID authenticate(Caller caller) {
+    UUID account = authority.authenticate(caller);
+    if (account == null) {
+      throw new Rejected(Failure.DENIED);
+    }
+    return account;
+  }
+
+  private AccountPair requireMemberPair(UUID conversationId, UUID account) {
+    return store.findPair(conversationId).filter(pair -> pair.contains(account))
+        .orElseThrow(() -> new Rejected(Failure.DENIED));
+  }
+
+  private <T> T committed(Supplier<T> operation) {
+    if (TransactionSynchronizationManager.isActualTransactionActive()) {
+      throw new IllegalStateException("DIRECT operation must own the commit boundary");
+    }
+    return transaction.execute(status -> {
+      store.limitLockWait();
+      return operation.get();
+    });
+  }
+
+  private static void validateText(String text) {
+    if (text == null || text.length() > MAX_TEXT_BYTES || text.indexOf(0) >= 0
+        || !StandardCharsets.UTF_8.newEncoder().canEncode(text)
+        || text.getBytes(StandardCharsets.UTF_8).length > MAX_TEXT_BYTES
+        || WHITE_SPACE_ONLY.matcher(text).matches()) {
+      throw new Rejected(Failure.INVALID_TEXT);
+    }
+  }
+}
