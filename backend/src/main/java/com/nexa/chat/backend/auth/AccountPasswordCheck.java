@@ -18,7 +18,7 @@ final class AccountPasswordCheck {
 
   /** Checks canonical shape. Numbering-plan validation belongs at the entry point. */
   Optional<UUID> verify(String phoneE164, CharSequence password) {
-    if (phoneE164 == null || !CANONICAL_PHONE.matcher(phoneE164).matches()
+    if (!isCanonicalPhone(phoneE164)
         || password == null || password.length() == 0) {
       return Optional.empty();
     }
@@ -27,6 +27,10 @@ final class AccountPasswordCheck {
       return verification.verify(password, null, false, null);
     }
     return verification.verify(password, account.id, account.maySignIn, account.hash);
+  }
+
+  static boolean isCanonicalPhone(String phone) {
+    return phone != null && CANONICAL_PHONE.matcher(phone).matches();
   }
 
   interface AccountLookup {

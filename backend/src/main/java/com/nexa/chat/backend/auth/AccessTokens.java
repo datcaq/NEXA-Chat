@@ -52,6 +52,10 @@ final class AccessTokens {
 
   /** Issues only for a user/session binding already committed by the session authority. */
   String issue(UUID userId, UUID sessionId) throws JOSEException {
+    return issueWithExpiry(userId, sessionId).value();
+  }
+
+  Issued issueWithExpiry(UUID userId, UUID sessionId) throws JOSEException {
     if (!authority.isCurrent(Objects.requireNonNull(userId), Objects.requireNonNull(sessionId))) {
       throw new IllegalStateException("Session is not current");
     }
@@ -62,7 +66,7 @@ final class AccessTokens {
     SignedJWT token = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256)
         .keyID(signingKeyId).build(), claims);
     token.sign(signer);
-    return token.serialize();
+    return new Issued(token.serialize(), now.plus(TTL));
   }
 
   Optional<Identity> verify(String serialized) {
@@ -106,6 +110,19 @@ final class AccessTokens {
       }
     }
     throw new IllegalArgumentException("Expected a canonical UUID claim");
+  }
+
+  static final class Issued {
+    private final String value;
+    private final Instant expiresAt;
+
+    Issued(String value, Instant expiresAt) {
+      this.value = value;
+      this.expiresAt = expiresAt;
+    }
+
+    String value() { return value; }
+    Instant expiresAt() { return expiresAt; }
   }
 
   record Identity(UUID userId, UUID sessionId) {}
