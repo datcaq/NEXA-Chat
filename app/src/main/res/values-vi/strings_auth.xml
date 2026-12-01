@@ -33,4 +33,9 @@
     <string name="auth_error_password_required">Vui lòng nhập mật khẩu.</string>
     <string name="auth_password_preview_description">Nhập số điện thoại quốc tế và mật khẩu để thử giao diện đăng nhập.</string>
     <string name="auth_retry">Thử lại</string>
+    <string name="auth_login_rejected">Thông tin đăng nhập không đúng.</string>
+    <string name="auth_login_timeout">Yêu cầu quá thời gian. Chưa xác nhận đăng nhập.</string>
+    <string name="auth_login_unavailable">Không thể đăng nhập. Hãy thử lại.</string>
+    <string name="auth_logout">Đăng xuất</string>
+    <string name="auth_session_rejected">Máy chủ không xác minh được phiên. Vui lòng đăng nhập lại.</string>
 </resources>

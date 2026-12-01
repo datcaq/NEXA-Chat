@@ -18,7 +18,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
+    defaultConfig {
+        buildConfigField("String", "AUTH_BASE_URL", "\"\"")
+    }
+
     buildTypes {
+        debug {
+            val authUrl = providers.gradleProperty("nexaAuthBaseUrl").orNull.orEmpty()
+            require(authUrl.none { it.isISOControl() || it == '\"' || it == '\\' })
+            buildConfigField("String", "AUTH_BASE_URL", "\"${authUrl}\"")
+        }
         release {
             optimization {
                 enable = true

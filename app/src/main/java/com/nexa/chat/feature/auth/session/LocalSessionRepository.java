@@ -8,9 +8,8 @@ import java.util.UUID;
 import java.util.concurrent.Executor;
 
 /**
- * Process-local session state while authoritative credential verification is unavailable.
- * It stores only non-authenticated snapshots. Restore and refresh fail closed; transport,
- * credential persistence and server revocation belong to a future approved runtime.
+ * Process-local session state. Only the foreground verified runtime can admit an identity.
+ * Restore and refresh without a verified credential source fail closed.
  */
 public final class LocalSessionRepository implements SessionRepository {
     private final Object lock = new Object();
@@ -65,7 +64,15 @@ public final class LocalSessionRepository implements SessionRepository {
         change(expectedEpoch, State.SIGNED_OUT);
     }
 
+    void acceptVerified(UUID expectedEpoch, UUID userId) {
+        change(expectedEpoch, State.AUTHENTICATED, Objects.requireNonNull(userId));
+    }
+
     private void change(UUID expectedEpoch, State state) {
+        change(expectedEpoch, state, null);
+    }
+
+    private void change(UUID expectedEpoch, State state, UUID userId) {
         Objects.requireNonNull(expectedEpoch);
         List<Observation> ready = new ArrayList<>();
         synchronized (lock) {
@@ -73,8 +80,8 @@ public final class LocalSessionRepository implements SessionRepository {
                     || (state == State.UNAVAILABLE && snapshot.getState() != State.CHECKING)) {
                 return;
             }
-            UUID epoch = state == State.SIGNED_OUT ? UUID.randomUUID() : expectedEpoch;
-            snapshot = new SessionSnapshot(state, null, epoch);
+            UUID epoch = state == State.UNAVAILABLE ? expectedEpoch : UUID.randomUUID();
+            snapshot = new SessionSnapshot(state, userId, epoch);
             for (Observation observation : observations) {
                 if (observation.enqueue(snapshot)) {
                     ready.add(observation);

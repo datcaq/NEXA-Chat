@@ -7,6 +7,7 @@ import androidx.annotation.MainThread;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
+import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
 
 import java.util.Objects;
 import java.util.concurrent.Executor;
@@ -14,7 +15,8 @@ import java.util.concurrent.RejectedExecutionException;
 
 public final class AuthViewModel extends ViewModel {
     enum Screen { SIGN_IN, REGISTER, OTP }
-    enum Feedback { NONE, SIGN_IN_PENDING, OTP_PREVIEW, VERIFICATION_PENDING }
+    enum Feedback { NONE, SIGN_IN_PENDING, OTP_PREVIEW, VERIFICATION_PENDING,
+        LOGIN_REJECTED, SESSION_REJECTED, LOGIN_TIMEOUT, LOGIN_UNAVAILABLE }
 
     static final class State {
         final Screen screen;
@@ -121,6 +123,28 @@ public final class AuthViewModel extends ViewModel {
         } else {
             preview(current.screen);
         }
+        return true;
+    }
+
+    @MainThread
+    boolean submitForeground(String phone, String region, String password, ForegroundAuthSession auth) {
+        State current = state.getValue();
+        if (cleared || current.loading || current.screen != Screen.SIGN_IN) return true;
+        String canonical = phone == null ? null : PhoneNumberValidator.toE164(phone, region);
+        if (canonical == null) return false;
+        state.setValue(new State(Screen.SIGN_IN, true, Feedback.NONE));
+        auth.login(canonical, password, result -> {
+            if (cleared || state.getValue().screen != Screen.SIGN_IN) return;
+            Feedback feedback;
+            switch (result) {
+                case SUCCESS: feedback = Feedback.NONE; break;
+                case REJECTED: feedback = Feedback.LOGIN_REJECTED; break;
+                case SESSION_REJECTED: feedback = Feedback.SESSION_REJECTED; break;
+                case TIMEOUT: feedback = Feedback.LOGIN_TIMEOUT; break;
+                default: feedback = Feedback.LOGIN_UNAVAILABLE;
+            }
+            state.setValue(new State(Screen.SIGN_IN, false, feedback));
+        });
         return true;
     }
 

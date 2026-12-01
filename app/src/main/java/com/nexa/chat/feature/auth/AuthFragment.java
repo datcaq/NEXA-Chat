@@ -26,6 +26,7 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.i18n.phonenumbers.PhoneNumberUtil;
 import com.nexa.chat.R;
+import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -36,6 +37,7 @@ public final class AuthFragment extends Fragment {
     private static final String REGION_KEY = "auth_region";
 
     private final ViewModelProvider.Factory viewModelFactory;
+    private final ForegroundAuthSession foreground;
     private AuthViewModel viewModel;
     private TextWatcher phoneWatcher;
     private boolean ownsSecureWindowFlag;
@@ -46,8 +48,18 @@ public final class AuthFragment extends Fragment {
     }
 
     AuthFragment(@Nullable ViewModelProvider.Factory viewModelFactory) {
+        this(viewModelFactory, null);
+    }
+
+    public static AuthFragment forForeground(ForegroundAuthSession foreground) {
+        return new AuthFragment(null, foreground);
+    }
+
+    private AuthFragment(@Nullable ViewModelProvider.Factory viewModelFactory,
+                         @Nullable ForegroundAuthSession foreground) {
         super(R.layout.fragment_auth);
         this.viewModelFactory = viewModelFactory;
+        this.foreground = foreground;
     }
 
     @Override
@@ -128,7 +140,10 @@ public final class AuthFragment extends Fragment {
                 return;
             }
 
-            if (!viewModel.submit(number, region)) {
+            boolean valid = foreground != null && viewModel.screen() == AuthViewModel.Screen.SIGN_IN
+                    ? viewModel.submitForeground(number, region, password.getText().toString(), foreground)
+                    : viewModel.submit(number, region);
+            if (!valid) {
                 phoneField.setError(getString(R.string.auth_error_phone_invalid));
                 phone.requestFocus();
                 return;
@@ -315,7 +330,8 @@ public final class AuthFragment extends Fragment {
             submit.setText(R.string.auth_verify);
         } else {
             description.setText(otp ? R.string.auth_otp_description
-                    : signIn ? R.string.auth_password_preview_description : R.string.auth_phone_description);
+                    : signIn && foreground == null ? R.string.auth_password_preview_description
+                    : R.string.auth_phone_description);
             submit.setText(otp ? R.string.auth_verify_preview
                     : state.failure == AuthFailure.UNAVAILABLE ? R.string.auth_retry
                     : R.string.auth_continue);
@@ -354,6 +370,18 @@ public final class AuthFragment extends Fragment {
                 break;
             case VERIFICATION_PENDING:
                 message = R.string.auth_verification_pending;
+                break;
+            case LOGIN_REJECTED:
+                message = R.string.auth_login_rejected;
+                break;
+            case SESSION_REJECTED:
+                message = R.string.auth_session_rejected;
+                break;
+            case LOGIN_TIMEOUT:
+                message = R.string.auth_login_timeout;
+                break;
+            case LOGIN_UNAVAILABLE:
+                message = R.string.auth_login_unavailable;
                 break;
             case NONE:
                 break;

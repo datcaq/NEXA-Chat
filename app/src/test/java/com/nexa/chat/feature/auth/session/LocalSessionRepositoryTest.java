@@ -179,6 +179,25 @@ public class LocalSessionRepositoryTest {
     }
 
     @Test
+    public void verifiedResultFromRetiredLoginCannotReplaceAnotherAccount() {
+        LocalSessionRepository sessions = new LocalSessionRepository();
+        UUID accountA = UUID.randomUUID();
+        UUID accountB = UUID.randomUUID();
+        UUID retiredLogin = sessions.currentSnapshot().getSessionEpoch();
+        sessions.logout(retiredLogin);
+        UUID nextLogin = sessions.currentSnapshot().getSessionEpoch();
+        sessions.acceptVerified(nextLogin, accountB);
+        SessionSnapshot active = sessions.currentSnapshot();
+
+        sessions.acceptVerified(retiredLogin, accountA);
+
+        assertEquals(SessionRepository.State.AUTHENTICATED, active.getState());
+        assertEquals(accountB, active.getCurrentUserId());
+        assertNotEquals(nextLogin, active.getSessionEpoch());
+        assertSame(active, sessions.currentSnapshot());
+    }
+
+    @Test
     public void closeSuppressesQueuedDeliveryAndIsIdempotent() {
         LocalSessionRepository sessions = new LocalSessionRepository();
         Queue<Runnable> executor = new ArrayDeque<>();
