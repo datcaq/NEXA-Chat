@@ -63,7 +63,7 @@ class AuthRestContractTest {
   @Test
   void loginReturnsExactProjectionAndOnlyPersistsAHash() throws Exception {
     when(store.open(eq(USER), anyString(), eq(NOW), eq(ABSOLUTE_EXPIRY)))
-        .thenReturn(Optional.of(new AuthRestService.Opened(SESSION, false)));
+        .thenReturn(Optional.of(new AuthRestService.Opened(SESSION, false, ABSOLUTE_EXPIRY)));
     when(authority.isCurrent(USER, SESSION)).thenReturn(true);
     var result = mvc.perform(post(AuthRestController.LOGIN).contentType("application/json").content(LOGIN))
         .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))

@@ -51,6 +51,9 @@ final class SessionLifecycle implements AccessTokens.SessionAuthority {
   boolean revoke(String refreshHash, Instant now) {
     requireHash(refreshHash);
     return persistence.withLockedCredential(refreshHash, (credential, tx) -> {
+      if (!now.isBefore(credential.session().absoluteExpiry())) {
+        return false;
+      }
       if (!credential.session().revoked()) {
         tx.revokeFamilyAndSession(now);
       }

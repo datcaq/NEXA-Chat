@@ -43,7 +43,7 @@ final class AuthRestService {
     Instant expires = now.plus(REFRESH_LIFETIME);
     Opened opened = store.open(user, hash(refresh), now, expires)
         .orElseThrow(() -> AuthRestController.Problem.INVALID_CREDENTIALS.failure());
-    AuthRestController.Tokens credentials = credentials(access, user, opened.sessionId(), refresh, expires);
+    AuthRestController.Tokens credentials = credentials(access, user, opened.sessionId(), refresh, opened.expiresAt());
     return new AuthRestController.Login(
         new AuthRestController.User(user, opened.profileComplete()), credentials);
   }
@@ -127,8 +127,11 @@ final class AuthRestService {
     boolean revoke(String refreshHash, Instant now);
   }
 
-  record Opened(UUID sessionId, boolean profileComplete) {
-    Opened { Objects.requireNonNull(sessionId); }
+  record Opened(UUID sessionId, boolean profileComplete, Instant expiresAt) {
+    Opened {
+      Objects.requireNonNull(sessionId);
+      Objects.requireNonNull(expiresAt);
+    }
   }
 
   record Rotated(UUID userId, UUID sessionId, Instant expiresAt) {
