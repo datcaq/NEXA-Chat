@@ -72,6 +72,79 @@ class PostgresRelationshipCandidateTest {
     System.out.println("Relationship candidate PostgreSQL " + jdbc.queryForObject("show server_version", String.class));
   }
 
+  @Test
+  void tv1A10ExactOperationRequiresActorPairGrantAndCurrentAcl() {
+    writer.grantConsent(pair, a.user);
+    UUID conversation = storage.open(a, b.user);
+    GrantKey original = issue(a);
+    UUID key = UUID.randomUUID();
+    Message msg = response.send(a, new Send(conversation, key, original.id(), "committed"));
+    assertTrue(writer.setOriginalDisclosure(pair, a.user, msg.id(), original, true, true));
+    writer.retireGrant(pair, a.user, original);
+    GrantKey replacement = issue(a);
+    assertEquals(ALLOWED, decide(a, RETIRED_REPLAY, original, msg.id()));
+    assertEquals(DENIED, decide(b, ORIGINAL_OPERATION, original, msg.id()));
+    assertEquals(DENIED, decide(a, ORIGINAL_OPERATION, replacement, msg.id()));
+    assertEquals(DENIED, decide(a, ORIGINAL_OPERATION, new GrantKey(original.id(), original.generation() + 1), msg.id()));
+    assertEquals(DENIED, decide(a, ORIGINAL_OPERATION, original, key));
+    AccountPair other = pair(a.user, c.user);
+    writer.setDisclosure(other, a.user, ALL);
+    var wrongPair = tx.execute(status -> {
+      pairFence.lock(List.of(other));
+      return authority.decide(a.user, a.session, new Query(other, ORIGINAL_OPERATION, original, msg.id()));
+    });
+    assertEquals(DENIED, wrongPair.verdict());
+    writer.setDisclosure(pair, a.user, new PostgresRelationshipWriter.Disclosure(true, true, true, false));
+    assertEquals(DENIED, decide(a, RETIRED_REPLAY, original, msg.id()));
+    assertEquals(ALLOWED, decide(a, ORIGINAL_OPERATION, original, msg.id()));
+  }
+
+  @Test
+  void tv1A13ScopedEligibilityDoesNotCoverConcurrentNewPair() throws Exception {
+    AccountPair other = pair(a.user, c.user);
+    var oldPairWritten = new CountDownLatch(1);
+    var allowCommit = new CountDownLatch(1);
+    try (var pool = Executors.newFixedThreadPool(2)) {
+      var disable = pool.submit(() -> tx.executeWithoutResult(status -> {
+        writer.setPairEligibility(List.of(pair), a.user, false);
+        oldPairWritten.countDown();
+        await(allowCommit);
+      }));
+      try {
+        await(oldPairWritten);
+        var create = pool.submit(() -> {
+          writer.setDisclosure(other, c.user, ALL);
+          writer.grantConsent(other, c.user);
+        });
+        create.get(6, TimeUnit.SECONDS);
+      } finally {
+        allowCommit.countDown();
+      }
+      disable.get(6, TimeUnit.SECONDS);
+    }
+    assertEquals(DENIED, decide(a, OPEN, null, null));
+    var decision = tx.execute(status -> {
+      pairFence.lock(List.of(other));
+      return authority.decide(c.user, c.session, new Query(other, OPEN, null, null));
+    });
+    assertEquals(DENIED, decision.verdict(), "A13 account-wide disable must cover concurrent new pair");
+  }
+
+  @Test
+  void tv1A16PairRevisionCannotServeAsActorHistoryRevision() {
+    var query = new Query(pair, HISTORY, null, null);
+    long bBefore = tx.execute(status -> {
+      pairFence.lock(List.of(pair));
+      return authority.decide(b.user, b.session, query).policyRevision();
+    });
+    writer.setDisclosure(pair, a.user, new PostgresRelationshipWriter.Disclosure(true, true, false, true));
+    long bAfter = tx.execute(status -> {
+      pairFence.lock(List.of(pair));
+      return authority.decide(b.user, b.session, query).policyRevision();
+    });
+    assertEquals(bBefore, bAfter, "A16 B history revision must not change for A-only ACL");
+  }
+
   private static String sql(String path) throws Exception {
     return new ClassPathResource(path).getContentAsString(StandardCharsets.UTF_8);
   }
