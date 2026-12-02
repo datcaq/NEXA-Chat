@@ -65,6 +65,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TEST_URL",
@@ -87,6 +88,7 @@ class PostgresAuthCandidateTest {
   @Autowired AccessTokens access;
   @Autowired JwtDecoder decoder;
   @Autowired CombinedDirectBackend direct;
+  @Autowired RequestMappingHandlerMapping requestMappings;
   @Autowired FixtureRelationship relationship;
   private UUID a;
   private UUID b;
@@ -543,6 +545,20 @@ class PostgresAuthCandidateTest {
             AND NOT block_low AND NOT block_high
           """, (row, index) -> row.getObject(1, UUID.class), pair.low(), pair.high()).stream().findFirst();
     }
+  }
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
+  void combinedBackendLeavesProvisionalDirectRestUnregisteredByDefault() {
+    JsonNode auth = success(login(PHONE_A, PASSWORD_A));
+    String bearer = text(auth, "accessToken");
+    assertEquals(a.toString(), text(success(profile(auth, b)), "id"));
+    UUID group = groupOf(a, "Available group");
+    assertEquals(200, protectedGet("/api/v1/groups/" + group, bearer).getStatusCode().value());
+
+    assertFalse(requestMappings.getHandlerMethods().keySet().stream()
+        .flatMap(mapping -> mapping.getPatternValues().stream())
+        .anyMatch(path -> path.startsWith("/api/v1/conversations")));
   }
 
   private UUID groupOf(UUID owner, String title) {
