@@ -46,8 +46,10 @@ final class DirectMessagingController {
 
   @GetMapping(params = "type=DIRECT")
   ResponseEntity<Page<Conversation>> list(@CurrentSecurityContext(expression = "authentication")
-      Authentication authentication, @RequestParam MultiValueMap<String, String> query) {
+      Authentication authentication, @RequestParam MultiValueMap<String, String> query,
+      @RequestBody(required = false) byte[] content) {
     var principal = DirectVerifiedPrincipal.from(authentication);
+    requireNoBody(content);
     return response(200, operations.list(principal, DirectRestContracts.page(query, true)));
   }
 
@@ -70,8 +72,10 @@ final class DirectMessagingController {
   @GetMapping("/{conversationId}/messages")
   ResponseEntity<Page<TextMessage>> history(@CurrentSecurityContext(expression = "authentication")
       Authentication authentication, @PathVariable String conversationId,
-      @RequestParam MultiValueMap<String, String> query) {
+      @RequestParam MultiValueMap<String, String> query,
+      @RequestBody(required = false) byte[] content) {
     var principal = DirectVerifiedPrincipal.from(authentication);
+    requireNoBody(content);
     UUID conversation = DirectRestContracts.canonicalUuid(conversationId, INVALID_REQUEST);
     return response(200,
         operations.history(principal, conversation, DirectRestContracts.page(query, false)));
@@ -80,6 +84,10 @@ final class DirectMessagingController {
   @ExceptionHandler(DirectRestErrors.Failure.class)
   ResponseEntity<DirectRestErrors.ErrorBody> problem(DirectRestErrors.Failure failure) {
     return failure.error().response();
+  }
+
+  private static void requireNoBody(byte[] content) {
+    if (content != null && content.length != 0) throw INVALID_REQUEST.failure();
   }
 
   private static void requireNoQuery(MultiValueMap<String, String> query) {
