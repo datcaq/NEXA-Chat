@@ -49,6 +49,7 @@ class RelationshipAuthorityPostgresTest {
             current_session boolean default true, discoverable boolean default true,
             friendship boolean default false, consent boolean default false,
             block_actor boolean default false, block_peer boolean default false,
+            open_permit boolean default false,
             state varchar default 'ACTIVE', metadata boolean default false,
             history boolean default false, requested_scope boolean default false,
             original_visible boolean default false, replay boolean default false,
@@ -62,6 +63,15 @@ class RelationshipAuthorityPostgresTest {
       assertEquals(ALLOWED, decide(DISCOVER));
       assertEquals(DENIED, decide(SEND_NEW)); // Search and PENDING create no eligibility.
       jdbc.update("update authority_fixture set friendship = true");
+      assertEquals(DENIED, decide(OPEN));
+      jdbc.update("update authority_fixture set open_permit = true");
+      assertEquals(DENIED, decide(OPEN));
+      jdbc.update("update authority_fixture set open_permit = false, metadata = true");
+      assertEquals(DENIED, decide(OPEN));
+      jdbc.update("update authority_fixture set open_permit = true, binding = null");
+      assertEquals(ALLOWED, decide(OPEN));
+      assertEquals(DENIED, decide(SEND_NEW));
+      jdbc.update("update authority_fixture set binding = ?", grant.id());
       assertEquals(ALLOWED, decide(OPEN));
       assertEquals(ALLOWED, decide(SEND_NEW));
       assertEquals(DENIED, decide(HISTORY));
@@ -81,6 +91,10 @@ class RelationshipAuthorityPostgresTest {
           update authority_fixture set binding = ?, state = 'RETIRED', history = true,
             metadata = true, requested_scope = true, revision = 2
           """, grant.id());
+      jdbc.update("update authority_fixture set block_peer = true");
+      assertEquals(DENIED, decide(OPEN));
+      jdbc.update("update authority_fixture set block_peer = false");
+      assertEquals(ALLOWED, decide(OPEN));
       assertEquals(DENIED, decide(SEND_NEW));
       assertEquals(ALLOWED, decide(HISTORY));
       assertEquals(ALLOWED, decide(METADATA));
@@ -105,7 +119,7 @@ class RelationshipAuthorityPostgresTest {
   }
 
   private Query query(Purpose purpose) {
-    return new Query(pair, purpose, grant, operation);
+    return new Query(pair, purpose, purpose == OPEN ? null : grant, operation);
   }
 
   private Verdict decide(Purpose purpose) {
@@ -128,7 +142,7 @@ class RelationshipAuthorityPostgresTest {
           row.getBoolean("discoverable"), row.getBoolean("friendship"), row.getBoolean("consent"),
           binding == null ? null : new GrantKey(binding, 1),
           binding == null ? null : Lifecycle.valueOf(row.getString("state")),
-          true, row.getBoolean("metadata"), row.getBoolean("history"),
+          row.getBoolean("open_permit"), row.getBoolean("metadata"), row.getBoolean("history"),
           row.getBoolean("requested_scope"), original, row.getBoolean("replay"),
           row.getLong("revision"));
     }, currentActor).stream().findFirst();

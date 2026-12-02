@@ -12,7 +12,10 @@ public interface RelationshipAuthority {
   enum Verdict { ALLOWED, DENIED, UNAVAILABLE }
 
   enum Purpose {
-    DISCOVER, OPEN, SEND_NEW, METADATA, HISTORY, REQUESTED_SCOPE, ORIGINAL_OPERATION, RETIRED_REPLAY
+    DISCOVER,
+    /** Current pre-issuance ACL. Issuing or reusing a grant belongs to the server C5 operation. */
+    OPEN,
+    SEND_NEW, METADATA, HISTORY, REQUESTED_SCOPE, ORIGINAL_OPERATION, RETIRED_REPLAY
   }
 
   enum Lifecycle { ACTIVE, RETIRED }
