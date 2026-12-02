@@ -85,6 +85,7 @@ class PostgresAuthCandidateTest {
   @Autowired TestRestTemplate http;
   @Autowired JdbcTemplate jdbc;
   @Autowired PostgresAuthStore store;
+  @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
   @Autowired AccessTokens access;
   @Autowired JwtDecoder decoder;
   @Autowired CombinedDirectBackend direct;
@@ -448,6 +449,41 @@ class PostgresAuthCandidateTest {
     assertEquals(0, messageCount(conversation));
   }
 
+  @Test
+  @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
+  void blockWriterHoldsThePairFenceBeforeDirectCanAdmitSend() throws Exception {
+    Jwt first = verified(PHONE_A, PASSWORD_A);
+    UUID binding = grant(a, b);
+    UUID conversation = as(first, () -> direct.open(b));
+    Send send = new Send(conversation, UUID.randomUUID(), binding, "must not commit");
+    var locked = new java.util.concurrent.CompletableFuture<Integer>();
+    var commit = new CountDownLatch(1);
+    String pairKey = a.toString().compareTo(b.toString()) < 0 ? a + ":" + b : b + ":" + a;
+    var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+    try (var workers = Executors.newFixedThreadPool(2)) {
+      var writer = workers.submit(() -> tx.executeWithoutResult(status -> {
+        // Test writer uses the existing DIRECT pair lock before affecting a grant.
+        jdbc.query("select pg_advisory_xact_lock(?, hashtext(?))", rows -> {},
+            0x4e584441, pairKey);
+        jdbc.update("update direct_test_relationship set block_low = true where binding = ?", binding);
+        locked.complete(backendPid());
+        await(commit);
+      }));
+      try {
+        int holder = locked.get(6, TimeUnit.SECONDS);
+        var sender = workers.submit(() -> assertThrows(DirectMessagingService.Rejected.class,
+            () -> as(first, () -> direct.send(send))));
+        assertLockWait(holder, "DIRECT admission after block", "%pg_advisory_xact_lock%");
+        commit.countDown();
+        writer.get(8, TimeUnit.SECONDS);
+        assertEquals(DirectMessagingService.Failure.DENIED, sender.get(8, TimeUnit.SECONDS).failure());
+      } finally {
+        commit.countDown();
+      }
+    }
+    assertEquals(0, messageCount(conversation));
+  }
+
   private Jwt verified(String phone, String password) {
     return decoder.decode(text(success(login(phone, password)), "accessToken"));
   }
@@ -483,12 +519,16 @@ class PostgresAuthCandidateTest {
   }
 
   private void assertRowLockWait(int holder, String scenario) throws InterruptedException {
+    assertLockWait(holder, scenario, "%FOR UPDATE OF s, a%");
+  }
+
+  private void assertLockWait(int holder, String scenario, String queryPattern) throws InterruptedException {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
     do {
       var waiters = jdbc.queryForList("""
           SELECT pid FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))
-            AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE OF s, a%'
-          """, Integer.class, holder);
+            AND wait_event_type = 'Lock' AND query LIKE ?
+          """, Integer.class, holder, queryPattern);
       if (!waiters.isEmpty()) {
         System.out.printf("C5 %s: PostgreSQL waiter pid=%d blocked by pid=%d%n",
             scenario, waiters.getFirst(), holder);
@@ -496,7 +536,7 @@ class PostgresAuthCandidateTest {
       }
       Thread.sleep(20);
     } while (System.nanoTime() < deadline);
-    fail("Expected Auth row lock contention for " + scenario);
+    fail("Expected PostgreSQL lock contention for " + scenario);
   }
 
   private static void await(CountDownLatch signal) {
