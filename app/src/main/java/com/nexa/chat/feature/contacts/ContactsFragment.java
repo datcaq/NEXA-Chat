@@ -49,6 +49,8 @@ public final class ContactsFragment extends Fragment {
     private final BooleanSupplier currentScope;
     private final boolean demo;
     private ContactsWorkflow workflow;
+    private FriendshipWorkflow friendship;
+    private FriendshipViews friendshipViews;
 
     public ContactsFragment() {
         this(null, null, () -> false, false);
@@ -101,6 +103,10 @@ public final class ContactsFragment extends Fragment {
             };
             var model = new ViewModelProvider(this, factory).get(ContactsViewModel.class);
             workflow = model.workflow;
+            friendship = model.friends;
+            friendshipViews = new FriendshipViews(view, friendship);
+            model.friendshipUpdates.observe(getViewLifecycleOwner(), state -> showFriendships());
+            model.startFriendships();
             model.updates.observe(getViewLifecycleOwner(), this::renderWorkflow);
             view.findViewById(R.id.contacts_send_invitation).setOnClickListener(v -> workflow.invite());
             view.findViewById(R.id.contacts_demo).setVisibility(demo ? View.VISIBLE : View.GONE);
@@ -236,8 +242,22 @@ public final class ContactsFragment extends Fragment {
     }
 
     private void showInvitationStatus(TextView status) {
+        if (friendshipViews != null) {
+            showFriendships();
+            return;
+        }
         status.setText(showingSentInvitations ? R.string.contacts_sent_unavailable
                 : R.string.contacts_received_unavailable);
+    }
+
+    private void showFriendships() {
+        if (friendship.state() == FriendshipWorkflow.State.EXPIRED) friendshipViews.closeProfile();
+        friendshipViews.render(showingSentInvitations);
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        if (friendship != null) friendship.checkScope();
     }
 
     @Override
@@ -250,6 +270,8 @@ public final class ContactsFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        if (friendshipViews != null) friendshipViews.closeProfile();
+        friendshipViews = null;
         if (regionDialog != null) {
             regionDialog.dismiss();
         }

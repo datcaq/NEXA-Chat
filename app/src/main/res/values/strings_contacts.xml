@@ -31,4 +31,18 @@
     <string name="contacts_already_friend">Already friends</string>
     <string name="contacts_session_expired">Session expired. Sign in again to use Contacts.</string>
     <string name="contacts_rate_limited">Too many requests. Try again later.</string>
+    <string name="contacts_friends_empty">No friends yet.</string>
+    <string name="contacts_inbox_empty">No pending invitations.</string>
+    <string name="contacts_friend_loading">Loading friends and invitations…</string>
+    <string name="contacts_friend_saving">Waiting for confirmation…</string>
+    <string name="contacts_friend_action_error">Could not confirm the response. Retry the same action.</string>
+    <string name="contacts_friend_load_error">Could not load friends and invitations.</string>
+    <string name="contacts_friend_retry">Retry</string>
+    <string name="contacts_friend_refresh">Refresh friends and invitations</string>
+    <string name="contacts_friend_profile">View profile</string>
+    <string name="contacts_invitation_pending">Pending</string>
+    <string name="contacts_friend_accept">Accept</string>
+    <string name="contacts_friend_reject">Decline</string>
+    <string name="contacts_direct_unavailable">Messaging is unavailable until access can be verified.</string>
+    <string name="contacts_direct_message">Message</string>
 </resources>

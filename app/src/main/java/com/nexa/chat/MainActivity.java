@@ -95,7 +95,7 @@ public class MainActivity extends AppCompatActivity {
             mountedScope = admitted;
             logout.setVisibility(View.VISIBLE);
             var contacts = new ContactsFragment(
-                    ContactsRepositoryProvider.create(BuildConfig.CONTACTS_DEMO), admitted.getCurrentUserId(),
+                    ContactsRepositoryProvider.create(BuildConfig.CONTACTS_DEMO, admitted.getCurrentUserId()), admitted.getCurrentUserId(),
                     () -> auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch()),
                     BuildConfig.CONTACTS_DEMO);
             getSupportFragmentManager().beginTransaction()

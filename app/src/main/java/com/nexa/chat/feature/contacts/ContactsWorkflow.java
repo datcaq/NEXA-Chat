@@ -118,13 +118,19 @@ final class ContactsWorkflow {
                 || ((ContactRepository.Failure) error).kind != ContactRepository.Failure.Kind.SESSION_EXPIRED) {
             return false;
         }
+        expire();
+        return true;
+    }
+
+    void expire() {
+        if (closed || rejectedSession) return;
         rejectedSession = true;
+        ++generation;
         search = Search.SESSION_EXPIRED;
         invite = Invite.READY;
         result = null;
         operations.clear();
         changed.run();
-        return true;
     }
 
     private static boolean isRateLimited(IOException error) {

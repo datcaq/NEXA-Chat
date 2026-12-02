@@ -31,4 +31,18 @@
     <string name="contacts_already_friend">Đã là bạn bè</string>
     <string name="contacts_session_expired">Phiên đã hết hiệu lực. Đăng nhập lại để dùng Danh bạ.</string>
     <string name="contacts_rate_limited">Quá nhiều yêu cầu. Vui lòng thử lại sau.</string>
+    <string name="contacts_friends_empty">Chưa có bạn bè.</string>
+    <string name="contacts_inbox_empty">Chưa có lời mời đang chờ.</string>
+    <string name="contacts_friend_loading">Đang tải bạn bè và lời mời…</string>
+    <string name="contacts_friend_saving">Đang chờ xác nhận…</string>
+    <string name="contacts_friend_action_error">Chưa xác nhận được phản hồi. Hãy thử lại thao tác này.</string>
+    <string name="contacts_friend_load_error">Không tải được bạn bè và lời mời.</string>
+    <string name="contacts_friend_retry">Thử lại</string>
+    <string name="contacts_friend_refresh">Làm mới bạn bè và lời mời</string>
+    <string name="contacts_friend_profile">Xem hồ sơ</string>
+    <string name="contacts_invitation_pending">Đang chờ</string>
+    <string name="contacts_friend_accept">Chấp nhận</string>
+    <string name="contacts_friend_reject">Từ chối</string>
+    <string name="contacts_direct_unavailable">Chưa thể nhắn tin cho đến khi quyền truy cập được xác minh.</string>
+    <string name="contacts_direct_message">Nhắn tin</string>
 </resources>

@@ -167,10 +167,23 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:id="@+id/contacts_friend_status"
+            android:accessibilityLiveRegion="polite"
             android:text="@string/contacts_friends_unavailable"
             android:textAppearance="?attr/textAppearanceBody2"
             android:layout_marginTop="6dp"
             android:textColor="@color/home_secondary" />
+        <LinearLayout android:id="@+id/contacts_friend_rows"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/contacts_friend_refresh"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/contacts_friend_refresh" android:textAllCaps="false"
+            android:visibility="gone" />
+
         <TextView android:id="@+id/contacts_invitation_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -217,5 +230,8 @@
             android:layout_marginTop="4dp"
             android:accessibilityLiveRegion="polite"
             android:textColor="@color/home_secondary" />
+        <LinearLayout android:id="@+id/contacts_inbox_rows"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" />
     </LinearLayout>
 </ScrollView>
