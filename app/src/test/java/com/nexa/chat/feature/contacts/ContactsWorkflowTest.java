@@ -78,6 +78,36 @@ public class ContactsWorkflowTest {
         assertNull(replacement.result());
     }
 
+    @Test public void rejectedSessionClearsResultAndCannotSendAgain() {
+        search();
+        repository.failure = new ContactRepository.Failure(ContactRepository.Failure.Kind.SESSION_EXPIRED);
+        workflow.invite();
+        drain();
+        assertEquals(ContactsWorkflow.Search.SESSION_EXPIRED, workflow.searchState());
+        assertNull(workflow.result());
+        workflow.search("+12025550123");
+        workflow.invite();
+        assertTrue(worker.isEmpty());
+    }
+
+    @Test public void rateLimitIsDistinctAndDoesNotReplayInBackground() {
+        repository.failure = new ContactRepository.Failure(ContactRepository.Failure.Kind.RATE_LIMITED);
+        search();
+        assertEquals(ContactsWorkflow.Search.RATE_LIMITED, workflow.searchState());
+        assertTrue(worker.isEmpty());
+        repository.failure = null;
+        search();
+        repository.failure = new ContactRepository.Failure(ContactRepository.Failure.Kind.RATE_LIMITED);
+        workflow.invite();
+        drain();
+        assertEquals(ContactsWorkflow.Invite.RATE_LIMITED, workflow.inviteState());
+        assertTrue(worker.isEmpty());
+        repository.failure = null;
+        workflow.invite();
+        drain();
+        assertEquals(repository.keys.get(0), repository.keys.get(1));
+    }
+
     @Test public void alreadyFriendNeverDispatchesAnInvitation() {
         repository.friendship = ContactRepository.Friendship.FRIEND;
         search();
@@ -112,11 +142,13 @@ public class ContactsWorkflowTest {
         boolean searchError;
         boolean sendError;
         int searches;
+        IOException failure;
         final List<UUID> keys = new ArrayList<>();
 
         @Override public Optional<PublicContact> search(String phone) throws IOException {
             searches++;
             assertEquals("+12025550123", phone);
+            if (failure != null) throw failure;
             if (searchError) throw new IOException();
             return noResult ? Optional.empty() : Optional.of(new PublicContact(id, "Public label", friendship));
         }
@@ -124,6 +156,7 @@ public class ContactsWorkflowTest {
         @Override public void sendFriendRequest(UUID recipient, UUID key) throws IOException {
             assertEquals(target, recipient);
             keys.add(key);
+            if (failure != null) throw failure;
             if (sendError) throw new IOException();
         }
     }

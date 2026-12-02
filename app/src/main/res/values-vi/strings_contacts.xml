@@ -29,4 +29,6 @@
     <string name="contacts_invite_retry">Thử gửi lại</string>
     <string name="contacts_invite_error">Chưa xác nhận được lời mời. Thử lại sẽ dùng cùng yêu cầu.</string>
     <string name="contacts_already_friend">Đã là bạn bè</string>
+    <string name="contacts_session_expired">Phiên đã hết hiệu lực. Đăng nhập lại để dùng Danh bạ.</string>
+    <string name="contacts_rate_limited">Quá nhiều yêu cầu. Vui lòng thử lại sau.</string>
 </resources>

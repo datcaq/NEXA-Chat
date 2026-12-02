@@ -37,7 +37,7 @@ public final class ContactsFragment extends Fragment {
     private static final String SENT_INVITATIONS = "contacts.sentInvitations";
     private static final PhoneNumberUtil PHONE_NUMBERS = PhoneNumberUtil.getInstance();
 
-    enum SearchState { INITIAL, LOADING, RESULT, EMPTY, ERROR, UNAVAILABLE }
+    enum SearchState { INITIAL, LOADING, RESULT, EMPTY, ERROR, UNAVAILABLE, SESSION_EXPIRED, RATE_LIMITED }
 
     private String selectedRegion;
     private boolean searchUnavailable;
@@ -191,7 +191,8 @@ public final class ContactsFragment extends Fragment {
         status.setVisibility(hasResult ? View.GONE : View.VISIBLE);
         view.findViewById(R.id.contacts_progress)
                 .setVisibility(state == SearchState.LOADING ? View.VISIBLE : View.GONE);
-        view.findViewById(R.id.contacts_search).setEnabled(state != SearchState.LOADING);
+        view.findViewById(R.id.contacts_search)
+                .setEnabled(state != SearchState.LOADING && state != SearchState.SESSION_EXPIRED);
 
         switch (state) {
             case INITIAL: status.setText(R.string.contacts_search_initial); break;
@@ -199,6 +200,8 @@ public final class ContactsFragment extends Fragment {
             case EMPTY: status.setText(R.string.contacts_search_empty); break;
             case ERROR: status.setText(R.string.contacts_search_error); break;
             case UNAVAILABLE: status.setText(R.string.contacts_search_unavailable); break;
+            case SESSION_EXPIRED: status.setText(R.string.contacts_session_expired); break;
+            case RATE_LIMITED: status.setText(R.string.contacts_rate_limited); break;
             case RESULT: status.setText(null); break;
         }
     }
@@ -211,18 +214,22 @@ public final class ContactsFragment extends Fragment {
         View view = requireView();
         MaterialButton invite = view.findViewById(R.id.contacts_send_invitation);
         invite.setEnabled(contact != null && (action == ContactsWorkflow.Invite.READY
-                || action == ContactsWorkflow.Invite.ERROR));
+                || action == ContactsWorkflow.Invite.ERROR || action == ContactsWorkflow.Invite.RATE_LIMITED));
         int label;
         switch (action) {
             case SENDING: label = R.string.contacts_invite_sending; break;
             case SENT: label = R.string.contacts_invite_sent; break;
             case FRIEND: label = R.string.contacts_already_friend; break;
+            case RATE_LIMITED:
             case ERROR: label = R.string.contacts_invite_retry; break;
             default: label = R.string.contacts_invite;
         }
         invite.setText(label);
-        view.findViewById(R.id.contacts_invite_error)
-                .setVisibility(action == ContactsWorkflow.Invite.ERROR ? View.VISIBLE : View.GONE);
+        TextView inviteError = view.findViewById(R.id.contacts_invite_error);
+        inviteError.setText(action == ContactsWorkflow.Invite.RATE_LIMITED
+                ? R.string.contacts_rate_limited : R.string.contacts_invite_error);
+        inviteError.setVisibility(action == ContactsWorkflow.Invite.ERROR
+                || action == ContactsWorkflow.Invite.RATE_LIMITED ? View.VISIBLE : View.GONE);
         if (action == ContactsWorkflow.Invite.SENDING) {
             view.findViewById(R.id.contacts_search).setEnabled(false);
         }

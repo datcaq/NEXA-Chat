@@ -29,4 +29,6 @@
     <string name="contacts_invite_retry">Retry request</string>
     <string name="contacts_invite_error">Could not confirm this request. Retry uses the same request.</string>
     <string name="contacts_already_friend">Already friends</string>
+    <string name="contacts_session_expired">Session expired. Sign in again to use Contacts.</string>
+    <string name="contacts_rate_limited">Too many requests. Try again later.</string>
 </resources>

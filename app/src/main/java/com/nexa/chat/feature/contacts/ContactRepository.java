@@ -10,6 +10,16 @@ public interface ContactRepository {
     Optional<PublicContact> search(String canonicalPhone) throws IOException;
     void sendFriendRequest(UUID recipient, UUID operationId) throws IOException;
 
+    final class Failure extends IOException {
+        public enum Kind { SESSION_EXPIRED, RATE_LIMITED }
+        final Kind kind;
+
+        public Failure(Kind kind) {
+            super(Objects.requireNonNull(kind).name());
+            this.kind = kind;
+        }
+    }
+
     enum Friendship { AVAILABLE, REQUEST_SENT, FRIEND }
 
     final class PublicContact {

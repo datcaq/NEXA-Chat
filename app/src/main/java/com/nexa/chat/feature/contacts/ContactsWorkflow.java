@@ -10,8 +10,8 @@ import java.util.function.BooleanSupplier;
 
 /** Owner-thread state for a single verified account. Never saved to disk or a Bundle. */
 final class ContactsWorkflow {
-    enum Search { INITIAL, LOADING, RESULT, EMPTY, ERROR, UNAVAILABLE }
-    enum Invite { READY, SENDING, SENT, FRIEND, ERROR }
+    enum Search { INITIAL, LOADING, RESULT, EMPTY, ERROR, UNAVAILABLE, SESSION_EXPIRED, RATE_LIMITED }
+    enum Invite { READY, SENDING, SENT, FRIEND, ERROR, RATE_LIMITED }
 
     private final ContactRepository repository;
     private final UUID account;
@@ -25,6 +25,7 @@ final class ContactsWorkflow {
     private final Map<UUID, UUID> operations = new HashMap<>();
     private long generation;
     private boolean closed;
+    private boolean rejectedSession;
 
     ContactsWorkflow(ContactRepository repository, UUID account, BooleanSupplier currentScope,
                      Executor worker, Executor owner, Runnable changed) {
@@ -41,6 +42,7 @@ final class ContactsWorkflow {
     ContactRepository.PublicContact result() { return result; }
 
     void search(String canonicalPhone) {
+        if (rejectedSession) return;
         if (closed || !currentScope.getAsBoolean() || repository == null) {
             unavailable();
             return;
@@ -53,18 +55,20 @@ final class ContactsWorkflow {
         changed.run();
         worker.execute(() -> {
             Optional<ContactRepository.PublicContact> found = Optional.empty();
-            boolean failed = false;
+            IOException failed = null;
             try {
                 if (currentScope.getAsBoolean()) found = repository.search(canonicalPhone);
             } catch (IOException e) {
-                failed = true;
+                failed = e;
             }
             var contact = found.orElse(null);
-            boolean error = failed;
+            IOException error = failed;
             owner.execute(() -> {
                 if (!accept(request)) return;
                 result = contact != null && !account.equals(contact.id) ? contact : null;
-                search = error ? Search.ERROR : result == null ? Search.EMPTY : Search.RESULT;
+                if (handleSessionRejection(error)) return;
+                search = isRateLimited(error) ? Search.RATE_LIMITED
+                        : error != null ? Search.ERROR : result == null ? Search.EMPTY : Search.RESULT;
                 if (result != null) {
                     if (result.friendship == ContactRepository.Friendship.REQUEST_SENT) invite = Invite.SENT;
                     if (result.friendship == ContactRepository.Friendship.FRIEND) invite = Invite.FRIEND;
@@ -75,11 +79,12 @@ final class ContactsWorkflow {
     }
 
     void invite() {
+        if (rejectedSession) return;
         if (closed || !currentScope.getAsBoolean()) {
             unavailable();
             return;
         }
-        if (result == null || (invite != Invite.READY && invite != Invite.ERROR)) return;
+        if (result == null || (invite != Invite.READY && invite != Invite.ERROR && invite != Invite.RATE_LIMITED)) return;
         UUID recipient = result.id;
         UUID key = operations.computeIfAbsent(recipient, ignored -> UUID.randomUUID());
         long request = ++generation;
@@ -87,21 +92,44 @@ final class ContactsWorkflow {
         changed.run();
         worker.execute(() -> {
             boolean sent = false;
+            IOException failed = null;
             try {
                 if (currentScope.getAsBoolean()) {
                     repository.sendFriendRequest(recipient, key);
                     sent = true;
                 }
             } catch (IOException e) {
-                // Explicit retry reuses the original operation identity.
+                failed = e;
             }
             boolean confirmed = sent;
+            IOException error = failed;
             owner.execute(() -> {
                 if (!accept(request)) return;
-                invite = confirmed ? Invite.SENT : Invite.ERROR;
+                if (handleSessionRejection(error)) return;
+                invite = confirmed ? Invite.SENT
+                        : isRateLimited(error) ? Invite.RATE_LIMITED : Invite.ERROR;
                 changed.run();
             });
         });
+    }
+
+    private boolean handleSessionRejection(IOException error) {
+        if (!(error instanceof ContactRepository.Failure)
+                || ((ContactRepository.Failure) error).kind != ContactRepository.Failure.Kind.SESSION_EXPIRED) {
+            return false;
+        }
+        rejectedSession = true;
+        search = Search.SESSION_EXPIRED;
+        invite = Invite.READY;
+        result = null;
+        operations.clear();
+        changed.run();
+        return true;
+    }
+
+    private static boolean isRateLimited(IOException error) {
+        return error instanceof ContactRepository.Failure
+                && ((ContactRepository.Failure) error).kind == ContactRepository.Failure.Kind.RATE_LIMITED;
     }
 
     void close() {
