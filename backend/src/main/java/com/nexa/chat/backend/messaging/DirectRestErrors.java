@@ -32,8 +32,9 @@ enum DirectRestErrors {
   }
 
   ResponseEntity<ErrorBody> response() {
-    return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
-        .body(new ErrorBody(name(), message, UUID.randomUUID(), null, null));
+    var response = ResponseEntity.status(status).cacheControl(CacheControl.noStore());
+    if (this == UNAUTHENTICATED) response.header("WWW-Authenticate", "Bearer");
+    return response.body(new ErrorBody(name(), message, UUID.randomUUID(), null, null));
   }
 
   @JsonInclude(JsonInclude.Include.ALWAYS)

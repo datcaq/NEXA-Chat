@@ -15,7 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Isolated send boundary. Its authority adapter must participate in the DIRECT pair fence. */
 public final class DirectResponseAdmission {
   public enum Failure {
-    DENIED, AUTHORITY_UNAVAILABLE
+    DENIED, UNAUTHENTICATED, AUTHORITY_UNAVAILABLE
   }
 
   public static final class Rejected extends RuntimeException {
@@ -56,6 +56,63 @@ public final class DirectResponseAdmission {
     } catch (RuntimeException unavailable) {
       // Keep adapter, database, and commit diagnostics out of the caller-visible result.
       throw new Rejected(Failure.AUTHORITY_UNAVAILABLE);
+    }
+  }
+
+  record AdmittedSend(Message message, boolean replay) {}
+
+  AdmittedSend sendRest(Caller caller, Send operation) {
+    if (!(authority instanceof DirectMessagingService.RestAuthority rest)) {
+      throw new Rejected(Failure.AUTHORITY_UNAVAILABLE);
+    }
+    var proof = storage.sendRest(caller, operation);
+    try {
+      admission.executeWithoutResult(status -> admitRest(caller, operation, proof, rest));
+    } catch (Rejected denied) {
+      throw denied;
+    } catch (DirectMessagingService.Rejected denied) {
+      throw new Rejected(switch (denied.failure()) {
+        case UNAUTHENTICATED -> Failure.UNAUTHENTICATED;
+        case DENIED -> Failure.DENIED;
+        default -> Failure.AUTHORITY_UNAVAILABLE;
+      });
+    } catch (RuntimeException unavailable) {
+      throw new Rejected(Failure.AUTHORITY_UNAVAILABLE);
+    }
+    if (proof.kind() == DirectMessagingService.SendKind.CONFLICT) {
+      throw new DirectMessagingService.Rejected(DirectMessagingService.Failure.IDEMPOTENCY_CONFLICT);
+    }
+    return new AdmittedSend(proof.original().message(),
+        proof.kind() == DirectMessagingService.SendKind.REPLAYED);
+  }
+
+  private void admitRest(Caller caller, Send operation, DirectMessagingService.SendProof proof,
+                         DirectMessagingService.RestAuthority rest) {
+    store.limitLockWait();
+    Message original = proof.original().message();
+    UUID sender = rest.authenticate(caller);
+    if (!original.senderId().equals(sender)) throw new Rejected(Failure.DENIED);
+    var requestedPair = store.findPair(operation.conversationId())
+        .filter(pair -> pair.contains(sender)).orElseThrow(() -> new Rejected(Failure.DENIED));
+    var originalPair = store.findPair(original.conversationId())
+        .filter(pair -> pair.contains(sender)).orElseThrow(() -> new Rejected(Failure.DENIED));
+    store.lockAuthority(requestedPair, originalPair);
+    store.lockClientKey(sender, operation.clientMessageId());
+    rest.requireCurrentSession(caller, sender);
+
+    var stored = store.findMessage(sender, operation.clientMessageId())
+        .orElseThrow(() -> new Rejected(Failure.DENIED));
+    boolean conflict = proof.kind() == DirectMessagingService.SendKind.CONFLICT;
+    if (!stored.equals(proof.original()) || stored.matches(operation) == conflict) {
+      throw new Rejected(Failure.DENIED);
+    }
+    Admission current = rest.admission(caller, sender, requestedPair, operation.originalBinding());
+    if ((current != Admission.ACTIVE && (current != Admission.RETIRED || conflict))
+        || !rest.mayDiscloseRequested(caller, sender, requestedPair, operation)
+        || !rest.mayDiscloseOriginal(caller, sender, originalPair, original, stored.authorityBinding())
+        || (current == Admission.RETIRED && !rest.mayReplayRetired(
+            caller, sender, originalPair, original, stored.authorityBinding()))) {
+      throw new Rejected(Failure.DENIED);
     }
   }
 
