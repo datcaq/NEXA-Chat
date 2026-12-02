@@ -1,13 +1,18 @@
 package com.nexa.chat.feature.contacts;
 
 import com.google.gson.JsonParseException;
+import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
+import com.nexa.chat.feature.auth.session.SessionSnapshot;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import okhttp3.OkHttpClient;
 import retrofit2.Call;
 import retrofit2.Response;
+import retrofit2.Retrofit;
 
 /** Uses an injected authenticated Retrofit API. No routes or wire formats are configured here. */
 public final class RemoteContactRepository<S, I> implements ContactRepository {
@@ -17,6 +22,24 @@ public final class RemoteContactRepository<S, I> implements ContactRepository {
     public RemoteContactRepository(Wire<S, I> wire, BooleanSupplier currentScope) {
         this.wire = Objects.requireNonNull(wire);
         this.currentScope = Objects.requireNonNull(currentScope);
+    }
+
+    /** Compose only when the owner-approved wire is supplied. No provider enables this yet. */
+    public static <S, I> RemoteContactRepository<S, I> bind(
+            Retrofit template, ForegroundAuthSession auth, SessionSnapshot scope,
+            Function<Retrofit, Wire<S, I>> wireFactory) {
+        UUID user = scope.getCurrentUserId();
+        UUID epoch = scope.getSessionEpoch();
+        if (user == null || !auth.isCurrentScope(user, epoch)) {
+            throw new IllegalArgumentException("Contacts requires a current authenticated scope");
+        }
+        if (!(template.callFactory() instanceof OkHttpClient)) {
+            throw new IllegalArgumentException("Contacts requires an OkHttp template");
+        }
+        var client = auth.scopedHttpClient((OkHttpClient) template.callFactory(), user, epoch);
+        var retrofit = template.newBuilder().client(client).build();
+        return new RemoteContactRepository<>(wireFactory.apply(retrofit),
+                () -> auth.isCurrentScope(user, epoch));
     }
 
     @Override public Optional<PublicContact> search(String canonicalPhone) throws IOException {
@@ -38,6 +61,8 @@ public final class RemoteContactRepository<S, I> implements ContactRepository {
         Response<T> response;
         try {
             response = call.execute();
+        } catch (ForegroundAuthSession.ScopeExpired expired) {
+            throw new Failure(Failure.Kind.SESSION_EXPIRED);
         } catch (JsonParseException | IllegalStateException invalidResponse) {
             throw new IOException("Invalid Contacts response");
         }

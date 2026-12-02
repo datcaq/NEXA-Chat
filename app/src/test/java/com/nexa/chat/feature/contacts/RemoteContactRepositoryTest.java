@@ -99,6 +99,12 @@ public class RemoteContactRepositoryTest {
         assertEquals(key.toString(), server.takeRequest().getHeader("Fixture-Operation"));
     }
 
+    @Test public void forbiddenResponseCannotPublishEvenWhenBodyLooksLikeAContact() throws Exception {
+        server.enqueue(json("match").setResponseCode(403));
+        assertThrows(IOException.class, () -> repository.search("+12025550123"));
+        assertEquals(1, server.getRequestCount());
+    }
+
     @Test public void expiredScopeSkipsHttpAndDropsResponseThatWasAlreadyInFlight() throws Exception {
         scope.set(false);
         assertThrows(ContactRepository.Failure.class, () -> repository.search("+12025550123"));

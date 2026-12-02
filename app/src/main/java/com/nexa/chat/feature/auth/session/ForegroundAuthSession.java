@@ -3,6 +3,8 @@ package com.nexa.chat.feature.auth.session;
 import android.os.Handler;
 import android.os.Looper;
 import com.nexa.chat.BuildConfig;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
 import org.json.JSONObject;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
@@ -43,10 +45,30 @@ public final class ForegroundAuthSession implements AutoCloseable {
     public SessionRepository sessions() { return repository; }
 
     public boolean isCurrentScope(UUID user, UUID epoch) {
+        return currentVerified(user, epoch) != null;
+    }
+
+    /**
+     * Transport-only access for one authenticated UUID/epoch. The token is read at dispatch and
+     * cleared on logout. The caller supplies a client without custom retry interceptors.
+     */
+    public OkHttpClient scopedHttpClient(OkHttpClient template, UUID user, UUID epoch) {
+        return ScopedAuthInterceptor.bind(template, HttpUrl.get(base.toString()), () -> {
+            Verified verified = currentVerified(user, epoch);
+            return verified == null ? null : verified.bearer;
+        });
+    }
+
+    private Verified currentVerified(UUID user, UUID epoch) {
         Verified verified = active;
         SessionSnapshot latest = repository.currentSnapshot();
         return verified != null && user.equals(verified.userId) && Instant.now().isBefore(verified.expiry)
-                && latest.isAuthenticatedIn(epoch) && user.equals(latest.getCurrentUserId());
+                && latest.isAuthenticatedIn(epoch) && user.equals(latest.getCurrentUserId())
+                && active == verified ? verified : null;
+    }
+
+    public static final class ScopeExpired extends IOException {
+        ScopeExpired() { super("Authenticated scope has expired"); }
     }
 
     /** Called only on the Activity owner thread. Server verification includes a fresh self read. */
@@ -137,9 +159,9 @@ public final class ForegroundAuthSession implements AutoCloseable {
         UUID session = uuid(login.getString("sessionId"));
         String refresh = login.getString("refreshToken");
         Instant expiry = Instant.parse(login.getString("accessExpiresAt"));
-        Verified candidate = new Verified(account, refresh, expiry);
+        String bearer = login.getString("accessToken");
+        Verified candidate = new Verified(account, refresh, bearer, expiry);
         try {
-            String bearer = login.getString("accessToken");
             if (bearer.trim().isEmpty() || refresh.trim().isEmpty()) throw new IOException("Missing credential");
             JSONObject profile = request("/api/v1/users/me", null, bearer);
             // The server verified this exact bearer on /users/me. Read its claims only to
@@ -215,10 +237,12 @@ public final class ForegroundAuthSession implements AutoCloseable {
     private static final class Verified {
         final UUID userId;
         final String refresh;
+        final String bearer;
         final Instant expiry;
-        Verified(UUID userId, String refresh, Instant expiry) {
+        Verified(UUID userId, String refresh, String bearer, Instant expiry) {
             this.userId = userId;
             this.refresh = refresh;
+            this.bearer = bearer;
             this.expiry = expiry;
         }
     }
