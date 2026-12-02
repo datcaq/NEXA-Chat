@@ -7,6 +7,9 @@ import com.nexa.chat.backend.messaging.CombinedDirectBackend;
 import com.nexa.chat.backend.messaging.DirectMessagingService;
 import com.nexa.chat.backend.messaging.DirectMessagingService.*;
 import com.nexa.chat.backend.messaging.DirectResponseAdmission;
+import com.nexa.chat.backend.privacy.RelationshipPrivacy;
+import com.nexa.chat.backend.privacy.RelationshipPrivacy.CurrentPair;
+import org.springframework.dao.DataAccessException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -369,6 +372,39 @@ class PostgresAuthCandidateTest {
 
   @Test
   @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
+  void retiredFixtureGrantAndUnavailableSourceNeverDiscloseOrInsert() {
+    Jwt first = verified(PHONE_A, PASSWORD_A);
+    UUID binding = grant(a, b);
+    UUID conversation = as(first, () -> direct.open(b));
+    var committed = new Send(conversation, UUID.randomUUID(), binding, "committed");
+    as(first, () -> direct.send(committed));
+
+    jdbc.update("DELETE FROM direct_test_relationship WHERE binding = ?", binding);
+    assertDenied(() -> as(first, () -> direct.history(conversation, null, 20)));
+    assertDenied(() -> as(first, () -> direct.send(committed)));
+    assertDenied(() -> as(first,
+        () -> direct.send(new Send(conversation, UUID.randomUUID(), binding, "denied"))));
+    assertEquals(1, messageCount(conversation));
+
+    UUID replacement = grant(a, b);
+    jdbc.execute("ALTER TABLE direct_test_relationship RENAME TO direct_test_relationship_unavailable");
+    try {
+      assertThrows(DataAccessException.class, () -> as(first, () -> direct.history(conversation, null, 20)));
+      assertThrows(DataAccessException.class, () -> as(first, () -> direct.send(
+          new Send(conversation, UUID.randomUUID(), replacement, "unavailable"))));
+      assertEquals(1, messageCount(conversation));
+    } finally {
+      jdbc.execute("ALTER TABLE direct_test_relationship_unavailable RENAME TO direct_test_relationship");
+    }
+  }
+
+  private static void assertDenied(Runnable work) {
+    assertEquals(DirectMessagingService.Failure.DENIED,
+        assertThrows(DirectMessagingService.Rejected.class, work::run).failure());
+  }
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
   void logoutWaitsForSendCommitAndDeniesItsPostCommitResponse() throws Exception {
     JsonNode auth = success(login(PHONE_A, PASSWORD_A));
     Jwt first = decoder.decode(text(auth, "accessToken"));
@@ -539,9 +575,18 @@ class PostgresAuthCandidateTest {
 
     private Optional<UUID> binding(AccountPair pair) {
       return jdbc.query("""
-          SELECT binding FROM direct_test_relationship WHERE account_low = ? AND account_high = ?
-            AND NOT block_low AND NOT block_high
-          """, (row, index) -> row.getObject(1, UUID.class), pair.low(), pair.high()).stream().findFirst();
+          SELECT r.binding, l.enabled AS low_enabled, h.enabled AS high_enabled,
+                 r.block_low, r.block_high
+          FROM direct_test_relationship r
+          JOIN nexa_auth_candidate.accounts l ON l.user_id = r.account_low
+          JOIN nexa_auth_candidate.accounts h ON h.user_id = r.account_high
+          WHERE r.account_low = ? AND r.account_high = ?
+            """, (row, index) -> {
+          var facts = new CurrentPair(row.getBoolean("low_enabled"), row.getBoolean("high_enabled"),
+              row.getBoolean("block_low"), row.getBoolean("block_high"));
+          return RelationshipPrivacy.mayInteractDirect(facts, true)
+              ? Optional.of(row.getObject("binding", UUID.class)) : Optional.<UUID>empty();
+        }, pair.low(), pair.high()).stream().findFirst().orElseGet(Optional::empty);
     }
   }
 
