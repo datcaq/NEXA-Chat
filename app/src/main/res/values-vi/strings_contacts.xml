@@ -23,4 +23,10 @@
     <string name="contacts_sent">Đã gửi</string>
     <string name="contacts_received_unavailable">Chưa thể xem lời mời đã nhận.</string>
     <string name="contacts_sent_unavailable">Chưa thể xem lời mời đã gửi.</string>
+    <string name="contacts_demo">Dữ liệu mô phỏng. Không gửi lời mời thật.</string>
+    <string name="contacts_invite_sending">Đang gửi…</string>
+    <string name="contacts_invite_sent">Đã gửi lời mời</string>
+    <string name="contacts_invite_retry">Thử gửi lại</string>
+    <string name="contacts_invite_error">Chưa xác nhận được lời mời. Thử lại sẽ dùng cùng yêu cầu.</string>
+    <string name="contacts_already_friend">Đã là bạn bè</string>
 </resources>

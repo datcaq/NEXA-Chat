@@ -11,6 +11,8 @@ import androidx.annotation.Nullable;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
@@ -25,6 +27,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** Standalone Contacts surface. Its future host must provide verified access and server results. */
 public final class ContactsFragment extends Fragment {
@@ -40,8 +44,23 @@ public final class ContactsFragment extends Fragment {
     private boolean showingSentInvitations;
     private DialogInterface regionDialog;
 
+    private final ContactRepository repository;
+    private final UUID account;
+    private final BooleanSupplier currentScope;
+    private final boolean demo;
+    private ContactsWorkflow workflow;
+
     public ContactsFragment() {
+        this(null, null, () -> false, false);
+    }
+
+    public ContactsFragment(ContactRepository repository, UUID account,
+                            BooleanSupplier currentScope, boolean demo) {
         super(R.layout.fragment_contacts);
+        this.repository = repository;
+        this.account = account;
+        this.currentScope = currentScope;
+        this.demo = demo;
     }
 
     @Override
@@ -74,6 +93,18 @@ public final class ContactsFragment extends Fragment {
         });
 
         renderSearch(searchUnavailable ? SearchState.UNAVAILABLE : SearchState.INITIAL, null);
+        if (account != null) {
+            ViewModelProvider.Factory factory = new ViewModelProvider.Factory() {
+                @NonNull @Override public <T extends ViewModel> T create(@NonNull Class<T> type) {
+                    return type.cast(new ContactsViewModel(repository, account, currentScope));
+                }
+            };
+            var model = new ViewModelProvider(this, factory).get(ContactsViewModel.class);
+            workflow = model.workflow;
+            model.updates.observe(getViewLifecycleOwner(), this::renderWorkflow);
+            view.findViewById(R.id.contacts_send_invitation).setOnClickListener(v -> workflow.invite());
+            view.findViewById(R.id.contacts_demo).setVisibility(demo ? View.VISIBLE : View.GONE);
+        }
 
         MaterialButtonToggleGroup invitations = view.findViewById(R.id.contacts_invitation_tabs);
         TextView invitationStatus = view.findViewById(R.id.contacts_invitation_status);
@@ -100,9 +131,12 @@ public final class ContactsFragment extends Fragment {
         field.setError(null);
         WindowCompat.getInsetsController(requireActivity().getWindow(), phone)
                 .hide(WindowInsetsCompat.Type.ime());
-        // The E.164 value is ready for a future authenticated lookup. Keep no request or result.
-        searchUnavailable = true;
-        renderSearch(SearchState.UNAVAILABLE, null);
+        if (workflow == null) {
+            searchUnavailable = true;
+            renderSearch(SearchState.UNAVAILABLE, null);
+        } else {
+            workflow.search(prepared.phoneE164);
+        }
     }
 
     private void chooseRegion(MaterialButton button, TextInputLayout phoneField) {
@@ -166,6 +200,31 @@ public final class ContactsFragment extends Fragment {
             case ERROR: status.setText(R.string.contacts_search_error); break;
             case UNAVAILABLE: status.setText(R.string.contacts_search_unavailable); break;
             case RESULT: status.setText(null); break;
+        }
+    }
+
+    private void renderWorkflow(ContactsWorkflow state) {
+        var contact = state.result();
+        var action = state.inviteState();
+        renderSearch(SearchState.valueOf(state.searchState().name()),
+                contact == null ? null : contact.displayName);
+        View view = requireView();
+        MaterialButton invite = view.findViewById(R.id.contacts_send_invitation);
+        invite.setEnabled(contact != null && (action == ContactsWorkflow.Invite.READY
+                || action == ContactsWorkflow.Invite.ERROR));
+        int label;
+        switch (action) {
+            case SENDING: label = R.string.contacts_invite_sending; break;
+            case SENT: label = R.string.contacts_invite_sent; break;
+            case FRIEND: label = R.string.contacts_already_friend; break;
+            case ERROR: label = R.string.contacts_invite_retry; break;
+            default: label = R.string.contacts_invite;
+        }
+        invite.setText(label);
+        view.findViewById(R.id.contacts_invite_error)
+                .setVisibility(action == ContactsWorkflow.Invite.ERROR ? View.VISIBLE : View.GONE);
+        if (action == ContactsWorkflow.Invite.SENDING) {
+            view.findViewById(R.id.contacts_search).setEnabled(false);
         }
     }
 

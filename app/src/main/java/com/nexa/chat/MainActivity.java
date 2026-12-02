@@ -14,6 +14,8 @@ import com.nexa.chat.feature.auth.AuthFragment;
 import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
 import com.nexa.chat.feature.auth.session.SessionSnapshot;
 import com.nexa.chat.feature.home.HomeFragment;
+import com.nexa.chat.feature.contacts.ContactsFragment;
+import com.nexa.chat.feature.contacts.ContactsRepositoryProvider;
 
 public class MainActivity extends AppCompatActivity {
     private ForegroundAuthSession auth;
@@ -92,8 +94,12 @@ public class MainActivity extends AppCompatActivity {
             showingAuth = false;
             mountedScope = admitted;
             logout.setVisibility(View.VISIBLE);
+            var contacts = new ContactsFragment(
+                    ContactsRepositoryProvider.create(BuildConfig.CONTACTS_DEMO), admitted.getCurrentUserId(),
+                    () -> auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch()),
+                    BuildConfig.CONTACTS_DEMO);
             getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.main_content, new HomeFragment()).commitNow();
+                    .replace(R.id.main_content, new HomeFragment(contacts)).commitNow();
         }
     }
 

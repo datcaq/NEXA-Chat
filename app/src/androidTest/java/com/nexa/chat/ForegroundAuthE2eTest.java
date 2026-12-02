@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -80,6 +81,55 @@ public final class ForegroundAuthE2eTest {
                 assertTrue(activity.findViewById(R.id.auth_submit).isEnabled());
             });
         }
+    }
+
+    @Test public void contactsDemoSearchAndInviteAreScopedToVerifiedHome() throws Exception {
+        Assume.assumeTrue(BuildConfig.CONTACTS_DEMO
+                && BuildConfig.AUTH_BASE_URL.startsWith("http://127.0.0.1:"));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            login(scenario, fixture("authPhoneA"), fixture("authPasswordA"));
+            onView(withId(R.id.home_tab_contacts)).perform(click());
+            CountDownLatch found = new CountDownLatch(1);
+            scenario.onActivity(activity -> {
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.contacts_demo).getVisibility());
+                EditText phone = activity.findViewById(R.id.contacts_phone);
+                phone.setText("+1 202 555 0123");
+                watch(activity.findViewById(R.id.contacts_result_name), "Alex Example", found);
+                activity.findViewById(R.id.contacts_search).performClick();
+            });
+            assertTrue("Demo result was not displayed", found.await(10, TimeUnit.SECONDS));
+            CountDownLatch sent = new CountDownLatch(1);
+            scenario.onActivity(activity -> {
+                TextView invite = activity.findViewById(R.id.contacts_send_invitation);
+                watch(invite, activity.getString(R.string.contacts_invite_sent), sent);
+                invite.performClick();
+                invite.performClick();
+            });
+            assertTrue("Demo invitation was not confirmed", sent.await(10, TimeUnit.SECONDS));
+            scenario.onActivity(activity ->
+                    assertFalse(activity.findViewById(R.id.contacts_send_invitation).isEnabled()));
+
+            onView(withText(R.string.auth_logout)).perform(click());
+            login(scenario, fixture("authPhoneB"), fixture("authPasswordB"));
+            onView(withId(R.id.home_tab_contacts)).perform(click());
+            scenario.onActivity(activity ->
+                    assertEquals(View.GONE, activity.findViewById(R.id.contacts_result).getVisibility()));
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                assertNull(activity.currentForegroundHome());
+                assertNull(activity.findViewById(R.id.contacts_screen));
+            });
+        }
+    }
+
+    private static void watch(TextView view, String expected, CountDownLatch reached) {
+        view.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (expected.contentEquals(s)) reached.countDown();
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
     }
 
     private static String fixture(String key) {

@@ -24,7 +24,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
     private final LocalSessionRepository repository = new LocalSessionRepository();
     private final Handler owner = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newFixedThreadPool(2);
-    private Verified active;
+    private volatile Verified active;
     private boolean pending;
     private boolean closed;
 
@@ -41,6 +41,13 @@ public final class ForegroundAuthSession implements AutoCloseable {
     }
 
     public SessionRepository sessions() { return repository; }
+
+    public boolean isCurrentScope(UUID user, UUID epoch) {
+        Verified verified = active;
+        SessionSnapshot latest = repository.currentSnapshot();
+        return verified != null && user.equals(verified.userId) && Instant.now().isBefore(verified.expiry)
+                && latest.isAuthenticatedIn(epoch) && user.equals(latest.getCurrentUserId());
+    }
 
     /** Called only on the Activity owner thread. Server verification includes a fresh self read. */
     public void login(String phone, String password, Consumer<Result> callback) {

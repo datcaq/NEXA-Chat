@@ -18,6 +18,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    defaultConfig { buildConfigField("boolean", "CONTACTS_DEMO", "false") }
+
     buildFeatures {
         buildConfig = true
     }
@@ -28,6 +30,7 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("boolean", "CONTACTS_DEMO", (providers.gradleProperty("nexaContactsDemo").orNull == "true").toString())
             val authUrl = providers.gradleProperty("nexaAuthBaseUrl").orNull.orEmpty()
             require(authUrl.none { it.isISOControl() || it == '\"' || it == '\\' })
             buildConfigField("String", "AUTH_BASE_URL", "\"${authUrl}\"")

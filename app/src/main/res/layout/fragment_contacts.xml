@@ -120,6 +120,9 @@
                     android:accessibilityLiveRegion="polite"
                     android:textColor="@color/home_secondary" />
 
+                <TextView android:id="@+id/contacts_demo"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/contacts_demo" android:visibility="gone" />
                 <LinearLayout
                     android:id="@+id/contacts_result"
                     android:layout_width="match_parent"
@@ -128,6 +131,8 @@
                     android:orientation="vertical"
                     android:visibility="gone">
 
+                    <ImageView android:layout_width="40dp" android:layout_height="40dp"
+                        android:importantForAccessibility="no" android:src="@drawable/ic_home_profile" />
                     <TextView
                         android:id="@+id/contacts_result_name"
                         android:layout_width="match_parent"
@@ -144,6 +149,9 @@
                         android:minHeight="48dp"
                         android:text="@string/contacts_invite"
                         android:textAllCaps="false" />
+                    <TextView android:id="@+id/contacts_invite_error"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="@string/contacts_invite_error" android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

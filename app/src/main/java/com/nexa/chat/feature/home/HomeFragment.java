@@ -19,8 +19,15 @@ public final class HomeFragment extends Fragment {
 
     private HomeTab selectedTab = HomeTab.MESSAGES;
 
+    private final Fragment contacts;
+
     public HomeFragment() {
+        this(null);
+    }
+
+    public HomeFragment(@Nullable Fragment contacts) {
         super(R.layout.fragment_home);
+        this.contacts = contacts;
     }
 
     @Override
@@ -34,6 +41,13 @@ public final class HomeFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         for (HomeTab tab : HomeTab.values()) {
+            if (tab == HomeTab.CONTACTS && contacts != null) {
+                if (getChildFragmentManager().findFragmentById(R.id.home_panel_contacts) == null) {
+                    getChildFragmentManager().beginTransaction()
+                            .replace(R.id.home_panel_contacts, contacts).commitNow();
+                }
+                continue;
+            }
             ViewGroup container = view.findViewById(containerId(tab));
             View placeholder = getLayoutInflater().inflate(R.layout.home_unavailable, container, false);
             ImageView icon = placeholder.findViewById(R.id.home_unavailable_icon);

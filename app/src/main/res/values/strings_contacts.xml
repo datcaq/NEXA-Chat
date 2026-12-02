@@ -23,4 +23,10 @@
     <string name="contacts_sent">Sent</string>
     <string name="contacts_received_unavailable">Received requests are not available yet.</string>
     <string name="contacts_sent_unavailable">Sent requests are not available yet.</string>
+    <string name="contacts_demo">Demo data only. No real requests are sent.</string>
+    <string name="contacts_invite_sending">Sending…</string>
+    <string name="contacts_invite_sent">Request sent</string>
+    <string name="contacts_invite_retry">Retry request</string>
+    <string name="contacts_invite_error">Could not confirm this request. Retry uses the same request.</string>
+    <string name="contacts_already_friend">Already friends</string>
 </resources>
