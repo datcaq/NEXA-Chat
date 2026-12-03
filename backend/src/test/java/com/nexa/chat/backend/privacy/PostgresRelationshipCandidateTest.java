@@ -688,6 +688,29 @@ class PostgresRelationshipCandidateTest {
         """, Integer.class, pairId));
   }
 
+  @Test
+  void tv1A10FinalConflictRequiresRequestedGrantStillActive() {
+    relationshipWriter.grantConsent(pair, a.user);
+    UUID originalConversation = storage.open(a, b.user);
+    GrantKey original = issue(a);
+    relationshipWriter.setFreshOriginalPermission(pair, a.user, true);
+    UUID key = UUID.randomUUID();
+    var committed = tx.execute(status -> atomic.create(a.user, a.session, pair, originalConversation,
+        original, key, () -> insertAtomicMessage(originalConversation, key, original.id(), a.user)));
+
+    AccountPair requestedPair = pair(a.user, c.user);
+    relationshipWriter.setDisclosure(requestedPair, a.user, ALL);
+    relationshipWriter.grantConsent(requestedPair, a.user);
+    UUID requestedConversation = storage.open(a, c.user);
+    GrantKey requested = relationshipWriter.issueForOpen(requestedPair, a.user, a.session).orElseThrow();
+    var evidence = new PostgresDirectAdmission.Evidence(requestedPair, pair, requestedConversation,
+        originalConversation, committed.id(), key, requested.id(), original);
+    assertEquals(ALLOWED, admit(PostgresDirectAdmission.Outcome.CONFLICT, evidence, committed.text()));
+    relationshipWriter.retireGrant(requestedPair, a.user, requested);
+    assertEquals(DENIED, admit(PostgresDirectAdmission.Outcome.CONFLICT, evidence, committed.text()),
+        "R1 final CONFLICT must require the requested binding to be ACTIVE");
+  }
+
   private void setAuthStatus(Actor actor, boolean enabled) {
     assertEquals(1, jdbc.update("update nexa_auth_candidate.accounts set enabled=? where user_id=?",
         enabled, actor.user));
