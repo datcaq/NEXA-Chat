@@ -48,7 +48,7 @@ public class RemoteContactRepository<S, I> implements ContactRepository {
 
     @Override public Optional<PublicContact> search(String canonicalPhone) throws IOException {
         requireScope();
-        var result = wire.readSearch(execute(wire.search(canonicalPhone)));
+        var result = wire.readSearch(execute(wire.search(canonicalPhone), wire.concealedSearchNotFound()));
         if (result == null) throw new IOException("Missing Contacts result");
         requireScope();
         return result;
@@ -61,6 +61,10 @@ public class RemoteContactRepository<S, I> implements ContactRepository {
     }
 
     final <T> Response<T> execute(Call<T> call) throws IOException {
+        return execute(call, false);
+    }
+
+    private <T> Response<T> execute(Call<T> call, boolean concealedSearchNotFound) throws IOException {
         requireScope();
         Response<T> response;
         try {
@@ -74,7 +78,7 @@ public class RemoteContactRepository<S, I> implements ContactRepository {
             requireScope();
             if (response.code() == 401) throw new Failure(Failure.Kind.SESSION_EXPIRED);
             if (response.code() == 429) throw new Failure(Failure.Kind.RATE_LIMITED);
-            if (!response.isSuccessful()) throw new IOException("Contacts request failed");
+            if (!response.isSuccessful() && !(concealedSearchNotFound && response.code() == 404)) throw new IOException("Contacts request failed");
             return response;
         }
     }
@@ -86,6 +90,7 @@ public class RemoteContactRepository<S, I> implements ContactRepository {
     /** Supplied only after exact wire approval. Calls use one authorized origin and no replay. */
     public interface Wire<S, I> {
         Call<S> search(String canonicalPhone);
+        default boolean concealedSearchNotFound() { return false; }
         Call<I> send(UUID recipient, UUID operationId);
 
         /** Decode an approved positive or empty response. Malformed success throws IOException. */

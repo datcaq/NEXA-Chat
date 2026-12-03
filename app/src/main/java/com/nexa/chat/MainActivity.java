@@ -15,6 +15,7 @@ import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
 import com.nexa.chat.feature.auth.session.SessionSnapshot;
 import com.nexa.chat.feature.home.HomeFragment;
 import com.nexa.chat.feature.contacts.ContactsFragment;
+import com.nexa.chat.feature.contacts.ContactsV1Wire;
 import com.nexa.chat.feature.contacts.ContactsRepositoryProvider;
 
 public class MainActivity extends AppCompatActivity {
@@ -94,8 +95,11 @@ public class MainActivity extends AppCompatActivity {
             showingAuth = false;
             mountedScope = admitted;
             logout.setVisibility(View.VISIBLE);
-            var contacts = new ContactsFragment(
-                    ContactsRepositoryProvider.create(BuildConfig.CONTACTS_DEMO, admitted.getCurrentUserId()), admitted.getCurrentUserId(),
+            var repository = BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
+                    && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch())
+                    ? ContactsV1Wire.bind(BuildConfig.AUTH_BASE_URL, auth, admitted)
+                    : ContactsRepositoryProvider.create(BuildConfig.CONTACTS_DEMO, admitted.getCurrentUserId());
+            var contacts = new ContactsFragment(repository, admitted.getCurrentUserId(),
                     () -> auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch()),
                     BuildConfig.CONTACTS_DEMO);
             getSupportFragmentManager().beginTransaction()

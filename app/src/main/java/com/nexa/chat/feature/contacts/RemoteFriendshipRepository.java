@@ -54,7 +54,7 @@ public final class RemoteFriendshipRepository<S, I, Q, F, M>
     @Override public void respond(UUID invitationId, FriendshipRepository.Response decision,
                                   UUID operationId) throws IOException {
         requireScope();
-        wire.requireConfirmedResponse(execute(wire.respond(invitationId, decision, operationId)));
+        wire.requireConfirmedResponse(execute(wire.respond(invitationId, decision, operationId)), invitationId, decision);
         requireScope();
     }
 
@@ -65,5 +65,9 @@ public final class RemoteFriendshipRepository<S, I, Q, F, M>
         List<Invitation> readInbox(retrofit2.Response<Q> response) throws IOException;
         List<Person> readFriends(retrofit2.Response<F> response) throws IOException;
         void requireConfirmedResponse(retrofit2.Response<M> response) throws IOException;
+        default void requireConfirmedResponse(retrofit2.Response<M> response, UUID invitation,
+                                              FriendshipRepository.Response decision) throws IOException {
+            requireConfirmedResponse(response);
+        }
     }
 }

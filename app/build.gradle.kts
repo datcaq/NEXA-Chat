@@ -20,6 +20,8 @@ android {
 
     defaultConfig { buildConfigField("boolean", "CONTACTS_DEMO", "false") }
 
+    defaultConfig { buildConfigField("boolean", "CONTACTS_REMOTE", "false") }
+
     buildFeatures {
         buildConfig = true
     }
@@ -31,6 +33,7 @@ android {
     buildTypes {
         debug {
             buildConfigField("boolean", "CONTACTS_DEMO", (providers.gradleProperty("nexaContactsDemo").orNull == "true").toString())
+            buildConfigField("boolean", "CONTACTS_REMOTE", (providers.gradleProperty("nexaContactsRemote").orNull == "true").toString())
             val authUrl = providers.gradleProperty("nexaAuthBaseUrl").orNull.orEmpty()
             require(authUrl.none { it.isISOControl() || it == '\"' || it == '\\' })
             buildConfigField("String", "AUTH_BASE_URL", "\"${authUrl}\"")
