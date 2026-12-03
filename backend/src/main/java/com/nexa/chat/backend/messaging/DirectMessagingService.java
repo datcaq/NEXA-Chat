@@ -1,6 +1,8 @@
 package com.nexa.chat.backend.messaging;
 
+import com.nexa.chat.backend.privacy.RelationshipAuthority.GrantKey;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -38,6 +40,8 @@ public final class DirectMessagingService {
   interface RestAuthority extends Authority {
     /** Throws a typed denial or outage when the verified session is no longer current. */
     void requireCurrentSession(Caller caller, UUID account);
+
+    default void lockAccounts(Collection<AccountPair> pairs) {}
 
     boolean mayDiscloseRequested(Caller caller, UUID account, AccountPair pair, Send requested);
 
@@ -79,7 +83,7 @@ public final class DirectMessagingService {
   enum SendKind { CREATED, REPLAYED, CONFLICT }
 
   /** Internal transaction proof. Never project this object onto the wire. */
-  record SendProof(SendKind kind, DirectMessageStore.StoredMessage original) {}
+  record SendProof(SendKind kind, DirectMessageStore.StoredMessage original, GrantKey requestedGrant) {}
 
   public record Continuation(long after, long watermark) {}
 
@@ -183,11 +187,18 @@ public final class DirectMessagingService {
       throw new LockSetExpanded();
     }
 
-    if (rest != null) rest.requireCurrentSession(caller, sender);
-    Admission admission = authority.admission(caller, sender, requested, operation.originalBinding());
-    if ((admission != Admission.ACTIVE && admission != Admission.RETIRED)
-        || !(rest == null ? authority.mayDisclose(caller, sender, requested)
-            : rest.mayDiscloseRequested(caller, sender, requested, operation))) {
+    if (rest != null) {
+      rest.requireCurrentSession(caller, sender);
+      rest.lockAccounts(List.of(requested, original.orElse(requested)));
+    }
+    var persistent = rest instanceof PersistentDirectRestPolicy policy ? policy : null;
+    GrantKey requestedGrant = persistent == null ? null
+        : persistent.requireActiveGrant(caller, requested, operation.originalBinding());
+    Admission admission = requestedGrant == null
+        ? authority.admission(caller, sender, requested, operation.originalBinding()) : Admission.ACTIVE;
+    boolean eligible = admission == Admission.ACTIVE || (rest == null && admission == Admission.RETIRED);
+    if (!eligible || !(rest == null ? authority.mayDisclose(caller, sender, requested)
+        : rest.mayDiscloseRequested(caller, sender, requested, operation))) {
       throw new Rejected(Failure.DENIED);
     }
 
@@ -201,24 +212,27 @@ public final class DirectMessagingService {
       var stored = store.findMessage(sender, clientKey).orElseThrow();
       boolean exact = stored.matches(operation);
       if (admission == Admission.RETIRED && !exact) throw new Rejected(Failure.DENIED);
-      if (rest != null && (!rest.mayDiscloseOriginal(caller, sender, originalPair,
-          stored.message(), stored.authorityBinding())
-          || (admission == Admission.RETIRED && !rest.mayReplayRetired(caller, sender,
-              originalPair, stored.message(), stored.authorityBinding())))) {
+      if (rest != null && !rest.mayDiscloseOriginal(caller, sender, originalPair,
+          stored.message(), stored.authorityBinding())) {
         throw new Rejected(Failure.DENIED);
       }
-      if (exact) return new SendProof(SendKind.REPLAYED, stored);
+      if (exact) return new SendProof(SendKind.REPLAYED, stored, requestedGrant);
       if (rest == null) throw new Rejected(Failure.IDEMPOTENCY_CONFLICT);
-      return new SendProof(SendKind.CONFLICT, stored);
+      return new SendProof(SendKind.CONFLICT, stored, requestedGrant);
     }
 
     if (admission != Admission.ACTIVE) {
       throw new Rejected(Failure.DENIED);
     }
-    long sequence = store.allocateSequence(operation.conversationId())
-        .orElseThrow(() -> new Rejected(Failure.SEQUENCE_EXHAUSTED));
-    return new SendProof(SendKind.CREATED, new DirectMessageStore.StoredMessage(
-        store.insertMessage(sender, operation, sequence), operation.originalBinding()));
+    Supplier<Message> insert = () -> {
+      long sequence = store.allocateSequence(operation.conversationId())
+          .orElseThrow(() -> new Rejected(Failure.SEQUENCE_EXHAUSTED));
+      return store.insertMessage(sender, operation, sequence);
+    };
+    Message message = persistent == null ? insert.get()
+        : persistent.create(caller, requested, operation, requestedGrant, insert);
+    return new SendProof(SendKind.CREATED,
+        new DirectMessageStore.StoredMessage(message, operation.originalBinding()), requestedGrant);
   }
 
   public History history(Caller caller, UUID conversationId, Continuation page, int size) {

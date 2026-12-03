@@ -34,7 +34,8 @@ final class DirectRestOperations implements DirectMessagingController.Operations
     /** An empty result conceals the row, including lack of an active grant for this projection. */
     Optional<Metadata> metadata(DirectVerifiedPrincipal actor, AccountPair pair, UUID conversation);
 
-    Optional<VisibleHistory> history(DirectVerifiedPrincipal actor, AccountPair pair, UUID conversation);
+    Optional<VisibleHistory> history(DirectVerifiedPrincipal actor, AccountPair pair, UUID conversation,
+                                    long watermark);
   }
 
   record Metadata(UUID activeGrant, String visiblePeerTitle, Instant visibleUpdatedAt) {
@@ -118,6 +119,7 @@ final class DirectRestOperations implements DirectMessagingController.Operations
       var bounded = candidates.subList(0, Math.min(candidates.size(), MAX_LIST_CANDIDATES));
       store.lockAuthority(bounded);
       policy.requireCurrentSession(actor, actor.userId());
+      policy.lockAccounts(bounded.stream().map(DirectMessageStore.DirectRow::pair).toList());
       var items = new ArrayList<Conversation>();
       for (var row : bounded) {
         policy.metadata(actor, row.pair(), row.id())
@@ -140,10 +142,11 @@ final class DirectRestOperations implements DirectMessagingController.Operations
       var pair = store.findPair(conversationId).filter(value -> value.contains(actor.userId()));
       pair.ifPresent(store::lockAuthority);
       policy.requireCurrentSession(actor, actor.userId());
-      var visible = policy.history(actor, pair.orElseThrow(NOT_FOUND::failure), conversationId)
+      var memberPair = pair.orElseThrow(NOT_FOUND::failure);
+      long committed = store.watermark(conversationId);
+      var visible = policy.history(actor, memberPair, conversationId, committed)
           .orElseThrow(NOT_FOUND::failure);
       Decoded cursor = page.cursor() == null ? null : cursors.open(scope, page.cursor());
-      long committed = store.watermark(conversationId);
       long watermark = committed;
       Long before = null;
       if (cursor != null) {

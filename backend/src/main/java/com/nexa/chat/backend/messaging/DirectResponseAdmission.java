@@ -5,6 +5,7 @@ import com.nexa.chat.backend.messaging.DirectMessagingService.Authority;
 import com.nexa.chat.backend.messaging.DirectMessagingService.Caller;
 import com.nexa.chat.backend.messaging.DirectMessagingService.Message;
 import com.nexa.chat.backend.messaging.DirectMessagingService.Send;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -79,11 +80,12 @@ public final class DirectResponseAdmission {
     } catch (RuntimeException unavailable) {
       throw new Rejected(Failure.AUTHORITY_UNAVAILABLE);
     }
-    if (proof.kind() == DirectMessagingService.SendKind.CONFLICT) {
-      throw new DirectMessagingService.Rejected(DirectMessagingService.Failure.IDEMPOTENCY_CONFLICT);
-    }
-    return new AdmittedSend(proof.original().message(),
-        proof.kind() == DirectMessagingService.SendKind.REPLAYED);
+    return switch (proof.kind()) {
+      case CREATED -> new AdmittedSend(proof.original().message(), false);
+      case REPLAYED -> new AdmittedSend(proof.original().message(), true);
+      case CONFLICT -> throw new DirectMessagingService.Rejected(
+          DirectMessagingService.Failure.IDEMPOTENCY_CONFLICT);
+    };
   }
 
   private void admitRest(Caller caller, Send operation, DirectMessagingService.SendProof proof,
@@ -99,21 +101,40 @@ public final class DirectResponseAdmission {
     store.lockAuthority(requestedPair, originalPair);
     store.lockClientKey(sender, operation.clientMessageId());
     rest.requireCurrentSession(caller, sender);
+    rest.lockAccounts(List.of(requestedPair, originalPair));
 
     var stored = store.findMessage(sender, operation.clientMessageId())
         .orElseThrow(() -> new Rejected(Failure.DENIED));
-    boolean conflict = proof.kind() == DirectMessagingService.SendKind.CONFLICT;
-    if (!stored.equals(proof.original()) || stored.matches(operation) == conflict) {
+    boolean exact = stored.matches(operation);
+    boolean validProof = switch (proof.kind()) {
+      case CREATED, REPLAYED -> exact;
+      case CONFLICT -> !exact;
+    };
+    if (!stored.equals(proof.original()) || !validProof
+        || !currentRequestedGrant(caller, operation, proof, rest, sender, requestedPair)
+        || !rest.mayDiscloseRequested(caller, sender, requestedPair, operation)) {
       throw new Rejected(Failure.DENIED);
     }
-    Admission current = rest.admission(caller, sender, requestedPair, operation.originalBinding());
-    if ((current != Admission.ACTIVE && (current != Admission.RETIRED || conflict))
-        || !rest.mayDiscloseRequested(caller, sender, requestedPair, operation)
-        || !rest.mayDiscloseOriginal(caller, sender, originalPair, original, stored.authorityBinding())
-        || (current == Admission.RETIRED && !rest.mayReplayRetired(
-            caller, sender, originalPair, original, stored.authorityBinding()))) {
+
+    // A conflict may refer to a different conversation or grant from the requested scope.
+    if (proof.kind() == DirectMessagingService.SendKind.CONFLICT
+        && rest.admission(caller, sender, originalPair, stored.authorityBinding()) != Admission.ACTIVE) {
       throw new Rejected(Failure.DENIED);
     }
+    if (!rest.mayDiscloseOriginal(caller, sender, originalPair, original, stored.authorityBinding())) {
+      throw new Rejected(Failure.DENIED);
+    }
+  }
+
+  private static boolean currentRequestedGrant(Caller caller, Send operation,
+      DirectMessagingService.SendProof proof, DirectMessagingService.RestAuthority rest, UUID sender,
+      DirectMessagingService.AccountPair pair) {
+    if (rest instanceof PersistentDirectRestPolicy persistent) {
+      var grant = proof.requestedGrant();
+      return grant != null && grant.id().equals(operation.originalBinding())
+          && persistent.maySend(caller, pair, grant);
+    }
+    return rest.admission(caller, sender, pair, operation.originalBinding()) == Admission.ACTIVE;
   }
 
   private Message admitCommitted(Caller caller, Send operation, Message committed) {

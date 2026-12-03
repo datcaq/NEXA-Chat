@@ -45,6 +45,7 @@ class DirectRestOperationsPostgresTest {
   private Fixture policy;
   private DirectMessageStore store;
   private DirectRestOperations ops;
+  private DirectRestCursor codec;
 
   @BeforeAll
   static void schema() {
@@ -69,7 +70,7 @@ class DirectRestOperationsPostgresTest {
     policy = new Fixture();
     store = new DirectMessageStore(jdbc);
     SecretKey key = new SecretKeySpec(new byte[32], "AES");
-    var codec = new DirectRestCursor(new DirectRestCursor.Keys() {
+    codec = new DirectRestCursor(new DirectRestCursor.Keys() {
       public DirectRestCursor.Key current() { return new DirectRestCursor.Key(1, key); }
       public Optional<SecretKey> lookup(int id) { return id == 1 ? Optional.of(key) : Optional.empty(); }
     }, Clock.systemUTC());
@@ -149,17 +150,68 @@ class DirectRestOperationsPostgresTest {
   }
 
   @Test
-  void retiredBindingCanOnlyReplayItsExactVisibleOriginal() {
+  void retiredBindingDeniesExactReplayAndChangedPayload() {
     var target = ops.open(a, B).conversation();
     var req = text("frozen");
-    var result = send(target, req);
-    jdbc.update("update fixture_grants set active=false where conversation=? and actor=?", target.id(), A);
-    assertEquals(result.result(), send(target, req).result());
+    send(target, req);
+    var committed = store.findMessage(A, req.clientMessageId()).orElseThrow();
+    retire(target);
+    expect(NOT_FOUND, () -> send(target, req));
     expect(NOT_FOUND, () -> send(target, text("absent")));
     expect(NOT_FOUND, () -> send(target, new TextRequest(req.clientMessageId(), "changed")));
-    hide(target.id(), () -> {});
-    expect(NOT_FOUND, () -> send(target, req));
+    assertEquals(committed, store.findMessage(A, req.clientMessageId()).orElseThrow());
     assertState(target.id(), 1);
+  }
+
+  @Test
+  void retirementAfterStorageCommitDeniesCreatedAndPreservesFrozenRow() {
+    var target = ops.open(a, B).conversation();
+    var req = text("committed");
+    var transactionIds = new long[3];
+    var frozen = new java.util.concurrent.atomic.AtomicReference<DirectMessageStore.StoredMessage>();
+    Observation retireAfterCommit = afterStorage(() -> {
+      transactionIds[1] = currentTransactionId();
+      frozen.set(store.findMessage(A, req.clientMessageId()).orElseThrow());
+      retire(target);
+    });
+    expect(NOT_FOUND, () -> observed(ordinal -> {
+      transactionIds[ordinal == 1 ? 0 : 2] = currentTransactionId();
+      retireAfterCommit.observe(ordinal);
+    }, () -> send(target, req)));
+
+    assertTrue(transactionIds[0] > 0 && transactionIds[1] > 0 && transactionIds[2] > 0);
+    assertEquals(3L, java.util.Arrays.stream(transactionIds).distinct().count());
+    var committed = store.findMessage(A, req.clientMessageId()).orElseThrow();
+    assertEquals(frozen.get(), committed);
+    assertEquals(target.directAuthorityId(), committed.authorityBinding());
+    assertEquals(1L, committed.message().serverSequence());
+    assertState(target.id(), 1);
+    System.out.printf("TV2 retirement storage xid=%d revocation xid=%d admission xid=%d message=%s grant=%s%n",
+        transactionIds[0], transactionIds[1], transactionIds[2], committed.message().id(),
+        committed.authorityBinding());
+  }
+
+  @Test
+  void retirementOfOriginalAfterStorageConcealsCrossConversationConflict() {
+    var original = ops.open(a, B).conversation();
+    var requested = ops.open(a, C).conversation();
+    var req = text("frozen");
+    send(original, req);
+    var committed = store.findMessage(A, req.clientMessageId()).orElseThrow();
+    expect(NOT_FOUND, () -> observed(afterStorage(() -> retire(original)),
+        () -> send(requested, req)));
+    assertEquals(committed, store.findMessage(A, req.clientMessageId()).orElseThrow());
+    assertState(original.id(), 1);
+    assertState(requested.id(), 0);
+  }
+
+  private void retire(Conversation target) {
+    assertEquals(1, jdbc.update("update fixture_grants set active=false where conversation=? and actor=?",
+        target.id(), A));
+  }
+
+  private static long currentTransactionId() {
+    return jdbc.queryForObject("select txid_current()", Long.class);
   }
 
   @Test
@@ -271,6 +323,115 @@ class DirectRestOperationsPostgresTest {
     expect(MEMBERSHIP_CHANGED, () -> ops.history(a, target.id(), continuation));
     hide(target.id(), () -> {});
     expect(NOT_FOUND, () -> ops.history(a, target.id(), continuation));
+  }
+
+  @Test
+  void rv03Exactly1024CandidatesCanEndOnTheLastVisibleRow() {
+    seedListCandidates(1024, 1024);
+    var page = ops.list(a, new PageRequest(1, null));
+    assertEquals(List.of(listId(1024)), page.items().stream().map(Conversation::id).toList());
+    assertNull(page.nextCursor());
+  }
+
+  @Test
+  void rv03VisibleLookaheadProducesCursorAfterLastEmittedRow() {
+    seedListCandidates(1026, 1022);
+    var first = ops.list(a, new PageRequest(2, null));
+    assertEquals(List.of(listId(1022), listId(1023)), first.items().stream().map(Conversation::id).toList());
+    assertNotNull(first.nextCursor());
+    var next = ops.list(a, new PageRequest(2, first.nextCursor()));
+    assertEquals(List.of(listId(1024), listId(1025)), next.items().stream().map(Conversation::id).toList());
+    assertNotNull(next.nextCursor());
+    var end = ops.list(a, new PageRequest(2, next.nextCursor()));
+    assertEquals(List.of(listId(1026)), end.items().stream().map(Conversation::id).toList());
+    assertNull(end.nextCursor());
+  }
+
+  @Test
+  void rv03ExhaustionDoesNotReturnAnEmptyOrPartialSuccess() {
+    seedListCandidates(1025, 1025);
+    expect(AUTHORITY_UNAVAILABLE, () -> ops.list(a, new PageRequest(2, null)));
+    jdbc.update("insert into fixture_grants values (?, ?, ?, true)", listId(1024), A, UUID.randomUUID());
+    expect(AUTHORITY_UNAVAILABLE, () -> ops.list(a, new PageRequest(2, null)));
+    // Even a full page is withheld if a visible continuation cannot be established.
+    expect(AUTHORITY_UNAVAILABLE, () -> ops.list(a, new PageRequest(1, null)));
+  }
+
+  @Test
+  void a16ConsumerInvalidatesOnlyTheAffectedActorAndKeepsIntervalsAndWatermark() {
+    var target = ops.open(a, B).conversation();
+    ops.open(b, A);
+    for (int i = 1; i <= 8; i++) send(target, text("message " + i));
+    var visible = List.of(new SequenceInterval(1, 2), new SequenceInterval(4, 5),
+        new SequenceInterval(7, Long.MAX_VALUE));
+    policy.actorHistory.put(A, new VisibleHistory(10, visible));
+    policy.actorHistory.put(B, new VisibleHistory(20, visible));
+
+    var aFirst = ops.history(a, target.id(), new PageRequest(2, null));
+    var bFirst = ops.history(b, target.id(), new PageRequest(2, null));
+    assertEquals(List.of("7", "8"), sequences(aFirst));
+    assertEquals(List.of("7", "8"), sequences(bFirst));
+    var aCursor = new PageRequest(2, aFirst.nextCursor());
+    var bCursor = new PageRequest(2, bFirst.nextCursor());
+    var bScope = new DirectRestCursor.Scope(B, b.sessionId(), 2, target.id());
+    assertEquals(new DirectRestCursor.HistoryBoundary(20, 8, 7),
+        codec.open(bScope, bCursor.cursor()).boundary());
+    send(target, text("above both watermarks"));
+    assertEquals(9L, store.watermark(target.id()));
+
+    policy.actorHistory.put(A, new VisibleHistory(11, List.of(new SequenceInterval(4, 5))));
+    expect(MEMBERSHIP_CHANGED, () -> ops.history(a, target.id(), aCursor));
+    assertEquals(List.of("4", "5"), sequences(ops.history(a, target.id(), new PageRequest(2, null))));
+    var bNext = ops.history(b, target.id(), bCursor);
+    assertEquals(List.of("4", "5"), sequences(bNext));
+    assertEquals(new DirectRestCursor.HistoryBoundary(20, 8, 4),
+        codec.open(bScope, bNext.nextCursor()).boundary());
+    var bLast = ops.history(b, target.id(), new PageRequest(2, bNext.nextCursor()));
+    assertEquals(List.of("1", "2"), sequences(bLast));
+    assertNull(bLast.nextCursor());
+
+    // A newly concealed scope wins over the stale revision.
+    hide(target.id(), () -> {});
+    expect(NOT_FOUND, () -> ops.history(a, target.id(), aCursor));
+  }
+
+  private static List<String> sequences(Page<TextMessage> page) {
+    return page.items().stream().map(TextMessage::serverSequence).toList();
+  }
+
+  private static UUID listId(int ordinal) {
+    return new UUID(0x0000000000004000L, 0x8000000000000000L | ordinal);
+  }
+
+  private void seedListCandidates(int count, int visibleFrom) {
+    new TransactionTemplate(manager).executeWithoutResult(status -> {
+      jdbc.execute("""
+          create temp table rv03_pairs on commit drop as
+          select i,
+            ('00000000-0000-4000-8000-' || lpad(to_hex(i), 12, '0'))::uuid as conversation,
+            ('00000000-0000-5000-8000-' || lpad(to_hex(i), 12, '0'))::uuid as peer
+          from generate_series(1, %d) i
+          """.formatted(count));
+      jdbc.execute("insert into users(id) select peer from rv03_pairs");
+      jdbc.execute("""
+          insert into conversations(id,type,title,created_at,updated_at)
+          select conversation,'DIRECT','',now(),now() from rv03_pairs
+          """);
+      jdbc.update("""
+          insert into direct_pairs(conversation_id,account_low,account_high)
+          select conversation,?,peer from rv03_pairs
+          """, A);
+      jdbc.update("""
+          insert into conversation_members(id,conversation_id,user_id,role,status,joined_at)
+          select gen_random_uuid(),conversation,?,'MEMBER','ACTIVE',now() from rv03_pairs
+          union all
+          select gen_random_uuid(),conversation,peer,'MEMBER','ACTIVE',now() from rv03_pairs
+          """, A);
+      jdbc.update("""
+          insert into fixture_grants(conversation,actor,grant_id,active)
+          select conversation,?,gen_random_uuid(),true from rv03_pairs where i>=?
+          """, A, visibleFrom);
+    });
   }
 
   private void contend(Conversation target, boolean changed) throws Exception {
@@ -412,6 +573,7 @@ class DirectRestOperationsPostgresTest {
   private final class Fixture implements Policy {
     final ThreadLocal<Observation> observation = new ThreadLocal<>();
     volatile DirectRestErrors session;
+    final java.util.Map<UUID, VisibleHistory> actorHistory = new java.util.HashMap<>();
     long revision = 1;
     List<SequenceInterval> intervals = List.of(new SequenceInterval(1, Long.MAX_VALUE));
 
@@ -453,7 +615,7 @@ class DirectRestOperationsPostgresTest {
 
     @Override public boolean mayReplayRetired(Caller caller, UUID actor, AccountPair pair, Message original,
                                              UUID binding) {
-      return visible(original.conversationId());
+      return fail("R08 retired replay callback must not run");
     }
 
     @Override public Optional<UUID> issueForOpen(DirectVerifiedPrincipal actor, AccountPair pair, UUID id) {
@@ -469,8 +631,11 @@ class DirectRestOperationsPostgresTest {
           id, actor.userId()).stream().findFirst();
     }
 
-    @Override public Optional<VisibleHistory> history(DirectVerifiedPrincipal actor, AccountPair pair, UUID id) {
-      return visible(id) ? Optional.of(new VisibleHistory(revision, intervals)) : Optional.empty();
+    @Override public Optional<VisibleHistory> history(DirectVerifiedPrincipal actor, AccountPair pair, UUID id,
+                                                       long watermark) {
+      return visible(id)
+          ? Optional.of(actorHistory.getOrDefault(actor.userId(), new VisibleHistory(revision, intervals)))
+          : Optional.empty();
     }
 
     private boolean visible(UUID id) {

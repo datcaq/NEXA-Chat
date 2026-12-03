@@ -109,6 +109,7 @@ final class DirectRestPostgresTest {
     assertEquals("TEXT", message.required("type").textValue());
     assertEquals("Hello", message.required("body").textValue());
     assertCommitted(message, grant);
+    assertAtomicOriginalDisclosure(uuid(message, "messageId"), grant);
 
     JsonNode history = status(200, call("GET", messages, b, null, null));
     assertEquals(message, history.required("items").required(0));
@@ -121,6 +122,7 @@ final class DirectRestPostgresTest {
     assertError(409, "IDEMPOTENCY_CONFLICT", "The message key is already bound",
         call("POST", messages, a, grant, text(key, "Changed")));
     assertCommitted(message, grant);
+    assertAtomicOriginalDisclosure(uuid(message, "messageId"), grant);
     assertEquals(counter, conversationSequence(conversation));
 
     JsonNode second = status(201, call("POST", messages, a, grant, text(UUID.randomUUID(), "Two")))
@@ -130,6 +132,11 @@ final class DirectRestPostgresTest {
     assertEquals(second, newest.required("items").required(0));
     String cursor = newest.required("nextCursor").textValue();
     assertNotNull(cursor);
+    Session anotherB = login("B");
+    assertEquals(b.actor(), anotherB.actor());
+    assertNotEquals(b.sid(), anotherB.sid());
+    String continuation = messages + "?limit=1&cursor=" + URLEncoder.encode(cursor, StandardCharsets.UTF_8);
+    assertError(400, "INVALID_CURSOR", "Invalid cursor", call("GET", continuation, anotherB, null, null));
     status(201, call("POST", messages, a, grant, text(UUID.randomUUID(), "Three")));
     JsonNode older = status(200, call("GET", messages + "?limit=1&cursor="
         + URLEncoder.encode(cursor, StandardCharsets.UTF_8), b, null, null));
@@ -149,9 +156,11 @@ final class DirectRestPostgresTest {
     status(204, logout(a));
     assertPersistedBinding(a, true);
     status(401, call("GET", PROFILE, a, null, null));
-    status(401, call("GET", CONVERSATIONS + "?type=DIRECT", a, null, null));
-    status(401, call("GET", messages, a, null, null));
-    status(401, call("POST", messages, a, grant, frozen));
+    assertDirectAuthenticationRejected(call("GET", CONVERSATIONS + "?type=DIRECT", a, null, null));
+    assertDirectAuthenticationRejected(call("GET", messages, a, null, null));
+    assertDirectAuthenticationRejected(call("POST", messages, a, grant, frozen));
+    assertDirectAuthenticationRejected(call("POST", CONVERSATIONS + "/direct", a, null,
+        JSON.createObjectNode().put("peerUserId", b.actor().toString())));
     status(200, call("GET", messages, b, null, null));
     assertProfile(b);
     assertProfile(c);
@@ -274,6 +283,28 @@ final class DirectRestPostgresTest {
     }
   }
 
+  private void assertAtomicOriginalDisclosure(UUID message, UUID grant) throws SQLException {
+    try (var query = db.prepareStatement("""
+        select m.xmin::text, d.xmin::text, d.grant_id, d.original_visible,
+               d.authorized_revision is not null, g.generation
+          from direct_text_messages m
+          join nexa_relationship_candidate.direct_operation_disclosures d on d.message_id=m.id
+          join nexa_relationship_candidate.direct_authority_grants g on g.id=d.grant_id
+         where m.id=?
+        """)) {
+      query.setObject(1, message);
+      try (var row = query.executeQuery()) {
+        assertTrue(row.next(), "ACK requires persistent original-operation disclosure");
+        assertEquals(row.getString(1), row.getString(2), "Message and disclosure must share the insertion XID");
+        assertEquals(grant, row.getObject(3, UUID.class));
+        assertTrue(row.getBoolean(4));
+        assertTrue(row.getBoolean(5));
+        assertTrue(row.getLong(6) > 0);
+        assertFalse(row.next());
+      }
+    }
+  }
+
   private HttpResponse<String> call(String method, String route, Session session, UUID grant,
                                     JsonNode body) throws Exception {
     var request = HttpRequest.newBuilder(URI.create(required("HTTP_URL") + route))
@@ -307,6 +338,13 @@ final class DirectRestPostgresTest {
           .startsWith("application/json"));
       assertTrue(response.headers().firstValue("Retry-After").isEmpty());
     }
+  }
+
+  private static void assertDirectAuthenticationRejected(HttpResponse<String> response) throws Exception {
+    assertError(401, "UNAUTHENTICATED", "Authentication required", response);
+    assertEquals("Bearer", response.headers().firstValue("WWW-Authenticate").orElseThrow());
+    assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+    assertTrue(response.headers().firstValue("Retry-After").isEmpty());
   }
 
   private static UUID uuid(JsonNode node, String field) {
