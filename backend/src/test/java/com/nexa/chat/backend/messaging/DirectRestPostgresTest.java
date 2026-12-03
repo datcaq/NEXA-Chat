@@ -23,18 +23,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
-/**
- * D4-02 candidate wire against a running owner-composed disposable backend.
- * Use a fresh DB with eligible A/B, unrelated C, no existing A/B DIRECT pair,
- * and one pre-provisioned GROUP owned only by A. This test never provisions authority.
- * Env: NEXA_D404_{HTTP_URL,JDBC_URL,DB_USER,DB_PASSWORD,GROUP_ID},
- * and NEXA_D404_{A,B,C}_{PHONE,PASSWORD}.
- */
-@EnabledIfEnvironmentVariable(named = "NEXA_D404_HTTP_URL",
-    matches = "https?://127[.]0[.]0[.]1:[0-9]+")
-final class DirectRestPostgresTest {
+/** R1 wire assertions executed by the combined disposable Spring HTTP host. */
+abstract class DirectRestPostgresTest {
   private static final String AUTH = "/api/v1/auth/";
   private static final String PROFILE = "/api/v1/users/me";
   private static final String CONVERSATIONS = "/api/v1/conversations";
@@ -62,7 +53,11 @@ final class DirectRestPostgresTest {
 
   @AfterEach
   void revokeTestSessions() throws Exception {
-    for (Session session : sessions) status(204, logout(session));
+    try {
+      for (Session session : sessions) status(204, logout(session));
+    } finally {
+      sessions.clear();
+    }
   }
 
   @Test
@@ -77,6 +72,7 @@ final class DirectRestPostgresTest {
     JsonNode reversed = open(b, a, 200);
     UUID conversation = uuid(opened, "id");
     assertEquals(conversation, uuid(reversed, "id"));
+    allowHistory(b.actor(), conversation);
     JsonNode directItems = status(200, call("GET", CONVERSATIONS + "?type=DIRECT", a, null, null))
         .required("items");
     assertTrue(directItems.isArray());
@@ -109,6 +105,7 @@ final class DirectRestPostgresTest {
     assertEquals("TEXT", message.required("type").textValue());
     assertEquals("Hello", message.required("body").textValue());
     assertCommitted(message, grant);
+    assertAtomicOriginalDisclosure(uuid(message, "messageId"), grant);
 
     JsonNode history = status(200, call("GET", messages, b, null, null));
     assertEquals(message, history.required("items").required(0));
@@ -121,6 +118,7 @@ final class DirectRestPostgresTest {
     assertError(409, "IDEMPOTENCY_CONFLICT", "The message key is already bound",
         call("POST", messages, a, grant, text(key, "Changed")));
     assertCommitted(message, grant);
+    assertAtomicOriginalDisclosure(uuid(message, "messageId"), grant);
     assertEquals(counter, conversationSequence(conversation));
 
     JsonNode second = status(201, call("POST", messages, a, grant, text(UUID.randomUUID(), "Two")))
@@ -130,6 +128,11 @@ final class DirectRestPostgresTest {
     assertEquals(second, newest.required("items").required(0));
     String cursor = newest.required("nextCursor").textValue();
     assertNotNull(cursor);
+    Session anotherB = login("B");
+    assertEquals(b.actor(), anotherB.actor());
+    assertNotEquals(b.sid(), anotherB.sid());
+    String continuation = messages + "?limit=1&cursor=" + URLEncoder.encode(cursor, StandardCharsets.UTF_8);
+    assertError(400, "INVALID_CURSOR", "Invalid cursor", call("GET", continuation, anotherB, null, null));
     status(201, call("POST", messages, a, grant, text(UUID.randomUUID(), "Three")));
     JsonNode older = status(200, call("GET", messages + "?limit=1&cursor="
         + URLEncoder.encode(cursor, StandardCharsets.UTF_8), b, null, null));
@@ -149,9 +152,11 @@ final class DirectRestPostgresTest {
     status(204, logout(a));
     assertPersistedBinding(a, true);
     status(401, call("GET", PROFILE, a, null, null));
-    status(401, call("GET", CONVERSATIONS + "?type=DIRECT", a, null, null));
-    status(401, call("GET", messages, a, null, null));
-    status(401, call("POST", messages, a, grant, frozen));
+    assertDirectAuthenticationRejected(call("GET", CONVERSATIONS + "?type=DIRECT", a, null, null));
+    assertDirectAuthenticationRejected(call("GET", messages, a, null, null));
+    assertDirectAuthenticationRejected(call("POST", messages, a, grant, frozen));
+    assertDirectAuthenticationRejected(call("POST", CONVERSATIONS + "/direct", a, null,
+        JSON.createObjectNode().put("peerUserId", b.actor().toString())));
     status(200, call("GET", messages, b, null, null));
     assertProfile(b);
     assertProfile(c);
@@ -274,6 +279,28 @@ final class DirectRestPostgresTest {
     }
   }
 
+  private void assertAtomicOriginalDisclosure(UUID message, UUID grant) throws SQLException {
+    try (var query = db.prepareStatement("""
+        select m.xmin::text, d.xmin::text, d.grant_id, d.original_visible,
+               d.authorized_revision is not null, g.generation
+          from direct_text_messages m
+          join nexa_relationship_candidate.direct_operation_disclosures d on d.message_id=m.id
+          join nexa_relationship_candidate.direct_authority_grants g on g.id=d.grant_id
+         where m.id=?
+        """)) {
+      query.setObject(1, message);
+      try (var row = query.executeQuery()) {
+        assertTrue(row.next(), "ACK requires persistent original-operation disclosure");
+        assertEquals(row.getString(1), row.getString(2), "Message and disclosure must share the insertion XID");
+        assertEquals(grant, row.getObject(3, UUID.class));
+        assertTrue(row.getBoolean(4));
+        assertTrue(row.getBoolean(5));
+        assertTrue(row.getLong(6) > 0);
+        assertFalse(row.next());
+      }
+    }
+  }
+
   private HttpResponse<String> call(String method, String route, Session session, UUID grant,
                                     JsonNode body) throws Exception {
     var request = HttpRequest.newBuilder(URI.create(required("HTTP_URL") + route))
@@ -309,6 +336,13 @@ final class DirectRestPostgresTest {
     }
   }
 
+  private static void assertDirectAuthenticationRejected(HttpResponse<String> response) throws Exception {
+    assertError(401, "UNAUTHENTICATED", "Authentication required", response);
+    assertEquals("Bearer", response.headers().firstValue("WWW-Authenticate").orElseThrow());
+    assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+    assertTrue(response.headers().firstValue("Retry-After").isEmpty());
+  }
+
   private static UUID uuid(JsonNode node, String field) {
     String value = node.required(field).textValue();
     assertNotNull(value, field);
@@ -324,13 +358,9 @@ final class DirectRestPostgresTest {
     return Long.parseLong(value);
   }
 
-  private static String required(String suffix) {
-    String name = "NEXA_D404_" + suffix;
-    String value = System.getenv(name);
-    assertNotNull(value, "Set " + name + " for disposable acceptance");
-    assertFalse(value.isBlank(), "Set " + name + " for disposable acceptance");
-    return value;
-  }
+  protected abstract String required(String suffix);
+
+  protected abstract void allowHistory(UUID actor, UUID conversation);
 
   private record Session(UUID actor, UUID sid, String bearer, String refresh) {
     @Override public String toString() { return "Session credentials [redacted]"; }

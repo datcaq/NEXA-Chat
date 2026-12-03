@@ -321,10 +321,15 @@ class PostgresAuthCandidateTest {
             SELECT pg_terminate_backend(pid) FROM pg_stat_activity
             WHERE datname = 'nexa_auth_combined_disposable'
             """);
-        assertRejected(route, bearer);
+        var unavailable = protectedGet(route, bearer);
+        assertEquals(503, unavailable.getStatusCode().value());
+        assertEquals("AUTHORITY_UNAVAILABLE", text(unavailable.getBody(), "code"));
         assertEquals(503, profile(auth, a).getStatusCode().value());
       } finally {
         admin.execute("ALTER DATABASE nexa_auth_combined_disposable ALLOW_CONNECTIONS true");
+        if (jdbc.getDataSource() instanceof com.zaxxer.hikari.HikariDataSource pool) {
+          pool.getHikariPoolMXBean().softEvictConnections();
+        }
       }
     }
     assertEquals(200, protectedGet(route, bearer).getStatusCode().value());

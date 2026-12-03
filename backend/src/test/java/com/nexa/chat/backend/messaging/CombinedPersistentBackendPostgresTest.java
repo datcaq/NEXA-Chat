@@ -49,6 +49,12 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -68,12 +74,18 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "nexa.auth.postgres-candidate.enabled=true",
     "nexa.privacy.postgres-candidate.enabled=true",
+    "nexa.messaging.direct-rest.enabled=true",
+    "nexa.messaging.direct-rest.cursor-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "nexa.messaging.direct-rest.cursor-key-id=37",
     "spring.flyway.locations=classpath:db/migration,classpath:db/direct-candidate"
 })
 @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class CombinedPersistentBackendPostgresTest {
-  private static final PostgreSQLContainer<?> DB = new PostgreSQLContainer<>("postgres:16-alpine");
+@ActiveProfiles("direct-disposable-test")
+@Import(CombinedPersistentBackendPostgresTest.ConflictHooks.class)
+class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
+  private static final PostgreSQLContainer<?> DB = new PostgreSQLContainer<>("postgres:16-alpine")
+      .withDatabaseName("nexa_direct_combined_disposable");
   private static final String PASSWORD = "disposable-combined-password";
   private static final String ISSUER = "urn:nexa:combined-persistent-test";
   private static final String KEY_ID = "combined-persistent-test";
@@ -92,6 +104,10 @@ class CombinedPersistentBackendPostgresTest {
   @Autowired AtomicOriginalDisclosure atomic;
   @Autowired PostgresDirectAdmission admission;
   @Autowired RequestMappingHandlerMapping mappings;
+  @Autowired ConflictBarrier conflictBarrier;
+  @LocalServerPort int port;
+  private Map<String, String> wireFixture;
+  private int fixtureIndex;
 
   private TransactionTemplate transaction;
   private DirectMessageStore storage;
@@ -158,6 +174,7 @@ class CombinedPersistentBackendPostgresTest {
     assertTrue(jdbc.queryForObject("show server_version", String.class).startsWith("16.16"));
     transaction = new TransactionTemplate(manager);
     storage = new DirectMessageStore(jdbc);
+    wireFixture = null;
   }
 
   @Test
@@ -208,7 +225,7 @@ class CombinedPersistentBackendPostgresTest {
     writer.setAccountEligibility(Map.of(b.user(), false));
     assertEquals(DENIED, openVerdict(a, direct.pair()));
     assertTrue(mappings.getHandlerMethods().values().stream()
-        .noneMatch(handler -> handler.getBeanType().equals(DirectMessagingController.class)));
+        .anyMatch(handler -> handler.getBeanType().equals(DirectMessagingController.class)));
   }
 
   @Test
@@ -256,7 +273,256 @@ class CombinedPersistentBackendPostgresTest {
     }
   }
 
-  private Actor login(String phone) {
+  @Override
+  protected String required(String suffix) {
+    return switch (suffix) {
+      case "HTTP_URL" -> "http://127.0.0.1:" + port;
+      case "JDBC_URL" -> "jdbc:postgresql://127.0.0.1:" + DB.getMappedPort(5432) + "/" + DB.getDatabaseName();
+      case "DB_USER" -> DB.getUsername();
+      case "DB_PASSWORD" -> DB.getPassword();
+      default -> {
+        if (wireFixture == null) seedWireFixture();
+        yield java.util.Objects.requireNonNull(wireFixture.get(suffix), suffix);
+      }
+    };
+  }
+
+  private void seedWireFixture() {
+    String prefix = "+12025551" + ++fixtureIndex;
+    String a = prefix + "01", b = prefix + "02", c = prefix + "03";
+    UUID first = provision(a), second = provision(b);
+    provision(c);
+    seedPair(first, second);
+    UUID group = seedGroup(first, null);
+    wireFixture = Map.of("A_PHONE", a, "B_PHONE", b, "C_PHONE", c, "A_PASSWORD", PASSWORD,
+        "B_PASSWORD", PASSWORD, "C_PASSWORD", PASSWORD, "GROUP_ID", group.toString());
+  }
+
+  private AccountPair seedPair(UUID first, UUID second) {
+    AccountPair pair = AccountPair.of(first, second);
+    var all = new PostgresRelationshipWriter.Disclosure(true, true, true, true);
+    for (UUID actor : List.of(first, second)) {
+      writer.setDisclosure(pair, actor, all);
+      writer.grantConsent(pair, actor);
+      writer.setFreshOriginalPermission(pair, actor, true);
+    }
+    return pair;
+  }
+
+  @Override
+  protected void allowHistory(UUID actor, UUID conversation) {
+    visibility.replace(storage.findPair(conversation).orElseThrow(), actor, conversation,
+        List.of(new Interval(1, Long.MAX_VALUE)));
+  }
+
+  @Test
+  void httpConflictRetirementConcealsProofAndPreservesTheOriginal() throws Exception {
+    Actor a = login("+12025550801"), b = login("+12025550802"), c = login("+12025550803");
+    var original = wireOpen(a, b);
+    var requested = wireOpen(a, c);
+    UUID key = UUID.randomUUID();
+    var committed = wireSend(a, original, key, "original visible only to AB");
+    assertEquals(201, committed.getStatusCode().value());
+    assertEquals(409, wireSend(a, requested, key, "cross-scope").getStatusCode().value());
+    var concealed = conflictAfterPause(a, requested, key, () -> {
+      transaction.executeWithoutResult(status -> {
+        writer.retireGrant(requested.pair(), a.user(), requested.grant());
+        System.out.printf("DIRECT HTTP requested retirement xid=%s%n",
+            jdbc.queryForObject("select pg_current_xact_id()::text", String.class));
+      });
+      assertEquals("RETIRED", jdbc.queryForObject("""
+          select lifecycle from nexa_relationship_candidate.direct_authority_grants where id=?
+          """, String.class, requested.grant().id()));
+    });
+    assertConcealedConflict(concealed);
+    assertEquals(1, messages(original));
+    UUID originalMessage = UUID.fromString(
+        committed.getBody().required("message").required("messageId").asText());
+    assertEquals("original visible only to AB", jdbc.queryForObject("""
+        select payload from direct_text_messages where id=? and conversation_id=? and client_message_id=?
+        """, String.class, originalMessage, original.conversation(), key));
+    assertEquals(0, messages(requested));
+    assertEquals(404, get(messagesPath(original), c).getStatusCode().value());
+
+    var renewed = wireOpen(a, c);
+    assertEquals(409, wireSend(a, renewed, key, "cross-scope").getStatusCode().value());
+    var originalHidden = conflictAfterPause(a, renewed, key, () -> {
+      transaction.executeWithoutResult(status -> {
+        assertTrue(writer.revokeOriginalDisclosure(original.pair(), a.user(), originalMessage, original.grant()));
+        System.out.printf("DIRECT HTTP original disclosure revocation xid=%s%n",
+            jdbc.queryForObject("select pg_current_xact_id()::text", String.class));
+      });
+      assertEquals("ACTIVE", jdbc.queryForObject("""
+          select lifecycle from nexa_relationship_candidate.direct_authority_grants where id=?
+          """, String.class, renewed.grant().id()));
+    });
+    assertConcealedConflict(originalHidden);
+    assertEquals(1, messages(original));
+  }
+
+  private ResponseEntity<JsonNode> conflictAfterPause(Actor actor, Opened requested, UUID key, Runnable change)
+      throws Exception {
+    var pause = conflictBarrier.arm(key);
+    try (var workers = Executors.newFixedThreadPool(1)) {
+      var response = workers.submit(() -> wireSend(actor, requested, key, "cross-scope"));
+      try {
+        assertTrue(pause.reached().await(8, TimeUnit.SECONDS));
+        change.run();
+      } finally {
+        conflictBarrier.release(key, pause);
+      }
+      return response.get(8, TimeUnit.SECONDS);
+    }
+  }
+
+  private static void assertConcealedConflict(ResponseEntity<JsonNode> concealed) {
+    assertEquals(404, concealed.getStatusCode().value());
+    assertEquals("NOT_FOUND", concealed.getBody().required("code").asText());
+    assertTrue(concealed.getBody().required("details").isNull());
+    assertFalse(concealed.getBody().has("messageId"));
+    assertFalse(concealed.getBody().toString().contains("original visible only to AB"));
+  }
+
+  @Test
+  void httpHistoryFencesWatermarkVisibilityAndCursorScope() {
+    Actor a = login("+12025550811"), b = login("+12025550812"), c = login("+12025550813");
+    var direct = wireOpen(a, b);
+    var alternate = wireOpen(b, c);
+    allowHistory(a.user(), direct.conversation());
+    visibility.replace(direct.pair(), b.user(), direct.conversation(),
+        List.of(new Interval(1, 1), new Interval(3, Long.MAX_VALUE)));
+    allowHistory(b.user(), alternate.conversation());
+    assertEquals(200, get("/api/v1/conversations/" + direct.conversation(), a).getStatusCode().value());
+    assertEquals(404, get("/api/v1/conversations/" + direct.conversation(), c).getStatusCode().value());
+    for (int i = 1; i <= 3; i++) {
+      assertEquals(201, wireSend(a, direct, UUID.randomUUID(), "sequence " + i).getStatusCode().value());
+    }
+    String page = messagesPath(direct) + "?limit=1";
+    var newest = ok(get(page, b));
+    assertEquals(3, newest.required("items").get(0).required("serverSequence").asLong());
+    String cursor = newest.required("nextCursor").asText();
+    String next = "&cursor=" + cursor;
+    assertEquals(400, get(page + next, a).getStatusCode().value());
+    assertEquals(400, get(messagesPath(alternate) + "?limit=1" + next, b).getStatusCode().value());
+    byte[] ciphertext = Base64.getUrlDecoder().decode(cursor);
+    ciphertext[ciphertext.length - 1] ^= 1;
+    assertInvalidCursor(page, b, ciphertext);
+    byte[] unknownKey = Base64.getUrlDecoder().decode(cursor);
+    java.nio.ByteBuffer.wrap(unknownKey).putInt(1, 38);
+    assertInvalidCursor(page, b, unknownKey);
+    writer.setDisclosure(direct.pair(), a.user(), new PostgresRelationshipWriter.Disclosure(true, true, false, true));
+    assertEquals(201, wireSend(a, direct, UUID.randomUUID(), "outside watermark").getStatusCode().value());
+    var older = ok(get(page + next, b));
+    assertEquals(1, older.required("items").size());
+    assertEquals(1, older.required("items").get(0).required("serverSequence").asLong());
+    assertTrue(older.required("nextCursor").isNull());
+    visibility.replace(direct.pair(), b.user(), direct.conversation(), List.of(new Interval(3, 4)));
+    var stale = get(page + next, b);
+    assertEquals(409, stale.getStatusCode().value());
+    assertEquals("MEMBERSHIP_CHANGED", stale.getBody().required("code").asText());
+  }
+
+  private void assertInvalidCursor(String page, Actor actor, byte[] mutated) {
+    var encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(mutated);
+    var rejected = get(page + "&cursor=" + encoded, actor);
+    assertEquals(400, rejected.getStatusCode().value());
+    assertEquals("INVALID_CURSOR", rejected.getBody().required("code").asText());
+  }
+
+  @Test
+  void resourceServerReturns503ForSessionDatabaseOutageAnd401ForInvalidToken() {
+    Actor a = login("+12025550821"), b = login("+12025550822");
+    String group = "/api/v1/groups/" + seedGroup(a.user(), b.user());
+    String direct = "/api/v1/conversations?type=DIRECT";
+    assertEquals(200, get(group, a).getStatusCode().value());
+    jdbc.execute("alter table nexa_auth_candidate.sessions rename to d413_unavailable_sessions");
+    try {
+      for (String path : List.of(group, direct)) {
+        var outage = get(path, a);
+        assertEquals(503, outage.getStatusCode().value());
+        assertEquals("AUTHORITY_UNAVAILABLE", outage.getBody().required("code").asText());
+      }
+      var headers = new HttpHeaders();
+      String[] parts = a.bearer().split("[.]");
+      byte[] signature = Base64.getUrlDecoder().decode(parts[2]);
+      signature[0] ^= 1;
+      parts[2] = Base64.getUrlEncoder().withoutPadding().encodeToString(signature);
+      headers.setBearerAuth(String.join(".", parts));
+      assertEquals(401, http.exchange(direct, HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class)
+          .getStatusCode().value());
+    } finally {
+      jdbc.execute("alter table nexa_auth_candidate.d413_unavailable_sessions rename to sessions");
+    }
+    assertEquals(200, get(group, a).getStatusCode().value());
+  }
+
+  private Opened wireOpen(Actor actor, Actor peer) {
+    var pair = seedPair(actor.user(), peer.user());
+    var result = http.exchange("/api/v1/conversations/direct", HttpMethod.POST,
+        new HttpEntity<>(Map.of("peerUserId", peer.user()), headers(actor)), JsonNode.class);
+    assertTrue(result.getStatusCode().value() == 201 || result.getStatusCode().value() == 200,
+        () -> String.valueOf(result.getBody()));
+    UUID conversation = UUID.fromString(result.getBody().required("id").asText());
+    UUID grantId = UUID.fromString(result.getBody().required("directAuthorityId").asText());
+    long generation = jdbc.queryForObject("""
+        select generation from nexa_relationship_candidate.direct_authority_grants where id=?
+        """, Long.class, grantId);
+    return new Opened(pair, conversation, new GrantKey(grantId, generation));
+  }
+
+  private ResponseEntity<JsonNode> wireSend(Actor actor, Opened conversation, UUID key, String text) {
+    HttpHeaders headers = headers(actor);
+    headers.set(DirectRestContracts.AUTHORITY_HEADER, conversation.grant().id().toString());
+    var body = new java.util.LinkedHashMap<String, Object>();
+    body.put("type", "TEXT");
+    body.put("clientMessageId", key);
+    body.put("body", text);
+    body.put("attachmentIds", List.of());
+    body.put("replyToMessageId", null);
+    return http.exchange(messagesPath(conversation), HttpMethod.POST, new HttpEntity<>(body, headers), JsonNode.class);
+  }
+
+  private static HttpHeaders headers(Actor actor) {
+    var headers = new HttpHeaders();
+    headers.setBearerAuth(actor.bearer());
+    return headers;
+  }
+
+  private static String messagesPath(Opened conversation) {
+    return "/api/v1/conversations/" + conversation.conversation() + "/messages";
+  }
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class ConflictHooks {
+    @Bean ConflictBarrier conflictBarrier() { return new ConflictBarrier(); }
+  }
+
+  static final class ConflictBarrier implements DirectRestRuntimeConfiguration.TestConflictPause {
+    record Pause(CountDownLatch reached, CountDownLatch release) {}
+    private final java.util.concurrent.ConcurrentMap<UUID, Pause> pending =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
+    Pause arm(UUID key) {
+      var pause = new Pause(new CountDownLatch(1), new CountDownLatch(1));
+      assertNull(pending.putIfAbsent(key, pause));
+      return pause;
+    }
+
+    @Override public void accept(Send operation) {
+      var pause = pending.get(operation.clientMessageId());
+      if (pause == null) return;
+      assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+      pause.reached().countDown();
+      await(pause.release());
+    }
+
+    void release(UUID key, Pause pause) {
+      pending.remove(key, pause);
+      pause.release().countDown();
+    }
+  }
+
+  private UUID provision(String phone) {
     UUID user = UUID.randomUUID();
     jdbc.update("INSERT INTO users(id) VALUES (?)", user);
     jdbc.update("""
@@ -264,6 +530,11 @@ class CombinedPersistentBackendPostgresTest {
         VALUES (?,?,?,true)
         """, user, phone, PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(PASSWORD));
     assertTrue(writer.registerAccountEligibility(user, true));
+    return user;
+  }
+
+  private Actor login(String phone) {
+    UUID user = provision(phone);
     var auth = ok(http.postForEntity("/api/v1/auth/login",
         Map.of("phoneE164", phone, "password", PASSWORD), JsonNode.class));
     String token = auth.required("accessToken").asText();
@@ -275,6 +546,10 @@ class CombinedPersistentBackendPostgresTest {
   }
 
   private UUID seedGroup(Actor owner, Actor member) {
+    return seedGroup(owner.user(), member.user());
+  }
+
+  private UUID seedGroup(UUID owner, UUID member) {
     UUID group = UUID.randomUUID();
     jdbc.update("""
         INSERT INTO conversations(id,type,title,created_at,updated_at)
@@ -282,8 +557,14 @@ class CombinedPersistentBackendPostgresTest {
         """, group);
     jdbc.update("""
         INSERT INTO conversation_members(id,conversation_id,user_id,role,status,joined_at)
-        VALUES (?,?,?,'OWNER','ACTIVE',statement_timestamp()),(?,?,?,'MEMBER','ACTIVE',statement_timestamp())
-        """, UUID.randomUUID(), group, owner.user(), UUID.randomUUID(), group, member.user());
+        VALUES (?,?,?,'OWNER','ACTIVE',statement_timestamp())
+        """, UUID.randomUUID(), group, owner);
+    if (member != null) {
+      jdbc.update("""
+          INSERT INTO conversation_members(id,conversation_id,user_id,role,status,joined_at)
+          VALUES (?,?,?,'MEMBER','ACTIVE',statement_timestamp())
+          """, UUID.randomUUID(), group, member);
+    }
     return group;
   }
 

@@ -22,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** TV3 evidence provider for TV2 response admission. It returns a decision and no message payload. */
 public final class PostgresDirectAdmission {
   public enum Outcome { CREATED, REPLAYED, CONFLICT }
+  public enum RestVerdict { ALLOWED, DENIED, UNAUTHENTICATED, UNAVAILABLE }
 
   public record Evidence(AccountPair requestedPair, AccountPair originalPair, UUID requestedConversation,
                          UUID originalConversation, UUID message, UUID clientKey, UUID requestedBinding,
@@ -69,34 +70,49 @@ public final class PostgresDirectAdmission {
   }
 
   Verdict admit(UUID actor, UUID session, Outcome outcome, Evidence evidence, String requestedText) {
+    return switch (decide(actor, session, outcome, evidence, requestedText, () -> true)) {
+      case ALLOWED -> Verdict.ALLOWED;
+      case DENIED, UNAUTHENTICATED -> Verdict.DENIED;
+      case UNAVAILABLE -> Verdict.UNAVAILABLE;
+    };
+  }
+
+  public RestVerdict admitRest(VerifiedCaller caller, Outcome outcome, Evidence evidence, String requestedText) {
+    if (caller == null) return RestVerdict.UNAUTHENTICATED;
+    return decide(caller.userId(), caller.sessionId(), outcome, evidence, requestedText, caller::withinTokenLifetime);
+  }
+
+  private RestVerdict decide(UUID actor, UUID session, Outcome outcome, Evidence evidence, String requestedText,
+                             java.util.function.BooleanSupplier tokenCurrent) {
     Objects.requireNonNull(outcome);
     if (TransactionSynchronizationManager.isActualTransactionActive()) {
       throw new IllegalStateException("Response admission requires a completed storage transaction");
     }
-    if (evidence.requestedBinding() == null) return Verdict.DENIED;
+    if (evidence.requestedBinding() == null) return RestVerdict.DENIED;
     var pairs = List.of(evidence.requestedPair(), evidence.originalPair());
     if (pairs.stream().anyMatch(pair -> !actor.equals(pair.low()) && !actor.equals(pair.high()))) {
-      return Verdict.DENIED;
+      return RestVerdict.DENIED;
     }
     try {
       return transaction.execute(status -> {
         jdbc.execute("set local lock_timeout = '8s'");
         fence.lock(pairs);
         fence.lockClientKey(actor, evidence.clientKey());
-        if (!sessions.lockCurrentSession(actor, session) || !reader.lockAccounts(pairs)) {
-          return Verdict.DENIED;
+        if (!tokenCurrent.getAsBoolean() || !sessions.lockCurrentSession(actor, session)) {
+          return RestVerdict.UNAUTHENTICATED;
         }
+        if (!reader.lockAccounts(pairs)) return RestVerdict.DENIED;
         GrantKey requestedGrant = outcome == Outcome.CONFLICT ? requestedGrant(actor, evidence) : null;
         requireAvailableAndAllowed(actor, session, new Query(evidence.requestedPair(),
             Purpose.REQUESTED_SCOPE, requestedGrant, null));
         requireAvailableAndAllowed(actor, session, new Query(evidence.originalPair(),
             Purpose.ORIGINAL_OPERATION, evidence.originalGrant(), evidence.message()));
-        return exactOperation(actor, outcome, evidence, requestedText) ? Verdict.ALLOWED : Verdict.DENIED;
+        return exactOperation(actor, outcome, evidence, requestedText) ? RestVerdict.ALLOWED : RestVerdict.DENIED;
       });
     } catch (Concealed denied) {
-      return Verdict.DENIED;
+      return RestVerdict.DENIED;
     } catch (DataAccessException | TransactionException unavailable) {
-      return Verdict.UNAVAILABLE;
+      return RestVerdict.UNAVAILABLE;
     }
   }
 

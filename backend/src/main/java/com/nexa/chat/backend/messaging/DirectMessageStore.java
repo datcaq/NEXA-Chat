@@ -49,6 +49,12 @@ final class DirectMessageStore {
     }
   }
 
+  void lockAuthority(List<DirectRow> candidates) {
+    var keys = new java.util.TreeSet<Integer>();
+    for (DirectRow candidate : candidates) keys.add(authorityKey(candidate.pair()));
+    for (int key : keys) lock(AUTHORITY_LOCK, key);
+  }
+
   void lockClientKey(UUID senderId, UUID clientMessageId) {
     lock(CLIENT_KEY_LOCK, lockKey(senderId + ":" + clientMessageId));
   }
@@ -104,7 +110,13 @@ final class DirectMessageStore {
         sender, clientKey).stream().findFirst();
   }
 
-  record StoredMessage(Message message, UUID authorityBinding) {}
+  record StoredMessage(Message message, UUID authorityBinding) {
+    boolean matches(Send operation) {
+      return message.conversationId().equals(operation.conversationId())
+          && authorityBinding.equals(operation.originalBinding())
+          && message.text().equals(operation.text());
+    }
+  }
 
   Optional<StoredMessage> findMessage(UUID sender, UUID clientKey) {
     return jdbc.query("select " + MESSAGE_COLUMNS + """
@@ -129,6 +141,63 @@ final class DirectMessageStore {
         returning
         """ + MESSAGE_COLUMNS, MESSAGE, UUID.randomUUID(), operation.conversationId(), sender,
         operation.clientMessageId(), operation.originalBinding(), operation.text(), sequence);
+  }
+
+  record DirectRow(UUID id, AccountPair pair, java.time.Instant createdAt) {}
+
+  private static final RowMapper<DirectRow> DIRECT_ROW = (rs, row) ->
+      new DirectRow(rs.getObject(1, UUID.class),
+          new AccountPair(rs.getObject(2, UUID.class), rs.getObject(3, UUID.class)),
+          rs.getObject(4, OffsetDateTime.class).toInstant());
+
+  Optional<DirectRow> directRow(UUID conversationId) {
+    return jdbc.query("""
+        select c.id, p.account_low, p.account_high, c.created_at
+        from direct_pairs p join conversations c on c.id=p.conversation_id
+        where c.id=? and c.type='DIRECT'
+        """, DIRECT_ROW, conversationId).stream().findFirst();
+  }
+
+  List<DirectRow> directCandidates(UUID actor, UUID after, int limit) {
+    return jdbc.query("""
+        select c.id, p.account_low, p.account_high, c.created_at
+        from direct_pairs p join conversations c on c.id=p.conversation_id
+        where c.type='DIRECT' and (p.account_low=? or p.account_high=?)
+          and (cast(? as uuid) is null or c.id>?)
+        order by c.id limit ?
+        """, DIRECT_ROW, actor, actor, after, after, limit);
+  }
+
+  record SequenceInterval(long first, long last) {
+    SequenceInterval {
+      if (first < 1 || last < first) throw new IllegalArgumentException("Invalid visible interval");
+    }
+  }
+
+  List<Message> newestVisible(UUID conversationId, long watermark, Long before, int limit,
+                             List<SequenceInterval> intervals) {
+    if (intervals.isEmpty()) return List.of();
+    return jdbc.query(connection -> {
+      var statement = connection.prepareStatement("select " + MESSAGE_COLUMNS + " " + """
+          from direct_text_messages m
+          where conversation_id = ? and server_sequence <= ?
+            and (cast(? as bigint) is null or server_sequence < ?)
+            and exists (
+              select 1 from unnest(cast(? as bigint[]), cast(? as bigint[])) as v(first_seq, last_seq)
+              where m.server_sequence between v.first_seq and v.last_seq)
+          order by server_sequence desc limit ?
+          """);
+      statement.setObject(1, conversationId);
+      statement.setLong(2, watermark);
+      statement.setObject(3, before);
+      statement.setObject(4, before);
+      statement.setArray(5, connection.createArrayOf("bigint",
+          intervals.stream().map(SequenceInterval::first).toArray(Long[]::new)));
+      statement.setArray(6, connection.createArrayOf("bigint",
+          intervals.stream().map(SequenceInterval::last).toArray(Long[]::new)));
+      statement.setInt(7, limit);
+      return statement;
+    }, MESSAGE);
   }
 
   long watermark(UUID conversationId) {

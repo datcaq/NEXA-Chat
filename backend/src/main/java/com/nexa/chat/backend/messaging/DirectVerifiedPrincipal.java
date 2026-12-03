@@ -1,5 +1,6 @@
 package com.nexa.chat.backend.messaging;
 
+import java.time.Instant;
 import java.util.UUID;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -8,10 +9,12 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 final class DirectVerifiedPrincipal implements DirectMessagingService.Caller {
   private final UUID userId;
   private final UUID sessionId;
+  private final Instant expiresAt;
 
-  private DirectVerifiedPrincipal(UUID userId, UUID sessionId) {
+  private DirectVerifiedPrincipal(UUID userId, UUID sessionId, Instant expiresAt) {
     this.userId = userId;
     this.sessionId = sessionId;
+    this.expiresAt = expiresAt;
   }
 
   static DirectVerifiedPrincipal from(Authentication authentication) {
@@ -19,7 +22,8 @@ final class DirectVerifiedPrincipal implements DirectMessagingService.Caller {
       throw DirectRestErrors.UNAUTHENTICATED.failure();
     }
     var claims = jwt.getToken().getClaims();
-    return new DirectVerifiedPrincipal(claimId(claims.get("sub")), claimId(claims.get("sid")));
+    return new DirectVerifiedPrincipal(claimId(claims.get("sub")), claimId(claims.get("sid")),
+        jwt.getToken().getExpiresAt());
   }
 
   UUID userId() {
@@ -28,6 +32,14 @@ final class DirectVerifiedPrincipal implements DirectMessagingService.Caller {
 
   UUID sessionId() {
     return sessionId;
+  }
+
+  Instant expiresAt() {
+    return expiresAt;
+  }
+
+  CombinedDirectBackend.VerifiedCaller ownerCaller() {
+    return CombinedDirectBackend.restCaller(this);
   }
 
   private static UUID claimId(Object claim) {

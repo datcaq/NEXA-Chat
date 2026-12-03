@@ -90,6 +90,10 @@ public final class CombinedDirectBackend {
     return null;
   }
 
+  static VerifiedCaller restCaller(DirectVerifiedPrincipal actor) {
+    return new VerifiedCaller(actor.userId(), actor.sessionId(), actor.expiresAt(), null);
+  }
+
   public static final class VerifiedCaller implements Caller {
     private final UUID userId;
     private final UUID sessionId;
@@ -122,6 +126,10 @@ public final class CombinedDirectBackend {
       } catch (DirectRestErrors.Failure rejected) {
         return null;
       }
+    }
+
+    public boolean withinTokenLifetime() {
+      return expiresAt != null && Clock.systemUTC().instant().minus(JWT_SKEW).isBefore(expiresAt);
     }
 
     public UUID userId() { return userId; }
