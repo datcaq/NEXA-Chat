@@ -39,6 +39,11 @@ public class GroupService {
 
   @Transactional
   public Created create(UUID user, String key, Create request) {
+    return create(user, null, key, request);
+  }
+
+  @Transactional
+  public Created create(UUID user, UUID session, String key, Create request) {
     if (key == null || !key.matches("[A-Za-z0-9_-]{16,128}"))
       throw new GroupProblem(
           400, "INVALID_IDEMPOTENCY_KEY", "Supply a 16–128 character Idempotency-Key");
@@ -59,7 +64,7 @@ public class GroupService {
       throw new GroupProblem(422, "SELF_INVITATION", "The creator is already the owner");
     String name = request.name().strip();
     String hash = fingerprint(name, unique);
-    directory.requireExistingUser(user);
+    directory.requireExistingUser(user, session);
     // PostgreSQL unique key waits for concurrent creation to commit, then locks its result.
     keys.reserve(UUID.randomUUID(), user, key, hash);
     GroupCreationKey operation = keys.findByUserIdAndKey(user, key).orElseThrow();
@@ -186,6 +191,11 @@ public class GroupService {
 
   @Transactional
   public GroupMapper.InvitationView respond(UUID user, UUID id, boolean accept) {
+    return respond(user, null, id, accept);
+  }
+
+  @Transactional
+  public GroupMapper.InvitationView respond(UUID user, UUID session, UUID id, boolean accept) {
     GroupInvitation i =
         invitations
             .lock(id)
@@ -194,7 +204,7 @@ public class GroupService {
       throw new GroupProblem(404, "NOT_FOUND", "Invitation not found");
     if (!"PENDING".equals(i.status))
       throw new GroupProblem(409, "INVITATION_PROCESSED", "Invitation is no longer pending");
-    directory.requireExistingUser(user);
+    directory.requireExistingUser(user, session);
     budget.consume(user);
     if (accept) {
       directory.requireEligibleInvitation(i.inviterUserId, user);

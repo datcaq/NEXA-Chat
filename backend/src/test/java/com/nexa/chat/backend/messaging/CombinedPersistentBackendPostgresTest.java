@@ -74,6 +74,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "nexa.auth.postgres-candidate.enabled=true",
     "nexa.privacy.postgres-candidate.enabled=true",
+    "nexa.groups.postgres-directory-candidate.enabled=true",
     "nexa.messaging.direct-rest.enabled=true",
     "nexa.messaging.direct-rest.cursor-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     "nexa.messaging.direct-rest.cursor-key-id=37",
@@ -430,6 +431,91 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   }
 
   @Test
+  void day7CreatesAndListsGroupWithRealAccountsAndIsolatesOtherUsers() {
+    Actor a = login("+12025550701"), b = login("+12025550702"), c = login("+12025550703");
+    var createHeaders = headers(a);
+    createHeaders.set("Idempotency-Key", UUID.randomUUID().toString());
+    var create = new HttpEntity<>(Map.of("name", "Day 7 group", "inviteeUserIds", List.of()), createHeaders);
+    var created = http.postForEntity("/api/v1/groups", create, JsonNode.class);
+    assertEquals(201, created.getStatusCode().value());
+    var group = created.getBody().required("group");
+    String groupId = group.required("conversation").required("id").asText();
+    String path = "/api/v1/groups/" + groupId;
+    assertEquals("OWNER", group.required("myRole").asText());
+    assertEquals(a.user().toString(),
+        created.getBody().required("creatorMembership").required("userId").asText());
+    var replay = http.postForEntity("/api/v1/groups", create, JsonNode.class);
+    assertEquals(201, replay.getStatusCode().value());
+    for (JsonNode summary : List.of(replay.getBody().required("group"), ok(get(path, a)),
+        ok(get("/api/v1/groups", a)).required("items").get(0))) {
+      assertEquals(groupId, summary.required("conversation").required("id").asText());
+      assertEquals("Day 7 group", summary.required("conversation").required("title").asText());
+      assertEquals("OWNER", summary.required("myRole").asText());
+      assertEquals(1, summary.required("memberCount").asInt());
+    }
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT count(*) FROM conversation_members WHERE conversation_id=? AND user_id=?
+        AND role='OWNER' AND status='ACTIVE'
+        """, Integer.class, UUID.fromString(groupId), a.user()));
+
+    for (Actor outsider : List.of(b, c)) {
+      assertTrue(ok(get("/api/v1/groups", outsider)).required("items").isEmpty());
+      assertEquals(404, get(path, outsider).getStatusCode().value());
+      assertEquals(404, get(path + "/members", outsider).getStatusCode().value());
+    }
+    var invite = http.postForEntity(path + "/invitations",
+        new HttpEntity<>(Map.of("inviteeUserIds", List.of(b.user())), headers(a)), JsonNode.class);
+    assertEquals(503, invite.getStatusCode().value());
+    assertEquals("DIRECTORY_UNAVAILABLE", invite.getBody().required("code").asText());
+    assertEquals(0, jdbc.queryForObject("""
+        SELECT count(*) FROM group_invitations WHERE conversation_id=?
+        """, Integer.class, UUID.fromString(groupId)));
+
+    Opened direct = wireOpen(a, b);
+    var directDenial = get(messagesPath(direct), c);
+    assertEquals(404, directDenial.getStatusCode().value());
+    assertEquals("NOT_FOUND", directDenial.getBody().required("code").asText());
+    assertFalse(directDenial.getBody().has("items"));
+
+    writer.setAccountEligibility(Map.of(a.user(), false));
+    createHeaders.set("Idempotency-Key", UUID.randomUUID().toString());
+    var denied = http.postForEntity("/api/v1/groups", create, JsonNode.class);
+    assertEquals(404, denied.getStatusCode().value());
+    assertEquals(1, jdbc.queryForObject(
+        """
+        SELECT count(*) FROM conversation_members m JOIN conversations c ON c.id=m.conversation_id
+        WHERE m.user_id=? AND c.type='GROUP'
+        """, Integer.class, a.user()));
+  }
+
+
+  @Test
+  void day7OnlyVerifiedInviteeCanRejectAndAcceptanceFailsClosedWithoutTv1Policy() {
+    Actor a = login("+12025550711"), b = login("+12025550712"), c = login("+12025550713");
+    UUID group = seedGroup(a.user(), null);
+    UUID invitation = UUID.randomUUID();
+    jdbc.update("""
+        INSERT INTO group_invitations(id,conversation_id,inviter_user_id,invitee_user_id,status,created_at)
+        VALUES (?,?,?,?,'PENDING',statement_timestamp())
+        """, invitation, group, a.user(), b.user());
+    String path = "/api/v1/group-invitations/" + invitation;
+    assertEquals(404, http.postForEntity(path + "/reject", new HttpEntity<>(headers(c)), JsonNode.class)
+        .getStatusCode().value());
+    var accept = http.postForEntity(path + "/accept", new HttpEntity<>(headers(b)), JsonNode.class);
+    assertEquals(503, accept.getStatusCode().value());
+    assertEquals("DIRECTORY_UNAVAILABLE", accept.getBody().required("code").asText());
+    assertEquals("PENDING", jdbc.queryForObject(
+        "SELECT status FROM group_invitations WHERE id=?", String.class, invitation));
+    assertEquals(404, get("/api/v1/groups/" + group, b).getStatusCode().value());
+    var reject = http.postForEntity(path + "/reject", new HttpEntity<>(headers(b)), JsonNode.class);
+    assertEquals(200, reject.getStatusCode().value());
+    assertEquals("REJECTED", jdbc.queryForObject(
+        "SELECT status FROM group_invitations WHERE id=? AND responded_at IS NOT NULL", String.class, invitation));
+    assertEquals(1, jdbc.queryForObject(
+        "SELECT count(*) FROM conversation_members WHERE conversation_id=?", Integer.class, group));
+  }
+
+  @Test
   void resourceServerReturns503ForSessionDatabaseOutageAnd401ForInvalidToken() {
     Actor a = login("+12025550821"), b = login("+12025550822");
     String group = "/api/v1/groups/" + seedGroup(a.user(), b.user());
@@ -440,6 +526,8 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       for (String path : List.of(group, direct)) {
         var outage = get(path, a);
         assertEquals(503, outage.getStatusCode().value());
+        assertTrue(outage.getHeaders().getCacheControl() != null
+            && List.of(outage.getHeaders().getCacheControl().split("\\s*,\\s*")).contains("no-store"));
         assertEquals("AUTHORITY_UNAVAILABLE", outage.getBody().required("code").asText());
       }
       var headers = new HttpHeaders();

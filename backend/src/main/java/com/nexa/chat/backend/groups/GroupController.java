@@ -31,7 +31,8 @@ public class GroupController {
       @AuthenticationPrincipal Jwt jwt,
       @RequestHeader("Idempotency-Key") String key,
       @Valid @RequestBody Create request) {
-    Created created = service.create(principal(jwt).userId(), key, request);
+    GroupPrincipal caller = principal(jwt);
+    Created created = service.create(caller.userId(), caller.sessionId(), key, request);
     return ResponseEntity.created(
             java.net.URI.create("/api/v1/groups/" + created.group().conversation().id))
         .body(created);
@@ -86,12 +87,14 @@ public class GroupController {
   @PostMapping("/group-invitations/{id}/accept")
   public GroupMapper.InvitationView accept(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-    return service.respond(principal(jwt).userId(), id, true);
+    GroupPrincipal caller = principal(jwt);
+    return service.respond(caller.userId(), caller.sessionId(), id, true);
   }
 
   @PostMapping("/group-invitations/{id}/reject")
   public GroupMapper.InvitationView reject(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-    return service.respond(principal(jwt).userId(), id, false);
+    GroupPrincipal caller = principal(jwt);
+    return service.respond(caller.userId(), caller.sessionId(), id, false);
   }
 }

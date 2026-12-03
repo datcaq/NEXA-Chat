@@ -9,5 +9,9 @@ import java.util.UUID;
 public interface GroupDirectory {
   void requireExistingUser(UUID user);
 
+  default void requireExistingUser(UUID user, UUID session) {
+    requireExistingUser(user);
+  }
+
   void requireEligibleInvitation(UUID inviter, UUID invitee);
 }
