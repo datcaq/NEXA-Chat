@@ -10,8 +10,11 @@ import com.nexa.chat.backend.messaging.DirectMessagingService.*;
 import com.nexa.chat.backend.messaging.DirectResponseAdmission;
 import com.nexa.chat.backend.privacy.RelationshipAuthority.*;
 import java.nio.charset.StandardCharsets;
+import com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -44,6 +47,8 @@ class PostgresRelationshipCandidateTest {
   private static FencedRelationshipAuthority authority;
   private static DirectMessagingService storage;
   private static DirectResponseAdmission response;
+  private static PostgresHistoryVisibility visibility;
+  private static AtomicOriginalDisclosure atomic;
   private Actor a, b, c;
   private AccountPair pair;
   private UUID pairId;
@@ -66,10 +71,85 @@ class PostgresRelationshipCandidateTest {
     writer = new PostgresRelationshipWriter(jdbc, manager, auth.fence());
     pairFence = new RelationshipPairFence(jdbc);
     authority = new FencedRelationshipAuthority(source, auth.fence(), new PostgresRelationshipReader(jdbc));
+    visibility = new PostgresHistoryVisibility(jdbc, manager, auth.fence());
+    atomic = new AtomicOriginalDisclosure(jdbc, manager, auth.fence());
     var adapter = new PersistentTestBridge();
     storage = new DirectMessagingService(jdbc, manager, adapter);
     response = new DirectResponseAdmission(jdbc, manager, adapter);
     System.out.println("Relationship candidate PostgreSQL " + jdbc.queryForObject("show server_version", String.class));
+  }
+
+  @Test
+  void tv1A10ExactOperationRequiresActorPairGrantAndCurrentAcl() {
+    writer.grantConsent(pair, a.user);
+    UUID conversation = storage.open(a, b.user);
+    GrantKey original = issue(a);
+    UUID key = UUID.randomUUID();
+    Message msg = response.send(a, new Send(conversation, key, original.id(), "committed"));
+    assertTrue(writer.setOriginalDisclosure(pair, a.user, msg.id(), original, true, true));
+    writer.retireGrant(pair, a.user, original);
+    GrantKey replacement = issue(a);
+    assertEquals(ALLOWED, decide(a, RETIRED_REPLAY, original, msg.id()));
+    assertEquals(DENIED, decide(b, ORIGINAL_OPERATION, original, msg.id()));
+    assertEquals(DENIED, decide(a, ORIGINAL_OPERATION, replacement, msg.id()));
+    assertEquals(DENIED, decide(a, ORIGINAL_OPERATION, new GrantKey(original.id(), original.generation() + 1), msg.id()));
+    assertEquals(DENIED, decide(a, ORIGINAL_OPERATION, original, key));
+    AccountPair other = pair(a.user, c.user);
+    writer.setDisclosure(other, a.user, ALL);
+    var wrongPair = tx.execute(status -> {
+      pairFence.lock(List.of(other));
+      return authority.decide(a.user, a.session, new Query(other, ORIGINAL_OPERATION, original, msg.id()));
+    });
+    assertEquals(DENIED, wrongPair.verdict());
+    writer.setDisclosure(pair, a.user, new PostgresRelationshipWriter.Disclosure(true, true, true, false));
+    assertEquals(DENIED, decide(a, RETIRED_REPLAY, original, msg.id()));
+    assertEquals(ALLOWED, decide(a, ORIGINAL_OPERATION, original, msg.id()));
+  }
+
+  @Test
+  void tv1A13ScopedEligibilityDoesNotCoverConcurrentNewPair() throws Exception {
+    AccountPair other = pair(a.user, c.user);
+    var oldPairWritten = new CountDownLatch(1);
+    var allowCommit = new CountDownLatch(1);
+    try (var pool = Executors.newFixedThreadPool(2)) {
+      var disable = pool.submit(() -> tx.executeWithoutResult(status -> {
+        writer.setPairEligibility(List.of(pair), a.user, false);
+        oldPairWritten.countDown();
+        await(allowCommit);
+      }));
+      try {
+        await(oldPairWritten);
+        var create = pool.submit(() -> {
+          writer.setDisclosure(other, c.user, ALL);
+          writer.grantConsent(other, c.user);
+        });
+        create.get(6, TimeUnit.SECONDS);
+      } finally {
+        allowCommit.countDown();
+      }
+      disable.get(6, TimeUnit.SECONDS);
+    }
+    assertEquals(DENIED, decide(a, OPEN, null, null));
+    var decision = tx.execute(status -> {
+      pairFence.lock(List.of(other));
+      return authority.decide(c.user, c.session, new Query(other, OPEN, null, null));
+    });
+    assertEquals(DENIED, decision.verdict(), "A13 account-wide disable must cover concurrent new pair");
+  }
+
+  @Test
+  void tv1A16PairRevisionCannotServeAsActorHistoryRevision() {
+    var query = new Query(pair, HISTORY, null, null);
+    long bBefore = tx.execute(status -> {
+      pairFence.lock(List.of(pair));
+      return authority.decide(b.user, b.session, query).policyRevision();
+    });
+    writer.setDisclosure(pair, a.user, new PostgresRelationshipWriter.Disclosure(true, true, false, true));
+    long bAfter = tx.execute(status -> {
+      pairFence.lock(List.of(pair));
+      return authority.decide(b.user, b.session, query).policyRevision();
+    });
+    assertEquals(bBefore, bAfter, "A16 B history revision must not change for A-only ACL");
   }
 
   private static String sql(String path) throws Exception {
@@ -269,6 +349,225 @@ class PostgresRelationshipCandidateTest {
     assertEquals(1, issue(a).generation());
   }
 
+  @Test
+  void a13RevocationCommitsBeforeCanonicalOpenOnDifferentPair() throws Exception {
+    var other = pair(a.user, c.user);
+    writer.setDisclosure(other, c.user, ALL);
+    writer.grantConsent(other, c.user);
+    assertEquals(Failure.DENIED, blocked("account restriction before canonical open",
+        () -> writer.setAccountEligibility(Map.of(a.user, false)),
+        () -> assertThrows(Rejected.class, () -> storage.open(c, a.user)).failure()));
+    assertEquals(0, jdbc.queryForObject("""
+        select count(*) from public.direct_pairs where account_low=? and account_high=?
+        """, Integer.class, other.low(), other.high()));
+  }
+
+  @Test
+  void a13OpenAndGrantCommitBeforeRevocationAndOldGrantCannotReturn() throws Exception {
+    writer.grantConsent(pair, a.user);
+    var originalGrant = new CompletableFuture<GrantKey>();
+    blocked("canonical open before account restriction", () -> {
+      pairFence.lock(List.of(pair));
+      assertEquals(ALLOWED, authority.decide(a.user, a.session, new Query(pair, OPEN, null, null)).verdict());
+      // DIRECT open owns its transaction. Stage its canonical rows in this outer transaction
+      // to witness eligibility staying locked through both pair creation and grant issuance.
+      insertCanonicalConversation(pair);
+      originalGrant.complete(issue(a));
+    }, () -> {
+      writer.setAccountEligibility(Map.of(a.user, false));
+      return null;
+    });
+    assertEquals(DENIED, decide(a, OPEN, null, null));
+    assertEquals(DENIED, decide(a, SEND_NEW, originalGrant.join(), null));
+    writer.setAccountEligibility(Map.of(a.user, true));
+    assertEquals(DENIED, decide(a, SEND_NEW, originalGrant.join(), null));
+    assertEquals(originalGrant.join().generation() + 1, issue(a).generation());
+    assertEquals("RETIRED", state(originalGrant.join()));
+  }
+
+  @Test
+  void a13MultiAccountOrderAndRollbackPreserveCurrentAuthority() throws Exception {
+    writer.grantConsent(pair, a.user);
+    var forward = new java.util.LinkedHashMap<UUID, Boolean>();
+    forward.put(pair.low(), false);
+    forward.put(pair.high(), false);
+    var reverse = new java.util.LinkedHashMap<UUID, Boolean>();
+    reverse.put(pair.high(), true);
+    reverse.put(pair.low(), true);
+    blocked("overlapping account writers", () -> writer.setAccountEligibility(forward), () -> {
+      writer.setAccountEligibility(reverse);
+      return null;
+    });
+    assertEquals(ALLOWED, decide(a, OPEN, null, null));
+    tx.executeWithoutResult(status -> {
+      writer.setAccountEligibility(forward);
+      status.setRollbackOnly();
+    });
+    assertEquals(ALLOWED, decide(a, OPEN, null, null));
+    jdbc.update("delete from " + S + "account_eligibility where user_id=?", b.user);
+    assertEquals(DENIED, decide(a, OPEN, null, null));
+  }
+
+  @Test
+  void a16PersistsActorIntervalsAndClampsTheSameWatermarkAfterNewRows() {
+    writer.grantConsent(pair, a.user);
+    UUID conversation = storage.open(a, b.user);
+    var grant = issue(a);
+    for (int i = 0; i < 4; i++) storage.send(a, new Send(conversation, UUID.randomUUID(), grant.id(), "start"));
+    long bRevision = visible(b, conversation, 4).revision();
+    visibility.replace(pair, a.user, conversation, List.of(new Interval(2, 3), new Interval(1, 1), new Interval(5, 9)));
+    var initial = visible(a, conversation, 4);
+    assertEquals(List.of(new Interval(1, 3)), initial.intervals());
+    assertEquals(bRevision, visible(b, conversation, 4).revision());
+    assertEquals(List.of(), visible(b, conversation, 4).intervals());
+    storage.send(a, new Send(conversation, UUID.randomUUID(), grant.id(), "after watermark"));
+    assertEquals(initial, visible(a, conversation, 4));
+    assertEquals(List.of(new Interval(1, 3), new Interval(5, 5)), visible(a, conversation, 5).intervals());
+    assertTrue(tx.execute(status ->
+        visibility.read(a.user, a.session, pair, UUID.randomUUID(), 4)).isEmpty());
+    assertThrows(IllegalArgumentException.class, () -> visibility.replace(pair, a.user, conversation,
+        List.of(new Interval(1, 3), new Interval(3, 4))));
+    assertThrows(IllegalArgumentException.class, () -> new Interval(0, 1));
+    visibility.replace(pair, b.user, conversation, List.of(new Interval(4, 4)));
+    assertEquals(initial.revision(), visible(a, conversation, 4).revision());
+    tx.executeWithoutResult(status -> {
+      visibility.replace(pair, a.user, conversation, List.of());
+      status.setRollbackOnly();
+    });
+    assertEquals(initial, visible(a, conversation, 4));
+    visibility.replace(pair, a.user, conversation, List.of());
+    assertEquals(List.of(), visible(a, conversation, 4).intervals());
+    assertEquals(2, jdbc.queryForObject("select count(*) from " + S + """
+        direct_history_intervals where pair_id=? and closed_revision is not null and closed_at is not null
+        """, Integer.class, pairId));
+  }
+
+  @Test
+  void a16ReadWaitsForAclCommitAndBothRevisionsInvalidateAcrossBlockTransitions() throws Exception {
+    writer.grantConsent(pair, a.user);
+    UUID conversation = storage.open(a, b.user);
+    visibility.replace(pair, a.user, conversation, List.of(new Interval(2, 4)));
+    assertEquals(List.of(new Interval(1, 2), new Interval(5, 5)), blocked("history replacement before read",
+        () -> visibility.replace(pair, a.user, conversation, List.of(new Interval(1, 1), new Interval(2, 2), new Interval(5, 5))),
+        () -> visible(a, conversation, 8).intervals()));
+    var aBefore = visible(a, conversation, 8);
+    var bBefore = visible(b, conversation, 8);
+    writer.block(pair, a.user);
+    assertTrue(tx.execute(status -> visibility.read(a.user, a.session, pair, conversation, 8)).isEmpty());
+    assertTrue(tx.execute(status -> visibility.read(b.user, b.session, pair, conversation, 8)).isEmpty());
+    writer.unblock(pair, a.user);
+    assertTrue(visible(a, conversation, 8).revision() > aBefore.revision());
+    assertTrue(visible(b, conversation, 8).revision() > bBefore.revision());
+  }
+
+  @Test
+  void a10CommitsOneBoundDisclosureAndRevocationDeniesFreshAdmission() {
+    writer.grantConsent(pair, a.user);
+    UUID conversation = storage.open(a, b.user);
+    var grant = issue(a);
+    UUID key = UUID.randomUUID();
+    assertTrue(writer.setFreshOriginalPermission(pair, a.user, true));
+    Message result = tx.execute(status -> atomic.create(a.user, a.session, pair, conversation, grant, key,
+        () -> insertAtomicMessage(conversation, key, grant.id(), a.user)));
+    assertEquals(1, rows(conversation));
+    assertEquals(1, jdbc.queryForObject("""
+        select count(*) from nexa_relationship_candidate.direct_operation_disclosures
+         where message_id=? and grant_id=? and original_visible and not retired_replay
+           and authorized_revision is not null
+        """, Integer.class, result.id(), grant.id()));
+    assertEquals(ALLOWED, decide(a, ORIGINAL_OPERATION, grant, result.id()));
+    assertEquals(DENIED, decide(b, ORIGINAL_OPERATION, grant, result.id()));
+    assertEquals(DENIED, decide(a, RETIRED_REPLAY, grant, result.id()));
+    assertTrue(auth.revoke(a.hash));
+    assertEquals(DENIED, decide(a, ORIGINAL_OPERATION, grant, result.id()));
+    assertEquals(1, rows(conversation));
+  }
+
+  @Test
+  void a10DenialWrongBindingAndFailedPersistenceRollBackTheMessage() {
+    writer.grantConsent(pair, a.user);
+    UUID conversation = storage.open(a, b.user);
+    var grant = issue(a);
+    UUID key = UUID.randomUUID();
+    assertThrows(AtomicOriginalDisclosure.Denied.class, () -> tx.execute(status ->
+        atomic.create(a.user, a.session, pair, conversation, grant, key,
+            () -> fail("Message insertion must be unreachable without affirmative policy"))));
+    writer.setFreshOriginalPermission(pair, a.user, true);
+    assertThrows(AtomicOriginalDisclosure.Denied.class, () -> tx.execute(status ->
+        atomic.create(a.user, a.session, pair, conversation, grant, key,
+            () -> insertAtomicMessage(conversation, key, UUID.randomUUID(), a.user))));
+    assertThrows(AtomicOriginalDisclosure.Denied.class, () -> tx.execute(status ->
+        atomic.create(a.user, a.session, pair, conversation, new GrantKey(grant.id(), grant.generation()+1), key,
+            () -> fail("Wrong generation must deny before insertion"))));
+    assertThrows(DataAccessException.class, () -> tx.execute(status -> {
+      jdbc.execute("alter table " + S + """
+          direct_operation_disclosures add constraint simulate_failed_disclosure
+            check (authorized_revision is null)
+          """);
+      return atomic.create(a.user, a.session, pair, conversation, grant, key,
+          () -> insertAtomicMessage(conversation, key, grant.id(), a.user));
+    }));
+    assertEquals(0, rows(conversation));
+    assertEquals(0L, jdbc.queryForObject("select last_sequence from direct_pairs where conversation_id=?",
+        Long.class, conversation));
+  }
+
+  @Test
+  void a10ConcurrentDuplicateAndPreexistingMessageCannotCreateAnotherDisclosure() throws Exception {
+    writer.grantConsent(pair, a.user);
+    UUID conversation = storage.open(a, b.user);
+    var grant = issue(a);
+    writer.setFreshOriginalPermission(pair, a.user, true);
+    UUID key = UUID.randomUUID();
+    var saved = new CompletableFuture<Message>();
+    blocked("fresh disclosure before duplicate", () -> saved.complete(atomic.create(a.user, a.session,
+        pair, conversation, grant, key, () -> insertAtomicMessage(conversation, key, grant.id(), a.user))),
+        () -> assertThrows(DataAccessException.class, () -> tx.execute(status ->
+            atomic.create(a.user, a.session, pair, conversation, grant, key,
+                () -> insertAtomicMessage(conversation, key, grant.id(), a.user)))));
+    assertEquals(1, rows(conversation));
+    assertEquals(1, jdbc.queryForObject("select count(*) from " + S
+        + "direct_operation_disclosures where message_id=?", Integer.class, saved.join().id()));
+    UUID oldKey = UUID.randomUUID();
+    Message older = storage.send(a, new Send(conversation, oldKey, grant.id(), "older operation"));
+    assertThrows(AtomicOriginalDisclosure.Denied.class, () -> tx.execute(status ->
+        atomic.create(a.user, a.session, pair, conversation, grant, oldKey, () -> older)));
+    assertEquals(DENIED, decide(a, ORIGINAL_OPERATION, grant, older.id()));
+  }
+
+  private PostgresHistoryVisibility.VisibleHistory visible(Actor actor, UUID conversation, long watermark) {
+    return tx.execute(status -> visibility.read(actor.user, actor.session, pair, conversation, watermark)).orElseThrow();
+  }
+
+  private void insertCanonicalConversation(AccountPair accounts) {
+    UUID id = UUID.randomUUID();
+    jdbc.update("""
+        insert into public.conversations(id,type,title,created_at,updated_at)
+        values (?,'DIRECT','',statement_timestamp(),statement_timestamp())
+        """, id);
+    jdbc.update("insert into public.direct_pairs(conversation_id,account_low,account_high) values (?,?,?)",
+        id, accounts.low(), accounts.high());
+    jdbc.update("""
+        insert into public.conversation_members(id,conversation_id,user_id,role,status,joined_at)
+        values (?,?,?,'MEMBER','ACTIVE',statement_timestamp()),
+               (?,?,?,'MEMBER','ACTIVE',statement_timestamp())
+        """, UUID.randomUUID(), id, accounts.low(), UUID.randomUUID(), id, accounts.high());
+  }
+
+  private Message insertAtomicMessage(UUID conversation, UUID key, UUID binding, UUID sender) {
+    var sequence = jdbc.queryForObject("""
+        update public.direct_pairs set last_sequence=last_sequence+1 where conversation_id=?
+        returning last_sequence
+        """, Long.class, conversation);
+    UUID id = UUID.randomUUID();
+    jdbc.update("""
+        insert into public.direct_text_messages
+          (id,conversation_id,sender_id,client_message_id,authority_binding,payload,server_sequence)
+        values (?,?,?,?,?,'atomic fixture',?)
+        """, id, conversation, sender, key, binding, sequence);
+    return new Message(id, conversation, sender, key, "atomic fixture", Instant.now(), sequence);
+  }
+
   private void awaitSendThenBlock(UUID conversation, Send send) throws Exception {
     var acquired = new CompletableFuture<Integer>();
     var release = new CountDownLatch(1);
@@ -300,7 +599,14 @@ class PostgresRelationshipCandidateTest {
     var release = new CountDownLatch(1);
     try (var workers = Executors.newFixedThreadPool(2)) {
       var holder = workers.submit(() -> tx.executeWithoutResult(status -> {
-        holding.run();
+        try {
+          holding.run();
+        } catch (RuntimeException | AssertionError failure) {
+          acquired.completeExceptionally(failure);
+          throw failure;
+        }
+        System.out.printf("Relationship C5 %s holder xid=%s%n", schedule,
+            jdbc.queryForObject("select pg_current_xact_id()::text", String.class));
         acquired.complete(pid());
         await(release);
       }));
@@ -310,7 +616,9 @@ class PostgresRelationshipCandidateTest {
         witness(blocker, schedule);
         release.countDown();
         holder.get(8, TimeUnit.SECONDS);
-        return waiter.get(8, TimeUnit.SECONDS);
+        T outcome = waiter.get(8, TimeUnit.SECONDS);
+        System.out.printf("Relationship C5 %s holder committed; waiter returned%n", schedule);
+        return outcome;
       } finally {
         release.countDown();
       }
@@ -384,6 +692,7 @@ class PostgresRelationshipCandidateTest {
     jdbc.update("insert into public.users(id) values (?)", user);
     jdbc.update("insert into nexa_auth_candidate.accounts(user_id,phone_e164,password_hash,enabled) values (?,?,?,true)",
         user, "+84" + String.format("%010d", Integer.toUnsignedLong(user.hashCode())), "{noop}unused-in-db-test");
+    assertTrue(writer.registerAccountEligibility(user, true));
     jdbc.update("insert into nexa_auth_candidate.sessions(id,user_id,created_at,absolute_expires_at) "
         + "values (?,?,now(),now()+interval '1 day')", session, user);
     jdbc.update("insert into nexa_auth_candidate.refresh_credentials(token_hash,session_id,generation) values (?,?,0)",

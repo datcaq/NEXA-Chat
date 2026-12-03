@@ -8,6 +8,7 @@ import com.nexa.chat.backend.privacy.RelationshipAuthority.Verdict;
 import com.nexa.chat.backend.security.TransactionSessionFence;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,7 +40,8 @@ public final class PostgresRelationshipWriter {
     boolean low = isLow(pair, recipient);
     return fenced(List.of(pair), () -> {
       var id = findPair(pair);
-      if (id.isEmpty() || !eligibleUnblocked(id.get())) return false;
+      if (id.isEmpty() || !RelationshipAccountFence.lockForRead(jdbc, pair)
+          || !eligibleUnblocked(id.get())) return false;
       int accepted = jdbc.update("""
           UPDATE nexa_relationship_candidate.friend_requests
              SET status='ACCEPTED', resolved_at=statement_timestamp()
@@ -79,18 +81,38 @@ public final class PostgresRelationshipWriter {
     directionChange(pair, actor, DirectionFact.BLOCK, false);
   }
 
-  /** This changes only the explicitly fenced pair eligibility overrides. */
+  /** Explicit first policy enrollment. The owner supplies the initial eligibility decision. */
+  public boolean registerAccountEligibility(UUID account, boolean eligible) {
+    return fenced(List.of(), () -> jdbc.update("""
+        INSERT INTO nexa_relationship_candidate.account_eligibility(user_id,eligible)
+        VALUES (?,?) ON CONFLICT (user_id) DO NOTHING
+        """, account, eligible) == 1);
+  }
+
+  /** Account-only authority writer. Acquire all affected account rows in PostgreSQL UUID order. */
+  public void setAccountEligibility(Map<UUID, Boolean> changes) {
+    var snapshot = Map.copyOf(changes);
+    fenced(List.of(), () -> RelationshipAccountFence.write(jdbc, snapshot));
+  }
+
+  /** A restriction covers the entire account. Permitting a pair lifts only its local override. */
   public void setPairEligibility(Collection<AccountPair> affected, UUID account, boolean eligible) {
     var pairs = List.copyOf(affected);
     pairs.forEach(pair -> isLow(pair, account));
-    fenced(pairs, () -> pairs.forEach(pair -> {
-      UUID id = ensurePair(pair);
-      String column = pair.low().equals(account) ? "low_eligible" : "high_eligible";
-      if (jdbc.update("""
-          UPDATE nexa_relationship_candidate.relationship_pairs SET %s=?
-           WHERE id=? AND %s IS DISTINCT FROM ?
-          """.formatted(column, column), eligible, id, eligible) != 0) reviseAndRetire(id);
-    }));
+    fenced(pairs, () -> {
+      if (!eligible) RelationshipAccountFence.write(jdbc, Map.of(account, false));
+      pairs.forEach(pair -> updatePairEligibility(pair, account, eligible));
+    });
+  }
+
+  private void updatePairEligibility(AccountPair pair, UUID account, boolean eligible) {
+    UUID id = ensurePair(pair);
+    String column = pair.low().equals(account) ? "low_eligible" : "high_eligible";
+    if (jdbc.update("""
+        UPDATE nexa_relationship_candidate.relationship_pairs
+           SET %s=?, history_revision=history_revision+1
+         WHERE id=? AND %s IS DISTINCT FROM ?
+        """.formatted(column, column), eligible, id, eligible) != 0) reviseAndRetire(id);
   }
 
   public record Disclosure(
@@ -119,6 +141,22 @@ public final class PostgresRelationshipWriter {
     });
   }
 
+  /** Sets the separate policy fact for binding newly inserted operations. Defaults to denial. */
+  public boolean setFreshOriginalPermission(AccountPair pair, UUID actor, boolean permitted) {
+    boolean low = isLow(pair, actor);
+    return fenced(List.of(pair), () -> {
+      var id = findPair(pair);
+      if (id.isEmpty()) return false;
+      int changed = jdbc.update("""
+          UPDATE nexa_relationship_candidate.direct_disclosure_policies SET fresh_original_permit=?
+           WHERE pair_id=? AND actor_is_low=? AND fresh_original_permit IS DISTINCT FROM ?
+          """, permitted, id.get(), low, permitted);
+      if (changed != 0) revise(id.get());
+      return changed != 0;
+    });
+  }
+
+  /** Updates disclosure for an existing operation under the legacy policy administration path. */
   public boolean setOriginalDisclosure(
       AccountPair pair, UUID actor, UUID message, GrantKey grant, boolean visible, boolean retiredReplay) {
     boolean low = isLow(pair, actor);
@@ -155,6 +193,15 @@ public final class PostgresRelationshipWriter {
       if (decision.verdict() != Verdict.ALLOWED) return Optional.empty();
 
       var id = findPair(pair).orElseThrow();
+      jdbc.update("""
+          UPDATE nexa_relationship_candidate.direct_authority_grants g
+             SET lifecycle='RETIRED', retired_at=statement_timestamp()
+            FROM nexa_relationship_candidate.account_eligibility l,
+                 nexa_relationship_candidate.account_eligibility h
+           WHERE g.pair_id=? AND g.actor_is_low=? AND g.lifecycle='ACTIVE'
+             AND l.user_id=? AND h.user_id=?
+             AND (g.low_eligibility_revision<>l.revision OR g.high_eligibility_revision<>h.revision)
+          """, id, low, pair.low(), pair.high());
       Optional<GrantKey> active = jdbc.query("""
           SELECT id,generation FROM nexa_relationship_candidate.direct_authority_grants
            WHERE pair_id=? AND actor_is_low=? AND lifecycle='ACTIVE'
@@ -169,12 +216,16 @@ public final class PostgresRelationshipWriter {
       revise(id);
       return jdbc.query("""
           INSERT INTO nexa_relationship_candidate.direct_authority_grants
-              (pair_id,actor_is_low,conversation_id,generation)
-          SELECT ?,?,?,coalesce(max(generation),0)+1
-            FROM nexa_relationship_candidate.direct_authority_grants WHERE pair_id=? AND actor_is_low=?
+              (pair_id,actor_is_low,conversation_id,generation,low_eligibility_revision,high_eligibility_revision)
+          SELECT ?,?,?,(SELECT coalesce(max(generation),0)+1
+                          FROM nexa_relationship_candidate.direct_authority_grants
+                         WHERE pair_id=? AND actor_is_low=?),l.revision,h.revision
+            FROM nexa_relationship_candidate.account_eligibility l,
+                 nexa_relationship_candidate.account_eligibility h
+           WHERE l.user_id=? AND h.user_id=?
           RETURNING id,generation
           """, (row, index) -> new GrantKey(row.getObject(1, UUID.class), row.getLong(2)),
-          id, low, conversation.get(), id, low).stream().findFirst();
+          id, low, conversation.get(), id, low, pair.low(), pair.high()).stream().findFirst();
     });
   }
 
@@ -205,7 +256,15 @@ public final class PostgresRelationshipWriter {
           ? jdbc.update("INSERT INTO " + table + "(pair_id,actor_is_low) VALUES (?,?) ON CONFLICT DO NOTHING",
               id.get(), low)
           : jdbc.update("DELETE FROM " + table + " WHERE pair_id=? AND actor_is_low=?", id.get(), low);
-      if (changed != 0) reviseAndRetire(id.get());
+      if (changed != 0) {
+        if (fact == DirectionFact.BLOCK && jdbc.queryForObject("""
+            SELECT count(*) FROM nexa_relationship_candidate.user_blocks WHERE pair_id=?
+            """, Integer.class, id.get()) == (present ? 1 : 0)) {
+          jdbc.update("UPDATE " + SCHEMA + "relationship_pairs SET history_revision=history_revision+1 WHERE id=?",
+              id.get());
+        }
+        reviseAndRetire(id.get());
+      }
     });
   }
 
@@ -216,13 +275,15 @@ public final class PostgresRelationshipWriter {
   }
 
   private boolean eligibleUnblocked(UUID id) {
-    return Boolean.TRUE.equals(jdbc.queryForObject("""
-        SELECT p.low_eligible AND p.high_eligible AND l.enabled AND h.enabled
+    return jdbc.query("""
+        SELECT p.low_eligible AND p.high_eligible AND l.enabled AND h.enabled AND le.eligible AND he.eligible
              AND NOT EXISTS (SELECT 1 FROM nexa_relationship_candidate.user_blocks b WHERE b.pair_id=p.id)
           FROM nexa_relationship_candidate.relationship_pairs p
           JOIN nexa_auth_candidate.accounts l ON l.user_id=p.account_low
-          JOIN nexa_auth_candidate.accounts h ON h.user_id=p.account_high WHERE p.id=?
-        """, Boolean.class, id));
+          JOIN nexa_auth_candidate.accounts h ON h.user_id=p.account_high
+          JOIN nexa_relationship_candidate.account_eligibility le ON le.user_id=p.account_low
+          JOIN nexa_relationship_candidate.account_eligibility he ON he.user_id=p.account_high WHERE p.id=?
+        """, (row, index) -> row.getBoolean(1), id).stream().findFirst().orElse(false);
   }
 
   private void reviseAndRetire(UUID id) {
