@@ -15,7 +15,7 @@ import retrofit2.Response;
 import retrofit2.Retrofit;
 
 /** Uses an injected authenticated Retrofit API. No routes or wire formats are configured here. */
-public final class RemoteContactRepository<S, I> implements ContactRepository {
+public class RemoteContactRepository<S, I> implements ContactRepository {
     private final Wire<S, I> wire;
     private final BooleanSupplier currentScope;
 
@@ -28,6 +28,12 @@ public final class RemoteContactRepository<S, I> implements ContactRepository {
     public static <S, I> RemoteContactRepository<S, I> bind(
             Retrofit template, ForegroundAuthSession auth, SessionSnapshot scope,
             Function<Retrofit, Wire<S, I>> wireFactory) {
+        var retrofit = scopedRetrofit(template, auth, scope);
+        return new RemoteContactRepository<>(wireFactory.apply(retrofit),
+                () -> auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch()));
+    }
+
+    static Retrofit scopedRetrofit(Retrofit template, ForegroundAuthSession auth, SessionSnapshot scope) {
         UUID user = scope.getCurrentUserId();
         UUID epoch = scope.getSessionEpoch();
         if (user == null || !auth.isCurrentScope(user, epoch)) {
@@ -37,9 +43,7 @@ public final class RemoteContactRepository<S, I> implements ContactRepository {
             throw new IllegalArgumentException("Contacts requires an OkHttp template");
         }
         var client = auth.scopedHttpClient((OkHttpClient) template.callFactory(), user, epoch);
-        var retrofit = template.newBuilder().client(client).build();
-        return new RemoteContactRepository<>(wireFactory.apply(retrofit),
-                () -> auth.isCurrentScope(user, epoch));
+        return template.newBuilder().client(client).build();
     }
 
     @Override public Optional<PublicContact> search(String canonicalPhone) throws IOException {
@@ -56,7 +60,7 @@ public final class RemoteContactRepository<S, I> implements ContactRepository {
         requireScope();
     }
 
-    private <T> Response<T> execute(Call<T> call) throws IOException {
+    final <T> Response<T> execute(Call<T> call) throws IOException {
         requireScope();
         Response<T> response;
         try {
@@ -75,7 +79,7 @@ public final class RemoteContactRepository<S, I> implements ContactRepository {
         }
     }
 
-    private void requireScope() throws Failure {
+    final void requireScope() throws Failure {
         if (!currentScope.getAsBoolean()) throw new Failure(Failure.Kind.SESSION_EXPIRED);
     }
 
