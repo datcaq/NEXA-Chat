@@ -9,6 +9,20 @@ CREATE TABLE account_eligibility (
   revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0)
 );
 
+-- Auth takes its account row before this trigger touches eligibility. DIRECT
+-- takes its actor's Auth fence before locking eligibility for either participant.
+CREATE FUNCTION advance_auth_eligibility_epoch() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE nexa_relationship_candidate.account_eligibility
+     SET revision=revision+1 WHERE user_id=NEW.user_id;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER advance_auth_eligibility_epoch
+  AFTER UPDATE OF enabled ON nexa_auth_candidate.accounts
+  FOR EACH ROW WHEN (OLD.enabled IS DISTINCT FROM NEW.enabled)
+  EXECUTE FUNCTION advance_auth_eligibility_epoch();
+
 CREATE TABLE relationship_pairs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   account_low uuid NOT NULL REFERENCES nexa_auth_candidate.accounts(user_id),
@@ -16,7 +30,6 @@ CREATE TABLE relationship_pairs (
   low_eligible boolean NOT NULL DEFAULT true,
   high_eligible boolean NOT NULL DEFAULT true,
   policy_revision bigint NOT NULL DEFAULT 0 CHECK (policy_revision >= 0),
-  history_revision bigint NOT NULL DEFAULT 0 CHECK (history_revision >= 0),
   UNIQUE (account_low, account_high),
   CHECK (account_low < account_high)
 );
@@ -119,6 +132,7 @@ CREATE TABLE direct_operation_disclosures (
   message_id uuid NOT NULL UNIQUE REFERENCES public.direct_text_messages(id),
   grant_id uuid NOT NULL REFERENCES direct_authority_grants(id),
   original_visible boolean NOT NULL DEFAULT false,
+  -- Historical evidence only. The current persistent Reader never admits retired replay.
   retired_replay boolean NOT NULL DEFAULT false,
   authorized_revision bigint CHECK (authorized_revision >= 0),
   recorded_at timestamptz NOT NULL DEFAULT statement_timestamp(),
@@ -153,8 +167,9 @@ $$;
 CREATE FUNCTION record_grant_history() RETURNS trigger LANGUAGE plpgsql
 SET search_path = nexa_relationship_candidate, public AS $$
 BEGIN
-  INSERT INTO direct_authority_history(grant_id, lifecycle, policy_revision)
-  SELECT NEW.id, NEW.lifecycle, policy_revision FROM relationship_pairs WHERE id = NEW.pair_id;
+  INSERT INTO direct_authority_history(grant_id, lifecycle, policy_revision, recorded_at)
+  SELECT NEW.id, NEW.lifecycle, policy_revision, coalesce(NEW.retired_at, NEW.issued_at)
+    FROM relationship_pairs WHERE id = NEW.pair_id;
   RETURN NEW;
 END;
 $$;

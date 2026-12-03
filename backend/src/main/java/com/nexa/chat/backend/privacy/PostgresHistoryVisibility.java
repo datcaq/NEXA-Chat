@@ -62,7 +62,7 @@ public final class PostgresHistoryVisibility {
           """, Long.class, pairId, low);
       jdbc.update("""
           UPDATE nexa_relationship_candidate.direct_history_intervals
-             SET closed_revision=?,closed_at=statement_timestamp()
+             SET closed_revision=?,closed_at=greatest(opened_at,statement_timestamp())
            WHERE pair_id=? AND actor_is_low=? AND conversation_id=? AND closed_revision IS NULL
           """, revision, pairId, low, conversation);
       for (Interval interval : intervals) {

@@ -4,6 +4,7 @@ import com.nexa.chat.backend.messaging.DirectMessagingService.AccountPair;
 import com.nexa.chat.backend.privacy.FencedRelationshipAuthority.Facts;
 import com.nexa.chat.backend.privacy.RelationshipAuthority.GrantKey;
 import com.nexa.chat.backend.privacy.RelationshipAuthority.Lifecycle;
+import com.nexa.chat.backend.privacy.RelationshipAuthority.Purpose;
 import com.nexa.chat.backend.privacy.RelationshipAuthority.Query;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -27,9 +28,9 @@ public final class PostgresRelationshipReader implements FencedRelationshipAutho
              coalesce(d.metadata_visible,false) AS metadata_visible,
              coalesce(d.history_visible,false) AS history_visible,
              coalesce(d.requested_scope_visible,false) AS requested_visible,
-             coalesce(o.original_visible,false) AS original_visible,
-             coalesce(o.retired_replay,false) AS retired_replay,
-             CASE WHEN ? THEN coalesce(d.history_revision,0) + coalesce(p.history_revision,0)
+             g.lifecycle='ACTIVE' AND coalesce(o.original_visible,false)
+                 AND o.authorized_revision IS NOT NULL AS original_visible,
+             CASE WHEN ? THEN coalesce(d.history_revision,0)
                               + le.revision + he.revision
                   ELSE coalesce(p.policy_revision,0) + le.revision + he.revision END AS policy_revision
         FROM nexa_auth_candidate.accounts l
@@ -78,6 +79,7 @@ public final class PostgresRelationshipReader implements FencedRelationshipAutho
     boolean low = pair.low().equals(actor);
     if (!low && !pair.high().equals(actor)) return Optional.empty();
     if (!RelationshipAccountFence.lockForRead(jdbc, pair)) return Optional.empty();
+    if (query.purpose() == Purpose.RETIRED_REPLAY) return Optional.empty();
     GrantKey grant = query.grant();
     UUID grantId = grant == null ? null : grant.id();
     long generation = grant == null ? 0 : grant.generation();
@@ -99,7 +101,7 @@ public final class PostgresRelationshipReader implements FencedRelationshipAutho
         grantId == null ? null : Lifecycle.valueOf(row.getString("lifecycle")),
         row.getBoolean("open_permit"), row.getBoolean("metadata_visible"),
         row.getBoolean("history_visible"), row.getBoolean("requested_visible"),
-        row.getBoolean("original_visible"), row.getBoolean("retired_replay"),
+        row.getBoolean("original_visible"), false,
         row.getLong("policy_revision"));
   }
 }

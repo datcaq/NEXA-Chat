@@ -1,0 +1,120 @@
+package com.nexa.chat.backend.privacy;
+
+import com.nexa.chat.backend.messaging.CombinedDirectBackend.VerifiedCaller;
+import com.nexa.chat.backend.messaging.DirectMessagingService.AccountPair;
+import com.nexa.chat.backend.privacy.RelationshipAuthority.GrantKey;
+import com.nexa.chat.backend.privacy.RelationshipAuthority.Purpose;
+import com.nexa.chat.backend.privacy.RelationshipAuthority.Query;
+import com.nexa.chat.backend.privacy.RelationshipAuthority.Verdict;
+import com.nexa.chat.backend.security.TransactionSessionFence;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** TV3 evidence provider for TV2 response admission. It returns a decision and no message payload. */
+public final class PostgresDirectAdmission {
+  public enum Outcome { CREATED, REPLAYED, CONFLICT }
+
+  public record Evidence(AccountPair requestedPair, AccountPair originalPair, UUID requestedConversation,
+                         UUID originalConversation, UUID message, UUID clientKey, UUID requestedBinding,
+                         GrantKey originalGrant) {
+    public Evidence {
+      Objects.requireNonNull(requestedPair);
+      Objects.requireNonNull(originalPair);
+      Objects.requireNonNull(requestedConversation);
+      Objects.requireNonNull(originalConversation);
+      Objects.requireNonNull(message);
+      Objects.requireNonNull(clientKey);
+      Objects.requireNonNull(requestedBinding);
+      Objects.requireNonNull(originalGrant);
+    }
+  }
+
+  private final JdbcTemplate jdbc;
+  private final TransactionTemplate transaction;
+  private final RelationshipPairFence fence;
+  private final PostgresRelationshipReader reader;
+  private final TransactionSessionFence sessions;
+  private final FencedRelationshipAuthority authority;
+
+  public PostgresDirectAdmission(JdbcTemplate jdbc, PlatformTransactionManager manager,
+                                 TransactionSessionFence sessions) {
+    this.jdbc = Objects.requireNonNull(jdbc);
+    this.sessions = Objects.requireNonNull(sessions);
+    transaction = new TransactionTemplate(manager);
+    transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+    fence = new RelationshipPairFence(jdbc);
+    reader = new PostgresRelationshipReader(jdbc);
+    authority = new FencedRelationshipAuthority(jdbc.getDataSource(), sessions, reader);
+  }
+
+  public Verdict admit(VerifiedCaller caller, Outcome outcome, Evidence evidence, String requestedText) {
+    if (caller == null) return Verdict.DENIED;
+    return admit(caller.userId(), caller.sessionId(), outcome, evidence, requestedText);
+  }
+
+  Verdict admit(UUID actor, UUID session, Outcome outcome, Evidence evidence, String requestedText) {
+    Objects.requireNonNull(outcome);
+    if (TransactionSynchronizationManager.isActualTransactionActive()) {
+      throw new IllegalStateException("Response admission requires a completed storage transaction");
+    }
+    var pairs = List.of(evidence.requestedPair(), evidence.originalPair());
+    if (pairs.stream().anyMatch(pair -> !actor.equals(pair.low()) && !actor.equals(pair.high()))) {
+      return Verdict.DENIED;
+    }
+    try {
+      return transaction.execute(status -> {
+        jdbc.execute("set local lock_timeout = '8s'");
+        fence.lock(pairs);
+        fence.lockClientKey(actor, evidence.clientKey());
+        if (!sessions.lockCurrentSession(actor, session) || !reader.lockAccounts(pairs)) {
+          return Verdict.DENIED;
+        }
+        requireAvailableAndAllowed(actor, session, new Query(evidence.requestedPair(),
+            Purpose.REQUESTED_SCOPE, null, null));
+        requireAvailableAndAllowed(actor, session, new Query(evidence.originalPair(),
+            Purpose.ORIGINAL_OPERATION, evidence.originalGrant(), evidence.message()));
+        return exactOperation(actor, outcome, evidence, requestedText) ? Verdict.ALLOWED : Verdict.DENIED;
+      });
+    } catch (Concealed denied) {
+      return Verdict.DENIED;
+    } catch (DataAccessException unavailable) {
+      return Verdict.UNAVAILABLE;
+    }
+  }
+
+  private void requireAvailableAndAllowed(UUID actor, UUID session, Query query) {
+    Verdict verdict = authority.decide(actor, session, query).verdict();
+    if (verdict == Verdict.UNAVAILABLE) {
+      throw new DataAccessResourceFailureException("DIRECT admission authority unavailable");
+    }
+    if (verdict != Verdict.ALLOWED) throw new Concealed();
+  }
+
+  private boolean exactOperation(UUID actor, Outcome outcome, Evidence evidence, String requestedText) {
+    var requested = evidence.requestedPair();
+    var original = evidence.originalPair();
+    return Boolean.TRUE.equals(jdbc.query("""
+        SELECT (m.conversation_id=requested.conversation_id AND m.authority_binding=?
+                    AND m.payload IS NOT DISTINCT FROM ?) AS exact
+          FROM public.direct_text_messages m
+          JOIN public.direct_pairs committed ON committed.conversation_id=m.conversation_id
+          JOIN public.direct_pairs requested ON requested.conversation_id=?
+         WHERE requested.account_low=? AND requested.account_high=?
+           AND m.id=? AND m.sender_id=? AND m.client_message_id=? AND m.authority_binding=?
+           AND m.conversation_id=? AND committed.account_low=? AND committed.account_high=?
+        """, (row, index) -> outcome == Outcome.CONFLICT ? !row.getBoolean("exact") : row.getBoolean("exact"),
+        evidence.requestedBinding(), requestedText, evidence.requestedConversation(), requested.low(), requested.high(),
+        evidence.message(), actor, evidence.clientKey(), evidence.originalGrant().id(),
+        evidence.originalConversation(), original.low(), original.high()).stream().findFirst().orElse(false));
+  }
+
+  private static final class Concealed extends RuntimeException {}
+}
