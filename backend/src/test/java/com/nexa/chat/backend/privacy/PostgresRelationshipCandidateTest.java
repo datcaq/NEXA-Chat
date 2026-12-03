@@ -711,6 +711,126 @@ class PostgresRelationshipCandidateTest {
         "R1 final CONFLICT must require the requested binding to be ACTIVE");
   }
 
+  @Test
+  void a10ConflictRequiresExactCurrentGrantForTheRequestedPairAndActor() {
+    var conflict = crossPairConflict();
+    var requested = conflict.requestedGrant();
+    assertEquals(ALLOWED, admitConflict(conflict, requested.id(), requested));
+
+    var unknown = new GrantKey(UUID.randomUUID(), requested.generation());
+    assertEquals(DENIED, admitConflict(conflict, unknown.id(), unknown));
+    assertEquals(DENIED, admitConflict(conflict, requested.id(), unknown));
+    assertEquals(DENIED, admitConflict(conflict, requested.id(),
+        new GrantKey(requested.id(), requested.generation() + 1)));
+    assertEquals(DENIED, admitConflict(conflict, conflict.originalGrant().id(), conflict.originalGrant()));
+    assertEquals(DENIED, admitConflict(conflict, null, null));
+
+    relationshipWriter.setDisclosure(conflict.requestedPair(), c.user, ALL);
+    relationshipWriter.grantConsent(conflict.requestedPair(), c.user);
+    var peersGrant = relationshipWriter.issueForOpen(conflict.requestedPair(), c.user, c.session).orElseThrow();
+    assertEquals(DENIED, admitConflict(conflict, peersGrant.id(), peersGrant));
+    assertEquals(DENIED, finalAdmission.admit(c.user, c.session, PostgresDirectAdmission.Outcome.CONFLICT,
+        conflict.evidence(requested.id(), requested), conflict.message().text()));
+
+    relationshipWriter.retireGrant(conflict.requestedPair(), a.user, requested);
+    assertEquals(DENIED, admitConflict(conflict, requested.id(), requested));
+    var replacement = relationshipWriter.issueForOpen(conflict.requestedPair(), a.user, a.session).orElseThrow();
+    assertEquals(requested.generation() + 1, replacement.generation());
+    assertEquals(DENIED, admitConflict(conflict, requested.id(), requested));
+    assertEquals(DENIED, admitConflict(conflict, requested.id(), null));
+    assertEquals(ALLOWED, admitConflict(conflict, replacement.id(), replacement));
+    assertEquals(1, rows(conflict.message().conversationId()));
+    assertEquals(0, rows(conflict.requestedConversation()));
+  }
+
+  @Test
+  void a10ConflictRequiresIndependentCurrentRequestedAndOriginalDisclosure() {
+    var conflict = crossPairConflict();
+    var grant = conflict.requestedGrant();
+    relationshipWriter.setDisclosure(conflict.requestedPair(), a.user,
+        new PostgresRelationshipWriter.Disclosure(true, true, true, false));
+    assertEquals(DENIED, admitConflict(conflict, grant.id(), grant));
+
+    relationshipWriter.setDisclosure(conflict.requestedPair(), a.user, ALL);
+    assertEquals(ALLOWED, admitConflict(conflict, grant.id(), grant));
+    assertTrue(relationshipWriter.revokeOriginalDisclosure(pair, a.user, conflict.message().id(),
+        conflict.originalGrant()));
+    assertEquals(DENIED, admitConflict(conflict, grant.id(), grant));
+    assertEquals(1, rows(conflict.message().conversationId()));
+  }
+
+  @Test
+  void a10ConflictWaitsForRequestedGrantRetirementToCommit() throws Exception {
+    var conflict = crossPairConflict();
+    var grant = conflict.requestedGrant();
+    assertEquals(ALLOWED, admitConflict(conflict, grant.id(), grant));
+    assertEquals(DENIED, blocked("requested grant retirement before final conflict",
+        () -> relationshipWriter.retireGrant(conflict.requestedPair(), a.user, grant),
+        () -> admitConflict(conflict, grant.id(), grant)));
+    assertEquals("RETIRED", state(grant));
+    assertEquals("ACTIVE", state(conflict.originalGrant()));
+    assertEquals(1, rows(conflict.message().conversationId()));
+    assertEquals(0, rows(conflict.requestedConversation()));
+  }
+
+  @Test
+  void a10ConflictReturnsUnavailableWhenGrantTableCannotBeRead() {
+    var conflict = crossPairConflict();
+    var grant = conflict.requestedGrant();
+    jdbc.execute("ALTER TABLE " + S + "direct_authority_grants RENAME TO unavailable_conflict_grants");
+    try {
+      assertEquals(UNAVAILABLE, admitConflict(conflict, grant.id(), grant));
+      assertEquals(UNAVAILABLE, admitConflict(conflict, grant.id(), null));
+    } finally {
+      jdbc.execute("ALTER TABLE " + S + "unavailable_conflict_grants RENAME TO direct_authority_grants");
+    }
+    assertEquals(ALLOWED, admitConflict(conflict, grant.id(), grant));
+  }
+
+  @Test
+  void a10ConflictReturnsUnavailableWhenDatabaseRejectsTheConnection() {
+    var conflict = crossPairConflict();
+    var grant = conflict.requestedGrant();
+    var refusedSource = new DriverManagerDataSource(DB.getJdbcUrl(), "unprovisioned_" + UUID.randomUUID(),
+        DB.getPassword());
+    var unavailable = new PostgresDirectAdmission(new JdbcTemplate(refusedSource),
+        new DataSourceTransactionManager(refusedSource), auth.fence());
+    assertEquals(UNAVAILABLE, unavailable.admit(a.user, a.session, PostgresDirectAdmission.Outcome.CONFLICT,
+        conflict.evidence(grant.id(), grant), conflict.message().text()));
+    assertEquals(1, rows(conflict.message().conversationId()));
+  }
+
+  private CrossPairConflict crossPairConflict() {
+    relationshipWriter.grantConsent(pair, a.user);
+    UUID originalConversation = storage.open(a, b.user);
+    GrantKey original = issue(a);
+    relationshipWriter.setFreshOriginalPermission(pair, a.user, true);
+    UUID key = UUID.randomUUID();
+    var committed = tx.execute(status -> atomic.create(a.user, a.session, pair, originalConversation,
+        original, key, () -> insertAtomicMessage(originalConversation, key, original.id(), a.user)));
+
+    AccountPair requestedPair = pair(a.user, c.user);
+    relationshipWriter.setDisclosure(requestedPair, a.user, ALL);
+    relationshipWriter.grantConsent(requestedPair, a.user);
+    UUID requestedConversation = storage.open(a, c.user);
+    var requestedGrant = relationshipWriter.issueForOpen(requestedPair, a.user, a.session).orElseThrow();
+    return new CrossPairConflict(requestedPair, pair, requestedConversation, committed, requestedGrant, original);
+  }
+
+  private Verdict admitConflict(CrossPairConflict conflict, UUID binding, GrantKey grant) {
+    return admit(PostgresDirectAdmission.Outcome.CONFLICT, conflict.evidence(binding, grant),
+        conflict.message().text());
+  }
+
+  private record CrossPairConflict(AccountPair requestedPair, AccountPair originalPair,
+                                   UUID requestedConversation, Message message,
+                                   GrantKey requestedGrant, GrantKey originalGrant) {
+    PostgresDirectAdmission.Evidence evidence(UUID binding, GrantKey grant) {
+      return new PostgresDirectAdmission.Evidence(requestedPair, originalPair, requestedConversation,
+          message.conversationId(), message.id(), message.clientMessageId(), binding, originalGrant, grant);
+    }
+  }
+
   private void setAuthStatus(Actor actor, boolean enabled) {
     assertEquals(1, jdbc.update("update nexa_auth_candidate.accounts set enabled=? where user_id=?",
         enabled, actor.user));

@@ -72,6 +72,13 @@ public final class PostgresRelationshipReader implements FencedRelationshipAutho
     return RelationshipAccountFence.lockForRead(jdbc, accounts);
   }
 
+  /** Resolves the exact UUID in legacy wire evidence under the caller's existing fences. */
+  Optional<GrantKey> findCurrentGrant(UUID actor, AccountPair pair, UUID binding) {
+    return read(actor, new Query(pair, Purpose.REQUESTED_SCOPE, null, null))
+        .filter(facts -> facts.lifecycle() == Lifecycle.ACTIVE && binding.equals(facts.grant().id()))
+        .map(Facts::grant);
+  }
+
   @Override
   public Optional<Facts> read(UUID actor, Query query) {
     RelationshipPairFence.requireTransaction(Objects.requireNonNull(jdbc.getDataSource()));
@@ -83,24 +90,29 @@ public final class PostgresRelationshipReader implements FencedRelationshipAutho
     GrantKey grant = query.grant();
     UUID grantId = grant == null ? null : grant.id();
     long generation = grant == null ? 0 : grant.generation();
-    return jdbc.query(FACTS, (row, index) -> facts(row, low),
+    boolean grantBoundScope = query.purpose() == Purpose.REQUESTED_SCOPE && grant != null;
+    return jdbc.query(FACTS, (row, index) -> facts(row, low, grantBoundScope),
         query.purpose() == RelationshipAuthority.Purpose.HISTORY,
         pair.high(), low ? pair.high() : pair.low(), low, low, low, grantId, grantId,
         generation, query.committedOperationId(), actor, pair.low()).stream().findFirst();
   }
 
-  private static Facts facts(ResultSet row, boolean low) throws SQLException {
+  private static Facts facts(ResultSet row, boolean low, boolean grantBoundScope) throws SQLException {
     var pair = new RelationshipPrivacy.CurrentPair(
         row.getBoolean(low ? "low_eligible" : "high_eligible"),
         row.getBoolean(low ? "high_eligible" : "low_eligible"),
         row.getBoolean(low ? "block_low" : "block_high"),
         row.getBoolean(low ? "block_high" : "block_low"));
     UUID grantId = row.getObject("grant_id", UUID.class);
+    Lifecycle lifecycle = grantId == null ? null : Lifecycle.valueOf(row.getString("lifecycle"));
+    // The SQL join already matches the exact grant key, actor, pair and eligibility epochs.
+    boolean requestedVisible = row.getBoolean("requested_visible")
+        && (!grantBoundScope || lifecycle == Lifecycle.ACTIVE);
     return new Facts(pair, row.getBoolean("discoverable"), row.getBoolean("friendship"),
         row.getBoolean("consent"), grantId == null ? null : new GrantKey(grantId, row.getLong("generation")),
-        grantId == null ? null : Lifecycle.valueOf(row.getString("lifecycle")),
+        lifecycle,
         row.getBoolean("open_permit"), row.getBoolean("metadata_visible"),
-        row.getBoolean("history_visible"), row.getBoolean("requested_visible"),
+        row.getBoolean("history_visible"), requestedVisible,
         row.getBoolean("original_visible"), false,
         row.getLong("policy_revision"));
   }

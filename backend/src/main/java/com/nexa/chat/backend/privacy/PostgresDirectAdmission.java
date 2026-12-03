@@ -15,6 +15,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -24,7 +25,15 @@ public final class PostgresDirectAdmission {
 
   public record Evidence(AccountPair requestedPair, AccountPair originalPair, UUID requestedConversation,
                          UUID originalConversation, UUID message, UUID clientKey, UUID requestedBinding,
-                         GrantKey originalGrant) {
+                         GrantKey originalGrant, GrantKey requestedGrant) {
+    /** UUID-only wire evidence resolves the same immutable grant's generation under C5. */
+    public Evidence(AccountPair requestedPair, AccountPair originalPair, UUID requestedConversation,
+                    UUID originalConversation, UUID message, UUID clientKey, UUID requestedBinding,
+                    GrantKey originalGrant) {
+      this(requestedPair, originalPair, requestedConversation, originalConversation, message, clientKey,
+          requestedBinding, originalGrant, null);
+    }
+
     public Evidence {
       Objects.requireNonNull(requestedPair);
       Objects.requireNonNull(originalPair);
@@ -32,7 +41,6 @@ public final class PostgresDirectAdmission {
       Objects.requireNonNull(originalConversation);
       Objects.requireNonNull(message);
       Objects.requireNonNull(clientKey);
-      Objects.requireNonNull(requestedBinding);
       Objects.requireNonNull(originalGrant);
     }
   }
@@ -65,6 +73,7 @@ public final class PostgresDirectAdmission {
     if (TransactionSynchronizationManager.isActualTransactionActive()) {
       throw new IllegalStateException("Response admission requires a completed storage transaction");
     }
+    if (evidence.requestedBinding() == null) return Verdict.DENIED;
     var pairs = List.of(evidence.requestedPair(), evidence.originalPair());
     if (pairs.stream().anyMatch(pair -> !actor.equals(pair.low()) && !actor.equals(pair.high()))) {
       return Verdict.DENIED;
@@ -77,17 +86,28 @@ public final class PostgresDirectAdmission {
         if (!sessions.lockCurrentSession(actor, session) || !reader.lockAccounts(pairs)) {
           return Verdict.DENIED;
         }
+        GrantKey requestedGrant = outcome == Outcome.CONFLICT ? requestedGrant(actor, evidence) : null;
         requireAvailableAndAllowed(actor, session, new Query(evidence.requestedPair(),
-            Purpose.REQUESTED_SCOPE, null, null));
+            Purpose.REQUESTED_SCOPE, requestedGrant, null));
         requireAvailableAndAllowed(actor, session, new Query(evidence.originalPair(),
             Purpose.ORIGINAL_OPERATION, evidence.originalGrant(), evidence.message()));
         return exactOperation(actor, outcome, evidence, requestedText) ? Verdict.ALLOWED : Verdict.DENIED;
       });
     } catch (Concealed denied) {
       return Verdict.DENIED;
-    } catch (DataAccessException unavailable) {
+    } catch (DataAccessException | TransactionException unavailable) {
       return Verdict.UNAVAILABLE;
     }
+  }
+
+  private GrantKey requestedGrant(UUID actor, Evidence evidence) {
+    GrantKey supplied = evidence.requestedGrant();
+    if (supplied == null) {
+      return reader.findCurrentGrant(actor, evidence.requestedPair(), evidence.requestedBinding())
+          .orElseThrow(Concealed::new);
+    }
+    if (!supplied.id().equals(evidence.requestedBinding())) throw new Concealed();
+    return supplied;
   }
 
   private void requireAvailableAndAllowed(UUID actor, UUID session, Query query) {
