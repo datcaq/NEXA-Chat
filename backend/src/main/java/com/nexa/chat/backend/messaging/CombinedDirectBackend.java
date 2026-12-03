@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -100,6 +101,27 @@ public final class CombinedDirectBackend {
       this.sessionId = sessionId;
       this.expiresAt = expiresAt;
       this.policy = policy;
+    }
+
+    /**
+     * Projects a principal already verified by the host resource server. Storage adapters still
+     * validate current session state inside their transaction.
+     */
+    public static VerifiedCaller fromAuthentication(Authentication authentication) {
+      if (!(authentication instanceof JwtAuthenticationToken token) || !token.isAuthenticated()
+          || token.getToken().getExpiresAt() == null
+          || !Clock.systemUTC().instant().minus(JWT_SKEW).isBefore(token.getToken().getExpiresAt())) {
+        return null;
+      }
+      try {
+        UUID user = DirectRestContracts.canonicalUuid(token.getToken().getSubject(),
+            DirectRestErrors.UNAUTHENTICATED);
+        UUID session = DirectRestContracts.canonicalUuid(token.getToken().getClaimAsString("sid"),
+            DirectRestErrors.UNAUTHENTICATED);
+        return new VerifiedCaller(user, session, token.getToken().getExpiresAt(), null);
+      } catch (DirectRestErrors.Failure rejected) {
+        return null;
+      }
     }
 
     public UUID userId() { return userId; }
