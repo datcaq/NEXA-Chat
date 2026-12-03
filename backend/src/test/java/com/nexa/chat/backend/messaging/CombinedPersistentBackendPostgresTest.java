@@ -1,6 +1,7 @@
 package com.nexa.chat.backend.messaging;
 
 import static com.nexa.chat.backend.privacy.RelationshipAuthority.Purpose.OPEN;
+import static com.nexa.chat.backend.privacy.RelationshipAuthority.Purpose.ORIGINAL_OPERATION;
 import static com.nexa.chat.backend.privacy.RelationshipAuthority.Verdict.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -323,7 +324,12 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     UUID key = UUID.randomUUID();
     var committed = wireSend(a, original, key, "original visible only to AB");
     assertEquals(201, committed.getStatusCode().value());
+    UUID originalMessage = UUID.fromString(
+        committed.getBody().required("message").required("messageId").asText());
+    long originalSequence = storage.watermark(original.conversation());
+    long requestedSequence = storage.watermark(requested.conversation());
     assertEquals(409, wireSend(a, requested, key, "cross-scope").getStatusCode().value());
+    assertSequenceCounters(original, originalSequence, requested, requestedSequence);
     var concealed = conflictAfterPause(a, requested, key, () -> {
       transaction.executeWithoutResult(status -> {
         writer.retireGrant(requested.pair(), a.user(), requested.grant());
@@ -333,11 +339,20 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       assertEquals("RETIRED", jdbc.queryForObject("""
           select lifecycle from nexa_relationship_candidate.direct_authority_grants where id=?
           """, String.class, requested.grant().id()));
+      transaction.executeWithoutResult(status -> {
+        storage.lockAuthority(original.pair());
+        var decision = authority.decide(a.caller(), new RelationshipAuthority.Query(original.pair(),
+            ORIGINAL_OPERATION, original.grant(), originalMessage));
+        assertEquals(ALLOWED, decision.verdict());
+        System.out.printf("DIRECT HTTP original disclosure witness=%s xid=%s%n", decision.verdict(),
+            jdbc.queryForObject("select pg_current_xact_id()::text", String.class));
+      });
+      assertSequenceCounters(original, originalSequence, requested, requestedSequence);
     });
-    assertConcealedConflict(concealed);
+    UUID concealedRequestId = assertConcealedConflict(concealed, originalMessage, key, a.user(), b.user(), c.user(),
+        original.conversation(), requested.conversation(), original.grant().id(), requested.grant().id());
+    assertSequenceCounters(original, originalSequence, requested, requestedSequence);
     assertEquals(1, messages(original));
-    UUID originalMessage = UUID.fromString(
-        committed.getBody().required("message").required("messageId").asText());
     assertEquals("original visible only to AB", jdbc.queryForObject("""
         select payload from direct_text_messages where id=? and conversation_id=? and client_message_id=?
         """, String.class, originalMessage, original.conversation(), key));
@@ -346,6 +361,7 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
 
     var renewed = wireOpen(a, c);
     assertEquals(409, wireSend(a, renewed, key, "cross-scope").getStatusCode().value());
+    assertSequenceCounters(original, originalSequence, renewed, requestedSequence);
     var originalHidden = conflictAfterPause(a, renewed, key, () -> {
       transaction.executeWithoutResult(status -> {
         assertTrue(writer.revokeOriginalDisclosure(original.pair(), a.user(), originalMessage, original.grant()));
@@ -356,7 +372,10 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
           select lifecycle from nexa_relationship_candidate.direct_authority_grants where id=?
           """, String.class, renewed.grant().id()));
     });
-    assertConcealedConflict(originalHidden);
+    UUID hiddenRequestId = assertConcealedConflict(originalHidden, originalMessage, key, a.user(), b.user(), c.user(),
+        original.conversation(), renewed.conversation(), original.grant().id(), renewed.grant().id());
+    assertNotEquals(concealedRequestId, hiddenRequestId);
+    assertSequenceCounters(original, originalSequence, renewed, requestedSequence);
     assertEquals(1, messages(original));
   }
 
@@ -375,12 +394,29 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     }
   }
 
-  private static void assertConcealedConflict(ResponseEntity<JsonNode> concealed) {
+  private void assertSequenceCounters(Opened original, long originalSequence, Opened requested,
+                                      long requestedSequence) {
+    assertEquals(originalSequence, storage.watermark(original.conversation()));
+    assertEquals(requestedSequence, storage.watermark(requested.conversation()));
+  }
+
+  private static UUID assertConcealedConflict(ResponseEntity<JsonNode> concealed, UUID... protectedIds) {
     assertEquals(404, concealed.getStatusCode().value());
-    assertEquals("NOT_FOUND", concealed.getBody().required("code").asText());
-    assertTrue(concealed.getBody().required("details").isNull());
-    assertFalse(concealed.getBody().has("messageId"));
-    assertFalse(concealed.getBody().toString().contains("original visible only to AB"));
+    assertEquals("no-store", concealed.getHeaders().getCacheControl());
+    assertTrue(concealed.getHeaders().getContentType().isCompatibleWith(org.springframework.http.MediaType.APPLICATION_JSON));
+    assertNull(concealed.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
+    var body = concealed.getBody();
+    assertTrue(body.isObject());
+    assertEquals(5, body.size());
+    assertEquals("NOT_FOUND", body.required("code").asText());
+    assertEquals("Resource not found", body.required("message").asText());
+    assertTrue(body.required("details").isNull());
+    assertTrue(body.required("retryAfterSeconds").isNull());
+    String requestId = body.required("requestId").asText();
+    UUID canonical = UUID.fromString(requestId);
+    assertEquals(canonical.toString(), requestId);
+    assertFalse(List.of(protectedIds).contains(canonical));
+    return canonical;
   }
 
   @Test
@@ -440,6 +476,10 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       for (String path : List.of(group, direct)) {
         var outage = get(path, a);
         assertEquals(503, outage.getStatusCode().value());
+        String cacheControl = outage.getHeaders().getCacheControl();
+        assertNotNull(cacheControl, path);
+        assertTrue(java.util.Arrays.stream(cacheControl.split(",")).map(String::strip)
+            .anyMatch("no-store"::equals), path);
         assertEquals("AUTHORITY_UNAVAILABLE", outage.getBody().required("code").asText());
       }
       var headers = new HttpHeaders();
