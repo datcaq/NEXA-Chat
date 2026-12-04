@@ -91,9 +91,11 @@ public final class PostgresRelationshipReader implements FencedRelationshipAutho
     UUID grantId = grant == null ? null : grant.id();
     long generation = grant == null ? 0 : grant.generation();
     boolean grantBoundScope = query.purpose() == Purpose.REQUESTED_SCOPE && grant != null;
+    // Acceptance authenticates the invitee while rechecking the original invitation direction.
+    boolean inviterIsLow = query.purpose() == Purpose.GROUP_ACCEPT ? !low : low;
     return jdbc.query(FACTS, (row, index) -> facts(row, low, grantBoundScope),
-        query.purpose() == RelationshipAuthority.Purpose.HISTORY,
-        pair.high(), low ? pair.high() : pair.low(), low, low, low, grantId, grantId,
+        query.purpose() == Purpose.HISTORY,
+        pair.high(), inviterIsLow ? pair.high() : pair.low(), inviterIsLow, low, low, grantId, grantId,
         generation, query.committedOperationId(), actor, pair.low()).stream().findFirst();
   }
 

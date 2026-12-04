@@ -49,7 +49,7 @@ class GroupServiceTest {
     assertEquals("ACTIVE", result.creatorMembership().status);
     assertEquals("PENDING", result.invitations().getFirst().status);
     verify(members, times(1)).save(any());
-    verify(directory).requireEligibleInvitation(owner, invitee);
+    verify(directory).requireEligibleInvitation(owner, null, owner, invitee);
   }
 
   @Test
@@ -86,13 +86,15 @@ class GroupServiceTest {
     freshKey();
     doThrow(new GroupProblem(422, "INELIGIBLE", "Unavailable"))
         .when(directory)
-        .requireEligibleInvitation(owner, invitee);
+        .requireEligibleInvitation(owner, null, owner, invitee);
     assertThrows(GroupProblem.class, () -> service.create(owner, key, request(List.of(invitee))));
     verifyNoInteractions(conversations, members, invitations);
   }
 
   GroupInvitation pending() {
     var i = new GroupInvitation(UUID.randomUUID(), owner, invitee);
+    when(invitations.findConversationForInvitee(i.id, invitee)).thenReturn(Optional.of(i.conversationId));
+    when(conversations.lock(i.conversationId)).thenReturn(Optional.of(mock(Conversation.class)));
     when(invitations.lock(i.id)).thenReturn(Optional.of(i));
     return i;
   }
@@ -129,7 +131,7 @@ class GroupServiceTest {
 
   @Test
   void anotherUserCannotRespond() {
-    var i = pending();
+    var i = new GroupInvitation(UUID.randomUUID(), owner, invitee);
     assertEquals(
         404, assertThrows(GroupProblem.class, () -> service.respond(owner, i.id, true)).status);
   }

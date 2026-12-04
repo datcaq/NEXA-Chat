@@ -13,6 +13,7 @@ public interface RelationshipAuthority {
 
   enum Purpose {
     DISCOVER,
+    GROUP_INVITE, GROUP_ACCEPT,
     /** Current pre-issuance ACL. Issuing or reusing a grant belongs to the server C5 operation. */
     OPEN,
     SEND_NEW, METADATA, HISTORY, REQUESTED_SCOPE, ORIGINAL_OPERATION, RETIRED_REPLAY

@@ -2,6 +2,7 @@ package com.nexa.chat.backend.messaging;
 
 import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.nexa.chat.backend.messaging.DirectRestCursor.*;
 import java.time.Clock;
@@ -13,6 +14,7 @@ import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class DirectRestCursorTest {
   private final Instant now = Instant.parse("2026-12-02T00:00:00Z");
@@ -78,6 +80,92 @@ class DirectRestCursorTest {
     }, Clock.fixed(now, ZoneOffset.UTC));
     expect(AUTHORITY_UNAVAILABLE, () -> unavailable.open(scope, token));
     expect(AUTHORITY_UNAVAILABLE, () -> unavailable.seal(scope, history, unavailable.firstExpiry()));
+  }
+
+  @Test
+  void runtimeRotationIssuesWithCurrentKeyAndHonorsExistingCursorLifetime() {
+    var scope = new Scope(UUID.randomUUID(), UUID.randomUUID(), 10, UUID.randomUUID());
+    var boundary = new HistoryBoundary(7, 20, 15);
+    String oldSecret = fixtureSecret(1);
+    String newSecret = fixtureSecret(2);
+    String latestSecret = fixtureSecret(3);
+
+    var old = new DirectRestCursor(runtimeKeys(37, oldSecret, ""), Clock.fixed(now, ZoneOffset.UTC));
+    String outstanding = old.seal(scope, boundary, old.firstExpiry());
+    assertEquals(37, keyId(outstanding));
+
+    Instant rotatedAt = now.plusSeconds(120);
+    String prior = "37:" + oldSecret;
+    var rotated = new DirectRestCursor(runtimeKeys(38, newSecret, prior), Clock.fixed(rotatedAt, ZoneOffset.UTC));
+    var carried = rotated.open(scope, outstanding);
+    assertEquals(boundary, carried.boundary());
+    assertEquals(old.firstExpiry(), carried.expiry());
+    String continuation = rotated.seal(scope, boundary, carried.expiry());
+    assertEquals(38, keyId(continuation));
+    String fresh = rotated.seal(scope, boundary, rotated.firstExpiry());
+    assertEquals(38, keyId(fresh));
+
+    var overlap = runtimeKeys(39, latestSecret, prior + ",38:" + newSecret);
+    var lastSecond = new DirectRestCursor(overlap, Clock.fixed(now.plusSeconds(599), ZoneOffset.UTC));
+    assertEquals(boundary, lastSecond.open(scope, outstanding).boundary());
+    assertEquals(boundary, lastSecond.open(scope, continuation).boundary());
+    var expired = new DirectRestCursor(overlap, Clock.fixed(now.plusSeconds(600), ZoneOffset.UTC));
+    expect(CURSOR_EXPIRED, () -> expired.open(scope, outstanding));
+    expect(CURSOR_EXPIRED, () -> expired.open(scope, continuation));
+    assertEquals(boundary, expired.open(scope, fresh).boundary());
+
+    var wrongScope = new Scope(UUID.randomUUID(), scope.session(), scope.limit(), scope.conversation());
+    expect(INVALID_CURSOR, () -> lastSecond.open(wrongScope, outstanding));
+    byte[] changed = Base64.getUrlDecoder().decode(outstanding);
+    changed[changed.length - 1] ^= 1;
+    expect(INVALID_CURSOR, () -> lastSecond.open(scope,
+        Base64.getUrlEncoder().withoutPadding().encodeToString(changed)));
+    var afterOverlap = new DirectRestCursor(runtimeKeys(39, latestSecret, "38:" + newSecret),
+        Clock.fixed(now.plusSeconds(600), ZoneOffset.UTC));
+    expect(INVALID_CURSOR, () -> afterOverlap.open(scope, outstanding));
+    assertEquals(boundary, afterOverlap.open(scope, fresh).boundary());
+  }
+
+  @Test
+  void runtimeRejectsDuplicateOrMalformedPriorKeysWithoutExposingValues() {
+    String oldSecret = fixtureSecret(1);
+    String currentSecret = fixtureSecret(2);
+    for (String prior : java.util.List.of("38:" + oldSecret, "37:" + oldSecret + ",37:" + oldSecret,
+        "not-a-key", "37:broken")) {
+      runtimeContext(38, currentSecret, prior).run(context -> {
+        assertThat(context).hasFailed();
+        Throwable root = context.getStartupFailure();
+        while (root.getCause() != null) root = root.getCause();
+        assertFalse(root.getMessage().contains(oldSecret));
+        assertFalse(root.getMessage().contains(currentSecret));
+      });
+    }
+  }
+
+  private static int keyId(String token) {
+    return java.nio.ByteBuffer.wrap(Base64.getUrlDecoder().decode(token)).getInt(1);
+  }
+
+  private static String fixtureSecret(int variant) {
+    byte[] bytes = new byte[32];
+    bytes[0] = (byte) variant;
+    return Base64.getEncoder().encodeToString(bytes);
+  }
+
+  private static Keys runtimeKeys(int current, String secret, String prior) {
+    var result = new java.util.concurrent.atomic.AtomicReference<Keys>();
+    runtimeContext(current, secret, prior).run(context -> result.set(context.getBean(Keys.class)));
+    return java.util.Objects.requireNonNull(result.get());
+  }
+
+  private static ApplicationContextRunner runtimeContext(int current, String secret, String prior) {
+    return new ApplicationContextRunner().withUserConfiguration(DirectRestRuntimeConfiguration.class)
+        .withInitializer(context -> context.addBeanFactoryPostProcessor(factory ->
+            factory.getBeanDefinition("directOperations").setLazyInit(true)))
+        .withPropertyValues("nexa.auth.postgres-candidate.enabled=true",
+            "nexa.privacy.postgres-candidate.enabled=true", "nexa.messaging.direct-rest.enabled=true",
+            "nexa.messaging.direct-rest.cursor-key-id=" + current, "nexa.messaging.direct-rest.cursor-key=" + secret,
+            "nexa.messaging.direct-rest.cursor-prior-keys=" + prior);
   }
 
   private DirectRestCursor codecAt(Instant instant) {

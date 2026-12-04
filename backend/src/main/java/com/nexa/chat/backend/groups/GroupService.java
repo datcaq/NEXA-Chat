@@ -64,6 +64,7 @@ public class GroupService {
       throw new GroupProblem(422, "SELF_INVITATION", "The creator is already the owner");
     String name = request.name().strip();
     String hash = fingerprint(name, unique);
+    directory.prepareInvitations(user, session, user, unique);
     directory.requireExistingUser(user, session);
     // PostgreSQL unique key waits for concurrent creation to commit, then locks its result.
     keys.reserve(UUID.randomUUID(), user, key, hash);
@@ -72,7 +73,7 @@ public class GroupService {
       throw new GroupProblem(409, "IDEMPOTENCY_CONFLICT", "Key was used for a different request");
     if (operation.conversationId != null) return created(operation.conversationId, user);
     budget.consume(user);
-    unique.forEach(invitee -> directory.requireEligibleInvitation(user, invitee));
+    unique.forEach(invitee -> directory.requireEligibleInvitation(user, session, user, invitee));
     Conversation group = conversations.save(new Conversation(name));
     ConversationMember owner = members.save(new ConversationMember(group.id, user, "OWNER"));
     List<GroupInvitation> pending =
@@ -163,6 +164,11 @@ public class GroupService {
 
   @Transactional
   public List<GroupMapper.InvitationView> invite(UUID user, UUID group, Invite request) {
+    return invite(user, null, group, request);
+  }
+
+  @Transactional
+  public List<GroupMapper.InvitationView> invite(UUID user, UUID session, UUID group, Invite request) {
     detail(user, group);
     conversations
         .lock(group)
@@ -174,11 +180,13 @@ public class GroupService {
       throw new GroupProblem(400, "INVALID_INVITEES", "Use batches of 1–100 people");
     if (new HashSet<>(ids).size() != ids.size())
       throw new GroupProblem(422, "DUPLICATE_INVITEES", "Select each person once");
+    var eligibleTargets = ids.stream().filter(id -> !id.equals(user)).toList();
+    directory.prepareInvitations(user, session, user, eligibleTargets);
     budget.consume(user);
     for (UUID id : ids) {
       if (id.equals(user) || members.findByConversationIdAndUserId(group, id).isPresent())
         throw new GroupProblem(409, "MEMBERSHIP_EXISTS", "Person already has a membership");
-      directory.requireEligibleInvitation(user, id);
+      directory.requireEligibleInvitation(user, session, user, id);
       if (invitations.existsByConversationIdAndInviteeUserIdAndStatus(group, id, "PENDING"))
         throw new GroupProblem(409, "INVITATION_EXISTS", "Invitation is already pending");
     }
@@ -196,6 +204,11 @@ public class GroupService {
 
   @Transactional
   public GroupMapper.InvitationView respond(UUID user, UUID session, UUID id, boolean accept) {
+    UUID group = invitations.findConversationForInvitee(id, user)
+        .orElseThrow(() -> new GroupProblem(404, "NOT_FOUND", "Invitation not found"));
+    // All existing-group writers take the conversation lock before invitation or pair locks.
+    conversations.lock(group)
+        .orElseThrow(() -> new GroupProblem(404, "NOT_FOUND", "Invitation not found"));
     GroupInvitation i =
         invitations
             .lock(id)
@@ -204,10 +217,13 @@ public class GroupService {
       throw new GroupProblem(404, "NOT_FOUND", "Invitation not found");
     if (!"PENDING".equals(i.status))
       throw new GroupProblem(409, "INVITATION_PROCESSED", "Invitation is no longer pending");
+    if (accept) {
+      directory.prepareInvitations(user, session, i.inviterUserId, List.of(user));
+    }
     directory.requireExistingUser(user, session);
     budget.consume(user);
     if (accept) {
-      directory.requireEligibleInvitation(i.inviterUserId, user);
+      directory.requireEligibleInvitation(user, session, i.inviterUserId, user);
       requireMember(i.inviterUserId, i.conversationId);
       if (members.findByConversationIdAndUserId(i.conversationId, user).isPresent())
         throw new GroupProblem(409, "MEMBERSHIP_EXISTS", "Membership already exists");

@@ -57,6 +57,8 @@ public final class FencedRelationshipAuthority implements RelationshipAuthority 
     boolean matchedGrant = query.grant() != null && query.grant().equals(facts.grant());
     boolean allowed = usablePair && switch (query.purpose()) {
       case DISCOVER -> RelationshipPrivacy.mayDiscover(facts.pair(), facts.discoverable());
+      case GROUP_INVITE, GROUP_ACCEPT -> eligible
+          && RelationshipPrivacy.mayDiscover(facts.pair(), facts.discoverable());
       case OPEN -> eligible && facts.openPermit() && facts.metadataVisible();
       case SEND_NEW -> eligible && activeGrant && matchedGrant;
       case METADATA -> facts.metadataVisible();

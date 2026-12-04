@@ -63,7 +63,8 @@ public class GroupController {
   @PostMapping("/groups/{id}/invitations")
   public java.util.List<GroupMapper.InvitationView> invite(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody Invite request) {
-    return service.invite(principal(jwt).userId(), id, request);
+    GroupPrincipal caller = principal(jwt);
+    return service.invite(caller.userId(), caller.sessionId(), id, request);
   }
 
   @GetMapping("/groups/{id}/invitations")
