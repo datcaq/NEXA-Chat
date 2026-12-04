@@ -54,6 +54,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.core.io.ClassPathResource;
@@ -84,6 +85,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ActiveProfiles("direct-disposable-test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Import(CombinedPersistentBackendPostgresTest.ConflictHooks.class)
 class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   private static final PostgreSQLContainer<?> DB = new PostgreSQLContainer<>("postgres:16-alpine")
