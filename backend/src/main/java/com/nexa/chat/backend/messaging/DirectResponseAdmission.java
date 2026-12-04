@@ -70,10 +70,16 @@ public final class DirectResponseAdmission {
   record AdmittedSend(Message message, boolean replay) {}
 
   AdmittedSend sendRest(Caller caller, Send operation) {
+    return sendRest(caller, operation, message -> {});
+  }
+
+  // Internal notification only. Storage has committed before this callback runs.
+  AdmittedSend sendRest(Caller caller, Send operation, java.util.function.Consumer<Message> onCreated) {
     if (!(authority instanceof DirectMessagingService.RestAuthority rest)) {
       throw new Rejected(Failure.AUTHORITY_UNAVAILABLE);
     }
     var proof = storage.sendRest(caller, operation);
+    if (proof.kind() == DirectMessagingService.SendKind.CREATED) onCreated.accept(proof.original().message());
     try {
       if (proof.kind() == DirectMessagingService.SendKind.CONFLICT) beforeConflictAdmission.accept(operation);
       if (rest instanceof PersistentDirectRestPolicy persistent) {

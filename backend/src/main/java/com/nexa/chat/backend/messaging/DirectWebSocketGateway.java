@@ -1,0 +1,493 @@
+package com.nexa.chat.backend.messaging;
+
+import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
+
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
+import com.nexa.chat.backend.messaging.DirectMessagingService.Message;
+import com.nexa.chat.backend.messaging.DirectRestContracts.TextRequest;
+import jakarta.annotation.PreDestroy;
+import java.io.IOException;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.socket.*;
+import org.springframework.web.socket.config.annotation.*;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.socket.server.HandshakeInterceptor;
+import org.springframework.web.socket.adapter.standard.StandardWebSocketSession;
+
+@Configuration(proxyBeanMethods = false)
+@EnableWebSocket
+@RestController
+@ConditionalOnProperty(name = {"nexa.messaging.direct-wss.enabled", "nexa.messaging.direct-rest.enabled",
+    "nexa.privacy.postgres-candidate.enabled", "nexa.auth.postgres-candidate.enabled"}, havingValue = "true")
+class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeInterceptor {
+  private static final CloseStatus CAPACITY = new CloseStatus(1013);
+  private static final String ACTOR = DirectWebSocketGateway.class.getName() + ".actor";
+  enum Stage { COMMITTED, BEFORE_ENQUEUE, BEFORE_DELIVERY }
+  interface TestBarrier { void reached(Stage stage, Message message); }
+
+  private final TestBarrier barrier;
+  private final DirectRestOperations operations;
+  private final ObjectMapper json;
+  private final ObjectReader reader;
+  private final Map<UUID, Connection> connections = new ConcurrentHashMap<>();
+  private final Semaphore slots;
+  private final int maxFrame;
+  private final int maxQueue;
+  private final int maxSubscriptions;
+  private final int rate;
+  private final int sendTimeout;
+  private final int idleSeconds;
+  private final java.util.concurrent.ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor();
+
+  DirectWebSocketGateway(DirectRestOperations operations, ObjectMapper json,
+      org.springframework.core.env.Environment environment,
+      org.springframework.beans.factory.ObjectProvider<TestBarrier> testBarrier,
+      @Value("${nexa.messaging.direct-wss.max-connections:32}") int maxConnections,
+      @Value("${nexa.messaging.direct-wss.max-frame-bytes:16384}") int maxFrame,
+      @Value("${nexa.messaging.direct-wss.max-queue:16}") int maxQueue,
+      @Value("${nexa.messaging.direct-wss.max-subscriptions:8}") int maxSubscriptions,
+      @Value("${nexa.messaging.direct-wss.messages-per-second:8}") int rate,
+      @Value("${nexa.messaging.direct-wss.heartbeat-seconds:15}") int heartbeatSeconds,
+      @Value("${nexa.messaging.direct-wss.idle-seconds:60}") int idleSeconds,
+      @Value("${nexa.messaging.direct-wss.send-timeout-ms:5000}") int sendTimeout) {
+    this.operations = operations;
+    this.barrier = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
+        ? testBarrier.getIfAvailable(() -> (stage, message) -> {}) : (stage, message) -> {};
+    this.json = json;
+    this.reader = json.readerFor(JsonNode.class).with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+        .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    this.slots = new Semaphore(limit(maxConnections, 1024));
+    this.maxFrame = limit(maxFrame, 65536);
+    this.maxQueue = limit(maxQueue, 128);
+    this.maxSubscriptions = limit(maxSubscriptions, 64);
+    this.rate = limit(rate, 100);
+    this.idleSeconds = limit(idleSeconds, 1800);
+    this.sendTimeout = limit(sendTimeout, 30000);
+    int interval = limit(heartbeatSeconds, 300);
+    heartbeat.scheduleWithFixedDelay(this::checkSessions, interval, interval, TimeUnit.SECONDS);
+  }
+
+  private static int limit(int value, int ceiling) {
+    if (value < 1 || value > ceiling) throw new IllegalArgumentException("Invalid DIRECT WSS resource limit");
+    return value;
+  }
+
+  @Override
+  public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+    registry.addHandler(new Handler(), "/realtime").addInterceptors(this);
+  }
+
+  @Override
+  public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                                 WebSocketHandler handler, Map<String, Object> attributes) throws IOException {
+    try {
+      if (!"https".equalsIgnoreCase(request.getURI().getScheme())
+          || request.getURI().getRawQuery() != null) throw INVALID_REQUEST.failure();
+      var actor = actor(request.getPrincipal());
+      operations.requireSocketSession(actor);
+      attributes.put(ACTOR, actor);
+      return true;
+    } catch (DirectRestErrors.Failure denied) {
+      var error = denied.error().response();
+      response.setStatusCode(error.getStatusCode());
+      response.getHeaders().putAll(error.getHeaders());
+      response.getHeaders().setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+      response.getBody().write(json.writeValueAsBytes(error.getBody()));
+      return false;
+    }
+  }
+
+  @Override
+  public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                             WebSocketHandler handler, Exception failure) {}
+
+  private static DirectVerifiedPrincipal actor(java.security.Principal principal) {
+    if (!(principal instanceof Authentication authentication)) throw UNAUTHENTICATED.failure();
+    return DirectVerifiedPrincipal.from(authentication);
+  }
+
+  @PostMapping(path = "/realtime/subscriptions", consumes = "application/json", produces = "application/json")
+  ResponseEntity<Subscription> subscribe(Authentication authentication,
+      @RequestHeader("X-Realtime-Connection") String generation, jakarta.servlet.http.HttpServletRequest request)
+      throws IOException {
+    var actor = actor(authentication);
+    operations.requireSocketSession(actor);
+    var connection = connections.get(uuid(generation));
+    if (connection == null || !connection.actor.userId().equals(actor.userId())
+        || !connection.actor.sessionId().equals(actor.sessionId())) throw NOT_FOUND.failure();
+    UUID conversation = id(parse(request.getInputStream().readNBytes(maxFrame + 1), Set.of("conversationId")), "conversationId");
+    UUID subscription = operations.subscribeSocket(actor, conversation, () -> connection.subscribe(conversation));
+    return ResponseEntity.status(201).header("Cache-Control", "no-store")
+        .body(new Subscription(subscription, connection.generation));
+  }
+
+  @ExceptionHandler(DirectRestErrors.Failure.class)
+  ResponseEntity<DirectRestErrors.ErrorBody> error(DirectRestErrors.Failure failure) {
+    return failure.error().response();
+  }
+
+  record Subscription(UUID subscriptionId, UUID connectionGeneration) {}
+  record Output(Object frame, Message message, UUID subscription, boolean completesSend) {}
+
+  private final class Handler extends TextWebSocketHandler {
+    @Override
+    public void afterConnectionEstablished(WebSocketSession socket) throws IOException {
+      if (!slots.tryAcquire()) {
+        socket.close(CAPACITY);
+        return;
+      }
+      var connection = new Connection(socket, (DirectVerifiedPrincipal) socket.getAttributes().get(ACTOR));
+      socket.getAttributes().put(Connection.class.getName(), connection);
+      try {
+        socket.setTextMessageSizeLimit(maxFrame);
+        socket.setBinaryMessageSizeLimit(maxFrame);
+        if (socket instanceof StandardWebSocketSession standard) {
+          standard.getNativeSession().setMaxIdleTimeout(TimeUnit.SECONDS.toMillis(idleSeconds));
+          standard.getNativeSession().getUserProperties().put("org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT",
+              (long) sendTimeout);
+        }
+        operations.requireSocketSession(connection.actor);
+        connection.queue.add(new Output(Map.of("type", "connection.ready", "schemaVersion", 1,
+            "connectionGeneration", connection.generation, "authenticatedUserId", connection.actor.userId(),
+            "serverTime", Instant.now().toString()), null, null, false));
+        connections.put(connection.generation, connection);
+        connection.schedule();
+        if (!socket.isOpen()) connection.close(CloseStatus.NORMAL);
+      } catch (DirectRestErrors.Failure denied) {
+        var terminal = status(denied.error());
+        connection.close(terminal == null ? CloseStatus.SERVER_ERROR : terminal);
+      } catch (RuntimeException failed) {
+        connection.close(CloseStatus.SERVER_ERROR);
+      }
+    }
+
+    @Override
+    protected void handleTextMessage(WebSocketSession socket, TextMessage frame) {
+      var connection = connection(socket);
+      if (connection == null || connection.closed.get()) return;
+      if (frame.getPayloadLength() > maxFrame) {
+        connection.close(CloseStatus.TOO_BIG_TO_PROCESS);
+        return;
+      }
+      if (!connection.acceptFrame()) {
+        connection.close(CloseStatus.POLICY_VIOLATION);
+        return;
+      }
+      try {
+        operations.requireSocketSession(connection.actor);
+        JsonNode node = parse(frame.asBytes(), null);
+        switch (string(node, "type")) {
+          case "message.send" -> send(connection, node);
+          case "subscription.close" -> closeSubscription(connection, node);
+          default -> connection.close(CloseStatus.PROTOCOL_ERROR);
+        }
+      } catch (DirectRestErrors.Failure denied) {
+        connection.report(denied.error(), false);
+      }
+    }
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession socket, CloseStatus status) {
+      var connection = connection(socket);
+      if (connection != null) connection.close(status);
+    }
+
+    @Override
+    public void handleTransportError(WebSocketSession socket, Throwable failure) {
+      var connection = connection(socket);
+      if (connection != null) connection.close(CloseStatus.SERVER_ERROR);
+    }
+
+    private Connection connection(WebSocketSession socket) {
+      return (Connection) socket.getAttributes().get(Connection.class.getName());
+    }
+  }
+
+  private void closeSubscription(Connection connection, JsonNode node) {
+    requireFields(node, Set.of("type", "connectionGeneration", "subscriptionId"));
+    UUID subscription = id(node, "subscriptionId");
+    if (!connection.generation.equals(id(node, "connectionGeneration"))
+        || !connection.unsubscribe(subscription)) throw NOT_FOUND.failure();
+    connection.offer(new Output(Map.of("type", "subscription.closed", "connectionGeneration",
+        connection.generation, "subscriptionId", subscription), null, null, false));
+  }
+
+  private void send(Connection connection, JsonNode node) {
+    requireFields(node, Set.of("type", "schemaVersion", "conversationId", "payload"));
+    if (!node.get("schemaVersion").isIntegralNumber() || !node.get("schemaVersion").canConvertToInt()
+        || node.get("schemaVersion").intValue() != 1 || !connection.sending.compareAndSet(false, true)) {
+      connection.close(CloseStatus.PROTOCOL_ERROR);
+      return;
+    }
+    var committed = new java.util.concurrent.atomic.AtomicReference<Message>();
+    try {
+      var payload = node.get("payload");
+      requireFields(payload, Set.of("directAuthorityId", "clientMessageId", "body"));
+      UUID conversation = id(node, "conversationId");
+      var outcome = operations.sendWithFinalAdmission(connection.actor, conversation, id(payload, "directAuthorityId"),
+          new TextRequest(id(payload, "clientMessageId"), string(payload, "body")), message -> {
+            committed.set(message);
+            barrier.reached(Stage.COMMITTED, message);
+          });
+      connection.offer(new Output(envelope("message.ack", outcome.result().acknowledgement()), null, null, true));
+    } catch (DirectRestErrors.Failure denied) {
+      connection.report(denied.error(), true);
+    } finally {
+      if (committed.get() != null) fanout(committed.get());
+    }
+  }
+
+  private void fanout(Message message) {
+    for (Connection target : connections.values()) {
+      if (target.actor.userId().equals(message.senderId())) continue;
+      UUID subscription = target.subscription(message.conversationId());
+      if (subscription == null) continue;
+      var projection = new DirectRestContracts.TextMessage(message.id(), message.clientMessageId(),
+          message.conversationId(), message.senderId(), message.serverSequence(), message.createdAt(), message.text());
+      Object frame = Map.of("type", "message.live", "schemaVersion", 1, "connectionGeneration", target.generation,
+          "subscriptionId", subscription, "conversationId", message.conversationId(), "payload",
+          Map.of("messageId", message.id(), "senderId", message.senderId(), "serverSequence",
+              projection.serverSequence(), "createdAt", projection.createdAt(), "body", message.text()));
+      var ticket = new Output(frame, message, subscription, false);
+      try {
+        // Reserving capacity is the protected enqueue decision. Publish it only after the fence commits.
+        barrier.reached(Stage.BEFORE_ENQUEUE, message);
+        operations.admitLive(target.actor, message, () -> target.reserve(ticket));
+        target.publish(ticket);
+      } catch (DirectRestErrors.Failure denied) {
+        target.cancel(ticket);
+        if (denied.error() == UNAVAILABLE) target.close(CAPACITY);
+        else if (denied.error() != NOT_FOUND) target.report(denied.error(), false);
+      }
+    }
+  }
+
+  private void checkSessions() {
+    for (Connection connection : connections.values()) {
+      try {
+        operations.requireSocketSession(connection.actor);
+        connection.offer(new Output(new PingMessage(), null, null, false));
+      } catch (DirectRestErrors.Failure denied) {
+        connection.report(denied.error(), false);
+      }
+    }
+  }
+
+  @PreDestroy
+  void shutdown() {
+    heartbeat.shutdownNow();
+    connections.values().forEach(connection -> connection.close(CloseStatus.GOING_AWAY));
+  }
+
+  private final class Connection {
+    final WebSocketSession socket;
+    final DirectVerifiedPrincipal actor;
+    final UUID generation = UUID.randomUUID();
+    final AtomicBoolean closed = new AtomicBoolean();
+    final AtomicBoolean draining = new AtomicBoolean();
+    final AtomicBoolean sending = new AtomicBoolean();
+    final Map<UUID, UUID> subscriptions = new HashMap<>();
+    final ArrayBlockingQueue<Output> queue = new ArrayBlockingQueue<>(maxQueue);
+    final Set<Output> reserved = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    long second = System.nanoTime();
+    int frames;
+
+    Connection(WebSocketSession socket, DirectVerifiedPrincipal actor) {
+      this.socket = socket;
+      this.actor = actor;
+    }
+
+    synchronized boolean acceptFrame() {
+      long now = System.nanoTime();
+      if (now - second >= TimeUnit.SECONDS.toNanos(1)) {
+        second = now;
+        frames = 0;
+      }
+      return ++frames <= rate;
+    }
+
+    synchronized UUID subscribe(UUID conversation) {
+      if (closed.get()) throw NOT_FOUND.failure();
+      if (!subscriptions.containsKey(conversation) && subscriptions.size() >= maxSubscriptions) {
+        throw UNAVAILABLE.failure();
+      }
+      UUID id = UUID.randomUUID();
+      subscriptions.put(conversation, id);
+      return id;
+    }
+
+    synchronized UUID subscription(UUID conversation) {
+      return closed.get() ? null : subscriptions.get(conversation);
+    }
+
+    synchronized boolean unsubscribe(UUID id) {
+      return subscriptions.values().remove(id);
+    }
+
+    synchronized void reserve(Output item) {
+      if (!item.subscription().equals(subscription(item.message().conversationId()))) throw NOT_FOUND.failure();
+      if (queue.size() + reserved.size() >= maxQueue) throw UNAVAILABLE.failure();
+      reserved.add(item);
+    }
+
+    void publish(Output item) {
+      synchronized (this) {
+        if (!reserved.remove(item) || closed.get()) return;
+        queue.add(item);
+      }
+      schedule();
+    }
+
+    synchronized void cancel(Output item) {
+      reserved.remove(item);
+    }
+
+    void offer(Output item) {
+      boolean accepted;
+      synchronized (this) {
+        if (closed.get()) return;
+        accepted = queue.size() + reserved.size() < maxQueue && queue.offer(item);
+      }
+      if (accepted) schedule();
+      else close(CAPACITY);
+    }
+
+    void schedule() {
+      if (!closed.get() && draining.compareAndSet(false, true)) Thread.startVirtualThread(this::drain);
+    }
+
+    void drain() {
+      try {
+        Output item;
+        while (!closed.get() && (item = queue.poll()) != null) {
+          try {
+            if (item.message() != null) {
+              barrier.reached(Stage.BEFORE_DELIVERY, item.message());
+              Output selected = item;
+              operations.admitLive(actor, item.message(), () -> {
+                if (!selected.subscription().equals(subscription(selected.message().conversationId()))) {
+                  throw NOT_FOUND.failure();
+                }
+              });
+              if (!item.subscription().equals(subscription(item.message().conversationId()))) continue;
+            } else if (item.completesSend() && !(item.frame() instanceof Map<?, ?> map
+                && "sync.error".equals(map.get("type")))) {
+              operations.requireSocketSession(actor);
+            }
+            if (closed.get()) break;
+            if (item.completesSend()) sending.set(false);
+            write(item.frame());
+          } catch (DirectRestErrors.Failure denied) {
+            if (denied.error() != NOT_FOUND) {
+              report(denied.error(), item.completesSend());
+              break;
+            }
+          }
+        }
+      } catch (IOException | RuntimeException failed) {
+        close(CloseStatus.SERVER_ERROR);
+      } finally {
+        draining.set(false);
+        if (!queue.isEmpty()) schedule();
+      }
+    }
+
+    void report(DirectRestErrors error, boolean completesSend) {
+      CloseStatus terminal = status(error);
+      if (terminal != null) {
+        // Terminal status is the safe signal. No protected frame is flushed.
+        close(terminal);
+      } else {
+        offer(new Output(envelope("sync.error", error.response().getBody()), null, null, completesSend));
+      }
+    }
+
+    void write(Object frame) throws IOException {
+      if (frame instanceof PingMessage ping) socket.sendMessage(ping);
+      else socket.sendMessage(new TextMessage(json.writeValueAsString(frame)));
+    }
+
+    void close(CloseStatus status) {
+      if (!closed.compareAndSet(false, true)) return;
+      connections.remove(generation, this);
+      synchronized (this) {
+        subscriptions.clear();
+        reserved.clear();
+        queue.clear();
+      }
+      try {
+        if (socket.isOpen()) socket.close(status);
+      } catch (IOException ignored) {
+        // Close is terminal for the local generation.
+      } finally {
+        slots.release();
+      }
+    }
+  }
+
+  private static CloseStatus status(DirectRestErrors error) {
+    return switch (error) {
+      case UNAUTHENTICATED -> CloseStatus.POLICY_VIOLATION;
+      case AUTHORITY_UNAVAILABLE -> CloseStatus.SERVER_ERROR;
+      default -> null;
+    };
+  }
+
+  private static Map<String, Object> envelope(String type, Object payload) {
+    return Map.of("type", type, "schemaVersion", 1, "payload", payload);
+  }
+
+  private JsonNode parse(byte[] body, Set<String> fields) {
+    if (body.length > maxFrame) throw INVALID_REQUEST.failure();
+    try {
+      var node = (JsonNode) reader.readValue(body);
+      if (node == null || !node.isObject()) throw INVALID_REQUEST.failure();
+      if (fields != null) requireFields(node, fields);
+      return node;
+    } catch (IOException malformed) {
+      throw INVALID_REQUEST.failure();
+    }
+  }
+
+  private static void requireFields(JsonNode node, Set<String> fields) {
+    if (!node.isObject() || node.size() != fields.size() || !fields.stream().allMatch(node::hasNonNull)) {
+      throw INVALID_REQUEST.failure();
+    }
+  }
+
+  private static UUID id(JsonNode node, String field) {
+    return uuid(string(node, field));
+  }
+
+  private static UUID uuid(String value) {
+    return DirectRestContracts.canonicalUuid(value, INVALID_REQUEST);
+  }
+
+  private static String string(JsonNode node, String field) {
+    var value = node.get(field);
+    if (value == null || !value.isTextual()) throw INVALID_REQUEST.failure();
+    return value.textValue();
+  }
+}

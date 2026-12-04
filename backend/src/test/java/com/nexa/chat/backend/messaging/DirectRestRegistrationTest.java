@@ -8,6 +8,15 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class DirectRestRegistrationTest {
   @Test
+  void directWebSocketRequiresItsOwnExplicitEnablement() {
+    new ApplicationContextRunner()
+        .withUserConfiguration(DirectWebSocketGateway.class)
+        .withPropertyValues("nexa.messaging.direct-rest.enabled=true",
+            "nexa.auth.postgres-candidate.enabled=true", "nexa.privacy.postgres-candidate.enabled=true")
+        .run(context -> assertThat(context).doesNotHaveBean(DirectWebSocketGateway.class));
+  }
+
+  @Test
   void enablingCandidateWithoutOperationsFailsClosedAtStartup() {
     new ApplicationContextRunner()
         .withUserConfiguration(DirectMessagingController.class)
