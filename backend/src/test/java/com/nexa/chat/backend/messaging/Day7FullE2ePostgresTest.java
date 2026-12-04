@@ -62,6 +62,7 @@ class Day7FullE2ePostgresTest {
   @Autowired PostgresRelationshipWriter writer;
   @Autowired PostgresHistoryVisibility visibility;
   @Autowired DirectRealtimeRecipientAdmission recipientAdmission;
+  @Autowired com.nexa.chat.backend.privacy.PostgresDirectAdmission senderAdmission;
   @Autowired JwtDecoder decoder;
 
   @DynamicPropertySource
@@ -325,6 +326,223 @@ class Day7FullE2ePostgresTest {
         recipientAdmission.enqueue(f.recipient(), 2, f.conversation(), f.message(), prohibited)));
   }
 
+  @Test
+  void day8RestCommitQueueFullAndReplayKeepDurableHistory() {
+    var f = recipientFixture("+12025551111", "+12025551112", "+12025551113");
+    var bQueue = new TestOutbound(f.recipient(), 1);
+    assertEquals(ENQUEUED, offer(f, f.message(), bQueue));
+    assertEquals(NOT_ENQUEUED, offer(f, f.message(), bQueue));
+    var replay = body(200, send(f.historyPath(), f.a(), f.binding(), f.clientKey(), "Day 7 recipient fixture"));
+    assertEquals(f.message(), uuid(replay.required("message"), "messageId"));
+    assertEquals(1, bQueue.size());
+    assertEquals(1L, new DirectMessageStore(jdbc).watermark(f.conversation()));
+
+    var second = body(201, send(f.historyPath(), f.a(), f.binding(), UUID.randomUUID(), "Second fixture"));
+    UUID secondId = uuid(second.required("message"), "messageId");
+    assertEquals(NOT_ENQUEUED, offer(f, secondId, bQueue));
+    assertEquals(1, bQueue.size());
+    var delivered = bQueue.remove();
+    assertEquals(f.message(), delivered.messageId());
+    assertEquals(1L, delivered.watermark());
+    assertEquals(DENIED, recipientAdmission.enqueueAtWatermark(f.recipient(), bQueue.generation(),
+        f.conversation(), secondId, delivered.watermark(), bQueue));
+    assertEquals(DENIED, recipientAdmission.enqueueAtWatermark(f.recipient(), bQueue.generation(),
+        f.conversation(), f.message(), 3L, bQueue));
+    assertEquals(DENIED, recipientAdmission.enqueue(f.recipient(), bQueue.generation(),
+        f.conversation(), UUID.randomUUID(), bQueue));
+    assertEquals(NOT_ENQUEUED, offer(f, f.message(), bQueue));
+
+    var openedB = body(200, post("/api/v1/conversations/direct", f.b(), Map.of("peerUserId", f.a().id())));
+    visibility.replace(f.pair(), f.a().id(), f.conversation(), List.of(new Interval(1, Long.MAX_VALUE)));
+    assertEquals(ENQUEUED, offer(f, secondId, bQueue)); // B's queue is full again.
+    UUID reply = uuid(body(201, send(f.historyPath(), f.b(), uuid(openedB, "directAuthorityId"),
+        UUID.randomUUID(), "Reply fixture")).required("message"), "messageId");
+    var aQueue = new TestOutbound(caller(f.a()), 1);
+    assertEquals(ENQUEUED, recipientAdmission.enqueue(caller(f.a()), aQueue.generation(),
+        f.conversation(), reply, aQueue));
+    assertEquals(reply, aQueue.remove().messageId());
+    assertEquals(1, bQueue.size());
+
+    var history = body(200, get(f.historyPath(), f.b())).required("items");
+    assertEquals(List.of(f.message(), secondId, reply),
+        java.util.stream.StreamSupport.stream(history.spliterator(), false)
+            .map(item -> uuid(item, "messageId")).toList());
+    assertEquals(delivered.body(), history.get(0).required("body").asText());
+    assertEquals(3, jdbc.queryForObject("select count(*) from direct_text_messages where conversation_id=?",
+        Integer.class, f.conversation()));
+    assertEquals(3L, new DirectMessageStore(jdbc).watermark(f.conversation()));
+    System.out.println("Day 8 recipient: committed order, full queue isolation, replay persistence and REST recovery verified");
+  }
+
+  @Test
+  void day8ReconnectDuringEnqueueAndRevocationBeforeDispatchFailClosed() throws Exception {
+    var f = recipientFixture("+12025551121", "+12025551122", "+12025551123");
+    var queue = new TestOutbound(f.recipient(), 1);
+    assertEquals(ENQUEUED, offer(f, f.message(), queue));
+    var queued = queue.remove();
+    long oldGeneration = queue.generation();
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var waiting = new TransactionTemplate(manager).execute(status -> {
+        writer.setDisclosure(f.pair(), f.b().id(),
+            new PostgresRelationshipWriter.Disclosure(true, true, true, true));
+        int holder = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+        var attempt = workers.submit(() -> recipientAdmission.enqueue(f.recipient(), oldGeneration,
+            f.conversation(), f.message(), queue));
+        int waiter = awaitBlocker(holder);
+        queue.reconnect(f.recipient());
+        System.out.printf("Day 8 C5 reconnect before enqueue: holder=%d waiter=%d%n", holder, waiter);
+        return attempt;
+      });
+      assertEquals(NOT_ENQUEUED, waiting.get(10, TimeUnit.SECONDS));
+    }
+    assertEquals(0, queue.size());
+    assertEquals(NOT_ENQUEUED, recipientAdmission.dispatch(f.recipient(), oldGeneration, queued, queue));
+    assertEquals(DENIED, recipientAdmission.dispatch(f.recipient(), queue.generation(), queued, queue));
+    assertEquals(ENQUEUED, offer(f, f.message(), queue));
+    var current = queue.remove();
+    DirectRealtimeRecipientAdmission.RecipientQueue prohibited = (account, session, generation, event) ->
+        fail("No dispatch may reach the handoff");
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var waiting = new TransactionTemplate(manager).execute(status -> {
+        writer.block(f.pair(), f.a().id());
+        int holder = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+        var attempt = workers.submit(() -> recipientAdmission.dispatch(f.recipient(),
+            current.generation(), current, prohibited));
+        System.out.printf("Day 8 C5 block before dispatch: holder=%d waiter=%d%n", holder, awaitBlocker(holder));
+        return attempt;
+      });
+      assertEquals(DENIED, waiting.get(10, TimeUnit.SECONDS));
+    }
+    writer.unblock(f.pair(), f.a().id());
+    queue.reconnect(f.recipient());
+    assertEquals(ENQUEUED, offer(f, f.message(), queue));
+    var ready = queue.remove();
+    assertEquals(ENQUEUED, recipientAdmission.dispatch(f.recipient(), ready.generation(), ready,
+        (account, session, generation, event) -> event.messageId().equals(f.message())));
+    jdbc.execute("alter table nexa_relationship_candidate.direct_history_intervals rename to day8_history_unavailable");
+    try {
+      assertEquals(UNAVAILABLE, recipientAdmission.dispatch(f.recipient(), ready.generation(), ready, prohibited));
+    } finally {
+      jdbc.execute("alter table nexa_relationship_candidate.day8_history_unavailable rename to direct_history_intervals");
+    }
+    visibility.replace(f.pair(), f.b().id(), f.conversation(), List.of(new Interval(1, 1)));
+    assertEquals(DENIED, recipientAdmission.dispatch(f.recipient(), ready.generation(), ready, prohibited));
+    queue.reconnect(f.recipient());
+    assertEquals(ENQUEUED, offer(f, f.message(), queue));
+    var beforeReplacement = queue.remove();
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var waiting = new TransactionTemplate(manager).execute(status -> {
+        writer.setDisclosure(f.pair(), f.b().id(),
+            new PostgresRelationshipWriter.Disclosure(true, true, true, true));
+        int holder = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+        var attempt = workers.submit(() -> recipientAdmission.dispatch(f.recipient(),
+            beforeReplacement.generation(), beforeReplacement, queue));
+        int waiter = awaitBlocker(holder);
+        queue.reconnect(f.recipient());
+        System.out.printf("Day 8 C5 generation replacement before dispatch: holder=%d waiter=%d%n", holder, waiter);
+        return attempt;
+      });
+      assertEquals(NOT_ENQUEUED, waiting.get(10, TimeUnit.SECONDS));
+    }
+    assertEquals(0, queue.size());
+    var replacementSession = caller(replacementLogin(f.b()));
+    assertNotEquals(f.recipient().sessionId(), replacementSession.sessionId());
+    queue.reconnect(replacementSession);
+    assertEquals(NOT_ENQUEUED, recipientAdmission.enqueue(f.recipient(), queue.generation(),
+        f.conversation(), f.message(), queue));
+    assertEquals(DENIED, recipientAdmission.dispatch(replacementSession, ready.generation(), ready, prohibited));
+    queue.reconnect(caller(f.c()));
+    assertEquals(NOT_ENQUEUED, recipientAdmission.enqueue(f.recipient(), queue.generation(),
+        f.conversation(), f.message(), queue));
+    assertEquals(DENIED, recipientAdmission.dispatch(caller(f.c()), ready.generation(), ready, prohibited));
+    assertEquals(204, logout(f.b()));
+    assertEquals(DENIED, recipientAdmission.dispatch(f.recipient(), ready.generation(), ready, prohibited));
+  }
+
+  @Test
+  void day8SenderAdmissionDenialAfterCommitDoesNotGateRecipient() {
+    var f = recipientFixture("+12025551131", "+12025551132", "+12025551133");
+    long generation = jdbc.queryForObject("""
+        select generation from nexa_relationship_candidate.direct_authority_grants where id=?
+        """, Long.class, f.binding());
+    var evidence = new com.nexa.chat.backend.privacy.PostgresDirectAdmission.Evidence(
+        f.pair(), f.pair(), f.conversation(), f.conversation(), f.message(), f.clientKey(),
+        f.binding(), new com.nexa.chat.backend.privacy.RelationshipAuthority.GrantKey(f.binding(), generation));
+    var sender = caller(f.a());
+    var created = com.nexa.chat.backend.privacy.PostgresDirectAdmission.Outcome.CREATED;
+    assertEquals(com.nexa.chat.backend.privacy.RelationshipAuthority.Verdict.ALLOWED,
+        senderAdmission.admit(sender, created, evidence, "Day 7 recipient fixture"));
+    assertEquals(204, logout(f.a()));
+    assertEquals(com.nexa.chat.backend.privacy.RelationshipAuthority.Verdict.DENIED,
+        senderAdmission.admit(sender, created, evidence, "Day 7 recipient fixture"));
+    var queue = new TestOutbound(f.recipient(), 1);
+    assertEquals(ENQUEUED, offer(f, f.message(), queue));
+    assertEquals(f.message(), queue.remove().messageId());
+    assertEquals(1, body(200, get(f.historyPath(), f.b())).required("items").size());
+  }
+
+  @Test
+  void day8HistoryDoesNotImplyOpenAndWrongConversationIsDenied() {
+    var f = recipientFixture("+12025551141", "+12025551142", "+12025551143");
+    var queue = new TestOutbound(f.recipient(), 1);
+    assertEquals(ENQUEUED, offer(f, f.message(), queue));
+    queue.remove();
+    var otherPair = AccountPair.of(f.b().id(), f.c().id());
+    writer.grantConsent(otherPair, f.b().id());
+    writer.setDisclosure(otherPair, f.b().id(),
+        new PostgresRelationshipWriter.Disclosure(true, true, true, true));
+    assertTrue(writer.setFreshOriginalPermission(otherPair, f.b().id(), true));
+    var created = body(201, post("/api/v1/conversations/direct", f.b(), Map.of("peerUserId", f.c().id())));
+    UUID other = uuid(created, "id");
+    body(201, send("/api/v1/conversations/" + other + "/messages", f.b(),
+        uuid(created, "directAuthorityId"), UUID.randomUUID(), "Unrelated conversation fixture"));
+    visibility.replace(AccountPair.of(f.b().id(), f.c().id()), f.b().id(), other,
+        List.of(new Interval(1, Long.MAX_VALUE)));
+    assertEquals(DENIED, recipientAdmission.enqueue(f.recipient(), queue.generation(), other, f.message(), queue));
+    writer.setDisclosure(f.pair(), f.b().id(), new PostgresRelationshipWriter.Disclosure(false, true, true, true));
+    assertEquals(1, body(200, get(f.historyPath(), f.b())).required("items").size());
+    assertEquals(DENIED, offer(f, f.message(), queue));
+    assertEquals(0, queue.size());
+  }
+
+  private DirectRealtimeRecipientAdmission.Result offer(RecipientFixture f, UUID message, TestOutbound queue) {
+    return recipientAdmission.enqueue(f.recipient(), queue.generation(), f.conversation(), message, queue);
+  }
+
+  /** Test transport only. Each reconnect starts a new local delivery scope. */
+  private static final class TestOutbound implements DirectRealtimeRecipientAdmission.RecipientQueue {
+    private final java.util.concurrent.ArrayBlockingQueue<DirectRealtimeRecipientAdmission.Delivery> events;
+    private final java.util.Set<UUID> seen = new java.util.HashSet<>();
+    private VerifiedCaller actor;
+    private long generation = 1;
+
+    TestOutbound(VerifiedCaller actor, int capacity) {
+      this.actor = actor;
+      events = new java.util.concurrent.ArrayBlockingQueue<>(capacity);
+    }
+
+    synchronized long generation() { return generation; }
+    int size() { return events.size(); }
+    DirectRealtimeRecipientAdmission.Delivery remove() { return events.remove(); }
+
+    synchronized void reconnect(VerifiedCaller replacement) {
+      actor = replacement;
+      generation++;
+      events.clear();
+      seen.clear();
+    }
+
+    @Override
+    public synchronized boolean offerIfCurrent(UUID account, UUID session, long expected,
+                                               DirectRealtimeRecipientAdmission.Delivery event) {
+      if (expected != generation || !actor.userId().equals(account) || !actor.sessionId().equals(session)
+          || seen.contains(event.messageId()) || !events.offer(event)) return false;
+      seen.add(event.messageId());
+      return true;
+    }
+  }
+
+
   private RecipientFixture recipientFixture(String phoneA, String phoneB, String phoneC) {
     Actor a = account(phoneA), b = account(phoneB), c = account(phoneC);
     discoverable(b);
@@ -339,9 +557,12 @@ class Day7FullE2ePostgresTest {
     UUID conversation = uuid(opened, "id");
     visibility.replace(pair, b.id(), conversation, List.of(new Interval(1, Long.MAX_VALUE)));
     String history = "/api/v1/conversations/" + conversation + "/messages";
-    var sent = body(201, send(history, a, uuid(opened, "directAuthorityId"), UUID.randomUUID(),
+    UUID binding = uuid(opened, "directAuthorityId");
+    UUID clientKey = UUID.randomUUID();
+    var sent = body(201, send(history, a, binding, clientKey,
         "Day 7 recipient fixture"));
-    return new RecipientFixture(a, b, c, caller(b), pair, conversation, uuid(sent.required("message"), "messageId"));
+    return new RecipientFixture(a, b, c, caller(b), pair, conversation, uuid(sent.required("message"), "messageId"),
+        binding, clientKey);
   }
 
   private VerifiedCaller caller(Actor actor) {
@@ -355,7 +576,9 @@ class Day7FullE2ePostgresTest {
   }
 
   private record RecipientFixture(Actor a, Actor b, Actor c, VerifiedCaller recipient,
-                                  AccountPair pair, UUID conversation, UUID message) {}
+                                  AccountPair pair, UUID conversation, UUID message, UUID binding, UUID clientKey) {
+    String historyPath() { return "/api/v1/conversations/" + conversation + "/messages"; }
+  }
 
 
   private int awaitBlocker(int holder) {
@@ -371,6 +594,16 @@ class Day7FullE2ePostgresTest {
     return fail("Expected an HTTP backend waiting for the relationship lock");
   }
 
+
+  private Actor replacementLogin(Actor prior) {
+    String password = UUID.randomUUID().toString();
+    jdbc.update("update nexa_auth_candidate.accounts set password_hash=? where user_id=?",
+        PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(password), prior.id());
+    var response = body(200, http.postForEntity("/api/v1/auth/login",
+        Map.of("phoneE164", prior.phone(), "password", password), JsonNode.class));
+    return new Actor(prior.id(), prior.phone(), response.required("accessToken").asText(),
+        response.required("refreshToken").asText());
+  }
 
   private Actor account(String phone) {
     UUID user = UUID.randomUUID();

@@ -859,6 +859,9 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   @Test
   void resourceServerReturns503ForSessionDatabaseOutageAnd401ForInvalidToken() {
     Actor a = login("+12025550821"), b = login("+12025550822");
+    var disabled = get("/realtime", a);
+    assertEquals(404, disabled.getStatusCode().value());
+    assertEquals("NOT_FOUND", disabled.getBody().required("code").asText());
     String group = "/api/v1/groups/" + seedGroup(a.user(), b.user());
     String direct = "/api/v1/conversations?type=DIRECT";
     assertEquals(200, get(group, a).getStatusCode().value());

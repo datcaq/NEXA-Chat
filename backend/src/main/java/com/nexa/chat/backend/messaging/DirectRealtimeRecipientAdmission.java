@@ -26,7 +26,8 @@ public final class DirectRealtimeRecipientAdmission {
 
   /** Internal projection. The transport owns Wire R1 serialization. */
   public record Delivery(UUID conversationId, UUID messageId, UUID senderId, long sequence,
-                         Instant createdAt, String body, long historyRevision) {}
+                         Instant createdAt, String body, long historyRevision, long watermark,
+                         UUID recipientId, UUID sessionId, long generation) {}
 
   @FunctionalInterface
   public interface RecipientQueue {
@@ -61,7 +62,29 @@ public final class DirectRealtimeRecipientAdmission {
    */
   public Result enqueue(VerifiedCaller recipient, long generation, UUID conversation, UUID message,
                         RecipientQueue queue) {
+    return admit(recipient, generation, conversation, message, null, null, queue);
+  }
+
+  /** A retry or reconciliation can pin a watermark already captured by the host. */
+  public Result enqueueAtWatermark(VerifiedCaller recipient, long generation, UUID conversation,
+                                   UUID message, long watermark, RecipientQueue queue) {
+    return admit(recipient, generation, conversation, message, watermark, null, queue);
+  }
+
+  /** Recheck a queued event before its nonblocking handoff to the transport. */
+  public Result dispatch(VerifiedCaller recipient, long generation, Delivery queued, RecipientQueue handoff) {
+    if (recipient == null || !recipient.userId().equals(queued.recipientId())
+        || !recipient.sessionId().equals(queued.sessionId()) || generation != queued.generation()) {
+      return Result.DENIED;
+    }
+    return admit(recipient, generation, queued.conversationId(), queued.messageId(), queued.watermark(),
+        queued.historyRevision(), handoff);
+  }
+
+  private Result admit(VerifiedCaller recipient, long generation, UUID conversation, UUID message,
+                       Long fixedWatermark, Long expectedRevision, RecipientQueue handoff) {
     if (recipient == null || !recipient.withinTokenLifetime() || generation < 0
+        || (fixedWatermark != null && fixedWatermark < 0)
         || TransactionSynchronizationManager.isActualTransactionActive()) {
       return Result.DENIED;
     }
@@ -72,9 +95,14 @@ public final class DirectRealtimeRecipientAdmission {
         if (pair.isEmpty()) return Result.DENIED;
         // History admission holds the canonical pair, current session and account fences until
         // transaction end. The bounded in-memory offer is the last action under those fences.
-        var visible = history.read(recipient, pair.get(), conversation, Long.MAX_VALUE);
+        store.lockAuthority(pair.get());
+        long committed = store.watermark(conversation);
+        long watermark = fixedWatermark == null ? committed : fixedWatermark;
+        if (watermark > committed) return Result.DENIED;
+        var visible = history.read(recipient, pair.get(), conversation, watermark);
         if (visible.isEmpty() || visible.get().intervals().isEmpty()) return Result.DENIED;
         var historySnapshot = visible.get();
+        if (expectedRevision != null && expectedRevision != historySnapshot.revision()) return Result.DENIED;
         var relationship = authority.decide(recipient,
             new Query(pair.get(), RelationshipAuthority.Purpose.OPEN, null, null)).verdict();
         if (relationship == RelationshipAuthority.Verdict.UNAVAILABLE) return Result.UNAVAILABLE;
@@ -86,15 +114,17 @@ public final class DirectRealtimeRecipientAdmission {
               join nexa_relationship_candidate.direct_operation_disclosures d
                 on d.message_id=m.id and d.grant_id=m.authority_binding
               join conversation_members cm on cm.conversation_id=m.conversation_id
-              where m.conversation_id=? and m.id=? and cm.user_id=? and cm.status='ACTIVE'
+              where m.conversation_id=? and m.id=? and m.server_sequence<=?
+                and cm.user_id=? and cm.status='ACTIVE'
                 and m.sender_id=?
             """, (row, index) -> new Delivery(conversation, message, row.getObject(1, UUID.class),
                 row.getLong(2), row.getObject(3, OffsetDateTime.class).toInstant(), row.getString(4),
-                historySnapshot.revision()), conversation, message, recipient.userId(), sender).stream().findFirst();
+                historySnapshot.revision(), watermark, recipient.userId(), recipient.sessionId(), generation),
+                conversation, message, watermark, recipient.userId(), sender).stream().findFirst();
         if (delivery.isEmpty() || !recipient.withinTokenLifetime() || historySnapshot.intervals().stream()
             .noneMatch(interval -> interval.first() <= delivery.get().sequence()
                 && interval.last() >= delivery.get().sequence())) return Result.DENIED;
-        return queue.offerIfCurrent(recipient.userId(), recipient.sessionId(), generation, delivery.get())
+        return handoff.offerIfCurrent(recipient.userId(), recipient.sessionId(), generation, delivery.get())
             ? Result.ENQUEUED : Result.NOT_ENQUEUED;
       });
     } catch (DataAccessException | TransactionException unavailable) {
