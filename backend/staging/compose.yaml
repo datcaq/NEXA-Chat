@@ -1,0 +1,111 @@
+services:
+  db:
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_DB: nexa_day7_android_disposable
+      POSTGRES_USER: nexa_staging
+      POSTGRES_PASSWORD_FILE: /run/stage/db-password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ${NEXA_STAGE_DIR:?Set a private release directory}/db-password:/run/stage/db-password:ro
+      - ./init-db.sh:/docker-entrypoint-initdb.d/20-nexa.sh:ro
+      - ../src/main/resources/db/migration/V1__shared_conversations_and_group_invitations.sql:/bootstrap/01-v1.sql:ro
+      - ../src/test/resources/db/direct-candidate/V2__direct_text_candidate.sql:/bootstrap/02-direct.sql:ro
+      - ../src/main/resources/auth-schema/schema-candidate.sql:/bootstrap/03-auth.sql:ro
+      - ../src/test/resources/db/relationship-candidate/schema-candidate.sql:/bootstrap/04-relationship.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U nexa_staging -d nexa_day7_android_disposable"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    command: ["postgres", "-c", "max_connections=24", "-c", "statement_timeout=20000"]
+    cpus: 1
+    mem_limit: 384m
+    restart: unless-stopped
+    networks: [database]
+    logging: &bounded_logs
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  app:
+    image: eclipse-temurin:21-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c
+    env_file:
+      - ${NEXA_STAGE_DIR:?Set a private release directory}/app.env
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/nexa_day7_android_disposable
+      DATABASE_USER: nexa_staging
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "8"
+      SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT: "3000"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      NEXA_AUTH_JWK_SET_URI: https://${NEXA_STAGE_HOST:?Set the approved hostname}/.well-known/jwks.json
+      NEXA_AUTH_PRIVATE_KEY_FILE: /run/stage/auth-private.pem
+      NEXA_AUTH_PUBLIC_KEY_FILE: /run/stage/auth-public.pem
+      NEXA_AUTH_POSTGRES_CANDIDATE_ENABLED: "true"
+      NEXA_PRIVACY_POSTGRES_CANDIDATE_ENABLED: "true"
+      NEXA_CONTACTS_CANDIDATE_ENABLED: "true"
+      NEXA_MESSAGING_DIRECT_REST_ENABLED: "true"
+      NEXA_MESSAGING_DIRECT_WSS_ENABLED: ${NEXA_STAGE_WSS_ENABLED:-true}
+    volumes:
+      - ${NEXA_STAGE_DIR:?Set a private release directory}:/run/stage:ro
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - >-
+        export DATABASE_PASSWORD="$$(cat /run/stage/db-password)";
+        exec java -Xms128m -Xmx384m -jar /run/stage/backend.jar
+        --nexa.messaging.direct-wss.max-connections=32
+        --nexa.messaging.direct-wss.max-frame-bytes=16384
+        --nexa.messaging.direct-wss.max-queue=16
+        --nexa.messaging.direct-wss.max-subscriptions=8
+        --nexa.messaging.direct-wss.messages-per-second=8
+        --nexa.messaging.direct-wss.heartbeat-seconds=15
+        --nexa.messaging.direct-wss.idle-seconds=60
+        --nexa.messaging.direct-wss.send-timeout-ms=5000
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /api/v1/users/me HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3; read -r line <&3; [[ \"$$line\" == HTTP/*\\ 401* ]]'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    cpus: 2
+    mem_limit: 768m
+    restart: unless-stopped
+    networks: [database, ingress]
+    logging: *bounded_logs
+  proxy:
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    environment:
+      NEXA_STAGE_HOST: ${NEXA_STAGE_HOST:?Set the approved hostname}
+      NEXA_CADDY_TLS: ${NEXA_CADDY_TLS:-}
+    ports:
+      - "${NEXA_BIND_ADDRESS:?Set an explicit bind address}:${NEXA_HTTP_PORT:-80}:80"
+      - "${NEXA_BIND_ADDRESS:?Set an explicit bind address}:${NEXA_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${NEXA_STAGE_DIR:?Set a private release directory}/public:/srv/public:ro
+      - ${NEXA_STAGE_DIR:?Set a private release directory}/tls:/run/tls:ro
+      - caddydata:/data
+    networks:
+      ingress:
+        aliases:
+          - ${NEXA_STAGE_HOST:?Set the approved hostname}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    cpus: 1
+    mem_limit: 128m
+    restart: unless-stopped
+    logging: *bounded_logs
+
+networks:
+  database:
+    internal: true
+  ingress:
+
+volumes:
+  pgdata:
+  caddydata:
