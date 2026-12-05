@@ -86,7 +86,8 @@ public class GroupConfiguration {
       envelope.put("message", unavailable ? "Authority unavailable" : "Authentication required");
       envelope.put("requestId", UUID.randomUUID());
       String path = req.getServletPath();
-      if (path.equals("/api/v1/conversations") || path.startsWith("/api/v1/conversations/")) {
+      if (path.equals("/api/v1/conversations") || path.startsWith("/api/v1/conversations/")
+          || path.equals("/realtime") || path.startsWith("/realtime/")) {
         res.setHeader("Cache-Control", "no-store");
         if (!unavailable) res.setHeader("WWW-Authenticate", "Bearer");
         envelope.put("details", null);

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [ValidateSet('Demo','Rest','Contacts','Host','Cursor','Http','Groups','Original','Verify')]
+  [ValidateSet('Demo','Rest','Contacts','Host','Cursor','Http','Wss','Groups','Original','Verify')]
   [string[]] $Suite = @('Demo','Groups','Http','Original','Verify'),
   [string] $Checkout = (Get-Location).Path,
   [string] $Maven = 'mvn.cmd',
@@ -34,6 +34,7 @@ $trust = Join-Path $fixture 'trust.jks'
 $fixtureCreated = $false
 $selector = @{
   Http = 'CombinedPersistentBackendPostgresTest'
+  Wss = 'CombinedPersistentBackendPostgresTest#wss*'
   Groups = 'GroupPostgresTest'
   Demo = 'CombinedPersistentBackendPostgresTest#preintegration*'
   Rest = 'Day7FullE2ePostgresTest'
@@ -115,7 +116,7 @@ try {
   & $Maven -version | Set-Content "$evidence/runtime-versions.txt"
   $pg | Add-Content "$evidence/runtime-versions.txt"
   foreach ($name in $Suite) { Run-MavenSuite $name }
-  Get-ChildItem $evidence -Filter '*.log' | Select-String -Pattern 'Day 7 A/B/C:|Groups C5 |Recipient C5 |Day 8 C5 |Day 8 recipient:|Groups demo:|Groups V1 integrity:|Groups invitation race:|Groups membership race:|Combined atomic send|Combined HTTP logout|DIRECT HTTP .*xid=|TV2 .*xid=|TV2 .*blocker=|Relationship C5|DIRECT .*xid=' | ForEach-Object { $_.Line } | Set-Content "$evidence/c5-concurrency.txt"
+  Get-ChildItem $evidence -Filter '*.log' | Select-String -Pattern 'Day 7 A/B/C:|Groups C5 |Recipient C5 |Day 8 C5 |Day 8 recipient:|WSS .*witness|WSS UUID generation|Groups demo:|Groups V1 integrity:|Groups invitation race:|Groups membership race:|Combined atomic send|Combined HTTP logout|DIRECT HTTP .*xid=|TV2 .*xid=|TV2 .*blocker=|Relationship C5|DIRECT .*xid=' | ForEach-Object { $_.Line } | Set-Content "$evidence/c5-concurrency.txt"
   "Evidence: $evidence"
 } finally {
   if ($containerStarted) { docker rm -f $container | Out-Null }

@@ -19,6 +19,9 @@ import com.nexa.chat.backend.privacy.RelationshipAuthority;
 import com.nexa.chat.backend.privacy.RelationshipAuthority.GrantKey;
 import com.nexa.chat.backend.security.SessionAuthority;
 import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.sun.net.httpserver.HttpsConfigurator;
@@ -79,6 +82,12 @@ import org.testcontainers.containers.PostgreSQLContainer;
     "nexa.privacy.postgres-candidate.enabled=true",
     "nexa.groups.postgres-directory-candidate.enabled=true",
     "nexa.messaging.direct-rest.enabled=true",
+    "nexa.messaging.direct-wss.enabled=true",
+    "nexa.messaging.direct-wss.max-queue=2",
+    "nexa.messaging.direct-wss.max-subscriptions=1",
+    "nexa.messaging.direct-wss.messages-per-second=4",
+    "nexa.messaging.direct-wss.heartbeat-seconds=60",
+    "nexa.messaging.direct-wss.idle-seconds=90",
     "nexa.messaging.direct-rest.cursor-key-id=37",
     "spring.flyway.locations=classpath:db/migration,classpath:db/direct-candidate"
 })
@@ -96,6 +105,7 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   private static final String KEY_ID = "combined-persistent-test";
   private static HttpsServer jwks;
   private static Path privateKey;
+  private static java.security.KeyPair signingKeys;
   private static Path publicKey;
 
   @Autowired TestRestTemplate http;
@@ -110,6 +120,8 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   @Autowired PostgresDirectAdmission admission;
   @Autowired RequestMappingHandlerMapping mappings;
   @Autowired ConflictBarrier conflictBarrier;
+  @Autowired WssBarrier wssBarrier;
+  @Autowired org.apache.catalina.connector.Connector wssConnector;
   @LocalServerPort int port;
   private Map<String, String> wireFixture;
   private int fixtureIndex;
@@ -125,6 +137,7 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     registry.add("nexa.messaging.direct-rest.cursor-key",
         () -> Base64.getEncoder().encodeToString(cursorKey));
     var keyPair = KeyPairGenerator.getInstance("RSA").generateKeyPair();
+    signingKeys = keyPair;
     privateKey = pem("PRIVATE KEY", keyPair.getPrivate().getEncoded());
     publicKey = pem("PUBLIC KEY", keyPair.getPublic().getEncoded());
     var keyStore = KeyStore.getInstance("PKCS12");
@@ -468,6 +481,611 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     var stale = get(page + next, b);
     assertEquals(409, stale.getStatusCode().value());
     assertEquals("MEMBERSHIP_CHANGED", stale.getBody().required("code").asText());
+  }
+
+  @Test
+  void wssReconnectReplacesPriorGenerationAndLiveUsesHistory() throws Exception {
+    Actor a = login("+12025551171"), b = login("+12025551172");
+    Opened direct = wireOpen(a, b);
+    assertEquals(direct.conversation(), wireOpen(b, a).conversation());
+    allowHistory(b.user(), direct.conversation());
+    writer.setDisclosure(direct.pair(), b.user(),
+        new PostgresRelationshipWriter.Disclosure(false, true, true, true));
+    try (var left = new Peer(a); var old = new Peer(b)) {
+      assertEquals(201, subscribe(b, old.generation, direct).getStatusCode().value());
+      try (var replacement = new Peer(b)) {
+        assertNotEquals(old.generation, replacement.generation);
+        assertEquals(1000, old.closed.get(8, TimeUnit.SECONDS));
+        assertEquals(404, subscribe(b, old.generation, direct).getStatusCode().value());
+        assertEquals(201, subscribe(b, replacement.generation, direct).getStatusCode().value());
+        left.send(direct, UUID.randomUUID(), "Replacement fixture");
+        var ack = left.next("message.ack").required("payload");
+        var live = replacement.next("message.live");
+        assertEquals(replacement.generation, live.required("connectionGeneration").asText());
+        assertEquals(ack.required("messageId"), live.at("/payload/messageId"));
+        assertTrue(old.frames.isEmpty());
+        assertEquals(1, messages(direct));
+        assertEquals(ack.required("messageId"),
+            ok(get(messagesPath(direct), b)).required("items").get(0).required("messageId"));
+        System.out.println("WSS UUID generation replacement and recipient HISTORY without OPEN verified");
+      }
+    }
+  }
+
+  @Test
+  void wssIneligibleCurrentSessionNeverReachesReady() {
+    Actor a = login("+12025551173");
+    writer.setAccountEligibility(Map.of(a.user(), false));
+    var rejected = assertThrows(java.util.concurrent.ExecutionException.class, () ->
+        java.net.http.HttpClient.newHttpClient().newWebSocketBuilder()
+            .header("Authorization", "Bearer " + a.bearer())
+            .buildAsync(java.net.URI.create("wss://127.0.0.1:" + wssConnector.getLocalPort() + "/realtime"),
+                new java.net.http.WebSocket.Listener() {})
+            .get(8, TimeUnit.SECONDS));
+    assertEquals(401, assertInstanceOf(java.net.http.WebSocketHandshakeException.class,
+        rejected.getCause()).getResponse().statusCode());
+  }
+
+
+  @Test
+  void wssBidirectionalReplayAndIsolation() throws Exception {
+    Actor a = login("+12025550831"), b = login("+12025550832"), c = login("+12025550833");
+    Opened ab = wireOpen(a, b), ba = wireOpen(b, a);
+    assertEquals(ab.conversation(), ba.conversation());
+    allowHistory(a.user(), ab.conversation());
+    allowHistory(b.user(), ab.conversation());
+    try (var left = new Peer(a); var right = new Peer(b); var outsider = new Peer(c)) {
+      assertNotEquals(left.generation, right.generation);
+      assertEquals(404, subscribe(c, left.generation, ab).getStatusCode().value());
+      assertEquals(404, subscribe(c, outsider.generation, ab).getStatusCode().value());
+      assertEquals(404, subscribe(a, UUID.randomUUID().toString(), ab).getStatusCode().value());
+      assertEquals(201, subscribe(a, left.generation, ab).getStatusCode().value());
+      var rightSubscription = subscribe(b, right.generation, ba);
+      assertEquals(201, rightSubscription.getStatusCode().value());
+      UUID key = UUID.randomUUID();
+      left.send(ab, key, "WSS A");
+      var ack = left.next("message.ack").required("payload");
+      var live = right.next("message.live").required("payload");
+      assertEquals(ack.required("messageId"), live.required("messageId"));
+      assertEquals("1", live.required("serverSequence").asText());
+      assertEquals("WSS A", live.required("body").asText());
+      assertEquals(a.user().toString(), live.required("senderId").asText());
+      assertEquals(5, live.size());
+      left.send(ab, key, "WSS A");
+      assertEquals(ack, left.next("message.ack").required("payload"));
+      assertEquals(200, wireSend(a, ab, key, "WSS A").getStatusCode().value());
+      String subscription = rightSubscription.getBody().required("subscriptionId").asText();
+      right.socket.sendText(right.json.writeValueAsString(Map.of("type", "subscription.close",
+          "connectionGeneration", right.generation, "subscriptionId", subscription)), true)
+          .get(8, TimeUnit.SECONDS);
+      assertEquals(subscription, right.next("subscription.closed").required("subscriptionId").asText());
+      UUID replyKey = UUID.randomUUID();
+      right.send(ba, replyKey, "WSS B");
+      var reply = right.next("message.ack").required("payload");
+      assertEquals(reply.required("messageId"), left.next("message.live").required("payload").required("messageId"));
+      assertEquals("2", reply.required("serverSequence").asText());
+      assertEquals(2, messages(ab));
+      assertEquals(2, storage.watermark(ab.conversation()));
+      assertCommittedDisclosure(a, ab, key, "WSS A", ack);
+      assertCommittedDisclosure(b, ba, replyKey, "WSS B", reply);
+      var history = ok(get(messagesPath(ab), b)).required("items");
+      assertEquals(2, history.size());
+      assertEquals(live.required("messageId"), history.get(0).required("messageId"));
+      assertEquals(reply.required("messageId"), history.get(1).required("messageId"));
+      assertEquals(404, get(messagesPath(ab), c).getStatusCode().value());
+      assertNull(outsider.frames.poll(500, TimeUnit.MILLISECONDS));
+    }
+  }
+
+  @Test
+  void wssCommittedSendSurvivesSenderRevocationAndStillReachesRecipient() throws Exception {
+    Actor a = login("+12025550841"), b = login("+12025550842");
+    Opened ab = wireOpen(a, b);
+    assertEquals(ab.conversation(), wireOpen(b, a).conversation());
+    allowHistory(b.user(), ab.conversation());
+    try (var left = new Peer(a); var right = new Peer(b)) {
+      assertEquals(201, subscribe(b, right.generation, ab).getStatusCode().value());
+      UUID key = UUID.randomUUID();
+      var pause = wssBarrier.arm(DirectWebSocketGateway.Stage.COMMITTED, key);
+      try {
+        left.send(ab, key, "committed before revoke");
+        await(pause.reached());
+        assertEquals(1, messages(ab));
+        assertEquals(204, http.postForEntity("/api/v1/auth/logout",
+            Map.of("refreshToken", a.refresh()), Void.class).getStatusCode().value());
+        System.out.printf("WSS revocation witness xid=%s%n",
+            jdbc.queryForObject("select pg_current_xact_id()::text", String.class));
+      } finally {
+        pause.release().countDown();
+      }
+      assertEquals(1008, left.closed.get(8, TimeUnit.SECONDS));
+      assertTrue(left.frames.isEmpty());
+      var saved = storage.findMessage(a.user(), key).orElseThrow();
+      assertEquals(saved.message().id().toString(), right.next("message.live").at("/payload/messageId").asText());
+      assertEquals(1, storage.watermark(ab.conversation()));
+      assertEquals(401, get(messagesPath(ab), a).getStatusCode().value());
+    }
+  }
+
+  @Test
+  void wssRecipientRevocationSuppressesBeforeEnqueueAndBeforeDelivery() throws Exception {
+    checkRecipientRevocation(DirectWebSocketGateway.Stage.BEFORE_ENQUEUE, "+12025550851", "+12025550852");
+    checkRecipientRevocation(DirectWebSocketGateway.Stage.BEFORE_DELIVERY, "+12025550853", "+12025550854");
+  }
+
+  private void checkRecipientRevocation(DirectWebSocketGateway.Stage stage, String phoneA, String phoneB)
+      throws Exception {
+    Actor a = login(phoneA), b = login(phoneB);
+    Opened ab = wireOpen(a, b);
+    assertEquals(ab.conversation(), wireOpen(b, a).conversation());
+    allowHistory(b.user(), ab.conversation());
+    try (var left = new Peer(a); var right = new Peer(b)) {
+      assertEquals(201, subscribe(b, right.generation, ab).getStatusCode().value());
+      UUID key = UUID.randomUUID();
+      var pause = wssBarrier.arm(stage, key);
+      try {
+        left.send(ab, key, "recipient revoked");
+        await(pause.reached());
+        assertEquals(1, messages(ab));
+        assertEquals(204, http.postForEntity("/api/v1/auth/logout",
+            Map.of("refreshToken", b.refresh()), Void.class).getStatusCode().value());
+      } finally {
+        pause.release().countDown();
+      }
+      left.next("message.ack");
+      assertEquals(1008, right.closed.get(8, TimeUnit.SECONDS));
+      assertTrue(right.frames.isEmpty());
+      assertEquals(1, storage.watermark(ab.conversation()));
+    }
+  }
+
+  @Test
+  void wssHandshakeSeparatesInvalidBearerFromSessionStoreOutage() throws Exception {
+    Actor actor = login("+12025550861");
+    assertHandshakeStatus("invalid", 401);
+    jdbc.execute("alter table nexa_auth_candidate.sessions rename to d7_unavailable_sessions");
+    try {
+      assertHandshakeStatus(actor.bearer(), 503);
+    } finally {
+      jdbc.execute("alter table nexa_auth_candidate.d7_unavailable_sessions rename to sessions");
+    }
+    try (var peer = new Peer(actor)) {
+      assertNotNull(peer.generation);
+    }
+  }
+
+  @Test
+  void wssSessionAuthorityOutageAfterCommitSuppressesBothOutputs() throws Exception {
+    Actor a = login("+12025550793"), b = login("+12025550794");
+    Opened ab = wireOpen(a, b), ba = wireOpen(b, a);
+    allowHistory(b.user(), ab.conversation());
+    try (var left = new Peer(a); var right = new Peer(b)) {
+      assertEquals(201, subscribe(b, right.generation, ba).getStatusCode().value());
+      UUID key = UUID.randomUUID();
+      var pause = wssBarrier.arm(DirectWebSocketGateway.Stage.COMMITTED, key);
+      boolean tableRenamed = false;
+      try {
+        left.send(ab, key, "committed before outage");
+        await(pause.reached());
+        assertEquals(1, messages(ab));
+        jdbc.execute("alter table nexa_auth_candidate.sessions rename to d7_paused_sessions");
+        tableRenamed = true;
+        var unavailable = subscribe(b, right.generation, ba);
+        assertEquals(503, unavailable.getStatusCode().value());
+        assertEquals("AUTHORITY_UNAVAILABLE", unavailable.getBody().required("code").asText());
+        pause.release().countDown();
+        assertEquals(1011, left.closed.get(8, TimeUnit.SECONDS));
+        assertEquals(1011, right.closed.get(8, TimeUnit.SECONDS));
+        assertTrue(left.frames.isEmpty());
+        assertTrue(right.frames.isEmpty());
+      } finally {
+        pause.release().countDown();
+        if (tableRenamed) jdbc.execute("alter table nexa_auth_candidate.d7_paused_sessions rename to sessions");
+      }
+      assertEquals(1, storage.watermark(ab.conversation()));
+      assertEquals(1, ok(get(messagesPath(ab), b)).required("items").size());
+    }
+  }
+
+  @Test
+  void wssRejectsOversizedFrameWithoutDispatch() throws Exception {
+    Actor actor = login("+12025550795");
+    try (var peer = new Peer(actor)) {
+      peer.socket.sendText("x".repeat(16385), true).get(8, TimeUnit.SECONDS);
+      assertEquals(1009, peer.closed.get(8, TimeUnit.SECONDS));
+      assertTrue(peer.frames.isEmpty());
+    }
+  }
+
+  @Test
+  void wssRejectsExpiredSignedTokenForCurrentSession() throws Exception {
+    Actor a = login("+12025550963"), b = login("+12025550964");
+    Opened ab = wireOpen(a, b);
+    var current = SignedJWT.parse(a.bearer());
+    var expiredAt = java.time.Instant.now().minusSeconds(120);
+    var claims = new JWTClaimsSet.Builder(current.getJWTClaimsSet())
+        .issueTime(java.util.Date.from(expiredAt.minusSeconds(900)))
+        .notBeforeTime(java.util.Date.from(expiredAt.minusSeconds(900)))
+        .expirationTime(java.util.Date.from(expiredAt))
+        .build();
+    var expired = new SignedJWT(current.getHeader(), claims);
+    expired.sign(new RSASSASigner(signingKeys.getPrivate()));
+    assertHandshakeStatus(expired.serialize(), 401);
+    var rejected = get(messagesPath(ab), new Actor(a.user(), expired.serialize(), a.refresh(), a.caller()));
+    assertEquals(401, rejected.getStatusCode().value());
+    assertTrue(rejected.getHeaders().getCacheControl().contains("no-store"));
+    assertEquals("UNAUTHENTICATED", rejected.getBody().required("code").asText());
+    try (var currentPeer = new Peer(a)) {
+      assertEquals(201, subscribe(a, currentPeer.generation, ab).getStatusCode().value());
+    }
+    assertEquals(0, messages(ab));
+    assertEquals(0, storage.watermark(ab.conversation()));
+  }
+
+  @Test
+  void wssEnforcesSubscriptionCapacityForAuthorizedConversation() throws Exception {
+    Actor a = login("+12025550965"), b = login("+12025550966"), c = login("+12025550967");
+    Opened ab = wireOpen(a, b), ac = wireOpen(a, c), ca = wireOpen(c, a);
+    allowHistory(a.user(), ac.conversation());
+    try (var receiver = new Peer(a); var sender = new Peer(c)) {
+      var first = subscribe(a, receiver.generation, ab);
+      assertEquals(201, first.getStatusCode().value());
+      var excess = subscribe(a, receiver.generation, ac);
+      assertEquals(503, excess.getStatusCode().value());
+      assertFalse(excess.getBody().has("subscriptionId"));
+      sender.send(ca, UUID.randomUUID(), "capacity must conceal live");
+      sender.next("message.ack");
+      receiver.socket.sendText(receiver.json.writeValueAsString(Map.of("type", "subscription.close",
+          "connectionGeneration", receiver.generation,
+          "subscriptionId", first.getBody().required("subscriptionId").asText())), true)
+          .get(8, TimeUnit.SECONDS);
+      receiver.next("subscription.closed");
+      assertEquals(201, subscribe(a, receiver.generation, ac).getStatusCode().value());
+      assertEquals(1, ok(get(messagesPath(ac), a)).required("items").size());
+    }
+  }
+
+  @Test
+  void wssRateLimitRejectsExcessSendWithoutAllocation() throws Exception {
+    Actor a = login("+12025550968"), b = login("+12025550969");
+    Opened ab = wireOpen(a, b), ba = wireOpen(b, a);
+    allowHistory(a.user(), ab.conversation());
+    allowHistory(b.user(), ab.conversation());
+    try (var sender = new Peer(a); var receiver = new Peer(b)) {
+      assertEquals(201, subscribe(b, receiver.generation, ba).getStatusCode().value());
+      for (int index = 1; index <= 4; index++) {
+        sender.send(ab, UUID.randomUUID(), "rate allowed " + index);
+        assertEquals(Integer.toString(index), sender.next("message.ack").at("/payload/serverSequence").asText());
+        receiver.next("message.live");
+      }
+      UUID rejected = UUID.randomUUID();
+      sender.send(ab, rejected, "rate rejected");
+      assertEquals(1008, sender.closed.get(8, TimeUnit.SECONDS));
+      assertTrue(sender.frames.isEmpty());
+      assertNull(receiver.frames.poll(500, TimeUnit.MILLISECONDS));
+      assertTrue(storage.findMessage(a.user(), rejected).isEmpty());
+      assertEquals(4, messages(ab));
+      assertEquals(4, storage.watermark(ab.conversation()));
+      assertEquals(4, jdbc.queryForObject("""
+          select count(*) from nexa_relationship_candidate.direct_operation_disclosures where grant_id=?
+          """, Integer.class, ab.grant().id()));
+      assertEquals(4, ok(get(messagesPath(ab), a)).required("items").size());
+    }
+  }
+
+  @Test
+  void wssEstablishedExpiredSessionCannotSendOrReceive() throws Exception {
+    Actor a = login("+12025550970"), b = login("+12025550971");
+    Opened ab = wireOpen(a, b), ba = wireOpen(b, a);
+    allowHistory(a.user(), ab.conversation());
+    allowHistory(b.user(), ab.conversation());
+    Actor secondSession = loginExisting("+12025550970", a.user());
+    assertNotEquals(a.caller().sessionId(), secondSession.caller().sessionId());
+    var expires = java.time.Instant.now().plusSeconds(5);
+    Actor shortSender = expiring(a, expires), shortRecipient = expiring(secondSession, expires);
+    try (var sender = new Peer(shortSender); var recipient = new Peer(shortRecipient); var other = new Peer(b)) {
+      assertEquals(201, subscribe(shortSender, sender.generation, ab).getStatusCode().value());
+      assertEquals(201, subscribe(shortRecipient, recipient.generation, ab).getStatusCode().value());
+      UUID prior = UUID.randomUUID();
+      sender.send(ab, prior, "before expiry");
+      var priorAck = sender.next("message.ack");
+      // Established WebSocket connections enforce the exact JWT expiry.
+      long wait = java.time.Duration.between(java.time.Instant.now(), expires).toMillis();
+      assertTrue(wait > 0 && wait <= 5000);
+      Thread.sleep(wait + 25);
+      UUID rejected = UUID.randomUUID();
+      sender.send(ab, rejected, "after expiry");
+      assertEquals(1008, sender.closed.get(8, TimeUnit.SECONDS));
+      assertTrue(sender.frames.isEmpty());
+      other.send(ba, UUID.randomUUID(), "recipient delivery opportunity");
+      other.next("message.ack");
+      assertEquals(1008, recipient.closed.get(8, TimeUnit.SECONDS));
+      assertTrue(recipient.frames.isEmpty());
+      assertTrue(storage.findMessage(a.user(), rejected).isEmpty());
+      assertEquals(priorAck.at("/payload/messageId").asText(),
+          storage.findMessage(a.user(), prior).orElseThrow().message().id().toString());
+      assertEquals(2, storage.watermark(ab.conversation()));
+      assertEquals(2, messages(ab));
+      assertEquals(2, ok(get(messagesPath(ab), a)).required("items").size());
+    }
+  }
+
+  @Test
+  void wssDefaultOffRejectsRealAuthenticatedUpgradeAndKeepsRest() throws Exception {
+    Actor a = login("+12025550972"), b = login("+12025550973");
+    Opened ab = wireOpen(a, b);
+    allowHistory(a.user(), ab.conversation());
+    UUID group = seedGroup(a, b);
+    try (var disabled = new org.springframework.boot.builder.SpringApplicationBuilder(
+        com.nexa.chat.backend.NexaBackend.class, ConflictHooks.class)
+        .profiles("direct-disposable-test")
+        .run("--server.address=127.0.0.1", "--server.port=0",
+            "--spring.datasource.url=" + DB.getJdbcUrl(),
+            "--spring.datasource.username=" + DB.getUsername(),
+            "--spring.datasource.password=" + DB.getPassword(),
+            "--NEXA_AUTH_ISSUER=" + ISSUER,
+            "--NEXA_AUTH_SIGNING_KID=" + KEY_ID,
+            "--NEXA_AUTH_PRIVATE_KEY_FILE=" + privateKey,
+            "--NEXA_AUTH_PUBLIC_KEY_FILE=" + publicKey,
+            "--NEXA_AUTH_JWK_SET_URI=https://127.0.0.1:" + jwks.getAddress().getPort() + "/jwks",
+            "--nexa.auth.postgres-candidate.enabled=true",
+            "--nexa.privacy.postgres-candidate.enabled=true",
+            "--nexa.messaging.direct-rest.enabled=true",
+            "--nexa.messaging.direct-wss.enabled=false",
+            "--nexa.messaging.direct-rest.cursor-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "--nexa.messaging.direct-rest.cursor-key-id=37",
+            "--spring.flyway.locations=classpath:db/migration,classpath:db/direct-candidate")) {
+      var connector = disabled.getBean(org.apache.catalina.connector.Connector.class);
+      String host = "127.0.0.1:" + connector.getLocalPort();
+      var frames = new java.util.concurrent.atomic.AtomicInteger();
+      var rejected = assertThrows(java.util.concurrent.ExecutionException.class, () ->
+          java.net.http.HttpClient.newHttpClient().newWebSocketBuilder()
+              .header("Authorization", "Bearer " + a.bearer())
+              .buildAsync(java.net.URI.create("wss://" + host + "/realtime"),
+                  new java.net.http.WebSocket.Listener() {
+                    @Override public java.util.concurrent.CompletionStage<?> onText(
+                        java.net.http.WebSocket socket, CharSequence data, boolean last) {
+                      frames.incrementAndGet();
+                      return null;
+                    }
+                  }).get(8, TimeUnit.SECONDS));
+      var failure = assertInstanceOf(java.net.http.WebSocketHandshakeException.class, rejected.getCause());
+      assertEquals(404, failure.getResponse().statusCode());
+      var missingRoute = get("https://" + host + "/realtime", a);
+      assertEquals(404, missingRoute.getStatusCode().value());
+      assertEquals("NOT_FOUND", missingRoute.getBody().required("code").asText());
+      assertEquals(0, frames.get());
+      assertTrue(disabled.getBeansOfType(DirectWebSocketGateway.class).isEmpty());
+      assertEquals(0, messages(ab));
+      assertEquals(0, storage.watermark(ab.conversation()));
+      String https = "https://" + host;
+      assertTrue(ok(get(https + messagesPath(ab), a)).required("items").isEmpty());
+      ok(get(https + "/api/v1/groups/" + group, b));
+    }
+  }
+
+  private void assertHandshakeStatus(String bearer, int status) {
+    var rejected = assertThrows(java.util.concurrent.ExecutionException.class, () ->
+        java.net.http.HttpClient.newHttpClient().newWebSocketBuilder()
+            .header("Authorization", "Bearer " + bearer)
+            .buildAsync(java.net.URI.create("wss://127.0.0.1:" + wssConnector.getLocalPort() + "/realtime"),
+                new java.net.http.WebSocket.Listener() {}).get(8, TimeUnit.SECONDS));
+    var failure = assertInstanceOf(java.net.http.WebSocketHandshakeException.class, rejected.getCause());
+    assertEquals(status, failure.getResponse().statusCode());
+    assertTrue(failure.getResponse().headers().firstValue("Cache-Control").orElseThrow().contains("no-store"));
+  }
+
+  @Test
+  void wssDisconnectAfterCommitRecoversThroughRestAndExactRetry() throws Exception {
+    Actor a = login("+12025550871"), b = login("+12025550872");
+    Opened ab = wireOpen(a, b);
+    allowHistory(a.user(), ab.conversation());
+    UUID key = UUID.randomUUID();
+    String generation;
+    String retiredSubscription;
+    try (var first = new Peer(a)) {
+      generation = first.generation;
+      var subscribed = subscribe(a, generation, ab);
+      assertEquals(201, subscribed.getStatusCode().value());
+      retiredSubscription = subscribed.getBody().required("subscriptionId").asText();
+      var pause = wssBarrier.arm(DirectWebSocketGateway.Stage.COMMITTED, key);
+      try {
+        first.send(ab, key, "recover committed");
+        await(pause.reached());
+        assertEquals(1, storage.watermark(ab.conversation()));
+        first.close();
+      } finally {
+        pause.release().countDown();
+      }
+    }
+    try (var next = new Peer(a)) {
+      assertNotEquals(generation, next.generation);
+      assertEquals(404, subscribe(a, generation, ab).getStatusCode().value());
+      var subscribed = subscribe(a, next.generation, ab);
+      assertEquals(201, subscribed.getStatusCode().value());
+      assertNotEquals(retiredSubscription, subscribed.getBody().required("subscriptionId").asText());
+      next.socket.sendText(next.json.writeValueAsString(Map.of("type", "subscription.close",
+          "connectionGeneration", next.generation, "subscriptionId", retiredSubscription)), true)
+          .get(8, TimeUnit.SECONDS);
+      next.next("sync.error");
+      var history = ok(get(messagesPath(ab), a)).required("items");
+      assertEquals(1, history.size());
+      next.send(ab, key, "recover committed");
+      assertEquals(history.get(0).required("messageId"), next.next("message.ack").at("/payload/messageId"));
+      assertEquals(1, messages(ab));
+      assertEquals(1, storage.watermark(ab.conversation()));
+    }
+  }
+
+  @Test
+  void wssMandatoryDisclosureFailureRollsBackAndExactRetryCreatesOnce() throws Exception {
+    Actor a = login("+12025550881"), b = login("+12025550882");
+    Opened ab = wireOpen(a, b), ba = wireOpen(b, a);
+    allowHistory(b.user(), ab.conversation());
+    UUID key = UUID.randomUUID();
+    String disclosures = "nexa_relationship_candidate.direct_operation_disclosures";
+    try (var left = new Peer(a); var right = new Peer(b)) {
+      assertEquals(201, subscribe(b, right.generation, ba).getStatusCode().value());
+      jdbc.execute("alter table " + disclosures
+          + " add constraint d7_disclosure_failure check (authorized_revision is null) not valid");
+      try {
+        left.send(ab, key, "rollback then retry");
+        assertEquals(1011, left.closed.get(8, TimeUnit.SECONDS));
+        assertTrue(left.frames.isEmpty());
+        assertTrue(storage.findMessage(a.user(), key).isEmpty());
+        assertEquals(0, messages(ab));
+        assertEquals(0, jdbc.queryForObject("select count(*) from " + disclosures + " where grant_id=?",
+            Integer.class, ab.grant().id()));
+        assertEquals(0, storage.watermark(ab.conversation()));
+      } finally {
+        jdbc.execute("alter table " + disclosures + " drop constraint d7_disclosure_failure");
+      }
+      try (var retry = new Peer(a)) {
+        retry.send(ab, key, "rollback then retry");
+        var ack = retry.next("message.ack").required("payload");
+        assertEquals(ack.required("messageId"), right.next("message.live").at("/payload/messageId"));
+        assertEquals("1", ack.required("serverSequence").asText());
+        assertEquals(1, messages(ab));
+      }
+    }
+  }
+
+  @Test
+  void wssQueueOverflowClosesSlowReceiverWithoutRollingBackMessages() throws Exception {
+    Actor a = login("+12025550891"), b = login("+12025550892");
+    Opened ab = wireOpen(a, b), ba = wireOpen(b, a);
+    allowHistory(b.user(), ab.conversation());
+    try (var left = new Peer(a); var right = new Peer(b)) {
+      assertEquals(201, subscribe(b, right.generation, ba).getStatusCode().value());
+      UUID key = UUID.randomUUID();
+      var pause = wssBarrier.arm(DirectWebSocketGateway.Stage.BEFORE_DELIVERY, key);
+      try {
+        left.send(ab, key, "held receiver");
+        left.next("message.ack");
+        await(pause.reached());
+        for (int index = 0; index < 3; index++) {
+          left.send(ab, UUID.randomUUID(), "overflow " + index);
+          left.next("message.ack");
+        }
+        assertEquals(1013, right.closed.get(8, TimeUnit.SECONDS));
+        assertTrue(right.frames.isEmpty());
+        assertEquals(4, messages(ab));
+        assertEquals(4, storage.watermark(ab.conversation()));
+        assertEquals(4, ok(get(messagesPath(ab), b)).required("items").size());
+      } finally {
+        pause.release().countDown();
+      }
+    }
+  }
+
+  private void assertCommittedDisclosure(Actor actor, Opened opened, UUID key, String body, JsonNode ack) {
+    var saved = storage.findMessage(actor.user(), key).orElseThrow();
+    var message = saved.message();
+    assertEquals(actor.user(), message.senderId());
+    assertEquals(key, message.clientMessageId());
+    assertTrue(saved.matches(new Send(opened.conversation(), key, opened.grant().id(), body)));
+    assertEquals(ack.required("messageId").asText(), message.id().toString());
+    assertEquals(1, jdbc.queryForObject("""
+        select count(*) from nexa_relationship_candidate.direct_operation_disclosures
+        where message_id=? and grant_id=? and original_visible and not retired_replay
+          and authorized_revision is not null
+        """, Integer.class, message.id(), opened.grant().id()));
+    assertOriginalAllowed(actor, opened, message.id());
+  }
+
+  private void assertOriginalAllowed(Actor actor, Opened conversation, UUID message) {
+    transaction.executeWithoutResult(status -> {
+      storage.lockAuthority(conversation.pair());
+      assertEquals(ALLOWED, authority.decide(actor.caller(), new RelationshipAuthority.Query(
+          conversation.pair(), ORIGINAL_OPERATION, conversation.grant(), message)).verdict());
+    });
+  }
+
+  private ResponseEntity<JsonNode> subscribe(Actor actor, String generation, Opened opened) {
+    var request = headers(actor);
+    request.set("X-Realtime-Connection", generation);
+    return http.exchange("/realtime/subscriptions", HttpMethod.POST,
+        new HttpEntity<>(Map.of("conversationId", opened.conversation()), request), JsonNode.class);
+  }
+
+  private final class Peer implements java.net.http.WebSocket.Listener, AutoCloseable {
+    private final com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+    private final java.util.concurrent.BlockingQueue<JsonNode> frames = new java.util.concurrent.LinkedBlockingQueue<>();
+    private final java.util.concurrent.CompletableFuture<Integer> closed = new java.util.concurrent.CompletableFuture<>();
+    private final StringBuilder frame = new StringBuilder();
+    private final java.net.http.WebSocket socket;
+    private final String generation;
+
+    Peer(Actor actor) throws Exception {
+      socket = java.net.http.HttpClient.newHttpClient().newWebSocketBuilder()
+          .connectTimeout(java.time.Duration.ofSeconds(8))
+          .header("Authorization", "Bearer " + actor.bearer())
+          .buildAsync(java.net.URI.create("wss://127.0.0.1:" + wssConnector.getLocalPort() + "/realtime"), this)
+          .get(8, TimeUnit.SECONDS);
+      var ready = next("connection.ready");
+      assertEquals(actor.user().toString(), ready.required("authenticatedUserId").asText());
+      assertEquals(1, ready.required("schemaVersion").asInt());
+      generation = ready.required("connectionGeneration").asText();
+      assertEquals(UUID.fromString(generation).toString(), generation);
+    }
+
+    @Override public java.util.concurrent.CompletionStage<?> onText(
+        java.net.http.WebSocket socket, CharSequence data, boolean last) {
+      frame.append(data);
+      if (last) {
+        try {
+          frames.add(json.readTree(frame.toString()));
+          frame.setLength(0);
+        } catch (java.io.IOException malformed) {
+          closed.completeExceptionally(malformed);
+        }
+      }
+      socket.request(1);
+      return null;
+    }
+
+    @Override public java.util.concurrent.CompletionStage<?> onClose(
+        java.net.http.WebSocket socket, int status, String reason) {
+      closed.complete(status);
+      return null;
+    }
+
+    @Override public void onError(java.net.http.WebSocket socket, Throwable error) {
+      closed.completeExceptionally(error);
+    }
+
+    JsonNode next(String type) throws InterruptedException {
+      var value = frames.poll(8, TimeUnit.SECONDS);
+      assertNotNull(value, "Missing " + type);
+      assertEquals(type, value.required("type").asText());
+      return value;
+    }
+
+    void send(Opened opened, UUID key, String body) throws Exception {
+      socket.sendText(json.writeValueAsString(Map.of("type", "message.send", "schemaVersion", 1,
+          "conversationId", opened.conversation(), "payload", Map.of("directAuthorityId", opened.grant().id(),
+          "clientMessageId", key, "body", body))), true).get(8, TimeUnit.SECONDS);
+    }
+
+    @Override public void close() { socket.abort(); }
+  }
+
+  static final class WssBarrier implements DirectWebSocketGateway.TestBarrier {
+    private final java.util.concurrent.ConcurrentMap<UUID, Gate> pending = new java.util.concurrent.ConcurrentHashMap<>();
+    record Gate(DirectWebSocketGateway.Stage stage, CountDownLatch reached, CountDownLatch release) {}
+    Gate arm(DirectWebSocketGateway.Stage stage, UUID key) {
+      var gate = new Gate(stage, new CountDownLatch(1), new CountDownLatch(1));
+      assertNull(pending.putIfAbsent(key, gate));
+      return gate;
+    }
+    @Override public void reached(DirectWebSocketGateway.Stage stage, Message message) {
+      var gate = pending.get(message.clientMessageId());
+      if (gate == null || gate.stage() != stage || !pending.remove(message.clientMessageId(), gate)) return;
+      assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+      System.out.printf("WSS barrier %s sequence=%d%n", stage, message.serverSequence());
+      gate.reached().countDown();
+      await(gate.release());
+    }
   }
 
   private void assertInvalidCursor(String page, Actor actor, byte[] mutated) {
@@ -859,9 +1477,6 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   @Test
   void resourceServerReturns503ForSessionDatabaseOutageAnd401ForInvalidToken() {
     Actor a = login("+12025550821"), b = login("+12025550822");
-    var disabled = get("/realtime", a);
-    assertEquals(404, disabled.getStatusCode().value());
-    assertEquals("NOT_FOUND", disabled.getBody().required("code").asText());
     String group = "/api/v1/groups/" + seedGroup(a.user(), b.user());
     String direct = "/api/v1/conversations?type=DIRECT";
     assertEquals(200, get(group, a).getStatusCode().value());
@@ -929,6 +1544,32 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   @TestConfiguration(proxyBeanMethods = false)
   static class ConflictHooks {
     @Bean ConflictBarrier conflictBarrier() { return new ConflictBarrier(); }
+    @Bean WssBarrier wssBarrier() { return new WssBarrier(); }
+
+    @Bean org.apache.catalina.connector.Connector wssConnector() {
+      var connector = new org.apache.catalina.connector.Connector();
+      connector.setPort(0);
+      connector.setScheme("https");
+      connector.setSecure(true);
+      connector.setProperty("address", "127.0.0.1");
+      var protocol = (org.apache.coyote.http11.AbstractHttp11Protocol<?>) connector.getProtocolHandler();
+      protocol.setSSLEnabled(true);
+      var config = new org.apache.tomcat.util.net.SSLHostConfig();
+      var certificate = new org.apache.tomcat.util.net.SSLHostConfigCertificate(
+          config, org.apache.tomcat.util.net.SSLHostConfigCertificate.Type.RSA);
+      certificate.setCertificateKeystoreFile(System.getenv("NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE"));
+      certificate.setCertificateKeystorePassword(System.getenv("NEXA_DISPOSABLE_TLS_PASSWORD"));
+      certificate.setCertificateKeystoreType("PKCS12");
+      config.addCertificate(certificate);
+      protocol.addSslHostConfig(config);
+      return connector;
+    }
+
+    @Bean org.springframework.boot.web.server.WebServerFactoryCustomizer<
+        org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory> wssTls(
+        org.apache.catalina.connector.Connector connector) {
+      return factory -> factory.addAdditionalTomcatConnectors(connector);
+    }
   }
 
   static final class ConflictBarrier implements DirectRestRuntimeConfiguration.TestConflictPause {
@@ -967,8 +1608,19 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     return user;
   }
 
+  private Actor expiring(Actor actor, java.time.Instant expires) throws Exception {
+    var original = SignedJWT.parse(actor.bearer());
+    var shortToken = new SignedJWT(original.getHeader(), new JWTClaimsSet.Builder(original.getJWTClaimsSet())
+        .expirationTime(java.util.Date.from(expires)).build());
+    shortToken.sign(new RSASSASigner(signingKeys.getPrivate()));
+    return new Actor(actor.user(), shortToken.serialize(), actor.refresh(), actor.caller());
+  }
+
   private Actor login(String phone) {
-    UUID user = provision(phone);
+    return loginExisting(phone, provision(phone));
+  }
+
+  private Actor loginExisting(String phone, UUID user) {
     var auth = ok(http.postForEntity("/api/v1/auth/login",
         Map.of("phoneE164", phone, "password", PASSWORD), JsonNode.class));
     String token = auth.required("accessToken").asText();

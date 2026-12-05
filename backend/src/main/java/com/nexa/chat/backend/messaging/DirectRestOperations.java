@@ -100,8 +100,14 @@ final class DirectRestOperations implements DirectMessagingController.Operations
   @Override
   public SendOutcome sendWithFinalAdmission(DirectVerifiedPrincipal actor, UUID conversationId,
                                             UUID originalAuthority, TextRequest request) {
+    return sendWithFinalAdmission(actor, conversationId, originalAuthority, request, message -> {});
+  }
+
+  SendOutcome sendWithFinalAdmission(DirectVerifiedPrincipal actor, UUID conversationId,
+                                     UUID originalAuthority, TextRequest request,
+                                     java.util.function.Consumer<Message> onCreated) {
     var operation = new Send(conversationId, request.clientMessageId(), originalAuthority, request.body());
-    var outcome = storageCall(() -> responses.sendRest(actor, operation));
+    var outcome = storageCall(() -> responses.sendRest(actor, operation, onCreated));
     return new SendOutcome(new SendResult(text(outcome.message())), outcome.replay());
   }
 
@@ -181,6 +187,50 @@ final class DirectRestOperations implements DirectMessagingController.Operations
               selected.getLast().serverSequence()), cursor == null ? cursors.firstExpiry() : cursor.expiry())
           : null;
       return new Page<>(selected.reversed().stream().map(DirectRestOperations::text).toList(), next);
+    });
+  }
+
+  UUID subscribeSocket(DirectVerifiedPrincipal actor, UUID conversation, Supplier<UUID> register) {
+    return readCommitted(() -> {
+      var pair = store.findPair(conversation).filter(value -> value.contains(actor.userId()))
+          .orElseThrow(NOT_FOUND::failure);
+      store.lockAuthority(pair);
+      policy.requireCurrentSession(actor, actor.userId());
+      policy.metadata(actor, pair, conversation).orElseThrow(NOT_FOUND::failure);
+      return register.get();
+    });
+  }
+
+  void requireSocketSession(DirectVerifiedPrincipal actor, Runnable eligibility) {
+    readCommitted(() -> {
+      if (actor.expiresAt() == null || !Instant.now().isBefore(actor.expiresAt())) {
+        throw UNAUTHENTICATED.failure();
+      }
+      policy.requireCurrentSession(actor, actor.userId());
+      eligibility.run();
+      if (!Instant.now().isBefore(actor.expiresAt())) throw UNAUTHENTICATED.failure();
+      return null;
+    });
+  }
+
+  /** The callback must only perform a bounded local handoff, never network I/O. */
+  void admitLive(DirectVerifiedPrincipal actor, Message message, Runnable handoff) {
+    readCommitted(() -> {
+      var conversation = message.conversationId();
+      var pair = store.findPair(conversation).filter(value -> value.contains(actor.userId()))
+          .orElseThrow(NOT_FOUND::failure);
+      store.lockAuthority(pair);
+      if (actor.expiresAt() == null || !Instant.now().isBefore(actor.expiresAt())) {
+        throw UNAUTHENTICATED.failure();
+      }
+      policy.requireCurrentSession(actor, actor.userId());
+      var visible = policy.history(actor, pair, conversation, store.watermark(conversation))
+          .orElseThrow(NOT_FOUND::failure);
+      boolean disclosed = store.newestVisible(conversation, message.serverSequence(), null, 1,
+          visible.intervals()).stream().anyMatch(message::equals);
+      if (!disclosed) throw NOT_FOUND.failure();
+      handoff.run();
+      return null;
     });
   }
 

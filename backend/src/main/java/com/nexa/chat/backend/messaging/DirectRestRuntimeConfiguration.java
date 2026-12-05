@@ -34,7 +34,7 @@ class DirectRestRuntimeConfiguration {
   interface TestConflictPause extends java.util.function.Consumer<Send> {}
 
   @Bean
-  DirectMessagingController.Operations directOperations(
+  DirectRestOperations directOperations(
       JdbcTemplate jdbc, PlatformTransactionManager transactions, TransactionSessionFence sessions,
       PostgresRelationshipReader reader, RelationshipAuthority authority, PostgresRelationshipWriter writer,
       AtomicOriginalDisclosure disclosure, PostgresHistoryVisibility history, PostgresDirectAdmission admission,

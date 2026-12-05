@@ -7,7 +7,7 @@ import com.nexa.chat.backend.privacy.RelationshipAuthority.Query;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.UUID;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -19,8 +19,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Admits only a committed DIRECT message to a particular recipient's current connection. */
 @Component
-@ConditionalOnProperty(name = {"nexa.messaging.realtime.host-candidate-enabled",
-    "nexa.privacy.postgres-candidate.enabled"}, havingValue = "true")
+@ConditionalOnExpression("${nexa.privacy.postgres-candidate.enabled:false} and "
+    + "(${nexa.messaging.realtime.host-candidate-enabled:false} or ${nexa.messaging.direct-wss.enabled:false})")
 public final class DirectRealtimeRecipientAdmission {
   public enum Result { ENQUEUED, DENIED, UNAVAILABLE, NOT_ENQUEUED }
 
@@ -79,6 +79,37 @@ public final class DirectRealtimeRecipientAdmission {
     }
     return admit(recipient, generation, queued.conversationId(), queued.messageId(), queued.watermark(),
         queued.historyRevision(), handoff);
+  }
+
+  // Invoked inside the TV2 operation's C5 transaction, after its current HISTORY decision.
+  void requireCommittedWireDelivery(DirectVerifiedPrincipal actor, DirectMessagingService.Message message) {
+    if (!TransactionSynchronizationManager.isActualTransactionActive()
+        || !TransactionSynchronizationManager.hasResource(jdbc.getDataSource())) {
+      throw DirectRestErrors.AUTHORITY_UNAVAILABLE.failure();
+    }
+    boolean committedDisclosure = Boolean.TRUE.equals(jdbc.queryForObject("""
+        select exists(
+          select 1 from direct_text_messages m
+          join nexa_relationship_candidate.direct_operation_disclosures d
+            on d.message_id=m.id and d.grant_id=m.authority_binding
+          join conversation_members cm on cm.conversation_id=m.conversation_id
+          where m.id=? and m.conversation_id=? and m.server_sequence=? and m.sender_id=?
+            and cm.user_id=? and cm.status='ACTIVE' and m.sender_id<>cm.user_id)
+        """, Boolean.class, message.id(), message.conversationId(), message.serverSequence(),
+        message.senderId(), actor.userId()));
+    if (!committedDisclosure) throw DirectRestErrors.NOT_FOUND.failure();
+    if (!java.time.Instant.now().isBefore(actor.expiresAt())) throw DirectRestErrors.UNAUTHENTICATED.failure();
+  }
+
+  void requireEligibleSocketAccount(UUID account) {
+    if (!TransactionSynchronizationManager.isActualTransactionActive()
+        || !TransactionSynchronizationManager.hasResource(jdbc.getDataSource())) {
+      throw DirectRestErrors.AUTHORITY_UNAVAILABLE.failure();
+    }
+    boolean eligible = jdbc.query("""
+        select eligible from nexa_relationship_candidate.account_eligibility where user_id=? for share
+        """, (row, index) -> row.getBoolean(1), account).stream().findFirst().orElse(false);
+    if (!eligible) throw DirectRestErrors.UNAUTHENTICATED.failure();
   }
 
   private Result admit(VerifiedCaller recipient, long generation, UUID conversation, UUID message,
