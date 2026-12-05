@@ -31,8 +31,8 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public final class ForegroundAuthE2eTest {
     @Test public void accountSwitchAndRecreationUseServerVerifiedScopes() throws Exception {
-        // This test needs the disposable PostgreSQL integration service behind an adb reverse tunnel.
-        Assume.assumeTrue(BuildConfig.AUTH_BASE_URL.startsWith("http://127.0.0.1:"));
+        // The fixture accepts loopback or an explicitly selected disposable HTTPS origin.
+        Assume.assumeTrue(fixtureOrigin());
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             SessionSnapshot accountA = login(scenario, fixture("authPhoneA"), fixture("authPasswordA"));
             onView(withText(R.string.auth_logout)).perform(click());
@@ -56,7 +56,7 @@ public final class ForegroundAuthE2eTest {
     }
 
     @Test public void revokedBearerFromRealServerCannotOpenHome() throws Exception {
-        Assume.assumeTrue(BuildConfig.AUTH_BASE_URL.startsWith("http://127.0.0.1:")
+        Assume.assumeTrue(fixtureOrigin()
                 && "true".equals(InstrumentationRegistry.getArguments().getString("authRevocationRelay")));
         CountDownLatch denied = new CountDownLatch(1);
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
@@ -85,7 +85,7 @@ public final class ForegroundAuthE2eTest {
 
     @Test public void contactsDemoSearchAndInviteAreScopedToVerifiedHome() throws Exception {
         Assume.assumeTrue(BuildConfig.CONTACTS_DEMO
-                && BuildConfig.AUTH_BASE_URL.startsWith("http://127.0.0.1:"));
+                && fixtureOrigin());
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             login(scenario, fixture("authPhoneA"), fixture("authPasswordA"));
             onView(withId(R.id.home_tab_contacts)).perform(click());
@@ -132,8 +132,12 @@ public final class ForegroundAuthE2eTest {
         });
     }
 
+    private static boolean fixtureOrigin() {
+        return com.nexa.chat.fixture.DisposableAuthFixture.enabled();
+    }
+
     private static String fixture(String key) {
-        String value = InstrumentationRegistry.getArguments().getString(key);
+        String value = com.nexa.chat.fixture.DisposableAuthFixture.argument(key);
         assertNotNull("Missing disposable test argument " + key, value);
         return value;
     }

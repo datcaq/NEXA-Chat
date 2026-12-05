@@ -18,11 +18,11 @@ import org.junit.runner.RunWith;
 public class ContactsDeviceHttpTest {
     @Test public void verifiedAccountsExchangeInvitationAndLogoutRetiresOldScope() throws Exception {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
-        String password = InstrumentationRegistry.getArguments().getString("contactsFixturePassword");
+        String password = com.nexa.chat.fixture.DisposableAuthFixture.argument("contactsFixturePassword");
         Assume.assumeTrue(BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
-                && BuildConfig.AUTH_BASE_URL.startsWith("http://127.0.0.1:") && password != null);
-        String phoneA = InstrumentationRegistry.getArguments().getString("contactsFixtureA");
-        String phoneB = InstrumentationRegistry.getArguments().getString("contactsFixtureB");
+                && com.nexa.chat.fixture.DisposableAuthFixture.enabled() && password != null);
+        String phoneA = com.nexa.chat.fixture.DisposableAuthFixture.argument("contactsFixtureA");
+        String phoneB = com.nexa.chat.fixture.DisposableAuthFixture.argument("contactsFixtureB");
         var a = new ForegroundAuthSession(BuildConfig.AUTH_BASE_URL);
         var b = new ForegroundAuthSession(BuildConfig.AUTH_BASE_URL);
         try {
