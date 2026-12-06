@@ -1,3 +1,7 @@
+{
+	{$NEXA_CADDY_GLOBAL_TLS}
+}
+
 {$NEXA_CADDY_SITE} {
 	{$NEXA_CADDY_TLS}
 

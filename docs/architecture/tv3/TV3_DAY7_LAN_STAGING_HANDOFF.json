@@ -1,0 +1,54 @@
+{
+  "verdict": "LAN STAGING PARTIAL",
+  "branch": "integration/tv3-day7-lan-https-wss",
+  "baselineHead": "40a6e51d94b9c03af94565ba2ed5877f1b724fd3",
+  "publishedHeadEvidence": "git-heads.txt",
+  "backendExecutableSha": "99456395b5a502b816294b1d9eeacb0303b9e62b",
+  "composeProject": "nexa-day7-android-local",
+  "composeFiles": ["backend/staging/compose.yaml", "backend/staging/compose.lan.yaml"],
+  "database": {"name": "nexa_day7_android_disposable", "version": "16.16", "volume": "nexa-day7-android-local_pgdata"},
+  "network": {
+    "interface": "Wi-Fi",
+    "profile": "Private",
+    "ipv4": "192.168.1.17",
+    "subnet": "192.168.1.0/24",
+    "gateway": "192.168.1.1",
+    "tcpPort": 18443,
+    "firewallRule": "NEXA-Day7-Android-HTTPS"
+  },
+  "httpsOrigin": "https://192.168.1.17:18443",
+  "wssOrigin": "wss://192.168.1.17:18443",
+  "wssEndpoint": "wss://192.168.1.17:18443/realtime",
+  "restBasePath": "/api/v1",
+  "tls": {
+    "issuer": "CN=NEXA Day 7 Disposable CA",
+    "sans": ["DNS:nexa-stage.test", "IP:192.168.1.17"],
+    "leafSha256": "3a5683fcdddde77580393af029a309d73675bac3bc20d79928e921fe8d26eb77",
+    "leafExpiresUtc": "2026-12-08T16:24:09Z",
+    "caSha256": "f62f67cc9c4cf93654190e44dcb09cc5d6918189acd96a762dae015fd4462bd7",
+    "caExpiresUtc": "2026-12-08T15:33:52Z",
+    "caPublicFile": "NEXA-Day7-Disposable-CA.cer",
+    "androidTrust": "DEBUG_ONLY_PENDING_ON_DEVICES"
+  },
+  "androidBuild": {
+    "nexaAuthBaseUrl": "https://192.168.1.17:18443/",
+    "nexaContactsRemote": true,
+    "nexaContactsDemo": false,
+    "nexaDisposableUserCa": true,
+    "deviceBProperty": "nexaDeviceB"
+  },
+  "testAccounts": {
+    "A": {"label": "nexa_test_a", "phoneE164": "+12025550151"},
+    "B": {"label": "nexa_test_b", "phoneE164": "+12025550152"},
+    "C": {"label": "nexa_test_c", "phoneE164": "+12025550153"}
+  },
+  "acceptance": {
+    "laptopLoopback": "PASS",
+    "laptopViaLanIp": "PASS",
+    "peerLan": "NOT_RUN",
+    "androidAB": "NOT_RUN",
+    "stageConversationId": "a373cbbf-88ba-4194-a657-977fa35bb774",
+    "stageConversationHistoryIntervals": 2,
+    "stageConversationMessagesAtHandoff": 0
+  }
+}
