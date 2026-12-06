@@ -4,7 +4,9 @@ param(
   [Parameter(Mandatory)] [string] $EvidencePath,
   [Parameter(Mandatory)] [string] $Python,
   [int] $HttpsPort = 18443,
-  [int] $HttpPort = 18080
+  [int] $HttpPort = 18080,
+  [string] $LanAddress,
+  [switch] $QuickTunnel
 )
 $ErrorActionPreference = 'Stop'
 $expected = 'a147894d5f3265450926c3ba5f2e7fde1c3a7194a78e0140fDEDED2C30326929'
@@ -19,8 +21,26 @@ $runId = [guid]::NewGuid().ToString('N').Substring(0, 10)
 $runtime = Join-Path $parent "nexa-day7-local-runtime-$runId"
 $project = "nexa-day7-local-$runId"
 $compose = @('compose', '-p', $project, '-f', (Join-Path $PSScriptRoot 'compose.yaml'))
+if ($LanAddress -and ($LanAddress -notmatch '^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)' -or
+    $LanAddress -notin [System.Net.Dns]::GetHostAddresses([System.Net.Dns]::GetHostName()).IPAddressToString)) {
+  throw 'LAN mode requires a private IPv4 address assigned to this laptop.'
+}
+if ($QuickTunnel -and $LanAddress) { throw 'Run LAN and temporary public smoke separately.' }
+if ($LanAddress) {
+  $adapter = Get-NetIPAddress -AddressFamily IPv4 -IPAddress $LanAddress
+  $profile = Get-NetConnectionProfile -InterfaceIndex $adapter.InterfaceIndex
+  if ($profile.NetworkCategory -ne 'Private') { throw 'LAN mode requires an approved Private Windows network.' }
+  $rule = Get-NetFirewallRule -Name 'NEXA-Day7-Android-HTTPS' -ErrorAction SilentlyContinue
+  if (-not $rule -or $rule.Enabled -ne 'True' -or $rule.Direction -ne 'Inbound' -or
+      $rule.Action -ne 'Allow' -or $rule.Profile -ne 'Private' -or
+      ($rule | Get-NetFirewallPortFilter).LocalPort -ne "$HttpsPort" -or
+      ($rule | Get-NetFirewallAddressFilter).LocalAddress -ne $LanAddress -or
+      ($rule | Get-NetFirewallAddressFilter).RemoteAddress -ne 'LocalSubnet') {
+    throw 'LAN mode requires the scoped Windows Firewall rule in the Day 7 runbook.'
+  }
+}
 $names = @('NEXA_STAGE_DIR','NEXA_STAGE_HOST','NEXA_BIND_ADDRESS','NEXA_HTTP_PORT','NEXA_HTTPS_PORT','NEXA_CADDY_TLS',
-           'NEXA_STAGE_WSS_ENABLED')
+           'NEXA_STAGE_WSS_ENABLED','NEXA_CADDY_SITE','NEXA_CADDY_TUNNEL_IMPORT','NEXA_HTTP_BIND_ADDRESS')
 $previous = @{}
 foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
 $ownsRuntime = $false
@@ -39,22 +59,45 @@ try {
   $env:NEXA_STAGE_DIR = $runtime
   $env:NEXA_STAGE_HOST = 'nexa-stage.test'
   $env:NEXA_BIND_ADDRESS = '127.0.0.1'
+  $env:NEXA_HTTP_BIND_ADDRESS = '127.0.0.1'
   $env:NEXA_HTTPS_PORT = [string]$HttpsPort
   $env:NEXA_HTTP_PORT = [string]$HttpPort
   $env:NEXA_CADDY_TLS = 'tls /run/tls/cert.pem /run/tls/key.pem'
   $env:NEXA_STAGE_WSS_ENABLED = 'true'
+  $env:NEXA_CADDY_SITE = 'nexa-stage.test'
+  $env:NEXA_CADDY_TUNNEL_IMPORT = ''
+  $san = 'DNS:nexa-stage.test'
+  $probeArgs = @("https://nexa-stage.test:$HttpsPort", '--connect', '127.0.0.1')
+  if ($LanAddress) {
+    $env:NEXA_BIND_ADDRESS = $LanAddress
+    $env:NEXA_CADDY_SITE = "nexa-stage.test, https://$LanAddress"
+    $san += ",IP:$LanAddress"
+    $probeArgs = @("https://${LanAddress}:$HttpsPort")
+  }
+  if ($QuickTunnel) {
+    $env:NEXA_CADDY_TUNNEL_IMPORT = 'import /etc/caddy/Caddyfile.tunnel'
+    $probeArgs += '--quick-tunnel'
+  }
 
   @('[req]','distinguished_name=req_dn','[req_dn]') | Set-Content -Encoding ascii "$runtime/tls/openssl.cnf"
-  & openssl req -config "$runtime/tls/openssl.cnf" -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=nexa-stage.test' `
-     -addext 'subjectAltName=DNS:nexa-stage.test' -keyout "$runtime/tls/key.pem" `
-     -out "$runtime/tls/cert.pem" *> "$evidence/tls-setup.log"
+  & openssl req -config "$runtime/tls/openssl.cnf" -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=NEXA Day 7 Disposable CA' `
+     -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' `
+     -keyout "$runtime/ca.key" -out "$runtime/ca.pem" *> "$evidence/tls-setup.log"
+  Check-Native 'Generate disposable test CA'
+  & openssl req -config "$runtime/tls/openssl.cnf" -newkey rsa:2048 -nodes -subj '/CN=nexa-stage.test' `
+     -keyout "$runtime/tls/key.pem" -out "$runtime/leaf.csr" *>> "$evidence/tls-setup.log"
+  Check-Native 'Generate disposable TLS request'
+  @("subjectAltName=$san",'basicConstraints=critical,CA:FALSE','extendedKeyUsage=serverAuth') |
+    Set-Content -Encoding ascii "$runtime/leaf.ext"
+  & openssl x509 -req -in "$runtime/leaf.csr" -CA "$runtime/ca.pem" -CAkey "$runtime/ca.key" -CAcreateserial `
+     -days 2 -extfile "$runtime/leaf.ext" -out "$runtime/tls/cert.pem" *>> "$evidence/tls-setup.log"
   Check-Native 'Generate disposable TLS certificate'
   & openssl x509 -in "$runtime/tls/cert.pem" -noout -issuer -dates -ext subjectAltName -fingerprint -sha256 |
     Set-Content "$evidence/tls-local.txt"
   Check-Native 'Inspect public TLS certificate'
   $publicStorePassword = [guid]::NewGuid().ToString('N')
   & "$env:JAVA_HOME/bin/keytool.exe" -importcert -noprompt -alias day7-local -storetype JKS `
-    -keystore "$runtime/trust.jks" -storepass $publicStorePassword -file "$runtime/tls/cert.pem" *> $null
+    -keystore "$runtime/trust.jks" -storepass $publicStorePassword -file "$runtime/ca.pem" *> $null
   Check-Native 'Pin disposable TLS certificate'
   & openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -pkeyopt rsa_keygen_pubexp:65537 `
     -out "$runtime/auth-private.pem" *> $null
@@ -86,14 +129,15 @@ try {
       Set-Content "$evidence/postgresql-version.txt"
   Check-Native 'Record disposable PostgreSQL version'
   if ((Get-Content "$evidence/postgresql-version.txt") -ne '16.16') { throw 'Expected PostgreSQL 16.16.' }
-  & $Python (Join-Path $PSScriptRoot 'verify.py') "https://nexa-stage.test:$HttpsPort" `
-    --project $project --connect 127.0.0.1 --ca "$runtime/tls/cert.pem" --check-wss-off *> "$evidence/probe.log"
+  & $Python (Join-Path $PSScriptRoot 'verify.py') @probeArgs --project $project --ca "$runtime/ca.pem" `
+    --check-wss-off *> "$evidence/probe.log"
   $probeExit = $LASTEXITCODE
   "exit=$probeExit" | Set-Content "$evidence/probe.exit"
   Get-Content "$evidence/probe.log"
   if ($probeExit) { throw 'Staging probe did not pass.' }
 } finally {
   if ($started) {
+    if ($QuickTunnel) { $compose += @('--profile', 'quick-tunnel') }
     & docker @compose logs --no-color --tail 120 *> "$evidence/compose-runtime.log"
     & docker @compose down --volumes *> "$evidence/compose-cleanup.log"
     "exit=$LASTEXITCODE" | Set-Content "$evidence/compose-cleanup.exit"

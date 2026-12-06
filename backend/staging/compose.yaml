@@ -78,12 +78,15 @@ services:
     image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
     environment:
       NEXA_STAGE_HOST: ${NEXA_STAGE_HOST:?Set the approved hostname}
+      NEXA_CADDY_SITE: ${NEXA_CADDY_SITE:-${NEXA_STAGE_HOST}}
       NEXA_CADDY_TLS: ${NEXA_CADDY_TLS:-}
+      NEXA_CADDY_TUNNEL_IMPORT: ${NEXA_CADDY_TUNNEL_IMPORT:-}
     ports:
-      - "${NEXA_BIND_ADDRESS:?Set an explicit bind address}:${NEXA_HTTP_PORT:-80}:80"
+      - "${NEXA_HTTP_BIND_ADDRESS:-${NEXA_BIND_ADDRESS:?Set an explicit bind address}}:${NEXA_HTTP_PORT:-80}:80"
       - "${NEXA_BIND_ADDRESS:?Set an explicit bind address}:${NEXA_HTTPS_PORT:-443}:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile.tunnel:/etc/caddy/Caddyfile.tunnel:ro
       - ${NEXA_STAGE_DIR:?Set a private release directory}/public:/srv/public:ro
       - ${NEXA_STAGE_DIR:?Set a private release directory}/tls:/run/tls:ro
       - caddydata:/data
@@ -97,6 +100,28 @@ services:
       timeout: 3s
       retries: 6
     cpus: 1
+    mem_limit: 128m
+    restart: unless-stopped
+    logging: *bounded_logs
+
+  quick-tunnel:
+    profiles: [quick-tunnel]
+    image: &cloudflared cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d
+    command: [tunnel, --no-autoupdate, --protocol, http2, --url, "http://proxy:8082"]
+    networks: [ingress]
+    cpus: 0.5
+    mem_limit: 128m
+    restart: "no"
+    logging: *bounded_logs
+
+  named-tunnel:
+    profiles: [named-tunnel]
+    image: *cloudflared
+    command: [tunnel, --no-autoupdate, run, --token-file, /run/tunnel/token]
+    volumes:
+      - ${NEXA_STAGE_DIR:?Set a private release directory}/tunnel-token:/run/tunnel/token:ro
+    networks: [ingress]
+    cpus: 0.5
     mem_limit: 128m
     restart: unless-stopped
     logging: *bounded_logs
