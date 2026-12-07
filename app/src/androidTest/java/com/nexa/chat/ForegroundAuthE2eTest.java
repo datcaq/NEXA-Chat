@@ -35,6 +35,13 @@ public final class ForegroundAuthE2eTest {
         Assume.assumeTrue(fixtureOrigin());
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             SessionSnapshot accountA = login(scenario, fixture("authPhoneA"), fixture("authPasswordA"));
+            onView(withId(R.id.home_tab_profile)).perform(click());
+            for (int rotation = 0; rotation < 2; rotation++) {
+                scenario.recreate();
+                assertSameScope(scenario, accountA);
+                scenario.onActivity(activity ->
+                        assertEquals(View.VISIBLE, activity.findViewById(R.id.home_panel_profile).getVisibility()));
+            }
             onView(withText(R.string.auth_logout)).perform(click());
             scenario.onActivity(activity -> {
                 assertNull(activity.currentForegroundHome());
@@ -42,16 +49,20 @@ public final class ForegroundAuthE2eTest {
                 assertNotNull(activity.findViewById(R.id.auth_phone));
             });
 
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                assertNull(activity.currentForegroundHome());
+                assertNull(activity.findViewById(R.id.home_navigation));
+            });
+
             SessionSnapshot accountB = login(scenario, fixture("authPhoneB"), fixture("authPasswordB"));
             assertNotEquals(accountA.getCurrentUserId(), accountB.getCurrentUserId());
             assertNotEquals(accountA.getSessionEpoch(), accountB.getSessionEpoch());
 
             scenario.recreate();
-            scenario.onActivity(activity -> {
-                assertNull(activity.currentForegroundHome());
-                assertNull(activity.findViewById(R.id.home_navigation));
-                assertNotNull(activity.findViewById(R.id.auth_phone));
-            });
+            assertSameScope(scenario, accountB);
+            scenario.onActivity(activity ->
+                    assertEquals(View.VISIBLE, activity.findViewById(R.id.home_panel_messages).getVisibility()));
         }
     }
 
@@ -116,10 +127,72 @@ public final class ForegroundAuthE2eTest {
                     assertEquals(View.GONE, activity.findViewById(R.id.contacts_result).getVisibility()));
             scenario.recreate();
             scenario.onActivity(activity -> {
-                assertNull(activity.currentForegroundHome());
-                assertNull(activity.findViewById(R.id.contacts_screen));
+                assertNotNull(activity.currentForegroundHome());
+                assertNotNull(activity.findViewById(R.id.contacts_screen));
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.home_panel_contacts).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.contacts_result).getVisibility());
             });
         }
+    }
+
+    @Test public void expiryRetiresRetainedSession() throws Exception {
+        Assume.assumeTrue(fixtureOrigin()
+                && com.nexa.chat.fixture.DisposableAuthFixture.argument("authShortExpiryPhone") != null);
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            SessionSnapshot scope = login(scenario, fixture("authShortExpiryPhone"), fixture("authPasswordA"));
+            scenario.recreate();
+            assertSameScope(scenario, scope);
+            awaitSignedOut(scenario, () -> {});
+            scenario.recreate();
+            scenario.onActivity(activity -> assertNull(activity.currentForegroundHome()));
+        }
+    }
+
+    @Test public void currentScopedUnauthorizedRetiresHomeAcrossRecreation() throws Exception {
+        Assume.assumeTrue(fixtureOrigin() && BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
+                && com.nexa.chat.fixture.DisposableAuthFixture.argument("authUnauthorizedSearch") != null);
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            SessionSnapshot scope = login(scenario, fixture("authPhoneA"), fixture("authPasswordA"));
+            scenario.recreate();
+            assertSameScope(scenario, scope);
+            onView(withId(R.id.home_tab_contacts)).perform(click());
+            awaitSignedOut(scenario, () -> scenario.onActivity(activity -> {
+                ((EditText) activity.findViewById(R.id.contacts_phone)).setText(fixture("authUnauthorizedSearch"));
+                activity.findViewById(R.id.contacts_search).performClick();
+            }));
+            scenario.recreate();
+            scenario.onActivity(activity -> assertNull(activity.findViewById(R.id.home_navigation)));
+        }
+    }
+
+    private static void awaitSignedOut(ActivityScenario<MainActivity> scenario, Runnable trigger) throws Exception {
+        CountDownLatch signedOut = new CountDownLatch(1);
+        FragmentManager.FragmentLifecycleCallbacks listener = new FragmentManager.FragmentLifecycleCallbacks() {
+            @Override public void onFragmentViewCreated(@NonNull FragmentManager manager,
+                    @NonNull Fragment fragment, @NonNull View view, @Nullable android.os.Bundle saved) {
+                if (fragment instanceof com.nexa.chat.feature.auth.AuthFragment) signedOut.countDown();
+            }
+        };
+        scenario.onActivity(activity -> activity.getSupportFragmentManager()
+                .registerFragmentLifecycleCallbacks(listener, false));
+        try {
+            trigger.run();
+            assertTrue("Retired session did not return to Auth", signedOut.await(20, TimeUnit.SECONDS));
+            scenario.onActivity(activity -> assertNull(activity.currentForegroundHome()));
+        } finally {
+            scenario.onActivity(activity -> activity.getSupportFragmentManager()
+                    .unregisterFragmentLifecycleCallbacks(listener));
+        }
+    }
+
+    private static void assertSameScope(ActivityScenario<MainActivity> scenario, SessionSnapshot expected) {
+        scenario.onActivity(activity -> {
+            SessionSnapshot current = activity.currentForegroundHome();
+            assertNotNull(current);
+            assertEquals(expected.getCurrentUserId(), current.getCurrentUserId());
+            assertEquals(expected.getSessionEpoch(), current.getSessionEpoch());
+            assertNotNull(activity.findViewById(R.id.home_navigation));
+        });
     }
 
     private static void watch(TextView view, String expected, CountDownLatch reached) {

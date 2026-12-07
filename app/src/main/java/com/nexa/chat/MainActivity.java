@@ -36,7 +36,22 @@ import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 
 public class MainActivity extends AppCompatActivity {
+    private static final class RetainedSession {
+        final ForegroundAuthSession auth;
+        final SessionSnapshot scope;
+        final String tab;
+
+        RetainedSession(ForegroundAuthSession auth, SessionSnapshot scope, String tab) {
+            this.auth = auth;
+            this.scope = scope;
+            this.tab = tab;
+        }
+    }
+
     private ForegroundAuthSession auth;
+    private RetainedSession retained;
+    private boolean handedOff;
+    private volatile boolean bindingClosed;
     private ForegroundShell shell;
     private Button logout;
     private SessionSnapshot mountedScope;
@@ -49,7 +64,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         boolean configured = !BuildConfig.AUTH_BASE_URL.isEmpty();
-        // The foreground runtime has no restored authority. Never restore a protected fragment.
+        // Always rebuild protected views from live authority, never from restored fragment state.
         super.onCreate(configured ? null : savedInstanceState);
         if (getSupportActionBar() != null) getSupportActionBar().hide();
         WindowCompat.setDecorFitsSystemWindows(getWindow(), configured);
@@ -58,7 +73,10 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         try {
-            auth = new ForegroundAuthSession(BuildConfig.AUTH_BASE_URL);
+            retained = (RetainedSession) getLastCustomNonConfigurationInstance();
+            auth = retained == null
+                    ? new ForegroundAuthSession(BuildConfig.AUTH_BASE_URL) : retained.auth;
+            auth.checkExpiry();
         } catch (IllegalArgumentException invalidOrigin) {
             setContentView(R.layout.activity_main);
             return;
@@ -103,6 +121,12 @@ public class MainActivity extends AppCompatActivity {
     private void renderSession() {
         if (shell == null || isDestroyed() || getSupportFragmentManager().isStateSaved()) return;
         SessionSnapshot admitted = shell.home().orElse(null);
+        RetainedSession previousBinding = retained;
+        if (admitted == null && isRetainedSessionCurrent()) {
+            // Wait for this Activity's coordinator to admit the retained live session.
+            return;
+        }
+        retained = null;
         if (mountedScope != null && (admitted == null
                 || !admitted.getSessionEpoch().equals(mountedScope.getSessionEpoch())
                 || !admitted.getCurrentUserId().equals(mountedScope.getCurrentUserId()))) {
@@ -128,14 +152,14 @@ public class MainActivity extends AppCompatActivity {
                     ? ContactsV1Wire.bind(BuildConfig.AUTH_BASE_URL, auth, admitted)
                     : ContactsRepositoryProvider.create(BuildConfig.CONTACTS_DEMO, admitted.getCurrentUserId());
             var contacts = new ContactsFragment(repository, admitted.getCurrentUserId(),
-                    () -> auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch()),
+                    () -> !bindingClosed && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch()),
                     BuildConfig.CONTACTS_DEMO);
             var profile = auth.selfProfile(admitted.getCurrentUserId(), admitted.getSessionEpoch())
                     .map(com.nexa.chat.feature.profile.ProfileFragment::forVerified).orElse(null);
             if (BuildConfig.AUTH_BASE_URL.startsWith("https://")) {
                 UUID user = admitted.getCurrentUserId();
                 UUID epoch = admitted.getSessionEpoch();
-                var current = (java.util.function.BooleanSupplier) () -> auth.isCurrentScope(user, epoch);
+                var current = (java.util.function.BooleanSupplier) () -> !bindingClosed && auth.isCurrentScope(user, epoch);
                 var direct = new ScopedDirectConversationRepository(auth.scopedHttpClient(messagingHttp, user, epoch),
                         HttpUrl.get(BuildConfig.AUTH_BASE_URL), current);
                 messages = new DirectConversationListView(this, direct, current,
@@ -150,14 +174,20 @@ public class MainActivity extends AppCompatActivity {
                     }
                 };
             }
+            var home = new HomeFragment(contacts, profile, messages, openGroups);
+            if (previousBinding != null
+                    && admitted.isAuthenticatedIn(previousBinding.scope.getSessionEpoch())
+                    && admitted.getCurrentUserId().equals(previousBinding.scope.getCurrentUserId())) {
+                home.selectInitialTab(previousBinding.tab);
+            }
             getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.main_content, new HomeFragment(contacts, profile, messages, openGroups)).commitNow();
+                    .replace(R.id.main_content, home).commitNow();
             if (messages != null) messages.refresh();
         }
     }
 
     private void openDirectChat(SessionSnapshot scope, UUID peer, UUID conversation) {
-        if (!auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch())) return;
+        if (bindingClosed || !auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch())) return;
         closeChat();
         var opened = new DirectChatViewModel(auth, BuildConfig.AUTH_BASE_URL,
                 scope.getCurrentUserId(), scope.getSessionEpoch(), peer, conversation);
@@ -219,14 +249,37 @@ public class MainActivity extends AppCompatActivity {
         if (GroupsIntegration.get() == previous) GroupsIntegration.install(null);
     }
 
-    SessionSnapshot currentForegroundHome() {
+    /** Current verified presentation scope for owner modules reattaching a fresh view. */
+    public SessionSnapshot currentForegroundHome() {
         return shell == null ? null : shell.home().orElse(null);
     }
 
+    private boolean isRetainedSessionCurrent() {
+        return retained != null && auth.isCurrentScope(
+                retained.scope.getCurrentUserId(), retained.scope.getSessionEpoch());
+    }
+
+    @Override public Object onRetainCustomNonConfigurationInstance() {
+        if (isFinishing()) return null;
+        if (isRetainedSessionCurrent()) {
+            // A second configuration change can happen before the new shell has mounted Home.
+            handedOff = true;
+            return retained;
+        }
+        SessionSnapshot scope = currentForegroundHome();
+        if (scope == null) return null;
+        var fragment = getSupportFragmentManager().findFragmentById(R.id.main_content);
+        if (!(fragment instanceof HomeFragment)) return null;
+        handedOff = true;
+        return new RetainedSession(auth, scope, ((HomeFragment) fragment).selectedTab());
+    }
+
     @Override protected void onDestroy() {
+        bindingClosed = true;
         clearMessaging();
         clearGroups();
         if (shell != null) shell.close();
+        if (auth != null && !handedOff) auth.close();
         super.onDestroy();
     }
 }

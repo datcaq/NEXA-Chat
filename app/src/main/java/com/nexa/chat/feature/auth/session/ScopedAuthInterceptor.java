@@ -15,13 +15,20 @@ import okhttp3.Response;
 final class ScopedAuthInterceptor implements Interceptor {
     private final HttpUrl origin;
     private final Supplier<String> currentBearer;
+    private final Runnable onUnauthorized;
 
-    private ScopedAuthInterceptor(HttpUrl origin, Supplier<String> currentBearer) {
+    private ScopedAuthInterceptor(HttpUrl origin, Supplier<String> currentBearer, Runnable onUnauthorized) {
         this.origin = origin;
         this.currentBearer = currentBearer;
+        this.onUnauthorized = onUnauthorized;
     }
 
     static OkHttpClient bind(OkHttpClient template, HttpUrl origin, Supplier<String> currentBearer) {
+        return bind(template, origin, currentBearer, () -> {});
+    }
+
+    static OkHttpClient bind(OkHttpClient template, HttpUrl origin, Supplier<String> currentBearer,
+                             Runnable onUnauthorized) {
         return template.newBuilder()
                 .followRedirects(false)
                 .followSslRedirects(false)
@@ -29,7 +36,7 @@ final class ScopedAuthInterceptor implements Interceptor {
                 .authenticator(Authenticator.NONE)
                 .proxyAuthenticator(Authenticator.NONE)
                 .cache(null)
-                .addInterceptor(new ScopedAuthInterceptor(origin, currentBearer))
+                .addInterceptor(new ScopedAuthInterceptor(origin, currentBearer, onUnauthorized))
                 .addNetworkInterceptor(chain -> {
                     var request = chain.request();
                     Dispatch dispatch = request.tag(Dispatch.class);
@@ -66,6 +73,7 @@ final class ScopedAuthInterceptor implements Interceptor {
             reply.close();
             throw new ForegroundAuthSession.ScopeExpired();
         }
+        if (reply.code() == 401) onUnauthorized.run();
         return reply;
     }
 

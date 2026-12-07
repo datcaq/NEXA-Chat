@@ -49,6 +49,10 @@ public final class HomeFragment extends Fragment {
         this.contacts = contacts;
     }
 
+    public String selectedTab() { return selectedTab.name(); }
+
+    public void selectInitialTab(@NonNull String tab) { selectedTab = HomeTab.restore(tab); }
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

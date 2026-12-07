@@ -19,7 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
-/** Foreground-only Auth runtime. Credentials and authority never survive Activity recreation. */
+/** Foreground-only Auth runtime. Verified authority may be retained in memory across configuration changes only. */
 public final class ForegroundAuthSession implements AutoCloseable {
     public enum Result { SUCCESS, REJECTED, SESSION_REJECTED, TIMEOUT, UNAVAILABLE }
     private final URI base;
@@ -71,13 +71,21 @@ public final class ForegroundAuthSession implements AutoCloseable {
         return ScopedAuthInterceptor.bind(template, HttpUrl.get(base.toString()), () -> {
             Verified verified = currentVerified(user, epoch);
             return verified == null ? null : verified.bearer;
+        }, () -> {
+            Verified rejected = currentVerified(user, epoch);
+            if (rejected == null) return;
+            rejected.rejected = true;
+            owner.post(() -> {
+                if (active == rejected
+                        && repository.currentSnapshot().isAuthenticatedIn(epoch)) logout();
+            });
         });
     }
 
     private Verified currentVerified(UUID user, UUID epoch) {
         Verified verified = active;
         SessionSnapshot latest = repository.currentSnapshot();
-        return verified != null && user.equals(verified.userId) && Instant.now().isBefore(verified.expiry)
+        return verified != null && !verified.rejected && user.equals(verified.userId) && Instant.now().isBefore(verified.expiry)
                 && latest.isAuthenticatedIn(epoch) && user.equals(latest.getCurrentUserId())
                 && active == verified ? verified : null;
     }
@@ -257,6 +265,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
         final String bearer;
         final Instant expiry;
         final SelfProfile profile;
+        volatile boolean rejected;
         Verified(UUID userId, String refresh, String bearer, Instant expiry) {
             this(userId, refresh, bearer, expiry, null);
         }

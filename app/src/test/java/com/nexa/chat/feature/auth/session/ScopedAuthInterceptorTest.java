@@ -68,6 +68,22 @@ public class ScopedAuthInterceptorTest {
         }
     }
 
+    @Test public void currentUnauthorizedResponseRetiresClientWithoutReplay() throws Exception {
+        try (var server = new MockWebServer()) {
+            var account = new AtomicReference<>("fixture-a");
+            var client = ScopedAuthInterceptor.bind(new OkHttpClient(), server.url("/"),
+                    account::get, () -> account.set(null));
+            server.enqueue(new MockResponse().setResponseCode(401));
+            var request = new Request.Builder().url(server.url("/fixture")).build();
+            try (var response = client.newCall(request).execute()) {
+                assertEquals(401, response.code());
+                assertNull(account.get());
+            }
+            assertThrows(ForegroundAuthSession.ScopeExpired.class, () -> client.newCall(request).execute());
+            assertEquals(1, server.getRequestCount());
+        }
+    }
+
     @Test public void rejectedCredentialDoesNotInvokeConfiguredAuthenticatorOrReplay()
             throws Exception {
         try (var server = new MockWebServer()) {

@@ -16,11 +16,11 @@ public final class ForegroundShell implements AutoCloseable {
     }
 
     public void start() { admission.start(); }
-    public Optional<SessionSnapshot> home() { return admission.currentHomeScope(); }
+    public Optional<SessionSnapshot> home() { return admission.currentHomeScope().filter(
+            scope -> auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch())); }
     public void logout() { auth.logout(); }
 
     @Override public void close() {
         admission.close();
-        auth.close();
     }
 }
