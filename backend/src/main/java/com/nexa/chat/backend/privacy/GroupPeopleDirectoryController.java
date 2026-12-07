@@ -23,7 +23,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/groups/people")
 @ContactsCandidate
-@ConditionalOnProperty(name = "nexa.groups.people-directory-candidate.enabled", havingValue = "true")
+@ConditionalOnProperty(name = {"nexa.groups.people-directory-candidate.enabled",
+    "nexa.groups.postgres-directory-candidate.enabled",
+    "nexa.groups.relationship-invitations-candidate.enabled"}, havingValue = "true")
 final class GroupPeopleDirectoryController {
   private static final Pattern PHONE = Pattern.compile("\\+[1-9][0-9]{1,14}");
   private static final int PAGE_SIZE = 25;
