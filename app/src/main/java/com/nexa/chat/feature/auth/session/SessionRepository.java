@@ -33,8 +33,14 @@ public interface SessionRepository {
      * that executor has multiple threads. A direct executor may deliver inline. Observers must
      * not block or throw. Callers own the executor and Android callers supply a main-thread executor.
      *
-     * <p>Already queued snapshots can be stale when delivered. Check the latest snapshot state and epoch
-     * before account side effects. The executor must accept work while the subscription is open.
+     * <p>Admission occurs when the implementation checks that the subscription is open
+     * and dequeues a snapshot under the repository lock. Invoke the observer outside that lock.
+     *
+     * <p>Queued or admitted snapshots may be stale. Admission grants no account or session
+     * authority. Before account side effects, consumers must check their disposed state and
+     * compare the snapshot's user UUID and epoch with the latest authenticated snapshot.
+     * Serialize that check and the side effect with consumer scope invalidation.
+     * The executor must accept work while the subscription is open.
      */
     Subscription observe(Executor callbackExecutor, Observer observer);
 
@@ -71,9 +77,13 @@ public interface SessionRepository {
 
     interface Subscription extends AutoCloseable {
         /**
-         * Thread-safe, idempotent. After close returns, no new callback may begin, including queued
-         * callbacks. A callback that already began may finish and must still check epoch.
-         * This method must be safe when called from inside the callback.
+         * Thread-safe and idempotent. Close takes effect when the subscription is marked closed
+         * under the same lock used for admission. If close wins, queued work is discarded and
+         * no new callback may be admitted. If admission wins, that callback may begin or finish
+         * after close returns.
+         *
+         * <p>Close does not wait for callback entry or completion and is safe from inside the
+         * callback. In-flight delivery does not grant account or session authority.
          */
         @Override
         void close();

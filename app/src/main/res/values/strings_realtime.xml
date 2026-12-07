@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messaging_realtime_title">Direct messages</string>
+    <string name="messaging_realtime_write">Write a message</string>
+    <string name="messaging_realtime_send">Send</string>
+    <string name="messaging_realtime_retry">Retry</string>
+    <string name="messaging_realtime_you">You: %1$s</string>
+    <string name="messaging_realtime_friend">Friend: %1$s</string>
+    <string name="messaging_realtime_connecting">Connecting…</string>
+    <string name="messaging_realtime_ready">Connected</string>
+    <string name="messaging_realtime_unavailable">Chat unavailable. Retry to reconnect.</string>
+    <string name="messaging_realtime_ambiguous">Delivery is unconfirmed. Retry the same message.</string>
+</resources>

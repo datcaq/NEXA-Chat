@@ -23,4 +23,19 @@
     <string name="auth_sign_in_pending">Phone number format is valid. Sign-in is pending the authentication setup.</string>
     <string name="auth_otp_preview">No text message was sent.</string>
     <string name="auth_verification_pending">This preview does not verify codes or create accounts.</string>
+    <string name="auth_challenge_description">Your registration challenge is ready. Verification is unavailable in this build.</string>
+    <string name="auth_verify">Verify</string>
+    <string name="auth_verification_code">Verification code</string>
+    <string name="auth_challenge_unavailable">The service is unavailable. Check your connection and try again.</string>
+    <string name="auth_challenge_rate_limited">Too many requests. Wait before trying again.</string>
+    <string name="auth_challenge_rejected">The verification request could not be accepted.</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_error_password_required">Enter your password.</string>
+    <string name="auth_password_preview_description">Enter an international phone number and a password to try the sign-in preview.</string>
+    <string name="auth_retry">Try again</string>
+    <string name="auth_login_rejected">Incorrect sign-in details.</string>
+    <string name="auth_login_timeout">The request timed out. Sign-in was not confirmed.</string>
+    <string name="auth_login_unavailable">Sign-in is unavailable. Try again.</string>
+    <string name="auth_logout">Sign out</string>
+    <string name="auth_session_rejected">The server could not verify the session. Sign in again.</string>
 </resources>
