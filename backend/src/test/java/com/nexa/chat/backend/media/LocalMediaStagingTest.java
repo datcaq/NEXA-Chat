@@ -1,0 +1,124 @@
+package com.nexa.chat.backend.media;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.List;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class LocalMediaStagingTest {
+  @TempDir Path directory;
+
+  @Test
+  void stagesPngAndJpegWithVerifiedFactsAndDeletesOnClose() throws Exception {
+    var staging = staging();
+    for (String format : List.of("png", "jpeg")) {
+      var output = new ByteArrayOutputStream();
+      assertTrue(ImageIO.write(new BufferedImage(12, 8, BufferedImage.TYPE_INT_RGB), format, output));
+      byte[] content = output.toByteArray();
+      try (var blob = staging.stage("image/" + format, input(content))) {
+        assertEquals(LocalMediaStaging.Kind.IMAGE, blob.metadata().kind());
+        assertEquals(content.length, blob.metadata().bytes());
+        assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content)),
+            blob.metadata().sha256());
+        try (var stored = blob.open()) {
+          assertArrayEquals(content, stored.readAllBytes());
+        }
+      }
+    }
+    assertEmpty();
+  }
+
+  @Test
+  void recognizesPdfEnvelopeAndRejectsWrongClaimedMediaType() throws Exception {
+    byte[] pdf = "%PDF-1.7\n1 0 obj <<>> endobj\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
+    var staging = staging();
+    try (var blob = staging.stage("application/pdf", input(pdf))) {
+      assertEquals(LocalMediaStaging.Kind.FILE, blob.metadata().kind());
+    }
+    assertEquals(LocalMediaStaging.Failure.INVALID_MEDIA,
+        assertThrows(LocalMediaStaging.Rejected.class,
+            () -> staging.stage("image/png", input(pdf))).failure());
+    assertEquals(LocalMediaStaging.Failure.UNSUPPORTED_MEDIA_TYPE,
+        assertThrows(LocalMediaStaging.Rejected.class,
+            () -> staging.stage("text/html", input(pdf))).failure());
+    assertEmpty();
+  }
+
+  @Test
+  void recognizesBoundedMp4ContainerAndRejectsTruncatedBox() throws Exception {
+    byte[] media = contentsOfMp4();
+    var staging = staging();
+    try (var blob = staging.stage("video/mp4", input(media))) {
+      assertEquals(LocalMediaStaging.Kind.VIDEO, blob.metadata().kind());
+    }
+    assertEquals(LocalMediaStaging.Failure.INVALID_MEDIA,
+        assertThrows(LocalMediaStaging.Rejected.class, () ->
+            staging.stage("video/mp4", new ByteArrayInputStream(media, 0, media.length - 1))).failure());
+    assertEmpty();
+  }
+
+  @Test
+  void rejectsOverLimitContentAndCleansUpInterruptedInput() throws Exception {
+    var staging = new LocalMediaStaging(directory, new LocalMediaStaging.Limits(32, 32, 32));
+    assertEquals(LocalMediaStaging.Failure.MEDIA_TOO_LARGE,
+        assertThrows(LocalMediaStaging.Rejected.class,
+            () -> staging.stage("video/mp4", input(new byte[33]))).failure());
+    try (var interrupted = new InputStream() {
+      @Override
+      public int read() throws IOException { throw new IOException("Synthetic stream interrupted"); }
+    }) {
+      assertThrows(IOException.class, () -> staging.stage("application/pdf", interrupted));
+    }
+    assertEmpty();
+  }
+
+  @Test
+  void missingStorageDirectoryFailsClosed() throws Exception {
+    assertThrows(IOException.class, () -> new LocalMediaStaging(
+        directory.resolve("missing"), LocalMediaStaging.Limits.defaults()));
+    assertEmpty();
+  }
+
+  private LocalMediaStaging staging() throws IOException {
+    return new LocalMediaStaging(directory, LocalMediaStaging.Limits.defaults());
+  }
+
+  private void assertEmpty() throws IOException {
+    try (var files = Files.list(directory)) {
+      assertEquals(0, files.count());
+    }
+  }
+
+  private static ByteArrayInputStream input(byte[] bytes) { return new ByteArrayInputStream(bytes); }
+
+  private static byte[] contentsOfMp4() throws IOException {
+    var binary = new ByteArrayOutputStream();
+    try (var writer = new DataOutputStream(binary)) {
+      writer.writeInt(20);
+      writer.writeBytes("ftyp");
+      writer.writeBytes("isom");
+      writer.writeInt(0);
+      writer.writeBytes("mp42");
+      writer.writeInt(9);
+      writer.writeBytes("moov");
+      writer.writeByte(0);
+      writer.writeInt(9);
+      writer.writeBytes("mdat");
+      writer.writeByte(0);
+    }
+    return binary.toByteArray();
+  }
+}
