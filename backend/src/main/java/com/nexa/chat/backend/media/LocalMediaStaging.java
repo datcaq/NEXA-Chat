@@ -13,12 +13,15 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 
 /** Local binary staging. The future metadata writer owns authorization and publication. */
 public final class LocalMediaStaging {
   public enum Kind { IMAGE, FILE, VIDEO }
-  public enum Failure { UNSUPPORTED_MEDIA_TYPE, MEDIA_TOO_LARGE, INVALID_MEDIA }
+  public enum Failure {
+    UNSUPPORTED_MEDIA_TYPE, MEDIA_TOO_LARGE, INVALID_MEDIA, INVALID_CHECKSUM, CHECKSUM_MISMATCH
+  }
 
   public record Limits(int imageBytes, int fileBytes, int videoBytes) {
     public Limits {
@@ -75,6 +78,7 @@ public final class LocalMediaStaging {
   }
 
   private static final Set<String> MP4_BRANDS = Set.of("isom", "iso2", "mp41", "mp42", "avc1");
+  private static final Pattern SHA256_HEX = Pattern.compile("[0-9a-f]{64}");
   private final Path root;
   private final Limits limits;
 
@@ -87,6 +91,19 @@ public final class LocalMediaStaging {
   }
 
   public Staged stage(String contentType, InputStream body) throws IOException {
+    return stage(contentType, body, null);
+  }
+
+  public Staged stageVerified(String contentType, String expectedSha256, InputStream body)
+      throws IOException {
+    if (expectedSha256 == null || !SHA256_HEX.matcher(expectedSha256).matches()) {
+      throw new Rejected(Failure.INVALID_CHECKSUM);
+    }
+    return stage(contentType, body, HexFormat.of().parseHex(expectedSha256));
+  }
+
+  private Staged stage(String contentType, InputStream body, byte[] expectedSha256)
+      throws IOException {
     Kind kind = switch (contentType == null ? "" : contentType) {
       case "image/png", "image/jpeg" -> Kind.IMAGE;
       case "application/pdf" -> Kind.FILE;
@@ -109,7 +126,12 @@ public final class LocalMediaStaging {
         }
       }
       if (!matches(path, contentType)) throw new Rejected(Failure.INVALID_MEDIA);
-      return new Staged(path, new Metadata(id, kind, contentType, bytes, HexFormat.of().formatHex(digest.digest())));
+      byte[] actualSha256 = digest.digest();
+      if (expectedSha256 != null && !MessageDigest.isEqual(expectedSha256, actualSha256)) {
+        throw new Rejected(Failure.CHECKSUM_MISMATCH);
+      }
+      return new Staged(path, new Metadata(id, kind, contentType, bytes,
+          HexFormat.of().formatHex(actualSha256)));
     } catch (IOException | RuntimeException | Error failure) {
       try {
         Files.deleteIfExists(path);

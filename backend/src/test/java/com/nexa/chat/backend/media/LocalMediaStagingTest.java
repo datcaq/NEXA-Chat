@@ -86,6 +86,28 @@ class LocalMediaStagingTest {
   }
 
   @Test
+  void comparesExpectedDigestAndRemovesRejectedUploads() throws Exception {
+    byte[] pdf = "%PDF-1.7\n1 0 obj <<>> endobj\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
+    var staging = staging();
+    String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pdf));
+    try (var blob = staging.stageVerified("application/pdf", digest, input(pdf))) {
+      assertEquals(digest, blob.metadata().sha256());
+    }
+    assertEquals(LocalMediaStaging.Failure.CHECKSUM_MISMATCH,
+        assertThrows(LocalMediaStaging.Rejected.class,
+            () -> staging.stageVerified("application/pdf", "0".repeat(64), input(pdf))).failure());
+    try (var unused = new InputStream() {
+      @Override
+      public int read() { throw new AssertionError("Invalid checksum should fail before reading bytes"); }
+    }) {
+      assertEquals(LocalMediaStaging.Failure.INVALID_CHECKSUM,
+          assertThrows(LocalMediaStaging.Rejected.class,
+              () -> staging.stageVerified("application/pdf", "not-a-digest", unused)).failure());
+    }
+    assertEmpty();
+  }
+
+  @Test
   void missingStorageDirectoryFailsClosed() throws Exception {
     assertThrows(IOException.class, () -> new LocalMediaStaging(
         directory.resolve("missing"), LocalMediaStaging.Limits.defaults()));
