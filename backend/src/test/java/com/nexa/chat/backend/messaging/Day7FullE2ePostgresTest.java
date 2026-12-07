@@ -45,6 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
     "nexa.contacts.candidate.enabled=true",
     "nexa.groups.postgres-directory-candidate.enabled=true",
     "nexa.groups.relationship-invitations-candidate.enabled=true",
+    "nexa.groups.people-directory-candidate.enabled=true",
     "nexa.messaging.direct-rest.enabled=true",
     "nexa.messaging.realtime.host-candidate-enabled=true",
     "nexa.messaging.direct-rest.cursor-key-id=37",
@@ -80,6 +81,48 @@ class Day7FullE2ePostgresTest {
   @AfterAll
   static void stop() throws Exception {
     CombinedPersistentBackendPostgresTest.stopJwks();
+  }
+
+  @Test
+  void groupPeopleDirectorySharesContactsAndCurrentInvitationPolicy() {
+    String directory = GROUPS + "/people";
+    Actor a = account("+12025551371"), b = account("+12025551372"), c = account("+12025551373");
+    var lookup = Map.of("phoneE164", "+12025551372");
+    discoverable(b);
+    assertEquals(200, search(a, b).getStatusCode().value());
+    body(404, post(directory + "/search", a, lookup));
+    body(400, post(directory + "/search", a, Map.of("phoneE164", "+12025551372", "actorId", b.id())));
+    body(400, post(directory + "/search", a, Map.of("phoneE164", "1202")));
+    friend(a, b, c);
+    var page = body(200, post(directory + "/search", a, lookup));
+    var hit = page.required("items").get(0);
+    assertEquals(b.id().toString(), hit.required("id").asText());
+    assertTrue(hit.required("eligible").asBoolean());
+    assertEquals(3, hit.size());
+    assertFalse(page.toString().contains("+12025551372"));
+    assertFalse(page.required("hasNext").asBoolean());
+    assertEquals(hit, body(200, get(directory + "/friends", a)).required("items").get(0));
+    assertTrue(body(200, get(directory + "/friends?page=1", a)).required("items").isEmpty());
+    assertTrue(body(200, get(directory + "/friends", c)).required("items").isEmpty());
+    body(404, post(directory + "/search", c, lookup));
+    for (Actor blocker : List.of(a, b)) {
+      writer.block(AccountPair.of(a.id(), b.id()), blocker.id());
+      body(404, post(directory + "/search", a, lookup));
+      assertTrue(body(200, get(directory + "/friends", a)).required("items").isEmpty());
+      writer.unblock(AccountPair.of(a.id(), b.id()), blocker.id());
+    }
+    jdbc.execute("alter table nexa_relationship_candidate.user_discovery_settings rename to picker_settings_outage");
+    try {
+      var failure = post(directory + "/search", a, lookup);
+      assertEquals("AUTHORITY_UNAVAILABLE", body(503, failure).required("code").asText());
+      assertEquals("no-store", failure.getHeaders().getCacheControl());
+    } finally {
+      jdbc.execute("alter table nexa_relationship_candidate.picker_settings_outage rename to user_discovery_settings");
+    }
+    assertEquals(204, http.postForEntity("/api/v1/auth/logout",
+        Map.of("refreshToken", a.refresh()), Void.class).getStatusCode().value());
+    body(401, get(directory + "/friends", a));
+    body(401, post(directory + "/search", a, lookup));
   }
 
   @Test
