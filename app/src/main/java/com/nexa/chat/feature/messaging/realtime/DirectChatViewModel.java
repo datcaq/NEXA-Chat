@@ -31,6 +31,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     private final UUID user;
     private final UUID epoch;
     private final UUID peer;
+    private final UUID expectedConversation;
     private final HttpUrl base;
     private final OkHttpClient template = new OkHttpClient.Builder()
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
@@ -73,7 +74,13 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     }
 
     public DirectChatViewModel(ForegroundAuthSession auth, String origin, UUID user, UUID epoch, UUID peer) {
+        this(auth, origin, user, epoch, peer, null);
+    }
+
+    public DirectChatViewModel(ForegroundAuthSession auth, String origin, UUID user, UUID epoch,
+            UUID peer, UUID expectedConversation) {
         this.auth = auth;
+        this.expectedConversation = expectedConversation;
         this.user = user;
         this.epoch = epoch;
         this.peer = peer;
@@ -130,6 +137,9 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         try {
             var opened = new JSONObject(body);
             UUID conversation = UUID.fromString(opened.getString("id"));
+            if (expectedConversation != null && !expectedConversation.equals(conversation)) {
+                throw new JSONException("Unexpected DIRECT conversation");
+            }
             grant = UUID.fromString(opened.getString("directAuthorityId"));
             transport = new DirectRealtimeClient(
                     (account, scopeId) -> auth.scopedHttpClient(template, account, scopeId),

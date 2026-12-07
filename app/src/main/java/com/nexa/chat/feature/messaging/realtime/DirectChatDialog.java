@@ -14,7 +14,7 @@ import com.nexa.chat.R;
 public final class DirectChatDialog {
     private DirectChatDialog() {}
 
-    public static void show(AppCompatActivity host, DirectChatViewModel model) {
+    public static void show(AppCompatActivity host, DirectChatViewModel model, Runnable onDismiss) {
         var content = new LinearLayout(host);
         content.setOrientation(LinearLayout.VERTICAL);
         int pad = Math.round(16 * host.getResources().getDisplayMetrics().density);
@@ -61,11 +61,11 @@ public final class DirectChatDialog {
             } else if (ready) {
                 label = R.string.messaging_realtime_ready;
                 if (snapshot.settlement == DirectRealtimeClient.Settlement.PENDING) {
-                    label = R.string.messaging_state_pending;
+                    label = R.string.messaging_realtime_pending;
                 } else if (snapshot.settlement == DirectRealtimeClient.Settlement.AMBIGUOUS) {
                     label = R.string.messaging_realtime_ambiguous;
                 } else if (snapshot.settlement == DirectRealtimeClient.Settlement.SENT) {
-                    label = R.string.messaging_state_sent;
+                    label = R.string.messaging_realtime_sent;
                 }
             }
             status.setText(label);
@@ -76,6 +76,7 @@ public final class DirectChatDialog {
         dialog.setOnDismissListener(ignored -> {
             model.changes().removeObserver(observer);
             model.close();
+            onDismiss.run();
         });
         send.setOnClickListener(ignored -> {
             if (model.send(input.getText().toString())) input.setText("");

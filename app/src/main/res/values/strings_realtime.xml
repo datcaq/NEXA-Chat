@@ -10,4 +10,9 @@
     <string name="messaging_realtime_ready">Connected</string>
     <string name="messaging_realtime_unavailable">Chat unavailable. Retry to reconnect.</string>
     <string name="messaging_realtime_ambiguous">Delivery is unconfirmed. Retry the same message.</string>
+    <string name="messaging_direct_list_loading">Loading conversations…</string>
+    <string name="messaging_direct_list_empty">No direct conversations yet.</string>
+    <string name="messaging_direct_list_error">Could not load conversations.</string>
+    <string name="messaging_realtime_pending">Pending</string>
+    <string name="messaging_realtime_sent">Sent</string>
 </resources>
