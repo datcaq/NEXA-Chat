@@ -102,8 +102,10 @@ public class MainActivity extends AppCompatActivity {
             var contacts = new ContactsFragment(repository, admitted.getCurrentUserId(),
                     () -> auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch()),
                     BuildConfig.CONTACTS_DEMO);
+            var profile = auth.selfProfile(admitted.getCurrentUserId(), admitted.getSessionEpoch())
+                    .map(com.nexa.chat.feature.profile.ProfileFragment::forVerified).orElse(null);
             getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.main_content, new HomeFragment(contacts)).commitNow();
+                    .replace(R.id.main_content, new HomeFragment(contacts, profile)).commitNow();
         }
     }
 

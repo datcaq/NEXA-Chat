@@ -20,13 +20,19 @@ public final class HomeFragment extends Fragment {
     private HomeTab selectedTab = HomeTab.MESSAGES;
 
     private final Fragment contacts;
+    private final Fragment profile;
 
     public HomeFragment() {
         this(null);
     }
 
     public HomeFragment(@Nullable Fragment contacts) {
+        this(contacts, null);
+    }
+
+    public HomeFragment(@Nullable Fragment contacts, @Nullable Fragment profile) {
         super(R.layout.fragment_home);
+        this.profile = profile;
         this.contacts = contacts;
     }
 
@@ -41,10 +47,11 @@ public final class HomeFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         for (HomeTab tab : HomeTab.values()) {
-            if (tab == HomeTab.CONTACTS && contacts != null) {
-                if (getChildFragmentManager().findFragmentById(R.id.home_panel_contacts) == null) {
+            Fragment screen = tab == HomeTab.CONTACTS ? contacts : tab == HomeTab.PROFILE ? profile : null;
+            if (screen != null) {
+                if (getChildFragmentManager().findFragmentById(containerId(tab)) == null) {
                     getChildFragmentManager().beginTransaction()
-                            .replace(R.id.home_panel_contacts, contacts).commitNow();
+                            .replace(containerId(tab), screen).commitNow();
                 }
                 continue;
             }

@@ -48,6 +48,21 @@ public final class ForegroundAuthSession implements AutoCloseable {
         return currentVerified(user, epoch) != null;
     }
 
+    public static final class SelfProfile {
+        public final String displayName;
+        public final String bio;
+
+        private SelfProfile(String displayName, String bio) {
+            this.displayName = displayName;
+            this.bio = bio;
+        }
+    }
+
+    public java.util.Optional<SelfProfile> selfProfile(UUID user, UUID epoch) {
+        Verified verified = currentVerified(user, epoch);
+        return verified == null ? java.util.Optional.empty() : java.util.Optional.of(verified.profile);
+    }
+
     /**
      * Transport-only access for one authenticated UUID/epoch. The token is read at dispatch and
      * cleared on logout. The caller supplies a client without custom retry interceptors.
@@ -178,7 +193,9 @@ public final class ForegroundAuthSession implements AutoCloseable {
                     || !Instant.now().isBefore(expiry)) {
                 throw new IOException("Auth identity mismatch or expiry");
             }
-            return candidate;
+            return new Verified(account, refresh, bearer, expiry,
+                    new SelfProfile(profile.isNull("displayName") ? "" : profile.getString("displayName"),
+                            profile.isNull("bio") ? "" : profile.getString("bio")));
         } catch (Rejected denied) {
             revoke(candidate);
             throw new ProfileRejected();
@@ -239,11 +256,16 @@ public final class ForegroundAuthSession implements AutoCloseable {
         final String refresh;
         final String bearer;
         final Instant expiry;
+        final SelfProfile profile;
         Verified(UUID userId, String refresh, String bearer, Instant expiry) {
+            this(userId, refresh, bearer, expiry, null);
+        }
+        Verified(UUID userId, String refresh, String bearer, Instant expiry, SelfProfile profile) {
             this.userId = userId;
             this.refresh = refresh;
             this.bearer = bearer;
             this.expiry = expiry;
+            this.profile = profile;
         }
     }
 }
