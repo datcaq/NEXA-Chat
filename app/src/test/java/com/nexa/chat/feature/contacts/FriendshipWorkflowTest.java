@@ -24,6 +24,38 @@ public class FriendshipWorkflowTest {
     private final FriendshipWorkflow workflow = new FriendshipWorkflow(
             repo, account, () -> current, worker::add, owner::add, () -> {});
 
+    @Test public void messageRequiresCurrentFriendshipAndLiveScope() {
+        refresh();
+        assertFalse(workflow.canMessage(sender.id)); // Pending invitation only.
+        repo.friends.add(sender);
+        refresh();
+        assertTrue(workflow.canMessage(sender.id));
+        assertFalse(workflow.canMessage(account));
+        repo.friends.clear();
+        refresh();
+        assertFalse(workflow.canMessage(sender.id));
+        repo.friends.add(sender);
+        refresh();
+        current = false; // Logout, expiry or replacement account.
+        assertFalse(workflow.canMessage(sender.id));
+        assertEquals(EXPIRED, workflow.state());
+    }
+
+    @Test public void definitiveExpiryAndClosedBindingDenyPreviouslyLoadedFriend() {
+        repo.friends.add(sender);
+        refresh();
+        assertTrue(workflow.canMessage(sender.id));
+        workflow.expire();
+        assertFalse(workflow.canMessage(sender.id));
+        var next = new FriendshipWorkflow(repo, otherAccount, () -> true,
+                worker::add, owner::add, () -> {});
+        next.refresh();
+        step();
+        assertTrue(next.canMessage(sender.id));
+        next.close();
+        assertFalse(next.canMessage(sender.id));
+    }
+
     @Test public void loadsOnlyIncomingPendingAndDoesNotSendBeforeConfirmation() {
         refresh();
         assertEquals(List.of(invite), workflow.inbox());

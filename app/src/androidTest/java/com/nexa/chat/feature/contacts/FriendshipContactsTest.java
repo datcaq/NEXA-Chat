@@ -58,6 +58,51 @@ public class FriendshipContactsTest {
         }
     }
 
+    @Test public void friendMessageDispatchesExactPeerAndRetiredDialogCannotDispatch() throws Exception {
+        UUID account = UUID.randomUUID();
+        UUID friend = UUID.randomUUID();
+        UUID pending = UUID.randomUUID();
+        var current = new AtomicBoolean(true);
+        var messages = new java.util.ArrayList<UUID>();
+        FriendshipRepository repository = new FriendshipRepository() {
+            @Override public Snapshot loadFriendships() {
+                return new Snapshot(java.util.List.of(new Invitation(UUID.randomUUID(), account,
+                        new Person(pending, "Pending person"))),
+                        java.util.List.of(new Person(friend, "Friend profile")));
+            }
+            @Override public java.util.Optional<PublicContact> search(String phone) {
+                return java.util.Optional.empty();
+            }
+            @Override public void sendFriendRequest(UUID peer, UUID operation) {
+                fail("Message must not send an invitation");
+            }
+            @Override public void respond(UUID id, Response response, UUID operation) {
+                fail("Message must not resolve an invitation");
+            }
+        };
+        var fragment = new ContactsFragment(repository, account, current::get, false, messages::add);
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> activity.getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.main_content, fragment).commitNow());
+            await(() -> count(fragment, R.id.contacts_friend_rows) == 1
+                    && count(fragment, R.id.contacts_inbox_rows) == 1);
+            scenario.onActivity(activity -> {
+                assertEquals(5, row(fragment, R.id.contacts_inbox_rows, 0).getChildCount());
+                row(fragment, R.id.contacts_friend_rows, 0).getChildAt(2).performClick();
+            });
+            onView(withId(android.R.id.button1)).check(matches(isEnabled()))
+                    .perform(androidx.test.espresso.action.ViewActions.click());
+            scenario.onActivity(activity -> {
+                assertEquals(java.util.List.of(friend), messages);
+                row(fragment, R.id.contacts_friend_rows, 0).getChildAt(2).performClick();
+                current.set(false);
+            });
+            onView(withId(android.R.id.button1)).perform(androidx.test.espresso.action.ViewActions.click());
+            scenario.recreate();
+            scenario.onActivity(activity -> assertEquals(java.util.List.of(friend), messages));
+        }
+    }
+
     private static int count(ContactsFragment fragment, int id) {
         View view = fragment.getView();
         return view == null ? -1 : ((LinearLayout) view.findViewById(id)).getChildCount();

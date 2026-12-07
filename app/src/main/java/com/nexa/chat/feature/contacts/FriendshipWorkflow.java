@@ -40,6 +40,11 @@ final class FriendshipWorkflow {
     List<Invitation> inbox() { return inbox; }
     List<Person> friends() { return friends; }
 
+    boolean canMessage(UUID peer) {
+        return checkScope() && state == State.READY
+                && friends.stream().anyMatch(friend -> friend.id.equals(peer));
+    }
+
     void refresh() {
         if (!checkScope() || repository == null || pending != null
                 || state == State.LOADING || state == State.SAVING) return;

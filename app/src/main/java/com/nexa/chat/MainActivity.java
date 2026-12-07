@@ -147,13 +147,17 @@ public class MainActivity extends AppCompatActivity {
             showingAuth = false;
             mountedScope = admitted;
             logout.setVisibility(View.VISIBLE);
-            var repository = BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
-                    && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch())
+            boolean remoteContacts = BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
+                    && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch());
+            var repository = remoteContacts
                     ? ContactsV1Wire.bind(BuildConfig.AUTH_BASE_URL, auth, admitted)
                     : ContactsRepositoryProvider.create(BuildConfig.CONTACTS_DEMO, admitted.getCurrentUserId());
+            java.util.function.Consumer<UUID> messageFriend = remoteContacts
+                    && BuildConfig.AUTH_BASE_URL.startsWith("https://")
+                    ? peer -> openDirectChat(admitted, peer, null) : null;
             var contacts = new ContactsFragment(repository, admitted.getCurrentUserId(),
                     () -> !bindingClosed && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch()),
-                    BuildConfig.CONTACTS_DEMO);
+                    BuildConfig.CONTACTS_DEMO, messageFriend);
             var profile = auth.selfProfile(admitted.getCurrentUserId(), admitted.getSessionEpoch())
                     .map(com.nexa.chat.feature.profile.ProfileFragment::forVerified).orElse(null);
             if (BuildConfig.AUTH_BASE_URL.startsWith("https://")) {
@@ -187,7 +191,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openDirectChat(SessionSnapshot scope, UUID peer, UUID conversation) {
-        if (bindingClosed || !auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch())) return;
+        if (bindingClosed || mountedScope != scope || peer.equals(scope.getCurrentUserId())
+                || !auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch())) return;
         closeChat();
         var opened = new DirectChatViewModel(auth, BuildConfig.AUTH_BASE_URL,
                 scope.getCurrentUserId(), scope.getSessionEpoch(), peer, conversation);

@@ -7,14 +7,19 @@ import android.widget.TextView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.nexa.chat.R;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 final class FriendshipViews {
     private final View root;
     private final FriendshipWorkflow workflow;
+    private final Consumer<UUID> messageFriend;
+    private boolean closed;
 
-    FriendshipViews(View root, FriendshipWorkflow workflow) {
+    FriendshipViews(View root, FriendshipWorkflow workflow, Consumer<UUID> messageFriend) {
         this.root = root;
         this.workflow = workflow;
+        this.messageFriend = messageFriend;
         root.findViewById(R.id.contacts_friend_refresh).setOnClickListener(v -> {
             if (workflow.state() == FriendshipWorkflow.State.READY) workflow.refresh();
             else workflow.retry();
@@ -56,7 +61,7 @@ final class FriendshipViews {
         if (!ready) return;
         for (var friend : workflow.friends()) {
             LinearLayout row = personRow(friends, friend.displayName);
-            button(row, R.string.contacts_friend_profile, () -> showProfile(friend.displayName));
+            button(row, R.string.contacts_friend_profile, () -> showProfile(friend));
         }
         if (!sentTab) for (var invitation : workflow.inbox()) {
             LinearLayout row = personRow(inbox, invitation.sender.displayName);
@@ -98,17 +103,27 @@ final class FriendshipViews {
 
     private androidx.appcompat.app.AlertDialog profile;
 
-    private void showProfile(String name) {
-        if (!workflow.checkScope()) return;
+    private void showProfile(FriendshipRepository.Person friend) {
+        if (closed || !workflow.canMessage(friend.id)) return;
         closeProfile();
-        profile = new MaterialAlertDialogBuilder(root.getContext())
-                .setTitle(name)
+        var builder = new MaterialAlertDialogBuilder(root.getContext())
+                .setTitle(friend.displayName)
                 .setIcon(R.drawable.ic_home_profile)
-                .setMessage(R.string.contacts_direct_unavailable)
-                .setPositiveButton(R.string.contacts_direct_message, null)
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-        profile.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setEnabled(false);
+                .setPositiveButton(R.string.contacts_direct_message, (dialog, which) -> {
+                    if (closed || profile != dialog || messageFriend == null
+                            || !workflow.canMessage(friend.id)) return;
+                    closeProfile();
+                    messageFriend.accept(friend.id);
+                })
+                .setNegativeButton(android.R.string.cancel, null);
+        if (messageFriend == null) builder.setMessage(R.string.contacts_direct_unavailable);
+        profile = builder.show();
+        profile.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setEnabled(messageFriend != null);
+    }
+
+    void close() {
+        closed = true;
+        closeProfile();
     }
 
     void closeProfile() {

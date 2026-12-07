@@ -29,6 +29,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /** Standalone Contacts surface. Its future host must provide verified access and server results. */
 public final class ContactsFragment extends Fragment {
@@ -48,6 +49,7 @@ public final class ContactsFragment extends Fragment {
     private final UUID account;
     private final BooleanSupplier currentScope;
     private final boolean demo;
+    private final Consumer<UUID> messageFriend;
     private ContactsWorkflow workflow;
     private FriendshipWorkflow friendship;
     private FriendshipViews friendshipViews;
@@ -58,11 +60,19 @@ public final class ContactsFragment extends Fragment {
 
     public ContactsFragment(ContactRepository repository, UUID account,
                             BooleanSupplier currentScope, boolean demo) {
+        this(repository, account, currentScope, demo, null);
+    }
+
+    /** The host action receives a current friend UUID. The server still authorizes DIRECT OPEN. */
+    public ContactsFragment(ContactRepository repository, UUID account,
+                            BooleanSupplier currentScope, boolean demo,
+                            @Nullable Consumer<UUID> messageFriend) {
         super(R.layout.fragment_contacts);
         this.repository = repository;
         this.account = account;
         this.currentScope = currentScope;
         this.demo = demo;
+        this.messageFriend = demo ? null : messageFriend;
     }
 
     @Override
@@ -104,7 +114,7 @@ public final class ContactsFragment extends Fragment {
             var model = new ViewModelProvider(this, factory).get(ContactsViewModel.class);
             workflow = model.workflow;
             friendship = model.friends;
-            friendshipViews = new FriendshipViews(view, friendship);
+            friendshipViews = new FriendshipViews(view, friendship, messageFriend);
             model.friendshipUpdates.observe(getViewLifecycleOwner(), state -> showFriendships());
             model.startFriendships();
             model.updates.observe(getViewLifecycleOwner(), this::renderWorkflow);
@@ -270,7 +280,7 @@ public final class ContactsFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
-        if (friendshipViews != null) friendshipViews.closeProfile();
+        if (friendshipViews != null) friendshipViews.close();
         friendshipViews = null;
         if (regionDialog != null) {
             regionDialog.dismiss();
