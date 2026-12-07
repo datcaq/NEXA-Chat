@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messaging_realtime_title">Tin nhắn trực tiếp</string>
+    <string name="messaging_realtime_write">Nhập tin nhắn</string>
+    <string name="messaging_realtime_send">Gửi</string>
+    <string name="messaging_realtime_retry">Thử lại</string>
+    <string name="messaging_realtime_you">Bạn: %1$s</string>
+    <string name="messaging_realtime_friend">Bạn bè: %1$s</string>
+    <string name="messaging_realtime_connecting">Đang kết nối…</string>
+    <string name="messaging_realtime_ready">Đã kết nối</string>
+    <string name="messaging_realtime_unavailable">Không thể mở cuộc trò chuyện. Hãy thử kết nối lại.</string>
+    <string name="messaging_realtime_ambiguous">Chưa xác nhận đã gửi. Hãy gửi lại đúng tin nhắn này.</string>
+    <string name="messaging_direct_list_loading">Đang tải hội thoại…</string>
+    <string name="messaging_direct_list_empty">Chưa có hội thoại trực tiếp.</string>
+    <string name="messaging_direct_list_error">Không thể tải hội thoại.</string>
+    <string name="messaging_realtime_pending">Chờ xác nhận</string>
+    <string name="messaging_realtime_sent">Đã gửi</string>
+</resources>

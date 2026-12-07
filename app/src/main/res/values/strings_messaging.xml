@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messaging_title">Messages · Demo</string>
+    <string name="messaging_peer_hint">Peer user ID</string>
+    <string name="messaging_open_direct">Open direct chat</string>
+    <string name="messaging_conversations">Conversations</string>
+    <string name="messaging_open_conversation">Open conversation with %1$s</string>
+    <string name="messaging_back">‹ Conversations</string>
+    <string name="messaging_composer_hint">Write a message</string>
+    <string name="messaging_send">Send</string>
+    <string name="messaging_loading">Loading…</string>
+    <string name="messaging_empty_list">No conversations yet</string>
+    <string name="messaging_empty_list_detail">Open a direct chat using the user ID above.</string>
+    <string name="messaging_empty_history">No messages yet</string>
+    <string name="messaging_empty_history_detail">Write the first message in this conversation.</string>
+    <string name="messaging_retry">Retry</string>
+    <string name="messaging_reload">Reload</string>
+    <string name="messaging_retry_send">Retry send</string>
+    <string name="messaging_return">Back</string>
+    <string name="messaging_invalidated">Messaging session ended</string>
+    <string name="messaging_error">Could not complete the action. Try again.</string>
+    <string name="messaging_error_offline">No connection. Try again when the connection returns.</string>
+    <string name="messaging_error_timeout">No acknowledgement yet. Retry the existing message.</string>
+    <string name="messaging_error_auth">Your sign-in session is no longer valid.</string>
+    <string name="messaging_error_forbidden">You do not have permission to do this.</string>
+    <string name="messaging_error_conflict">The data does not match. Automatic retry is unavailable.</string>
+    <string name="messaging_error_invalid">The message or conversation is invalid.</string>
+    <!-- Preserve the established visible outbox labels; descriptions explain them to TalkBack. -->
+    <string name="messaging_state_draft">DRAFT</string>
+    <string name="messaging_state_pending">PENDING</string>
+    <string name="messaging_state_sending">SENDING</string>
+    <string name="messaging_state_sent">SENT</string>
+    <string name="messaging_state_failed">FAILED</string>
+    <string name="messaging_state_draft_description">Draft</string>
+    <string name="messaging_state_pending_description">Waiting to send</string>
+    <string name="messaging_state_sending_description">Sending</string>
+    <string name="messaging_state_sent_description">Acknowledged by the server</string>
+    <string name="messaging_state_failed_description">Could not send</string>
+    <string name="messaging_receipt_delivered">Delivered</string>
+    <string name="messaging_receipt_read">Read</string>
+    <string name="messaging_you">You</string>
+    <string name="messaging_incoming">Incoming</string>
+    <string name="messaging_message_description">%1$s: %2$s. %3$s</string>
+    <string name="messaging_message_with_state">%1$s · %2$s</string>
+</resources>

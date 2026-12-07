@@ -21,6 +21,8 @@ public final class HomeFragment extends Fragment {
 
     private final Fragment contacts;
     private final Fragment profile;
+    private final View messages;
+    private final Runnable openGroups;
 
     public HomeFragment() {
         this(null);
@@ -31,7 +33,18 @@ public final class HomeFragment extends Fragment {
     }
 
     public HomeFragment(@Nullable Fragment contacts, @Nullable Fragment profile) {
+        this(contacts, profile, null);
+    }
+
+    public HomeFragment(@Nullable Fragment contacts, @Nullable Fragment profile, @Nullable View messages) {
+        this(contacts, profile, messages, null);
+    }
+
+    public HomeFragment(@Nullable Fragment contacts, @Nullable Fragment profile,
+                        @Nullable View messages, @Nullable Runnable openGroups) {
         super(R.layout.fragment_home);
+        this.openGroups = openGroups;
+        this.messages = messages;
         this.profile = profile;
         this.contacts = contacts;
     }
@@ -56,6 +69,17 @@ public final class HomeFragment extends Fragment {
                 continue;
             }
             ViewGroup container = view.findViewById(containerId(tab));
+            if (tab == HomeTab.MESSAGES && messages != null) {
+                container.addView(messages, new ViewGroup.LayoutParams(-1, -1));
+                continue;
+            }
+            if (tab == HomeTab.GROUPS && openGroups != null) {
+                var button = new com.google.android.material.button.MaterialButton(requireContext());
+                button.setText(R.string.home_groups);
+                button.setOnClickListener(ignored -> openGroups.run());
+                container.addView(button);
+                continue;
+            }
             View placeholder = getLayoutInflater().inflate(R.layout.home_unavailable, container, false);
             ImageView icon = placeholder.findViewById(R.id.home_unavailable_icon);
             icon.setImageResource(iconId(tab));
@@ -77,6 +101,14 @@ public final class HomeFragment extends Fragment {
             }
             return false;
         });
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (messages != null && messages.getParent() instanceof ViewGroup) {
+            ((ViewGroup) messages.getParent()).removeView(messages);
+        }
+        super.onDestroyView();
     }
 
     @Override

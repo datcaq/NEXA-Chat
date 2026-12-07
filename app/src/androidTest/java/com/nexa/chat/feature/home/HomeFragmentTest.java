@@ -69,6 +69,32 @@ public final class HomeFragmentTest {
         }
     }
 
+    @Test
+    public void scopedModuleEntriesAppearInTheirOwnTabs() {
+        var opens = new java.util.concurrent.atomic.AtomicInteger();
+        try (ActivityScenario<MainActivity> host = ActivityScenario.launch(MainActivity.class)) {
+            host.onActivity(activity -> {
+                configureHost(activity);
+                var messages = new android.widget.TextView(activity);
+                messages.setText("DIRECT composition probe");
+                activity.getSupportFragmentManager().beginTransaction()
+                        .add(android.R.id.content,
+                                new HomeFragment(null, null, messages, opens::incrementAndGet))
+                        .commitNow();
+            });
+            onView(allOf(withText("DIRECT composition probe"),
+                    isDescendantOfA(withId(R.id.home_panel_messages)))).check(matches(isDisplayed()));
+            onView(withId(R.id.home_tab_groups)).perform(click());
+            onView(allOf(withText(R.string.home_groups),
+                    isDescendantOfA(withId(R.id.home_panel_groups)))).perform(click());
+            org.junit.Assert.assertEquals(1, opens.get());
+            onView(withId(R.id.home_tab_contacts)).perform(click());
+            assertTab(R.id.home_panel_contacts, R.string.home_contacts);
+            onView(withId(R.id.home_tab_profile)).perform(click());
+            assertTab(R.id.home_panel_profile, R.string.home_profile);
+        }
+    }
+
     // The test process mounts the fragment. The production launcher does not reference Home.
     private static ActivityScenario<MainActivity> launchHost() {
         ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class);
