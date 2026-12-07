@@ -65,6 +65,7 @@ class Day7FullE2ePostgresTest {
   @Autowired DirectRealtimeRecipientAdmission recipientAdmission;
   @Autowired com.nexa.chat.backend.privacy.PostgresDirectAdmission senderAdmission;
   @Autowired JwtDecoder decoder;
+  @Autowired com.nexa.chat.backend.groups.GroupMessageMembershipFence groupMessageFence;
 
   @DynamicPropertySource
   static void configure(DynamicPropertyRegistry registry) throws Exception {
@@ -81,6 +82,57 @@ class Day7FullE2ePostgresTest {
   @AfterAll
   static void stop() throws Exception {
     CombinedPersistentBackendPostgresTest.stopJwks();
+  }
+
+  @Test
+  void groupMessageAdmissionWaitsForMembershipTransactionAndRejectsRevokedMember() throws Exception {
+    Actor a = account("+12025551381"), b = account("+12025551382"), c = account("+12025551383");
+    discoverable(b);
+    friend(a, b, c);
+    UUID group = createGroup(a, "Group message admission fence");
+    var invitation = invitationId(invite(group, a, b));
+    body(200, resolveGroup(invitation, "accept", b));
+    var alice = caller(a);
+    var bob = caller(b);
+    var carol = caller(c);
+    var transaction = new TransactionTemplate(manager);
+    assertThrows(org.springframework.transaction.IllegalTransactionStateException.class,
+        () -> groupMessageFence.requireActive(alice, group));
+    transaction.executeWithoutResult(status -> groupMessageFence.requireActive(alice, group));
+    transaction.executeWithoutResult(status -> groupMessageFence.requireActive(bob, group));
+    assertEquals(404, assertThrows(com.nexa.chat.backend.groups.GroupProblem.class, () ->
+        transaction.executeWithoutResult(status -> groupMessageFence.requireActive(carol, group))).status);
+
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var attempt = transaction.execute(status -> {
+        jdbc.queryForObject("select id from conversations where id=? for update", UUID.class, group);
+        int holder = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+        var queued = workers.submit(() -> assertThrows(com.nexa.chat.backend.groups.GroupProblem.class,
+            () -> transaction.executeWithoutResult(tx -> groupMessageFence.requireActive(bob, group))));
+        int waiter = awaitBlocker(holder);
+        assertEquals(1, jdbc.update("""
+            update conversation_members set status='REMOVED' where conversation_id=? and user_id=?
+            """, group, b.id()));
+        System.out.printf("GROUP message membership fence holder=%d waiter=%d%n", holder, waiter);
+        return queued;
+      });
+      assertEquals(404, attempt.get(12, TimeUnit.SECONDS).status);
+    }
+    assertEquals(404, get(GROUPS + "/" + group + "/members", b).getStatusCode().value());
+
+    jdbc.execute("alter table nexa_relationship_candidate.account_eligibility rename to group_fence_test_outage");
+    try {
+      var error = assertThrows(com.nexa.chat.backend.groups.GroupProblem.class, () ->
+          transaction.executeWithoutResult(status -> groupMessageFence.requireActive(alice, group)));
+      assertEquals(503, error.status);
+      assertEquals("AUTHORITY_UNAVAILABLE", error.code);
+    } finally {
+      jdbc.execute("alter table nexa_relationship_candidate.group_fence_test_outage rename to account_eligibility");
+    }
+    assertEquals(204, http.postForEntity("/api/v1/auth/logout",
+        Map.of("refreshToken", a.refresh()), Void.class).getStatusCode().value());
+    assertEquals(401, assertThrows(com.nexa.chat.backend.groups.GroupProblem.class, () ->
+        transaction.executeWithoutResult(status -> groupMessageFence.requireActive(alice, group))).status);
   }
 
   @Test
