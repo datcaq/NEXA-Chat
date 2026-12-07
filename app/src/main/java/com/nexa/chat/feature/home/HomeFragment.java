@@ -20,14 +20,20 @@ public final class HomeFragment extends Fragment {
     private HomeTab selectedTab = HomeTab.MESSAGES;
 
     private final Fragment contacts;
+    private final View messages;
 
     public HomeFragment() {
         this(null);
     }
 
     public HomeFragment(@Nullable Fragment contacts) {
+        this(contacts, null);
+    }
+
+    public HomeFragment(@Nullable Fragment contacts, @Nullable View messages) {
         super(R.layout.fragment_home);
         this.contacts = contacts;
+        this.messages = messages;
     }
 
     @Override
@@ -49,6 +55,10 @@ public final class HomeFragment extends Fragment {
                 continue;
             }
             ViewGroup container = view.findViewById(containerId(tab));
+            if (tab == HomeTab.MESSAGES && messages != null) {
+                container.addView(messages, new ViewGroup.LayoutParams(-1, -1));
+                continue;
+            }
             View placeholder = getLayoutInflater().inflate(R.layout.home_unavailable, container, false);
             ImageView icon = placeholder.findViewById(R.id.home_unavailable_icon);
             icon.setImageResource(iconId(tab));
@@ -70,6 +80,14 @@ public final class HomeFragment extends Fragment {
             }
             return false;
         });
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (messages != null && messages.getParent() instanceof ViewGroup) {
+            ((ViewGroup) messages.getParent()).removeView(messages);
+        }
+        super.onDestroyView();
     }
 
     @Override

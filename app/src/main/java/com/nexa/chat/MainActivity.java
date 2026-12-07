@@ -17,6 +17,13 @@ import com.nexa.chat.feature.home.HomeFragment;
 import com.nexa.chat.feature.contacts.ContactsFragment;
 import com.nexa.chat.feature.contacts.ContactsV1Wire;
 import com.nexa.chat.feature.contacts.ContactsRepositoryProvider;
+import com.nexa.chat.feature.messaging.realtime.DirectChatDialog;
+import com.nexa.chat.feature.messaging.realtime.DirectChatViewModel;
+import com.nexa.chat.feature.messaging.realtime.DirectConversationListView;
+import com.nexa.chat.feature.messaging.repository.ScopedDirectConversationRepository;
+import java.util.UUID;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
 
 public class MainActivity extends AppCompatActivity {
     private ForegroundAuthSession auth;
@@ -24,7 +31,9 @@ public class MainActivity extends AppCompatActivity {
     private Button logout;
     private SessionSnapshot mountedScope;
     private boolean showingAuth;
-    private com.nexa.chat.feature.messaging.realtime.DirectChatViewModel chat;
+    private DirectChatViewModel chat;
+    private DirectConversationListView messages;
+    private final OkHttpClient messagingHttp = new OkHttpClient();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -83,10 +92,10 @@ public class MainActivity extends AppCompatActivity {
     private void renderSession() {
         if (shell == null || isDestroyed() || getSupportFragmentManager().isStateSaved()) return;
         SessionSnapshot admitted = shell.home().orElse(null);
-        if (chat != null && (admitted == null || mountedScope == null
-                || !admitted.getSessionEpoch().equals(mountedScope.getSessionEpoch()))) {
-            chat.close();
-            chat = null;
+        if (mountedScope != null && (admitted == null
+                || !admitted.getSessionEpoch().equals(mountedScope.getSessionEpoch())
+                || !admitted.getCurrentUserId().equals(mountedScope.getCurrentUserId()))) {
+            clearMessaging();
         }
         if (admitted == null) {
             if (!showingAuth) {
@@ -110,19 +119,47 @@ public class MainActivity extends AppCompatActivity {
                     BuildConfig.CONTACTS_DEMO);
             if (BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
                     && BuildConfig.AUTH_BASE_URL.startsWith("https://")) {
-                contacts.setDirectChatAction(peer -> openDirectChat(admitted, peer));
+                contacts.setDirectChatAction(peer -> openDirectChat(admitted, peer, null));
+            }
+            if (BuildConfig.AUTH_BASE_URL.startsWith("https://")) {
+                UUID user = admitted.getCurrentUserId();
+                UUID epoch = admitted.getSessionEpoch();
+                var current = (java.util.function.BooleanSupplier) () -> auth.isCurrentScope(user, epoch);
+                var direct = new ScopedDirectConversationRepository(auth.scopedHttpClient(messagingHttp, user, epoch),
+                        HttpUrl.get(BuildConfig.AUTH_BASE_URL), current);
+                messages = new DirectConversationListView(this, direct, current,
+                        row -> openDirectChat(admitted, UUID.fromString(row.getPeerUserId()), UUID.fromString(row.getId())));
             }
             getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.main_content, new HomeFragment(contacts)).commitNow();
+                    .replace(R.id.main_content, new HomeFragment(contacts, messages)).commitNow();
+            if (messages != null) messages.refresh();
         }
     }
 
-    private void openDirectChat(SessionSnapshot scope, java.util.UUID peer) {
+    private void openDirectChat(SessionSnapshot scope, UUID peer, UUID conversation) {
         if (!auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch())) return;
-        if (chat != null) chat.close();
-        chat = new com.nexa.chat.feature.messaging.realtime.DirectChatViewModel(auth,
-                BuildConfig.AUTH_BASE_URL, scope.getCurrentUserId(), scope.getSessionEpoch(), peer);
-        com.nexa.chat.feature.messaging.realtime.DirectChatDialog.show(this, chat);
+        closeChat();
+        var opened = new DirectChatViewModel(auth, BuildConfig.AUTH_BASE_URL,
+                scope.getCurrentUserId(), scope.getSessionEpoch(), peer, conversation);
+        chat = opened;
+        DirectChatDialog.show(this, opened, () -> {
+            if (chat != opened) return;
+            chat = null;
+            if (messages != null) messages.refresh();
+        });
+    }
+
+    private void closeChat() {
+        var old = chat;
+        chat = null;
+        if (old != null) old.close();
+    }
+
+    private void clearMessaging() {
+        closeChat();
+        if (messages != null) messages.close();
+        messages = null;
+        messagingHttp.dispatcher().cancelAll();
     }
 
     SessionSnapshot currentForegroundHome() {
@@ -130,7 +167,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override protected void onDestroy() {
-        if (chat != null) chat.close();
+        clearMessaging();
         if (shell != null) shell.close();
         super.onDestroy();
     }

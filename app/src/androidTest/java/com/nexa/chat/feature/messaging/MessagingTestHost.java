@@ -36,6 +36,7 @@ import androidx.test.espresso.action.GeneralLocation;
 import androidx.test.espresso.util.TreeIterables;
 
 import com.nexa.chat.MainActivity;
+import com.nexa.chat.R;
 import com.nexa.chat.feature.messaging.ui.MessagingController;
 import com.nexa.chat.feature.messaging.ui.MessagingExecution;
 import com.nexa.chat.feature.messaging.ui.MessagingView;
@@ -51,10 +52,10 @@ import java.util.function.Predicate;
 
 /** Independent test-owned surface. No Session/Home/composition-root or manifest integration. */
 final class MessagingTestHost implements AutoCloseable {
-    static final String LIST_TITLE = "Tin nhắn · FAKE DEMO";
-    static final String COMPOSER_HINT = "Nhập tin nhắn";
-    static final String BACK = "‹ Danh sách";
-    static final String SEND = "Gửi";
+    static final int LIST_TITLE = R.string.messaging_title;
+    static final int COMPOSER_HINT = R.string.messaging_composer_hint;
+    static final int BACK = R.string.messaging_back;
+    static final int SEND = R.string.messaging_send;
 
     private MessagingExecution execution;
     private MessagingExecution.AccountLease lease;
@@ -210,7 +211,8 @@ final class MessagingTestHost implements AutoCloseable {
             EditText editor = null;
             for (View child : TreeIterables.breadthFirstViewTraversal(surface)) {
                 if (child instanceof EditText
-                        && COMPOSER_HINT.equals(String.valueOf(((EditText) child).getHint()))) {
+                        && child.getContext().getString(COMPOSER_HINT)
+                                .equals(String.valueOf(((EditText) child).getHint()))) {
                     editor = (EditText) child;
                     break;
                 }

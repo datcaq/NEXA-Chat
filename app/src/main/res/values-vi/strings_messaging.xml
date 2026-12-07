@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="messaging_title">Tin nhắn · FAKE DEMO</string>
-    <string name="messaging_peer_hint">Peer user ID</string>
-    <string name="messaging_open_direct">Mở chat 1-1</string>
+    <string name="messaging_title">Tin nhắn · Bản minh họa</string>
+    <string name="messaging_peer_hint">ID người dùng</string>
+    <string name="messaging_open_direct">Mở cuộc trò chuyện trực tiếp</string>
     <string name="messaging_conversations">Hội thoại</string>
     <string name="messaging_open_conversation">Mở hội thoại với %1$s</string>
     <string name="messaging_back">‹ Danh sách</string>
