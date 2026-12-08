@@ -1,0 +1,57 @@
+# TV3 full P0 completion candidate
+
+**PARTIAL — owner decisions and independent acceptance remain required.** No P0 completion or Android acceptance is claimed.
+
+Remote pins verified with Git on 2026-12-08:
+
+| Owner | Remote branch | Exact HEAD |
+| --- | --- | --- |
+| TV3 base | `integration/tv3-final-p0-completion` | `5e66f4be6ff3c8806e22ceffe104c9fb3db49e53` |
+| TV1 | `codex/tv1-groups-people-p0` | `e70d7ac95f8c89d438d8ea16a1e7a830a5fc729f` |
+| TV2 | `feature/tv2-fast-track-p0` | `725476db9b3f225ebdc6347a1843d2fb52553d4f` |
+
+The dedicated branch is `integration/tv3-full-p0-completion`, based on the verified TV3 base. The original checkout was `docs/tv3-day1-finalization` at `0bbb72a89138ae1439d0a9be7c9c76927ddea023`, with no tracked modifications. Its untracked reports and build artifacts were inventoried before switching. Tests use an archived backend in a separate evidence directory to preserve those build artifacts. No main merge, history rewrite, owner Android change, Auth lifecycle change, or V1 change is authorized by this work.
+
+## Source audit and implementation matrix
+
+| Feature | State at verified base | Missing work | Owner decision | Acceptance |
+| --- | --- | --- | --- | --- |
+| DIRECT media transfer | Authenticated streamed staging; content/digest limits; transactional PostgreSQL chunks and metadata; exact retry; chunk admission | Maintenance and broader HTTP failure/revocation evidence | Production storage/retention rollout | Real HTTP plus PostgreSQL |
+| Attachment messaging | DIRECT accepts TEXT and rejects nonempty attachment IDs; TV2 has transfer metadata only | SEND fingerprint, transactional link, history and LIVE DTOs | TV2 immutable fingerprint/reference/DTO approval | BLOCKED; fixture linkage is not SEND evidence |
+| Media retention | Disposable upload expiry is 24h; no cleanup worker | Explicit policy, bounded cleanup, reconciliation, retry and tombstones | Approved staging/unlinked durations and production policy | Cleanup implementation can run under synthetic test policy; activation BLOCKED |
+| Invitations and PeopleDirectory | Executable OWNER invitation, friend/block/session checks, accept/reject and duplicate protection | Rerun against candidate and exact source comparison | TV1 independent acceptance | HTTP/PostgreSQL |
+| Membership periods | Stable V1 member identity, distinct rejoin period, one active period | Message boundary and revision fencing | Fresh rejoin/latest-period direction approved in `PHASE2A_MEMBERSHIP_POLICY.md`; legacy history bootstrap open | PostgreSQL isolation/concurrency |
+| Leave/remove/OWNER lifecycle | No new mutation routes | Approved transition contract and endpoints | TV1 OWNER departure, remove/transfer/dissolution policy | BLOCKED; fixture retirement is not an approved mutation API |
+| GROUP text | No persistent SEND/HISTORY runtime at base | Transactional group stream, frozen operation, period-bound cursor | REST response and legacy bootstrap review | Candidate operations PostgreSQL; no REST route acceptance implied |
+| GROUP realtime | Existing DIRECT `/realtime` transport only; TV2 GROUP codec dormant | Integrate optional group dispatch, subscriptions, bounded queue, reauthorization | TV2 shared subscription/error framing acceptance | Actual TLS WSS/PostgreSQL candidate tests |
+| DIRECT/Auth/Contacts | Existing accepted paths and default DENY | Regression against new exact source | Existing accepted policy preserved | Full Maven verify plus original four TV1 tests |
+| Production migrations | V1 plus disposable candidate scripts | Forward rollout allocation/review and prerequisites | Schema rollout approval | Migration review; production NOT RUN |
+
+## Owner decision requests
+
+These requests were prepared from the pinned source, not from assumed approvals. Independent implementation continues with all candidate flags off by default.
+
+| Owner | Exact unresolved behavior | Recommendation | Security and client impact |
+| --- | --- | --- | --- |
+| TV1 | OWNER departure, transfer, dissolution and OWNER removal; member leave/remove authority | Retain current disabled mutations until one transaction/role policy is approved; recommend explicit transfer before OWNER leave | Avoid ownerless groups and invented Android transitions |
+| TV1 | Initial message visibility of existing V1 memberships | Keep unknown boundaries denied; approve an explicit bootstrap before rollout | Prevent accidental historical disclosure; existing groups may remain unavailable to candidate messaging |
+| TV2 | Attachment fingerprint, SEND attachment reference, HISTORY/LIVE metadata | Approve one canonical immutable definition binding attachment identity and integrity before extending existing DIRECT operation | Prevent conflicting retries and incompatible Android parsing; transfer alone cannot mark SENT |
+| TV2 | GROUP REST SEND response, shared subscription and error frames | Review the existing R1 proposal and executable disposable shared-transport candidate | Keep generation/period isolation without claiming Android runtime integration |
+| TV1/TV2 | Staging and unlinked media retention | Supply explicit approved durations and policy identifier; keep maintenance unregistered without opt-in | Avoid unauthorized deletion; linked attachments are never selected by unlinked expiry |
+
+Short handoff: “Please review the exact candidate commits and the decision rows assigned to your owner. Media transfer does not settle a message. GROUP latest-period history is implemented only for known boundaries. Lifecycle mutations, attachment messaging, production retention and rollout remain gated. Supply the approved wire/policy revision; TV3 will rerun affected integration and combined regression before changing acceptance status.”
+
+## Checkpoint status
+
+| Checkpoint | Status |
+| --- | --- |
+| CP1 contract alignment | PARTIAL: pinned source inspected; missing owner contracts identified |
+| CP2 media HTTP/PostgreSQL | Candidate implementation and verification in progress |
+| CP3 attachment SEND/HISTORY/LIVE | BLOCKED: immutable fingerprint/reference/DTO approval absent |
+| CP4 membership lifecycle/invitations | PARTIAL: invitation and periods exist; lifecycle policy open |
+| CP5 GROUP SEND/HISTORY | Candidate implementation and verification in progress; REST rollout gated |
+| CP6 GROUP WSS/LIVE | Shared transport candidate implementation and verification in progress |
+| CP7 owner compatibility | Source comparison in progress; independent owner acceptance NOT RUN |
+| CP8 regression/publication | NOT RUN for this candidate until exact committed source is tested |
+
+Historical `278 PASS / 0 FAIL / 0 ERROR / 0 SKIPPED` belongs to the baseline and is not a result for this candidate. Current results, commands, immutable source snapshot and evidence hashes will be recorded after execution.
