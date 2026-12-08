@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
@@ -234,7 +235,13 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         return;
       }
       if (!connection.acceptFrame()) {
-        connection.close(CloseStatus.POLICY_VIOLATION);
+        // Let the WebSocket implementation finish acknowledging the inbound frame before
+        // starting the close handshake. Closing inline can leave the client's send future
+        // unresolved even though the frame was already rejected and no write was allocated.
+        Thread.startVirtualThread(() -> {
+          LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(25));
+          connection.close(CloseStatus.POLICY_VIOLATION);
+        });
         return;
       }
       try {
