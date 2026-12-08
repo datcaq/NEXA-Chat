@@ -252,7 +252,7 @@ public final class GroupCandidateOperations {
       jdbc.execute("SET LOCAL lock_timeout = '" + lockTimeoutMillis + "ms'");
       return action.get();
     }); }
-    catch (DataAccessException | TransactionException failure) { throw unavailable(); }
+    catch (DataAccessException | TransactionException failure) { throw unavailable(failure); }
   }
 
   private static Stored stored(ResultSet row, int index) throws SQLException {
@@ -274,5 +274,8 @@ public final class GroupCandidateOperations {
   private static GroupProblem concealed() { return new GroupProblem(404, "NOT_FOUND", "Group not found"); }
   private static GroupProblem unavailable() {
     return new GroupProblem(503, "AUTHORITY_UNAVAILABLE", "Authority unavailable");
+  }
+  private static GroupProblem unavailable(Throwable cause) {
+    return new GroupProblem(503, "AUTHORITY_UNAVAILABLE", "Authority unavailable", cause);
   }
 }
