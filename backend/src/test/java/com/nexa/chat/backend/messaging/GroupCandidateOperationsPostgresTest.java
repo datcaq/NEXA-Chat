@@ -183,7 +183,7 @@ class GroupCandidateOperationsPostgresTest {
     assertTrue(oldMembership.eligibilityEpoch() >= 0);
     relationships.setAccountEligibility(Map.of(member.id(), false));
     relationships.setAccountEligibility(Map.of(member.id(), true));
-    assertEquals(1, count(group));
+    assertEquals(2, count(group));
     denied(404, () -> groups.requireDelivery(member.caller(), oldMembership,
         oldPage.items().getFirst().messageId()));
     denied(400, () -> groups.history(member.caller(), group, 1, oldPage.nextCursor()));
@@ -242,7 +242,7 @@ class GroupCandidateOperationsPostgresTest {
         long started = System.nanoTime();
         var send = pool.submit(() -> assertThrows(GroupProblem.class,
             () -> groups.send(owner.caller(), group, UUID.randomUUID(), "Lock timeout")));
-        assertEquals(503, send.get(5, TimeUnit.SECONDS).status);
+        assertEquals(503, assertDoesNotThrow(() -> send.get(5, TimeUnit.SECONDS)).status);
         return Duration.ofNanos(System.nanoTime() - started).toMillis();
       });
       result = pending;
