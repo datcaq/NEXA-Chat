@@ -145,7 +145,8 @@ public final class MediaTransferClient implements Closeable {
             if (result.uploadState != AttachmentMetadata.State.UPLOADED
                     || !result.conversationId.equals(upload.conversation) || result.mediaType != upload.kind
                     || !result.mimeType.equals(upload.mime) || result.sizeBytes != upload.bytes.size
-                    || !result.checksum.equals(upload.bytes.checksum)) {
+                    || !result.checksum.equals(upload.bytes.checksum)
+                    || !AttachmentMetadata.encodeFilename(result.originalFileName).equals(upload.encodedName)) {
                 throw new IOException("Upload response does not match operation");
             }
             requireOwned(upload.bytes);

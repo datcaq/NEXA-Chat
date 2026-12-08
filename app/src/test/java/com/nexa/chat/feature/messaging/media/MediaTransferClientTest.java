@@ -28,7 +28,8 @@ public class MediaTransferClientTest {
                     AttachmentMetadata.Kind.IMAGE, "image/png", "ảnh %.png", new ByteArrayInputStream(source))) {
                 source[0] = 0;
                 for (int status : new int[]{201, 200}) {
-                    server.enqueue(new MockResponse().setResponseCode(status).setBody(metadata(false, DIGEST)));
+                    server.enqueue(new MockResponse().setResponseCode(status).setBody(
+                            metadata(false, DIGEST).replace("fixture.png", "ảnh %.png")));
                     assertEquals(AttachmentMetadata.State.UPLOADED, client.upload(upload).uploadState);
                     var request = server.takeRequest(3, TimeUnit.SECONDS);
                     assertNotNull(request);
@@ -44,6 +45,31 @@ public class MediaTransferClientTest {
             }
             assertDirectoryEmpty();
         }
+    }
+
+    @Test public void uploadRejectsChangedFilenameAndExplicitRetryKeepsFrozenFingerprint() throws Exception {
+        try (var server = new MockWebServer();
+             var client = client(server, new AtomicBoolean(true));
+             var upload = client.prepareDirect(CONVERSATION, AUTHORITY, AttachmentMetadata.Kind.IMAGE,
+                     "image/png", "original.png", new ByteArrayInputStream(new byte[]{97, 98, 99}))) {
+            server.enqueue(new MockResponse().setResponseCode(201).setBody(metadata(false, DIGEST)));
+            assertThrows(IOException.class, () -> client.upload(upload));
+            var first = server.takeRequest(3, TimeUnit.SECONDS);
+            assertNotNull(first);
+            server.enqueue(new MockResponse().setResponseCode(200).setBody(
+                    metadata(false, DIGEST).replace("fixture.png", "original.png")));
+            assertEquals("original.png", client.upload(upload).originalFileName);
+            var retry = server.takeRequest(3, TimeUnit.SECONDS);
+            assertNotNull(retry);
+            for (String header : new String[]{"Idempotency-Key", "X-Direct-Authority-Id",
+                    "X-Content-SHA256", "X-File-Name", "Content-Type"}) {
+                assertEquals(first.getHeader(header), retry.getHeader(header));
+            }
+            assertEquals("original.png", retry.getHeader("X-File-Name"));
+            assertEquals("abc", first.getBody().readUtf8());
+            assertEquals("abc", retry.getBody().readUtf8());
+        }
+        assertDirectoryEmpty();
     }
 
     @Test public void enforcesAllMimeAndSizeBoundariesWithoutReadingBeyondLimit() throws Exception {
