@@ -1,0 +1,17 @@
+?? docs/PHASE1_DECISION_REGISTER.md
+?? docs/PHASE1_FOUNDATION_AUDIT.md
+?? docs/PHASE1_IMPLEMENTATION_READINESS.md
+?? docs/PHASE1_OWNERSHIP_MATRIX.md
+?? docs/architecture/tv3/BASELINE_REVALIDATION.md
+?? docs/architecture/tv3/GROUPS_CONTRACT_V1.md
+?? docs/architecture/tv3/GROUPS_PERMISSION_MATRIX_V1.md
+?? docs/architecture/tv3/TV3_BACKEND_FOUNDATION_SCOPE.md
+?? docs/architecture/tv3/TV3_DAY1_FINAL_HANDOFF.md
+?? docs/architecture/tv3/TV3_DAY2_READINESS.md
+?? docs/architecture/tv3/TV3_FINAL_DECISION_RECORD_01F.md
+?? docs/architecture/tv3/TV3_FLYWAY_GOVERNANCE_HANDOFF.md
+?? docs/architecture/tv3/TV3_GROUPINVITATION_MEMBERSHIP_HANDOFF.md
+?? docs/architecture/tv3/TV3_IMPLEMENTATION_OWNERSHIP_MATRIX.md
+?? docs/architecture/tv3/TV3_REVIEW_TV1_PR23.md
+?? docs/architecture/tv3/TV3_REVIEW_TV2_PR24.md
+?? docs/architecture/tv3/TV3_TRANSLATION_API_P1_SCOPE.md

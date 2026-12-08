@@ -27,12 +27,12 @@ The handoff procedure for TV1 is:
 
 | Required TV1 scenario | Candidate evidence location | TV3 status |
 | --- | --- | --- |
-| Owner searches eligible friend and invites | `Day7FullE2ePostgresTest` owner/PeopleDirectory cases and Group PostgreSQL suite | RUN status in final test matrix |
-| Non-owner invitation denied | Group PostgreSQL and HTTP suites | RUN status in final test matrix |
-| Blocked invitee denied | Group PostgreSQL and HTTP suites, both block directions | RUN status in final test matrix |
-| Revoked session denied | Auth/session plus invitation/PostgreSQL tests | RUN status in final test matrix |
-| C cannot discover protected group data | Group ACL / PeopleDirectory HTTP tests | RUN status in final test matrix |
-| Concurrent duplicate invitation | Invitation uniqueness and race PostgreSQL tests | RUN status in final test matrix |
+| Owner searches eligible friend and invites | `Day7FullE2ePostgresTest` owner/PeopleDirectory cases and Group PostgreSQL suite | PASS in exact-head Groups/Combined evidence |
+| Non-owner invitation denied | Group PostgreSQL and HTTP suites | PASS in exact-head Groups/Combined evidence |
+| Blocked invitee denied | Group PostgreSQL and HTTP suites, both block directions | PASS in exact-head Groups/Combined evidence |
+| Revoked session denied | Auth/session plus invitation/PostgreSQL tests | PASS in exact-head Groups/Combined evidence |
+| C cannot discover protected group data | Group ACL / PeopleDirectory HTTP tests | PASS in exact-head Groups/Combined evidence |
+| Concurrent duplicate invitation | Invitation uniqueness and race PostgreSQL tests | PASS in exact-head Groups/Combined evidence |
 | Android account-switch / foreground lifecycle | TV1-owned instrumentation/device workflow | NOT RUN by TV3 |
 
 No field, route or semantic mismatch was observed in the pinned PeopleDirectory adapter and the TV3 backend source during this comparison. Owner acceptance remains separate from that source compatibility finding.

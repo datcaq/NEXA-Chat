@@ -19,11 +19,11 @@ The dedicated branch is `integration/tv3-full-p0-completion`, based on the verif
 | DIRECT media transfer | Authenticated streamed staging; content/digest limits; transactional PostgreSQL chunks and metadata; exact retry; chunk admission | Maintenance and broader HTTP failure/revocation evidence | Production storage/retention rollout | Real HTTP plus PostgreSQL |
 | Attachment messaging | DIRECT accepts TEXT and rejects nonempty attachment IDs; TV2 has transfer metadata only | SEND fingerprint, transactional link, history and LIVE DTOs | TV2 immutable fingerprint/reference/DTO approval | BLOCKED; fixture linkage is not SEND evidence |
 | Media retention | Disposable upload expiry is 24h; no cleanup worker | Explicit policy, bounded cleanup, reconciliation, retry and tombstones | Approved staging/unlinked durations and production policy | Cleanup implementation can run under synthetic test policy; activation BLOCKED |
-| Invitations and PeopleDirectory | Executable OWNER invitation, friend/block/session checks, accept/reject and duplicate protection | Rerun against candidate and exact source comparison | TV1 independent acceptance | HTTP/PostgreSQL |
+| Invitations and PeopleDirectory | Executable OWNER invitation, friend/block/session checks, accept/reject and duplicate protection | Owner acceptance and Android/device validation | TV1 independent acceptance | HTTP/PostgreSQL PASS in final matrix |
 | Membership periods | Stable V1 member identity, distinct rejoin period, one active period | Message boundary and revision fencing | Fresh rejoin/latest-period direction approved in `PHASE2A_MEMBERSHIP_POLICY.md`; legacy history bootstrap open | PostgreSQL isolation/concurrency |
 | Leave/remove/OWNER lifecycle | No new mutation routes | Approved transition contract and endpoints | TV1 OWNER departure, remove/transfer/dissolution policy | BLOCKED; fixture retirement is not an approved mutation API |
-| GROUP text | No persistent SEND/HISTORY runtime at base | Transactional group stream, frozen operation, period-bound cursor | REST response and legacy bootstrap review | Candidate operations PostgreSQL; no REST route acceptance implied |
-| GROUP realtime | Existing DIRECT `/realtime` transport only; TV2 GROUP codec dormant | Integrate optional group dispatch, subscriptions, bounded queue, reauthorization | TV2 shared subscription/error framing acceptance | Actual TLS WSS/PostgreSQL candidate tests |
+| GROUP text | No persistent SEND/HISTORY runtime at base | REST response and legacy bootstrap review | TV2 route/DTO approval | Candidate PostgreSQL operation PASS; no REST route acceptance implied |
+| GROUP realtime | Existing DIRECT `/realtime` transport only; TV2 GROUP codec dormant | Owner wire acceptance | TV2 shared subscription/error framing acceptance | TLS WSS/PostgreSQL candidate PASS; Android acceptance open |
 | DIRECT/Auth/Contacts | Existing accepted paths and default DENY | Regression against new exact source | Existing accepted policy preserved | Full Maven verify plus original four TV1 tests |
 | Production migrations | V1 plus disposable candidate scripts | Forward rollout allocation/review and prerequisites | Schema rollout approval | Migration review; production NOT RUN |
 
@@ -46,12 +46,29 @@ Short handoff: “Please review the exact candidate commits and the decision row
 | Checkpoint | Status |
 | --- | --- |
 | CP1 contract alignment | PARTIAL: pinned source inspected; missing owner contracts identified |
-| CP2 media HTTP/PostgreSQL | Candidate implementation and verification in progress |
+| CP2 media HTTP/PostgreSQL | PASS: exact-HEAD evidence, 16/16 focused tests |
 | CP3 attachment SEND/HISTORY/LIVE | BLOCKED: immutable fingerprint/reference/DTO approval absent |
 | CP4 membership lifecycle/invitations | PARTIAL: invitation and periods exist; lifecycle policy open |
-| CP5 GROUP SEND/HISTORY | Candidate implementation and verification in progress; REST rollout gated |
-| CP6 GROUP WSS/LIVE | Shared transport candidate implementation and verification in progress |
-| CP7 owner compatibility | Source comparison in progress; independent owner acceptance NOT RUN |
-| CP8 regression/publication | NOT RUN for this candidate until exact committed source is tested |
+| CP5 GROUP SEND/HISTORY | PASS: 35/35 GROUP suite; REST rollout remains gated |
+| CP6 GROUP WSS/LIVE | PASS: 22/22 WSS suite; owner wire acceptance remains open |
+| CP7 owner compatibility | APPROVE WITH CONDITIONS: pinned source comparison complete; independent Android acceptance NOT RUN |
+| CP8 regression/publication | PASS: full Verify 309/309; publication pending final push verification |
 
-Historical `278 PASS / 0 FAIL / 0 ERROR / 0 SKIPPED` belongs to the baseline and is not a result for this candidate. Current results, commands, immutable source snapshot and evidence hashes will be recorded after execution.
+Historical `278 PASS / 0 FAIL / 0 ERROR / 0 SKIPPED` belongs to the baseline and is not a result for this candidate.
+
+## Exact-head verification evidence
+
+The final candidate HEAD is `d2ed57b8f5e73259093378c9e0621576d2f1cfc9`. The runner archived that committed backend into an isolated directory, used Java 21, Maven 3.9.16 and PostgreSQL 16.16, and restored the pre-existing worktree afterward. The published evidence directory is `evidence/tv3-full-p0-final-11/`.
+
+| Suite | Tests | Pass | Fail | Error | Skipped | Status |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Media | 16 | 16 | 0 | 0 | 0 | PASS |
+| Groups | 35 | 35 | 0 | 0 | 0 | PASS |
+| REST | 34 | 34 | 0 | 0 | 0 | PASS |
+| Contacts | 31 | 31 | 0 | 0 | 0 | PASS |
+| WSS | 22 | 22 | 0 | 0 | 0 | PASS |
+| Original TV1 regressions | 4 | 4 | 0 | 0 | 0 | PASS |
+| Combined | 46 | 46 | 0 | 0 | 0 | PASS |
+| Full Maven Verify | 309 | 309 | 0 | 0 | 0 | PASS |
+
+The evidence contains the exact commands, source/runtime metadata, sanitized Maven logs, Surefire XML and SHA-256 manifests. No production database or Android device test was run. The candidate remains **PARTIAL** because attachment SEND/HISTORY/LIVE, production retention/migration activation, GROUP lifecycle mutation policy, owner wire approval and Android acceptance are unresolved.

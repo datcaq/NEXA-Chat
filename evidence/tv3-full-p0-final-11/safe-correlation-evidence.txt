@@ -1,0 +1,96 @@
+Groups invitation race: PostgreSQL pg_blocking_pids confirms 2 waiters
+Groups membership race: PostgreSQL pg_blocking_pids confirms 1 waiter
+DIRECT HTTP requested retirement xid=1436
+DIRECT HTTP original disclosure witness=ALLOWED xid=1437
+DIRECT HTTP original disclosure revocation xid=1447
+Combined atomic send pid=61 xid=1513
+Combined HTTP logout waiter=62 blocker=61
+Groups C5 block writer pid=61 accept waiter=62
+Day 7 A/B/C: Contacts friendship, Groups invite/accept, DIRECT bidirectional REST, logout isolation
+Groups C5 logout before admission: holder=61 accept waiter=62
+Groups invitation race: PostgreSQL pg_blocking_pids confirms 2 waiters
+Groups membership race: PostgreSQL pg_blocking_pids confirms 1 waiter
+DIRECT HTTP requested retirement xid=1446
+DIRECT HTTP original disclosure witness=ALLOWED xid=1447
+DIRECT HTTP original disclosure revocation xid=1457
+Combined atomic send pid=61 xid=1523
+Combined HTTP logout waiter=63 blocker=61
+DIRECT revocation before storage: waiter pid=62 blocked by pid=61 xid=745 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT storage xid=754 pid=63; response admission xid=755 pid=63
+DIRECT storage xid=778 pid=63; response admission xid=779 pid=63
+DIRECT post-commit session revocation: waiter pid=61 blocked by pid=62 xid=788 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT revocation during persistence: waiter pid=62 blocked by pid=61 xid=796 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT storage xid=796 pid=61; response admission xid=798 pid=61
+DIRECT storage xid=816 pid=61; response admission xid=817 pid=61
+DIRECT admission before revocation: waiter pid=62 blocked by pid=61 xid=817 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+Groups invitation race: PostgreSQL pg_blocking_pids confirms 2 waiters
+Groups membership race: PostgreSQL pg_blocking_pids confirms 1 waiter
+DIRECT HTTP requested retirement xid=1436
+DIRECT HTTP original disclosure witness=ALLOWED xid=1437
+DIRECT HTTP original disclosure revocation xid=1447
+Combined atomic send pid=61 xid=1513
+Combined HTTP logout waiter=62 blocker=61
+Groups invitation race: PostgreSQL pg_blocking_pids confirms 2 waiters
+Groups membership race: PostgreSQL pg_blocking_pids confirms 1 waiter
+DIRECT HTTP requested retirement xid=1438
+DIRECT HTTP original disclosure witness=ALLOWED xid=1439
+DIRECT HTTP original disclosure revocation xid=1449
+Combined atomic send pid=62 xid=1515
+Combined HTTP logout waiter=64 blocker=62
+Groups C5 block writer pid=62 accept waiter=63
+Day 7 A/B/C: Contacts friendship, Groups invite/accept, DIRECT bidirectional REST, logout isolation
+Groups C5 logout before admission: holder=62 accept waiter=63
+DIRECT revocation before storage: waiter pid=63 blocked by pid=61 xid=745 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT storage xid=754 pid=62; response admission xid=755 pid=62
+DIRECT storage xid=778 pid=62; response admission xid=779 pid=62
+DIRECT post-commit session revocation: waiter pid=61 blocked by pid=62 xid=788 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT revocation during persistence: waiter pid=62 blocked by pid=61 xid=796 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT storage xid=796 pid=61; response admission xid=798 pid=61
+DIRECT storage xid=816 pid=61; response admission xid=817 pid=61
+DIRECT admission before revocation: waiter pid=62 blocked by pid=61 xid=817 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+Relationship C5 overlapping account writers holder xid=834
+Relationship C5 overlapping account writers waiter=173 blocker=171
+Relationship C5 overlapping account writers holder committed; waiter returned
+Relationship C5 Auth row revocation before send holder xid=861
+Relationship C5 Auth row revocation before send waiter=202 blocker=200
+Relationship C5 Auth row revocation before send holder committed; waiter returned
+Relationship C5 account restriction before canonical open holder xid=979
+Relationship C5 account restriction before canonical open waiter=332 blocker=330
+Relationship C5 account restriction before canonical open holder committed; waiter returned
+Relationship C5 fresh disclosure before duplicate holder xid=1002
+Relationship C5 fresh disclosure before duplicate waiter=359 blocker=357
+Relationship C5 fresh disclosure before duplicate holder committed; waiter returned
+Relationship C5 block writer after send waiter=388 blocker=386
+Relationship C5 friend acceptance holder xid=1095
+Relationship C5 friend acceptance waiter=465 blocker=463
+Relationship C5 friend acceptance holder committed; waiter returned
+Relationship C5 grant issuance holder xid=1098
+Relationship C5 grant issuance waiter=469 blocker=467
+Relationship C5 grant issuance holder committed; waiter returned
+Relationship C5 requested grant retirement before final conflict holder xid=1127
+Relationship C5 requested grant retirement before final conflict waiter=501 blocker=499
+Relationship C5 requested grant retirement before final conflict holder committed; waiter returned
+Relationship C5 Auth peer disable before OPEN holder xid=1198
+Relationship C5 Auth peer disable before OPEN waiter=586 blocker=584
+Relationship C5 Auth peer disable before OPEN holder committed; waiter returned
+Relationship C5 OPEN grant before Auth peer disable holder xid=1202
+Relationship C5 OPEN grant before Auth peer disable waiter=592 blocker=590
+Relationship C5 OPEN grant before Auth peer disable holder committed; waiter returned
+Relationship C5 new block before send holder xid=1428
+Relationship C5 new block before send waiter=837 blocker=835
+Relationship C5 new block before send holder committed; waiter returned
+Relationship C5 pair eligibility before send holder xid=1432
+Relationship C5 pair eligibility before send waiter=844 blocker=842
+Relationship C5 pair eligibility before send holder committed; waiter returned
+Relationship C5 history replacement before read holder xid=1522
+Relationship C5 history replacement before read waiter=946 blocker=944
+Relationship C5 history replacement before read holder committed; waiter returned
+Relationship C5 block before atomic DIRECT holder xid=1553
+Relationship C5 block before atomic DIRECT waiter=979 blocker=977
+Relationship C5 block before atomic DIRECT holder committed; waiter returned
+Relationship C5 session revoke before atomic DIRECT holder xid=1557
+Relationship C5 session revoke before atomic DIRECT waiter=985 blocker=983
+Relationship C5 session revoke before atomic DIRECT holder committed; waiter returned
+Relationship C5 canonical open before account restriction holder xid=1609
+Relationship C5 canonical open before account restriction waiter=1044 blocker=1042
+Relationship C5 canonical open before account restriction holder committed; waiter returned
