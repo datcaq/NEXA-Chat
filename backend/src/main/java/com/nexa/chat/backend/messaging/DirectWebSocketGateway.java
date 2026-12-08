@@ -9,6 +9,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.nexa.chat.backend.messaging.DirectMessagingService.Message;
 import com.nexa.chat.backend.messaging.DirectRestContracts.TextRequest;
+import com.nexa.chat.backend.groups.GroupCandidateOperations;
+import com.nexa.chat.backend.groups.GroupProblem;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.time.Instant;
@@ -47,10 +49,17 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   private static final String ACTOR = DirectWebSocketGateway.class.getName() + ".actor";
   enum Stage { COMMITTED, BEFORE_ENQUEUE, BEFORE_DELIVERY }
   interface TestBarrier { void reached(Stage stage, Message message); }
+  interface GroupTestBarrier {
+    void reached(Stage stage, GroupCandidateOperations.Message message, UUID targetAccount);
+  }
+  interface GroupSubscriptionTestBarrier { void reserved(UUID conversationId, UUID actorId); }
 
   private final TestBarrier barrier;
+  private final GroupTestBarrier groupBarrier;
+  private final GroupSubscriptionTestBarrier groupSubscriptionBarrier;
   private final DirectRestOperations operations;
   private final DirectRealtimeRecipientAdmission recipients;
+  private final GroupCandidateOperations groups;
   private final ObjectMapper json;
   private final ObjectReader reader;
   private final Map<UUID, Connection> connections = new ConcurrentHashMap<>();
@@ -66,11 +75,21 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
 
   DirectWebSocketGateway(DirectRestOperations operations, DirectRealtimeRecipientAdmission recipients,
       ObjectMapper json, org.springframework.core.env.Environment environment,
-      org.springframework.beans.factory.ObjectProvider<TestBarrier> testBarrier, DirectWssProperties limits) {
+      org.springframework.beans.factory.ObjectProvider<TestBarrier> testBarrier, DirectWssProperties limits,
+      org.springframework.beans.factory.ObjectProvider<GroupCandidateOperations> groupCandidate,
+      org.springframework.beans.factory.ObjectProvider<GroupTestBarrier> groupTestBarrier,
+      org.springframework.beans.factory.ObjectProvider<GroupSubscriptionTestBarrier> groupSubscriptionTestBarrier) {
     this.operations = operations;
     this.recipients = recipients;
+    this.groups = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
+        && environment.getProperty("nexa.messaging.group-wss-candidate.enabled", Boolean.class, false)
+        ? groupCandidate.getIfAvailable() : null;
     this.barrier = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
         ? testBarrier.getIfAvailable(() -> (stage, message) -> {}) : (stage, message) -> {};
+    this.groupBarrier = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
+        ? groupTestBarrier.getIfAvailable(() -> (stage, message, account) -> {}) : (stage, message, account) -> {};
+    this.groupSubscriptionBarrier = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
+        ? groupSubscriptionTestBarrier.getIfAvailable(() -> (conversation, account) -> {}) : (conversation, account) -> {};
     this.json = json;
     this.reader = json.readerFor(JsonNode.class).with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
         .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -135,7 +154,25 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     if (connection == null || !connection.isCurrent() || !connection.actor.userId().equals(actor.userId())
         || !connection.actor.sessionId().equals(actor.sessionId())) throw NOT_FOUND.failure();
     UUID conversation = id(parse(request.getInputStream().readNBytes(maxFrame + 1), Set.of("conversationId")), "conversationId");
-    UUID subscription = operations.subscribeSocket(actor, conversation, () -> connection.subscribe(conversation));
+    UUID subscription;
+    try {
+      subscription = operations.subscribeSocket(actor, conversation, () -> connection.subscribe(conversation));
+    } catch (DirectRestErrors.Failure denied) {
+      if (groups == null || denied.error() != NOT_FOUND) throw denied;
+      var reserved = new java.util.concurrent.atomic.AtomicReference<UUID>();
+      try {
+        var membership = groups.subscribe(actor.ownerCaller(), conversation, admitted -> {
+          UUID subscriptionId = connection.subscribe(conversation);
+          reserved.set(subscriptionId);
+          connection.bindGroup(conversation, subscriptionId, admitted);
+          groupSubscriptionBarrier.reserved(conversation, actor.userId());
+        });
+        subscription = reserved.get();
+      } catch (GroupProblem groupDenied) {
+        if (reserved.get() != null) connection.unsubscribe(reserved.get());
+        throw groupFailure(groupDenied);
+      }
+    }
     return ResponseEntity.status(201).header("Cache-Control", "no-store")
         .body(new Subscription(subscription, connection.generation));
   }
@@ -146,7 +183,13 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   }
 
   record Subscription(UUID subscriptionId, UUID connectionGeneration) {}
-  record Output(Object frame, Message message, UUID subscription, boolean completesSend) {}
+  record GroupDelivery(GroupCandidateOperations.Message message, GroupCandidateOperations.Membership membership) {}
+  record Output(Object frame, Message message, UUID subscription, boolean completesSend, GroupDelivery group) {
+    Output(Object frame, Message message, UUID subscription, boolean completesSend) {
+      this(frame, message, subscription, completesSend, null);
+    }
+    UUID conversation() { return group == null ? message.conversationId() : group.message().conversationId(); }
+  }
 
   private final class Handler extends TextWebSocketHandler {
     @Override
@@ -199,6 +242,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         JsonNode node = parse(frame.asBytes(), null);
         switch (string(node, "type")) {
           case "message.send" -> send(connection, node);
+          case "group.message.send" -> sendGroup(connection, node);
           case "subscription.close" -> closeSubscription(connection, node);
           default -> connection.close(CloseStatus.PROTOCOL_ERROR);
         }
@@ -286,6 +330,79 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     }
   }
 
+  private void sendGroup(Connection connection, JsonNode node) {
+    if (groups == null) {
+      connection.close(CloseStatus.PROTOCOL_ERROR);
+      return;
+    }
+    requireFields(node, Set.of("type", "schemaVersion", "conversationId", "payload"));
+    if (!node.get("schemaVersion").isIntegralNumber() || !node.get("schemaVersion").canConvertToInt()
+        || node.get("schemaVersion").intValue() != 1 || !connection.sending.compareAndSet(false, true)) {
+      connection.close(CloseStatus.PROTOCOL_ERROR);
+      return;
+    }
+    GroupCandidateOperations.SendResult committed = null;
+    try {
+      var payload = node.get("payload");
+      requireFields(payload, Set.of("clientMessageId", "body"));
+      UUID conversation = id(node, "conversationId");
+      UUID clientMessageId = id(payload, "clientMessageId");
+      committed = groups.send(connection.actor.ownerCaller(), conversation, clientMessageId, string(payload, "body"));
+      var message = committed.message();
+      groupBarrier.reached(Stage.COMMITTED, message, connection.actor.userId());
+      var ticket = new GroupDelivery(message, committed.membership());
+      groups.requireDelivery(connection.actor.ownerCaller(), ticket.membership(), message.messageId());
+      connection.offer(new Output(Map.of("type", "group.message.ack", "schemaVersion", 1,
+          "conversationId", conversation, "payload", Map.of("messageId", message.messageId(),
+              "clientMessageId", clientMessageId, "serverSequence", message.serverSequence(), "persisted", true)),
+          null, null, true, ticket));
+    } catch (GroupProblem denied) {
+      connection.report(groupFailure(denied).error(), true);
+    } catch (DirectRestErrors.Failure denied) {
+      connection.report(denied.error(), true);
+    } finally {
+      // The commit is independent of final sender admission and socket delivery.
+      if (committed != null && committed.created()) fanoutGroup(committed.message());
+    }
+  }
+
+  private void fanoutGroup(GroupCandidateOperations.Message message) {
+    for (Connection target : connections.values()) {
+      if (target.actor.userId().equals(message.senderUserId())) continue;
+      UUID subscription = target.subscription(message.conversationId());
+      var membership = target.groupMembership(message.conversationId(), subscription);
+      if (membership == null) continue;
+      var ticket = new Output(Map.of("type", "group.message.live", "schemaVersion", 1,
+          "connectionGeneration", target.generation, "subscriptionId", subscription,
+          "conversationId", message.conversationId(), "payload", message), null, subscription, false,
+          new GroupDelivery(message, membership));
+      try {
+        groupBarrier.reached(Stage.BEFORE_ENQUEUE, message, target.actor.userId());
+        groups.requireDelivery(target.actor.ownerCaller(), membership, message.messageId(), () -> target.reserve(ticket));
+        target.publish(ticket);
+      } catch (GroupProblem denied) {
+        target.cancel(ticket);
+        target.unsubscribe(subscription);
+        if (denied.status == 503) target.close(CAPACITY);
+        else if (denied.status == 401) target.close(CloseStatus.POLICY_VIOLATION);
+      } catch (DirectRestErrors.Failure denied) {
+        target.cancel(ticket);
+        if (denied.error() == UNAVAILABLE) target.close(CAPACITY);
+        else target.report(denied.error(), false);
+      }
+    }
+  }
+
+  private static DirectRestErrors.Failure groupFailure(GroupProblem problem) {
+    return switch (problem.status) {
+      case 401 -> UNAUTHENTICATED.failure();
+      case 404 -> NOT_FOUND.failure();
+      case 409 -> IDEMPOTENCY_CONFLICT.failure();
+      case 400 -> INVALID_REQUEST.failure();
+      default -> AUTHORITY_UNAVAILABLE.failure();
+    };
+  }
+
   private void checkSessions() {
     for (Connection connection : connections.values()) {
       try {
@@ -311,6 +428,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     final AtomicBoolean draining = new AtomicBoolean();
     final AtomicBoolean sending = new AtomicBoolean();
     final Map<UUID, UUID> subscriptions = new HashMap<>();
+    final Map<UUID, GroupCandidateOperations.Membership> groupMemberships = new HashMap<>();
     final ArrayBlockingQueue<Output> queue = new ArrayBlockingQueue<>(maxQueue);
     final Set<Output> reserved = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     long second = System.nanoTime();
@@ -341,7 +459,17 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       }
       UUID id = UUID.randomUUID();
       subscriptions.put(conversation, id);
+      groupMemberships.remove(conversation);
       return id;
+    }
+
+    synchronized void bindGroup(UUID conversation, UUID subscription, GroupCandidateOperations.Membership membership) {
+      if (!isCurrent() || !subscription.equals(subscriptions.get(conversation))) throw NOT_FOUND.failure();
+      groupMemberships.put(conversation, membership);
+    }
+
+    synchronized GroupCandidateOperations.Membership groupMembership(UUID conversation, UUID subscription) {
+      return subscription != null && subscription.equals(subscription(conversation)) ? groupMemberships.get(conversation) : null;
     }
 
     synchronized UUID subscription(UUID conversation) {
@@ -349,11 +477,14 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     }
 
     synchronized boolean unsubscribe(UUID id) {
-      return subscriptions.values().remove(id);
+      var removed = subscriptions.entrySet().stream().filter(entry -> entry.getValue().equals(id))
+          .map(Map.Entry::getKey).findFirst();
+      removed.ifPresent(conversation -> { subscriptions.remove(conversation); groupMemberships.remove(conversation); });
+      return removed.isPresent();
     }
 
     synchronized void reserve(Output item) {
-      if (!item.subscription().equals(subscription(item.message().conversationId()))) throw NOT_FOUND.failure();
+      if (!item.subscription().equals(subscription(item.conversation()))) throw NOT_FOUND.failure();
       if (queue.size() + reserved.size() >= maxQueue) throw UNAVAILABLE.failure();
       reserved.add(item);
     }
@@ -361,7 +492,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     void publish(Output item) {
       synchronized (this) {
         if (!reserved.remove(item) || !isCurrent()
-            || !item.subscription().equals(subscription(item.message().conversationId()))) return;
+            || !item.subscription().equals(subscription(item.conversation()))) return;
         queue.add(item);
       }
       schedule();
@@ -390,7 +521,19 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         Output item;
         while (isCurrent() && (item = queue.poll()) != null) {
           try {
-            if (item.message() != null) {
+            if (item.group() != null) {
+              var delivery = item.group();
+              groupBarrier.reached(Stage.BEFORE_DELIVERY, delivery.message(), actor.userId());
+              try {
+                groups.requireDelivery(actor.ownerCaller(), delivery.membership(), delivery.message().messageId());
+              } catch (GroupProblem denied) {
+                if (item.subscription() != null) unsubscribe(item.subscription());
+                throw groupFailure(denied);
+              }
+              if (item.subscription() != null
+                  && (!item.subscription().equals(subscription(item.conversation()))
+                      || !delivery.membership().equals(groupMembership(item.conversation(), item.subscription())))) continue;
+            } else if (item.message() != null) {
               barrier.reached(Stage.BEFORE_DELIVERY, item.message());
               Output selected = item;
               operations.admitLive(actor, item.message(), () -> {
@@ -412,6 +555,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
               report(denied.error(), item.completesSend());
               break;
             }
+            if (item.completesSend()) sending.set(false);
           }
         }
       } catch (IOException | RuntimeException failed) {
@@ -443,6 +587,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       current.remove(key(), this);
       synchronized (this) {
         subscriptions.clear();
+        groupMemberships.clear();
         reserved.clear();
         queue.clear();
       }
