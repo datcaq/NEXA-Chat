@@ -1,3 +1,4 @@
+
 package com.nexa.chat.feature.messaging.media;
 
 import android.content.ContentResolver;
@@ -71,14 +72,53 @@ final class LocalAttachmentReader {
         }
 
         Bitmap thumbnail = null;
-        if (kind != LocalAttachment.Kind.FILE && Build.VERSION.SDK_INT >= 29) {
-            try {
-                thumbnail = resolver.loadThumbnail(uri, PREVIEW_SIZE, signal);
-            } catch (IOException | IllegalArgumentException | UnsupportedOperationException ignored) {
-                // Keep readable content selectable even if the provider cannot supply a preview.
+        boolean returned = false;
+
+        try {
+            if (kind != LocalAttachment.Kind.FILE && Build.VERSION.SDK_INT >= 29) {
+                try {
+                    thumbnail = resolver.loadThumbnail(uri, PREVIEW_SIZE, signal);
+                } catch (IOException | IllegalArgumentException | UnsupportedOperationException ignored) {
+                    // Keep readable content selectable even if the provider cannot supply a preview.
+                }
+            }
+
+            signal.throwIfCanceled();
+
+            if (thumbnail != null) {
+                int width = thumbnail.getWidth();
+                int height = thumbnail.getHeight();
+                int largest = Math.max(width, height);
+                int limit = PREVIEW_SIZE.getWidth();
+
+                if (largest > limit) {
+                    int boundedWidth = Math.max(
+                            1, (int) ((long) width * limit / largest));
+
+                    int boundedHeight = Math.max(
+                            1, (int) ((long) height * limit / largest));
+
+                    Bitmap bounded = Bitmap.createScaledBitmap(
+                            thumbnail, boundedWidth, boundedHeight, true);
+
+                    if (bounded != thumbnail) {
+                        thumbnail.recycle();
+                    }
+
+                    thumbnail = bounded;
+                }
+            }
+
+            signal.throwIfCanceled();
+
+            Result result = new Result(uri, metadata, thumbnail);
+            returned = true;
+            return result;
+
+        } finally {
+            if (!returned && thumbnail != null) {
+                thumbnail.recycle();
             }
         }
-        signal.throwIfCanceled();
-        return new Result(uri, metadata, thumbnail);
     }
 }
