@@ -82,6 +82,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private final ArrayDeque<JSONObject> buffered = new ArrayDeque<>();
     private final LinkedHashMap<UUID, JSONObject> history = new LinkedHashMap<>();
     private final java.util.HashSet<UUID> seen = new java.util.HashSet<>();
+    private final java.util.Map<UUID, UUID> acknowledged = new java.util.HashMap<>();
     private WebSocket socket;
     private Call request;
     private UUID generation;
@@ -207,19 +208,25 @@ public final class DirectRealtimeClient implements AutoCloseable {
             }
         } else if ("message.ack".equals(type)) {
             var ack = frame.getJSONObject("payload");
-            if (!inFlight || pending == null || !ack.getBoolean("persisted")
-                    || !conversation.equals(id(ack, "conversationId"))
+            UUID key = id(ack, "clientMessageId");
+            UUID messageId = id(ack, "messageId");
+            if (!ack.getBoolean("persisted") || !conversation.equals(id(ack, "conversationId"))
                     || !user.equals(id(ack, "senderId"))
-                    || !pending.clientMessageId().equals(id(ack, "clientMessageId"))
                     || Long.parseLong(ack.getString("serverSequence")) <= 0) {
                 throw new JSONException("Unexpected acknowledgement");
             }
-            UUID messageId = id(ack, "messageId");
-            if (!seen.contains(messageId) && seen.size() >= MAX_HISTORY_MESSAGES) {
+            UUID previous = acknowledged.get(key);
+            if (messageId.equals(previous)) return;
+            if (previous != null || !inFlight || pending == null
+                    || !pending.clientMessageId().equals(key)) {
+                throw new JSONException("Unexpected acknowledgement");
+            }
+            if ((!seen.contains(messageId) && seen.size() >= MAX_HISTORY_MESSAGES)
+                    || acknowledged.size() >= MAX_HISTORY_MESSAGES) {
                 recover();
                 return;
             }
-            UUID key = pending.clientMessageId();
+            acknowledged.put(key, messageId);
             var message = new JSONObject(ack.toString());
             message.put("body", pending.body());
             pending = null;
@@ -373,6 +380,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         request = null;
         socket = null;
         generation = null;
+        acknowledged.clear();
         subscription = null;
         buffered.clear();
         history.clear();
