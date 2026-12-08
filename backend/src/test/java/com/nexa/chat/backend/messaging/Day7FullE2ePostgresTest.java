@@ -129,6 +129,31 @@ class Day7FullE2ePostgresTest {
   }
 
   @Test
+  void concurrentOwnerInvitationRequestsCreateOneEffectivePendingInvitation() throws Exception {
+    Actor owner = account("+12025551790"), invitee = account("+12025551791"), outsider = account("+12025551792");
+    discoverable(invitee);
+    friend(owner, invitee, outsider);
+    UUID group = createGroup(owner, "Concurrent invitation creation");
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var start = new java.util.concurrent.CountDownLatch(1);
+      var first = workers.submit(() -> { start.await(); return invite(group, owner, invitee); });
+      var second = workers.submit(() -> { start.await(); return invite(group, owner, invitee); });
+      start.countDown();
+      var one = first.get(15, TimeUnit.SECONDS);
+      var two = second.get(15, TimeUnit.SECONDS);
+      assertEquals(java.util.Set.of(200, 409), java.util.Set.of(one.getStatusCode().value(), two.getStatusCode().value()));
+      var successful = one.getStatusCode().value() == 200 ? one : two;
+      UUID invitation = invitationId(successful);
+      assertEquals(1, jdbc.queryForObject("""
+          select count(*) from group_invitations
+          where conversation_id=? and invitee_user_id=? and status='PENDING'
+          """, Integer.class, group, invitee.id()));
+      body(404, resolveGroup(invitation, "accept", outsider));
+      assertPending(invitation, group);
+    }
+  }
+
+  @Test
   void groupRejoinUsesExplicitNewInvitationAndCapturesFreshPeriod() {
     Actor a = account("+12025551387"), b = account("+12025551388"), c = account("+12025551389");
     discoverable(b);
