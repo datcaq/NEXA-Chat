@@ -38,11 +38,14 @@ public class MainActivity extends AppCompatActivity {
         final ForegroundAuthSession auth;
         final SessionSnapshot scope;
         final String tab;
+        final DirectChatViewModel chat;
 
-        RetainedSession(ForegroundAuthSession auth, SessionSnapshot scope, String tab) {
+        RetainedSession(ForegroundAuthSession auth, SessionSnapshot scope, String tab,
+                        DirectChatViewModel chat) {
             this.auth = auth;
             this.scope = scope;
             this.tab = tab;
+            this.chat = chat;
         }
     }
 
@@ -117,14 +120,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void renderSession() {
-        if (shell == null || isDestroyed() || getSupportFragmentManager().isStateSaved()) return;
+        if (shell == null || bindingClosed || isDestroyed()
+                || getSupportFragmentManager().isStateSaved()) return;
         SessionSnapshot admitted = shell.home().orElse(null);
         RetainedSession previousBinding = retained;
         if (admitted == null && isRetainedSessionCurrent()) {
             // Wait for this Activity's coordinator to admit the retained live session.
             return;
         }
-        retained = null;
         if (mountedScope != null && (admitted == null
                 || !admitted.getSessionEpoch().equals(mountedScope.getSessionEpoch())
                 || !admitted.getCurrentUserId().equals(mountedScope.getCurrentUserId()))) {
@@ -132,6 +135,7 @@ public class MainActivity extends AppCompatActivity {
             clearGroups();
         }
         if (admitted == null) {
+            discardRetainedChat();
             if (!showingAuth) {
                 showingAuth = true;
                 mountedScope = null;
@@ -177,29 +181,72 @@ public class MainActivity extends AppCompatActivity {
                 };
             }
             var home = new HomeFragment(contacts, profile, messages, openGroups);
-            if (previousBinding != null
+            if (previousBinding != null && previousBinding.auth == auth
                     && admitted.isAuthenticatedIn(previousBinding.scope.getSessionEpoch())
                     && admitted.getCurrentUserId().equals(previousBinding.scope.getCurrentUserId())) {
                 home.selectInitialTab(previousBinding.tab);
             }
-            getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.main_content, home).commitNow();
-            if (messages != null) messages.refresh();
+            try {
+                getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.main_content, home).commitNow();
+                if (previousBinding != null) {
+                    retained = null;
+                    reattachMessaging(admitted, previousBinding.chat);
+                }
+                if (messages != null) messages.refresh();
+            } finally {
+                discardRetainedChat();
+            }
         }
     }
 
     private void openDirectChat(SessionSnapshot scope, UUID peer, UUID conversation) {
         if (bindingClosed || mountedScope != scope || peer.equals(scope.getCurrentUserId())
                 || !auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch())) return;
-        closeChat();
         var opened = new DirectChatViewModel(auth, BuildConfig.AUTH_BASE_URL,
                 scope.getCurrentUserId(), scope.getSessionEpoch(), peer, conversation);
-        chat = opened;
-        DirectChatDialog.show(this, opened, () -> {
-            if (chat != opened) return;
-            chat = null;
-            if (messages != null) messages.refresh();
-        });
+        reattachMessaging(scope, opened);
+    }
+
+    private DirectChatViewModel detachMessagingForRecreation(SessionSnapshot admitted) {
+        var candidate = chat;
+        if (candidate == null) return null;
+        if (!candidate.canReattach(auth, admitted)) {
+            closeChat();
+            return null;
+        }
+        chat = null;
+        candidate.detachForRecreation();
+        return candidate;
+    }
+
+    private void reattachMessaging(SessionSnapshot admitted, DirectChatViewModel candidate) {
+        if (candidate == null) return;
+        if (bindingClosed || isFinishing() || isDestroyed() || mountedScope != admitted
+                || !candidate.canReattach(auth, currentForegroundHome())
+                || !candidate.canReattach(auth, admitted)) {
+            candidate.close();
+            return;
+        }
+        closeChat();
+        chat = candidate;
+        boolean presented = false;
+        try {
+            DirectChatDialog.show(this, candidate, () -> {
+                if (chat != candidate) return;
+                chat = null;
+                if (messages != null) messages.refresh();
+            });
+            presented = candidate.canReattach(auth, admitted);
+        } finally {
+            if (!presented) closeChat();
+        }
+    }
+
+    private void discardRetainedChat() {
+        var abandoned = retained;
+        retained = null;
+        if (abandoned != null && abandoned.chat != null) abandoned.chat.close();
     }
 
     private void closeChat() {
@@ -252,22 +299,26 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override public Object onRetainCustomNonConfigurationInstance() {
-        if (isFinishing()) return null;
+        if (isFinishing() || !isChangingConfigurations()) return null;
         if (isRetainedSessionCurrent()) {
             // A second configuration change can happen before the new shell has mounted Home.
+            var handoff = retained;
+            retained = null;
             handedOff = true;
-            return retained;
+            return handoff;
         }
         SessionSnapshot scope = currentForegroundHome();
         if (scope == null) return null;
         var fragment = getSupportFragmentManager().findFragmentById(R.id.main_content);
         if (!(fragment instanceof HomeFragment)) return null;
+        var candidate = detachMessagingForRecreation(scope);
         handedOff = true;
-        return new RetainedSession(auth, scope, ((HomeFragment) fragment).selectedTab());
+        return new RetainedSession(auth, scope, ((HomeFragment) fragment).selectedTab(), candidate);
     }
 
     @Override protected void onDestroy() {
         bindingClosed = true;
+        discardRetainedChat();
         clearMessaging();
         clearGroups();
         if (shell != null) shell.close();

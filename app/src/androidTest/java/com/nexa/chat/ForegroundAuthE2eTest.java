@@ -66,6 +66,77 @@ public final class ForegroundAuthE2eTest {
         }
     }
 
+    @Test public void productionHostReattachesSameChatAndClosesOnLogoutOrFinish() throws Exception {
+        Assume.assumeTrue(BuildConfig.AUTH_BASE_URL.startsWith("http://127.0.0.1:"));
+        var authField = MainActivity.class.getDeclaredField("auth");
+        authField.setAccessible(true);
+        var chatField = MainActivity.class.getDeclaredField("chat");
+        chatField.setAccessible(true);
+        var attach = MainActivity.class.getDeclaredMethod("reattachMessaging", SessionSnapshot.class,
+                com.nexa.chat.feature.messaging.realtime.DirectChatViewModel.class);
+        attach.setAccessible(true);
+        var chat = new AtomicReference<com.nexa.chat.feature.messaging.realtime.DirectChatViewModel>();
+        String draft = "Retained production host draft";
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            SessionSnapshot initial = login(scenario, fixture("authPhoneA"), fixture("authPasswordA"));
+            scenario.onActivity(activity -> attachChatFixture(activity, initial, authField, attach, chat));
+            onView(androidx.test.espresso.matcher.ViewMatchers.withHint(R.string.messaging_realtime_write))
+                    .perform(androidx.test.espresso.action.ViewActions.replaceText(draft));
+            for (int rotation = 0; rotation < 2; rotation++) {
+                scenario.recreate();
+                assertSameScope(scenario, initial);
+                scenario.onActivity(activity -> assertSame(chat.get(), activityField(chatField, activity)));
+                onView(androidx.test.espresso.matcher.ViewMatchers.withHint(R.string.messaging_realtime_write))
+                        .check(androidx.test.espresso.assertion.ViewAssertions.matches(withText(draft)));
+            }
+            var retired = chat.get();
+            scenario.onActivity(activity -> {
+                var root = (android.widget.LinearLayout) activity.findViewById(R.id.main_content).getParent();
+                root.getChildAt(0).performClick();
+                assertNull(activity.currentForegroundHome());
+                assertNull(activityField(chatField, activity));
+                assertFalse(retired.canReattach(
+                        (com.nexa.chat.feature.auth.session.ForegroundAuthSession) activityField(authField, activity),
+                        initial));
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> assertNull(activityField(chatField, activity)));
+
+            SessionSnapshot replacement = login(scenario, fixture("authPhoneB"), fixture("authPasswordB"));
+            scenario.onActivity(activity -> {
+                assertNull(activityField(chatField, activity));
+                attachChatFixture(activity, replacement, authField, attach, chat);
+            });
+        }
+        assertEquals(com.nexa.chat.feature.messaging.realtime.DirectRealtimeClient.State.CLOSED,
+                chat.get().changes().getValue().state);
+    }
+
+    private static void attachChatFixture(MainActivity activity, SessionSnapshot scope,
+            java.lang.reflect.Field authField, java.lang.reflect.Method attach,
+            AtomicReference<com.nexa.chat.feature.messaging.realtime.DirectChatViewModel> target) {
+        var auth = (com.nexa.chat.feature.auth.session.ForegroundAuthSession) activityField(authField, activity);
+        // The production scoped client rejects this different origin before network dispatch.
+        // The test exercises the real host/presentation lifecycle with a verified Auth fixture.
+        var candidate = new com.nexa.chat.feature.messaging.realtime.DirectChatViewModel(auth,
+                "https://127.0.0.1:1", scope.getCurrentUserId(), scope.getSessionEpoch(), UUID.randomUUID());
+        try {
+            attach.invoke(activity, activity.currentForegroundHome(), candidate);
+            target.set(candidate);
+        } catch (ReflectiveOperationException failure) {
+            candidate.close();
+            throw new AssertionError(failure);
+        }
+    }
+
+    private static Object activityField(java.lang.reflect.Field field, MainActivity activity) {
+        try {
+            return field.get(activity);
+        } catch (IllegalAccessException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
     @Test public void revokedBearerFromRealServerCannotOpenHome() throws Exception {
         Assume.assumeTrue(fixtureOrigin()
                 && "true".equals(InstrumentationRegistry.getArguments().getString("authRevocationRelay")));
