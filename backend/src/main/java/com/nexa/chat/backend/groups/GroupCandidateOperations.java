@@ -40,7 +40,7 @@ public final class GroupCandidateOperations {
   private record Cursor(long watermark, long before, long expiresAt) {}
 
   private static final String COLUMNS =
-      "id,conversation_id,sender_id,sender_period_id,payload,created_at,server_sequence";
+      "id,conversation_id,sender_id,sender_period_id,payload,created_at,server_sequence ";
   private static final byte[] PURPOSE = "NEXA/GROUP/CANDIDATE/CURSOR/1"
       .getBytes(StandardCharsets.US_ASCII);
   private final JdbcTemplate jdbc;
