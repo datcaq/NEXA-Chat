@@ -14,6 +14,9 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
+import java.time.Duration;
+import java.time.Instant;
+import java.nio.file.attribute.FileTime;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -112,6 +115,48 @@ class LocalMediaStagingTest {
     assertThrows(IOException.class, () -> new LocalMediaStaging(
         directory.resolve("missing"), LocalMediaStaging.Limits.defaults()));
     assertEmpty();
+  }
+
+  @Test
+  void cleanupRequiresApprovedPolicyAndProtectsLeasedActiveUpload() throws Exception {
+    var staging = staging();
+    byte[] pdf = "%PDF-1.7\n1 0 obj <<>> endobj\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
+    try (var active = staging.stage("application/pdf", input(pdf))) {
+      Path path;
+      try (var files = Files.list(directory)) {
+        path = files.filter(file -> file.toString().endsWith(".part")).findFirst().orElseThrow();
+      }
+      Files.setLastModifiedTime(path, FileTime.from(Instant.now().minus(Duration.ofDays(3))));
+      assertThrows(IllegalArgumentException.class,
+          () -> staging.cleanupAbandoned("", Duration.ofDays(1), 10));
+      var cleaned = staging.cleanupAbandoned("synthetic-test-policy", Duration.ofDays(1), 10);
+      assertEquals(1, cleaned.active());
+      assertEquals(0, cleaned.deleted());
+      try (var stored = active.open()) { assertArrayEquals(pdf, stored.readAllBytes()); }
+    }
+    assertEmpty();
+  }
+
+  @Test
+  void cleanupRecoversAbandonedStagingAndLeavesUnrelatedFilesAndRecentUploads() throws Exception {
+    var staging = staging();
+    String prefix = "nexa-media-00000000-0000-4000-8000-000000000001-";
+    Path abandoned = Files.writeString(directory.resolve(prefix + "abandoned.part"), "partial");
+    Path orphanLease = Files.writeString(directory.resolve(prefix + "orphan.part.lease"), "");
+    Path recent = Files.writeString(directory.resolve(prefix + "recent.part"), "partial");
+    Path unrelated = Files.writeString(directory.resolve("operator-owned.part"), "keep");
+    Files.setLastModifiedTime(abandoned, FileTime.from(Instant.now().minus(Duration.ofDays(3))));
+    Files.setLastModifiedTime(orphanLease, FileTime.from(Instant.now().minus(Duration.ofDays(3))));
+    Files.setLastModifiedTime(unrelated, FileTime.from(Instant.now().minus(Duration.ofDays(3))));
+    var cleaned = staging.cleanupAbandoned("synthetic-test-policy", Duration.ofDays(1), 10);
+    assertEquals(2, cleaned.deleted());
+    assertEquals(0, cleaned.failed());
+    assertFalse(Files.exists(abandoned));
+    assertFalse(Files.exists(orphanLease));
+    assertTrue(Files.exists(recent));
+    assertEquals("keep", Files.readString(unrelated));
+    assertFalse(Files.exists(abandoned.resolveSibling(abandoned.getFileName() + ".lease")));
+    assertEquals(0, staging.cleanupAbandoned("synthetic-test-policy", Duration.ofDays(1), 10).deleted());
   }
 
   private LocalMediaStaging staging() throws IOException {

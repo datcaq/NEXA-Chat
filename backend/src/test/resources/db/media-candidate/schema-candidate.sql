@@ -21,11 +21,19 @@ CREATE TABLE media_candidate_uploads (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   upload_expires_at timestamptz NOT NULL DEFAULT clock_timestamp() + interval '24 hours',
   message_id uuid,
+  storage_purged_at timestamptz,
+  CHECK (message_id IS NULL OR storage_purged_at IS NULL),
   UNIQUE (owner_id, conversation_id, operation_id),
   FOREIGN KEY (conversation_id, owner_id) REFERENCES conversation_members(conversation_id, user_id),
   FOREIGN KEY (message_id, conversation_id, owner_id, grant_id)
     REFERENCES direct_text_messages(id, conversation_id, sender_id, authority_binding)
 );
+
+-- Retain the upload operation as a tombstone after binary cleanup. An expired operation
+-- must never acquire a new attachment identity by retrying its original UUID.
+CREATE INDEX media_candidate_expired_unlinked
+  ON media_candidate_uploads(upload_expires_at, id)
+  WHERE message_id IS NULL AND storage_purged_at IS NULL;
 
 CREATE TABLE media_candidate_chunks (
   attachment_id uuid NOT NULL REFERENCES media_candidate_uploads(id),

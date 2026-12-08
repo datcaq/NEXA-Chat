@@ -4,9 +4,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -14,6 +18,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.time.Duration;
+import java.time.Instant;
 import javax.imageio.ImageIO;
 
 /** Local binary staging. The future metadata writer owns authorization and publication. */
@@ -59,10 +65,16 @@ public final class LocalMediaStaging {
   public static final class Staged implements AutoCloseable {
     private final Path path;
     private final Metadata metadata;
+    private final Path leasePath;
+    private final FileChannel leaseChannel;
+    private final FileLock lease;
 
-    private Staged(Path path, Metadata metadata) {
+    private Staged(Path path, Metadata metadata, Path leasePath, FileChannel leaseChannel, FileLock lease) {
       this.path = path;
       this.metadata = metadata;
+      this.leasePath = leasePath;
+      this.leaseChannel = leaseChannel;
+      this.lease = lease;
     }
 
     public Metadata metadata() { return metadata; }
@@ -73,12 +85,23 @@ public final class LocalMediaStaging {
 
     @Override
     public void close() throws IOException {
-      Files.deleteIfExists(path);
+      try {
+        Files.deleteIfExists(path);
+      } finally {
+        try {
+          if (lease.isValid()) lease.release();
+        } finally {
+          leaseChannel.close();
+          Files.deleteIfExists(leasePath);
+        }
+      }
     }
   }
 
   private static final Set<String> MP4_BRANDS = Set.of("isom", "iso2", "mp41", "mp42", "avc1");
   private static final Pattern SHA256_HEX = Pattern.compile("[0-9a-f]{64}");
+  private static final Pattern STAGING_NAME = Pattern.compile(
+      "nexa-media-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-.+\\.part");
   private final Path root;
   private final Limits limits;
 
@@ -111,8 +134,14 @@ public final class LocalMediaStaging {
       default -> throw new Rejected(Failure.UNSUPPORTED_MEDIA_TYPE);
     };
     UUID id = UUID.randomUUID();
-    Path path = Files.createTempFile(root, id + "-", ".part");
+    Path path = Files.createTempFile(root, "nexa-media-" + id + "-", ".part");
+    Path leasePath = path.resolveSibling(path.getFileName() + ".lease");
+    FileChannel leaseChannel = null;
+    FileLock lease = null;
     try {
+      leaseChannel = FileChannel.open(leasePath, StandardOpenOption.CREATE_NEW,
+          StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+      lease = leaseChannel.lock();
       var digest = sha256();
       long bytes = 0;
       try (var destination = Files.newOutputStream(path, LinkOption.NOFOLLOW_LINKS)) {
@@ -131,14 +160,98 @@ public final class LocalMediaStaging {
         throw new Rejected(Failure.CHECKSUM_MISMATCH);
       }
       return new Staged(path, new Metadata(id, kind, contentType, bytes,
-          HexFormat.of().formatHex(actualSha256)));
+          HexFormat.of().formatHex(actualSha256)), leasePath, leaseChannel, lease);
     } catch (IOException | RuntimeException | Error failure) {
       try {
         Files.deleteIfExists(path);
       } catch (IOException cleanup) {
         failure.addSuppressed(cleanup);
       }
+      try { if (lease != null && lease.isValid()) lease.release(); }
+      catch (IOException cleanup) { failure.addSuppressed(cleanup); }
+      try { if (leaseChannel != null) leaseChannel.close(); }
+      catch (IOException cleanup) { failure.addSuppressed(cleanup); }
+      try { Files.deleteIfExists(leasePath); }
+      catch (IOException cleanup) { failure.addSuppressed(cleanup); }
       throw failure;
+    }
+  }
+
+  public record Cleanup(int examined, int deleted, int active, int failed) {}
+
+  /**
+   * Explicit operator action only. There is no assumed retention or scheduler. A sidecar
+   * lease protects active uploads in this JVM and in other processes sharing the directory.
+   * Only this implementation's generated names are candidates; symlinks are never followed.
+   */
+  public Cleanup cleanupAbandoned(String approvedPolicyId, Duration retention, int batchSize)
+      throws IOException {
+    if (approvedPolicyId == null || approvedPolicyId.isBlank() || retention == null
+        || retention.isZero() || retention.isNegative() || retention.toMillis() < 1) {
+      throw new IllegalArgumentException("An approved positive staging retention policy is required");
+    }
+    if (batchSize < 1 || batchSize > 1000) throw new IllegalArgumentException("Staging batch must be 1-1000");
+    Instant cutoff = Instant.now().minus(retention);
+    int examined = 0, deleted = 0, active = 0, failed = 0;
+    try (var candidates = Files.newDirectoryStream(root, entry -> {
+      String name = entry.getFileName().toString();
+      return STAGING_NAME.matcher(name).matches()
+          || name.endsWith(".lease") && STAGING_NAME.matcher(name.substring(0, name.length() - 6)).matches();
+    })) {
+      for (Path path : candidates) {
+        if (examined++ >= batchSize) { examined--; break; }
+        if (path.getFileName().toString().endsWith(".lease")) {
+          int result = removeAbandonedLease(path, cutoff);
+          if (result == 1) deleted++;
+          else if (result == -1) active++;
+          else if (result == -2) failed++;
+          continue;
+        }
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+            || !Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toInstant().isBefore(cutoff)) continue;
+        Path leasePath = path.resolveSibling(path.getFileName() + ".lease");
+        boolean acquired = false;
+        try (var channel = FileChannel.open(leasePath, StandardOpenOption.CREATE,
+            StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
+          try (var lock = channel.tryLock()) {
+            if (lock == null) { active++; continue; }
+            acquired = true;
+            if (Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+                && Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toInstant().isBefore(cutoff)
+                && Files.deleteIfExists(path)) deleted++;
+          }
+        } catch (OverlappingFileLockException inUse) {
+          active++;
+        } catch (IOException unavailable) {
+          failed++;
+        } finally {
+          if (acquired) {
+            try { Files.deleteIfExists(leasePath); }
+            catch (IOException unavailable) { failed++; }
+          }
+        }
+      }
+    }
+    return new Cleanup(examined, deleted, active, failed);
+  }
+
+  private static int removeAbandonedLease(Path leasePath, Instant cutoff) {
+    String name = leasePath.getFileName().toString();
+    Path dataPath = leasePath.resolveSibling(name.substring(0, name.length() - 6));
+    try {
+      if (!Files.isRegularFile(leasePath, LinkOption.NOFOLLOW_LINKS)
+          || Files.exists(dataPath, LinkOption.NOFOLLOW_LINKS)
+          || !Files.getLastModifiedTime(leasePath, LinkOption.NOFOLLOW_LINKS).toInstant().isBefore(cutoff)) return 0;
+      try (var channel = FileChannel.open(leasePath, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+           var lock = channel.tryLock()) {
+        if (lock == null) return -1;
+        if (Files.exists(dataPath, LinkOption.NOFOLLOW_LINKS)) return 0;
+      }
+      return Files.deleteIfExists(leasePath) ? 1 : 0;
+    } catch (OverlappingFileLockException active) {
+      return -1;
+    } catch (IOException unavailable) {
+      return -2;
     }
   }
 

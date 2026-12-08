@@ -81,8 +81,14 @@ class Day7FullE2ePostgresTest {
 
   static class MediaPause implements DirectMediaController.TransferWitness {
     volatile UUID attachment;
-    final java.util.concurrent.CountDownLatch flushed = new java.util.concurrent.CountDownLatch(1);
-    final java.util.concurrent.CountDownLatch resume = new java.util.concurrent.CountDownLatch(1);
+    volatile java.util.concurrent.CountDownLatch flushed = new java.util.concurrent.CountDownLatch(1);
+    volatile java.util.concurrent.CountDownLatch resume = new java.util.concurrent.CountDownLatch(1);
+
+    void prepare(UUID candidate) {
+      flushed = new java.util.concurrent.CountDownLatch(1);
+      resume = new java.util.concurrent.CountDownLatch(1);
+      attachment = candidate;
+    }
 
     @Override
     public void flushed(UUID candidate, int chunk) throws java.io.IOException {
@@ -243,7 +249,7 @@ class Day7FullE2ePostgresTest {
     var verified = new JwtAuthenticationToken(decoder.decode(b.bearer()), List.of());
     var actor = DirectVerifiedPrincipal.from(verified);
     var admitted = media.admitDownload(actor, conversation, message, attachment);
-    mediaPause.attachment = attachment;
+    mediaPause.prepare(attachment);
     try (var client = java.net.http.HttpClient.newHttpClient();
          var workers = Executors.newVirtualThreadPerTaskExecutor()) {
       var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(http.getRootUri() + download))
@@ -274,6 +280,111 @@ class Day7FullE2ePostgresTest {
     assertEquals(DirectRestErrors.NOT_FOUND, denied.error());
     assertEquals(404, http.exchange(download, HttpMethod.HEAD, new HttpEntity<>(headers(b)),
         Void.class).getStatusCode().value());
+  }
+
+  @Test
+  void mediaHttpRejectsInvalidBodiesAndNeverDisclosesThroughRangeOrHead() throws Exception {
+    var f = recipientFixture("+12025551701", "+12025551702", "+12025551703");
+    String upload = "/api/v1/conversations/" + f.conversation() + "/attachments";
+    byte[] pdf = "%PDF-1.7\nsecurity fixture\n%%EOF\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    var headers = mediaHeaders(f.a(), f.binding(), pdf);
+    var anonymous = new HttpHeaders();
+    anonymous.putAll(headers);
+    anonymous.remove(HttpHeaders.AUTHORIZATION);
+    assertEquals(401, http.postForEntity(upload, new HttpEntity<>(pdf, anonymous), JsonNode.class)
+        .getStatusCode().value());
+    headers.set("X-File-Name", "..%2Fprivate.pdf");
+    body(400, http.postForEntity(upload, new HttpEntity<>(pdf, headers), JsonNode.class));
+    headers.set("X-File-Name", "safe.pdf");
+    headers.setContentType(org.springframework.http.MediaType.TEXT_PLAIN);
+    body(415, http.postForEntity(upload, new HttpEntity<>(pdf, headers), JsonNode.class));
+    byte[] invalid = "this is not a PDF".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    body(422, http.postForEntity(upload, new HttpEntity<>(invalid, mediaHeaders(f.a(), f.binding(), invalid)),
+        JsonNode.class));
+    byte[] oversized = new byte[16 * 1024 * 1024 + 1];
+    System.arraycopy(pdf, 0, oversized, 0, pdf.length);
+    body(413, http.postForEntity(upload,
+        new HttpEntity<>(oversized, mediaHeaders(f.a(), f.binding(), oversized)), JsonNode.class));
+    assertEquals(0, jdbc.queryForObject("select count(*) from media_candidate_uploads where conversation_id=?",
+        Integer.class, f.conversation()));
+    var attachment = uuid(body(201, http.postForEntity(upload,
+        new HttpEntity<>(pdf, mediaHeaders(f.a(), f.binding(), pdf)), JsonNode.class)), "attachmentId");
+    assertEquals(1, jdbc.update("update media_candidate_uploads set message_id=? where id=?", f.message(), attachment));
+    String download = "/api/v1/conversations/" + f.conversation() + "/messages/" + f.message()
+        + "/attachments/" + attachment;
+    var ranged = headers(f.b());
+    ranged.set(HttpHeaders.RANGE, "bytes=1-5");
+    var response = http.exchange(download, HttpMethod.GET, new HttpEntity<>(ranged), byte[].class);
+    assertEquals(200, response.getStatusCode().value());
+    assertArrayEquals(pdf, response.getBody(), "R1 serves full bytes after the same authorization");
+    for (var method : List.of(HttpMethod.GET, HttpMethod.HEAD)) {
+      var outsider = headers(f.c());
+      outsider.set(HttpHeaders.RANGE, "bytes=0-0");
+      var denied = http.exchange(download, method, new HttpEntity<>(outsider), byte[].class);
+      assertEquals(404, denied.getStatusCode().value());
+      assertNull(denied.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION));
+    }
+    assertEquals(204, logout(f.b()));
+    assertEquals(401, http.exchange(download, HttpMethod.HEAD, new HttpEntity<>(ranged), Void.class)
+        .getStatusCode().value());
+  }
+
+  @Test
+  void mediaActualHttpTransferStopsOnLogoutBlockRetirementAndAuthorityFailure() throws Exception {
+    for (int reason = 0; reason < 4; reason++) {
+      var f = recipientFixture("+120255517" + (10 + reason * 3), "+120255517" + (11 + reason * 3),
+          "+120255517" + (12 + reason * 3));
+      byte[] pdf = ("%PDF-1.7\n" + "x".repeat(140000) + "\n%%EOF\n")
+          .getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+      String base = "/api/v1/conversations/" + f.conversation();
+      UUID attachment = uuid(body(201, http.postForEntity(base + "/attachments",
+          new HttpEntity<>(pdf, mediaHeaders(f.a(), f.binding(), pdf)), JsonNode.class)), "attachmentId");
+      assertEquals(1, jdbc.update("update media_candidate_uploads set message_id=? where id=?", f.message(), attachment));
+      mediaPause.prepare(attachment);
+      boolean outage = false;
+      try (var client = java.net.http.HttpClient.newHttpClient();
+           var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+        var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(http.getRootUri() + base
+            + "/messages/" + f.message() + "/attachments/" + attachment))
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + f.b().bearer()).GET().build();
+        var transfer = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofInputStream());
+        assertEquals(200, transfer.statusCode());
+        try (var input = transfer.body()) {
+          assertTrue(mediaPause.flushed.await(8, TimeUnit.SECONDS));
+          assertArrayEquals(java.util.Arrays.copyOf(pdf, DirectMediaR1.CHUNK_BYTES),
+              workers.submit(() -> input.readNBytes(DirectMediaR1.CHUNK_BYTES)).get(8, TimeUnit.SECONDS));
+          switch (reason) {
+            case 0 -> assertEquals(204, logout(f.b()));
+            case 1 -> writer.block(f.pair(), f.b().id());
+            case 2 -> writer.setDisclosure(f.pair(), f.b().id(),
+                new PostgresRelationshipWriter.Disclosure(false, false, false, false));
+            case 3 -> {
+              jdbc.execute("alter table nexa_relationship_candidate.direct_history_intervals rename to media_transfer_outage");
+              outage = true;
+            }
+            default -> fail("Unknown revocation case");
+          }
+          mediaPause.resume.countDown();
+          assertEquals(-1, workers.submit(() -> {
+            try { return input.read(); } catch (java.io.IOException stopped) { return -1; }
+          }).get(8, TimeUnit.SECONDS), "No chunk after committed revocation, case " + reason);
+        }
+      } finally {
+        mediaPause.resume.countDown();
+        if (outage) jdbc.execute("alter table nexa_relationship_candidate.media_transfer_outage rename to direct_history_intervals");
+      }
+    }
+  }
+
+  private HttpHeaders mediaHeaders(Actor actor, UUID binding, byte[] bytes) throws Exception {
+    var headers = headers(actor);
+    headers.setContentType(org.springframework.http.MediaType.APPLICATION_PDF);
+    headers.set("X-File-Name", "safe.pdf");
+    headers.set("Idempotency-Key", UUID.randomUUID().toString());
+    headers.set("X-Direct-Authority-Id", binding.toString());
+    headers.set("X-Content-SHA256", java.util.HexFormat.of().formatHex(
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes)));
+    return headers;
   }
 
   @Test
