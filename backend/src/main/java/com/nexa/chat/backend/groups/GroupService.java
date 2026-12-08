@@ -22,6 +22,14 @@ public class GroupService {
   private final GroupDirectory directory;
   private final WriteBudget budget;
 
+  private boolean membershipPeriods;
+
+  @org.springframework.beans.factory.annotation.Autowired
+  void configureMembershipPeriods(org.springframework.core.env.Environment environment) {
+    membershipPeriods = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
+        && environment.getProperty("nexa.groups.membership-period-candidate.enabled", Boolean.class, false);
+  }
+
   public GroupService(
       ConversationRepository c,
       MemberRepository m,
@@ -173,6 +181,7 @@ public class GroupService {
     conversations
         .lock(group)
         .orElseThrow(() -> new GroupProblem(404, "NOT_FOUND", "Group not found"));
+    requireMember(user, group);
     if (!"OWNER".equals(members.findByConversationIdAndUserId(group, user).orElseThrow().role))
       throw new GroupProblem(403, "FORBIDDEN", "Only the owner can invite in GROUP-01");
     var ids = request.inviteeUserIds();
@@ -184,7 +193,7 @@ public class GroupService {
     directory.prepareInvitations(user, session, user, eligibleTargets);
     budget.consume(user);
     for (UUID id : ids) {
-      if (id.equals(user) || members.findByConversationIdAndUserId(group, id).isPresent())
+      if (id.equals(user) || membershipPreventsInvitation(group, id))
         throw new GroupProblem(409, "MEMBERSHIP_EXISTS", "Person already has a membership");
       directory.requireEligibleInvitation(user, session, user, id);
       if (invitations.existsByConversationIdAndInviteeUserIdAndStatus(group, id, "PENDING"))
@@ -225,9 +234,15 @@ public class GroupService {
     if (accept) {
       directory.requireEligibleInvitation(user, session, i.inviterUserId, user);
       requireMember(i.inviterUserId, i.conversationId);
-      if (members.findByConversationIdAndUserId(i.conversationId, user).isPresent())
+      var existing = members.findByConversationIdAndUserId(i.conversationId, user).orElse(null);
+      if (existing != null && (!membershipPeriods || "ACTIVE".equals(existing.status)
+          || "OWNER".equals(existing.role)))
         throw new GroupProblem(409, "MEMBERSHIP_EXISTS", "Membership already exists");
-      members.save(new ConversationMember(i.conversationId, user, "MEMBER"));
+      if (existing == null) {
+        members.save(new ConversationMember(i.conversationId, user, "MEMBER"));
+      } else {
+        reactivate(existing);
+      }
     }
     i.status = accept ? "ACCEPTED" : "REJECTED";
     i.respondedAt = java.time.Instant.now();
@@ -237,6 +252,21 @@ public class GroupService {
   private void requireMember(UUID user, UUID group) {
     if (!members.existsByConversationIdAndUserIdAndStatus(group, user, "ACTIVE"))
       throw new GroupProblem(404, "NOT_FOUND", "Group not found");
+  }
+
+  private boolean membershipPreventsInvitation(UUID group, UUID user) {
+    return members.findByConversationIdAndUserId(group, user)
+        .filter(member -> !membershipPeriods || "ACTIVE".equals(member.status) || "OWNER".equals(member.role))
+        .isPresent();
+  }
+
+  private void reactivate(ConversationMember member) {
+    member.role = "MEMBER";
+    member.status = "ACTIVE";
+    member.joinedAt = java.time.Instant.now();
+    member.leftAt = null;
+    member.lastReadMessageId = null;
+    members.save(member);
   }
 
   private Pageable paging(int page, int size) {

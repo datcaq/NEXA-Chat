@@ -46,7 +46,10 @@ import org.springframework.transaction.support.TransactionTemplate;
     "nexa.groups.postgres-directory-candidate.enabled=true",
     "nexa.groups.relationship-invitations-candidate.enabled=true",
     "nexa.groups.people-directory-candidate.enabled=true",
+    "nexa.groups.membership-period-candidate.enabled=true",
     "nexa.messaging.direct-rest.enabled=true",
+    "nexa.media.direct-candidate.enabled=true",
+    "nexa.media.direct-candidate.staging-directory=${java.io.tmpdir}",
     "nexa.messaging.realtime.host-candidate-enabled=true",
     "nexa.messaging.direct-rest.cursor-key-id=37",
     "spring.flyway.locations=classpath:db/migration,classpath:db/direct-candidate"
@@ -54,6 +57,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @EnabledIfEnvironmentVariable(named = "NEXA_DISPOSABLE_AUTH_TLS_KEYSTORE", matches = ".+")
 @ActiveProfiles("direct-disposable-test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@org.springframework.context.annotation.Import(Day7FullE2ePostgresTest.MediaTestEvents.class)
 class Day7FullE2ePostgresTest {
   private static final String CONTACTS = "/api/v1/contacts";
   private static final String GROUPS = "/api/v1/groups";
@@ -66,6 +70,32 @@ class Day7FullE2ePostgresTest {
   @Autowired com.nexa.chat.backend.privacy.PostgresDirectAdmission senderAdmission;
   @Autowired JwtDecoder decoder;
   @Autowired com.nexa.chat.backend.groups.GroupMessageMembershipFence groupMessageFence;
+  @Autowired DirectMediaR1 media;
+  @Autowired MediaPause mediaPause;
+
+  @org.springframework.boot.test.context.TestConfiguration
+  static class MediaTestEvents {
+    @org.springframework.context.annotation.Bean
+    MediaPause mediaPause() { return new MediaPause(); }
+  }
+
+  static class MediaPause implements DirectMediaController.TransferWitness {
+    volatile UUID attachment;
+    final java.util.concurrent.CountDownLatch flushed = new java.util.concurrent.CountDownLatch(1);
+    final java.util.concurrent.CountDownLatch resume = new java.util.concurrent.CountDownLatch(1);
+
+    @Override
+    public void flushed(UUID candidate, int chunk) throws java.io.IOException {
+      if (!candidate.equals(attachment) || chunk != 0) return;
+      flushed.countDown();
+      try {
+        if (!resume.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("Media test pause expired");
+      } catch (InterruptedException interrupted) {
+        Thread.currentThread().interrupt();
+        throw new java.io.IOException("Media test pause interrupted");
+      }
+    }
+  }
 
   @DynamicPropertySource
   static void configure(DynamicPropertyRegistry registry) throws Exception {
@@ -77,11 +107,173 @@ class Day7FullE2ePostgresTest {
       throws Exception {
     assertTrue(jdbc.queryForObject("show server_version", String.class).startsWith("16.16"));
     CombinedPersistentBackendPostgresTest.applyDisposableSchema(jdbc, manager);
+    var mediaSchema = new org.springframework.core.io.ClassPathResource(
+        "db/media-candidate/schema-candidate.sql").getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    var groupSchema = new org.springframework.core.io.ClassPathResource(
+        "db/groups-candidate/membership-periods.sql").getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    new TransactionTemplate(manager).executeWithoutResult(status -> {
+      jdbc.execute(mediaSchema);
+      jdbc.execute(groupSchema);
+    });
   }
 
   @AfterAll
   static void stop() throws Exception {
     CombinedPersistentBackendPostgresTest.stopJwks();
+  }
+
+  @Test
+  void groupRejoinUsesExplicitNewInvitationAndCapturesFreshPeriod() {
+    Actor a = account("+12025551387"), b = account("+12025551388"), c = account("+12025551389");
+    discoverable(b);
+    friend(a, b, c);
+    UUID group = createGroup(a, "Group rejoin");
+    UUID invite = invitationId(invite(group, a, b));
+    body(200, resolveGroup(invite, "accept", b));
+    UUID member = jdbc.queryForObject("""
+        select id from conversation_members where conversation_id=? and user_id=?
+        """, UUID.class, group, b.id());
+    var first = periods(group, b);
+    assertEquals(1, first.size());
+    assertEquals(1L, first.getFirst().get("revision"));
+    assertNull(first.getFirst().get("ended_at"));
+    new TransactionTemplate(manager).executeWithoutResult(status -> {
+      jdbc.queryForObject("select id from conversations where id=? for update", UUID.class, group);
+      assertEquals(1, jdbc.update("""
+          update conversation_members set status='REMOVED', left_at=clock_timestamp()
+          where conversation_id=? and user_id=?
+          """, group, b.id()));
+    });
+    body(404, get(GROUPS + "/" + group + "/members", b));
+    body(409, resolveGroup(invite, "accept", b));
+    UUID replacement = invitationId(invite(group, a, b));
+    assertNotEquals(invite, replacement);
+    body(200, resolveGroup(replacement, "accept", b));
+    assertEquals(200, get(GROUPS + "/" + group + "/members", b).getStatusCode().value());
+    var history = periods(group, b);
+    assertEquals(2, history.size());
+    assertEquals(first.getFirst().get("id"), history.getFirst().get("id"));
+    assertNotNull(history.getFirst().get("ended_at"));
+    assertEquals("REMOVED", history.getFirst().get("end_reason"));
+    assertEquals(2L, history.getLast().get("revision"));
+    assertNull(history.getLast().get("ended_at"));
+    assertNotEquals(history.getFirst().get("id"), history.getLast().get("id"));
+    assertEquals(member, jdbc.queryForObject("""
+        select id from conversation_members where conversation_id=? and user_id=?
+        """, UUID.class, group, b.id()));
+  }
+
+  private List<Map<String, Object>> periods(UUID group, Actor member) {
+    return jdbc.queryForList("""
+        select id,revision,ended_at,end_reason from group_candidate_membership_periods
+        where conversation_id=? and user_id=? order by revision
+        """, group, member.id());
+  }
+
+  @Test
+  void directMediaHttpUploadReplaysAndDownloadUsesCurrentMessageVisibility() throws Exception {
+    Actor a = account("+12025551384"), b = account("+12025551385"), c = account("+12025551386");
+    discoverable(b);
+    friend(a, b, c);
+    var pair = AccountPair.of(a.id(), b.id());
+    var facts = new PostgresRelationshipWriter.Disclosure(true, true, true, true);
+    for (Actor actor : List.of(a, b)) {
+      writer.setDisclosure(pair, actor.id(), facts);
+      writer.setFreshOriginalPermission(pair, actor.id(), true);
+    }
+    var opened = body(201, post("/api/v1/conversations/direct", a, Map.of("peerUserId", b.id())));
+    UUID conversation = uuid(opened, "id");
+    body(200, post("/api/v1/conversations/direct", b, Map.of("peerUserId", a.id())));
+    UUID grant = uuid(opened, "directAuthorityId");
+    UUID operation = UUID.randomUUID();
+    String base = "/api/v1/conversations/" + conversation;
+    byte[] pdf = ("%PDF-1.7\n" + "x".repeat(70000) + "\n%%EOF\n")
+        .getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(pdf));
+    var headers = headers(a);
+    headers.set("Content-Type", "application/pdf");
+    headers.set("X-File-Name", "R%C3%A9sum%C3%A9.pdf");
+    headers.set("Idempotency-Key", operation.toString());
+    headers.set("X-Direct-Authority-Id", grant.toString());
+    headers.set("X-Content-SHA256", "0".repeat(64));
+    assertEquals("CHECKSUM_MISMATCH", body(422, http.postForEntity(base + "/attachments",
+        new HttpEntity<>(pdf, headers), JsonNode.class)).path("code").asText());
+    headers.set("X-Content-SHA256", digest);
+    var outsiderHeaders = new HttpHeaders();
+    outsiderHeaders.putAll(headers);
+    outsiderHeaders.setBearerAuth(c.bearer());
+    body(404, http.postForEntity(base + "/attachments", new HttpEntity<>(pdf, outsiderHeaders), JsonNode.class));
+    UUID attachment;
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var first = workers.submit(() -> http.postForEntity(base + "/attachments",
+          new HttpEntity<>(pdf, headers), JsonNode.class));
+      var second = workers.submit(() -> http.postForEntity(base + "/attachments",
+          new HttpEntity<>(pdf, headers), JsonNode.class));
+      var one = first.get(15, TimeUnit.SECONDS);
+      var two = second.get(15, TimeUnit.SECONDS);
+      assertEquals(java.util.Set.of(200, 201),
+          java.util.Set.of(one.getStatusCode().value(), two.getStatusCode().value()));
+      attachment = uuid(one.getBody(), "attachmentId");
+      assertEquals(attachment, uuid(two.getBody(), "attachmentId"));
+      assertEquals("Résumé.pdf", one.getBody().required("originalFileName").asText());
+      assertTrue(one.getBody().required("messageId").isNull());
+    }
+    assertEquals(2, jdbc.queryForObject("""
+        select count(*) from media_candidate_chunks where attachment_id=?
+        """, Integer.class, attachment));
+    assertEquals(0L, jdbc.queryForObject("select last_sequence from direct_pairs where conversation_id=?",
+        Long.class, conversation));
+    headers.set("X-File-Name", "changed.pdf");
+    body(409, http.postForEntity(base + "/attachments", new HttpEntity<>(pdf, headers), JsonNode.class));
+
+    var sent = body(201, send(base + "/messages", a, grant, UUID.randomUUID(), "Disposable link witness"));
+    UUID message = uuid(sent.required("message"), "messageId");
+    String download = base + "/messages/" + message + "/attachments/" + attachment;
+    body(404, get(download, b));
+    // Fixture only. Existing TEXT SEND still rejects attachment IDs.
+    assertEquals(1, jdbc.update("update media_candidate_uploads set message_id=? where id=?", message, attachment));
+    body(404, get(download, c));
+    visibility.replace(pair, b.id(), conversation, List.of(new Interval(1, Long.MAX_VALUE)));
+    var valid = http.exchange(download, HttpMethod.GET, new HttpEntity<>(headers(b)), byte[].class);
+    assertEquals(200, valid.getStatusCode().value());
+    assertEquals("no-store", valid.getHeaders().getCacheControl());
+    assertEquals("nosniff", valid.getHeaders().getFirst("X-Content-Type-Options"));
+    assertEquals(pdf.length, valid.getHeaders().getContentLength());
+    assertArrayEquals(pdf, valid.getBody());
+    var verified = new JwtAuthenticationToken(decoder.decode(b.bearer()), List.of());
+    var actor = DirectVerifiedPrincipal.from(verified);
+    var admitted = media.admitDownload(actor, conversation, message, attachment);
+    mediaPause.attachment = attachment;
+    try (var client = java.net.http.HttpClient.newHttpClient();
+         var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(http.getRootUri() + download))
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + b.bearer()).GET().build();
+      try {
+        var transfer = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofInputStream());
+        assertEquals(200, transfer.statusCode());
+        try (var input = transfer.body()) {
+          assertTrue(mediaPause.flushed.await(8, TimeUnit.SECONDS));
+          assertArrayEquals(java.util.Arrays.copyOf(pdf, DirectMediaR1.CHUNK_BYTES),
+              workers.submit(() -> input.readNBytes(DirectMediaR1.CHUNK_BYTES)).get(8, TimeUnit.SECONDS));
+          visibility.replace(pair, b.id(), conversation, List.of());
+          mediaPause.resume.countDown();
+          int next = workers.submit(() -> {
+            try {
+              return input.read();
+            } catch (java.io.IOException revoked) {
+              return -1;
+            }
+          }).get(8, TimeUnit.SECONDS);
+          assertEquals(-1, next, "No byte may follow the first admitted chunk");
+        }
+      } finally {
+        mediaPause.resume.countDown();
+      }
+    }
+    var denied = assertThrows(DirectRestErrors.Failure.class, () -> media.downloadChunk(actor, admitted, 1));
+    assertEquals(DirectRestErrors.NOT_FOUND, denied.error());
+    assertEquals(404, http.exchange(download, HttpMethod.HEAD, new HttpEntity<>(headers(b)),
+        Void.class).getStatusCode().value());
   }
 
   @Test

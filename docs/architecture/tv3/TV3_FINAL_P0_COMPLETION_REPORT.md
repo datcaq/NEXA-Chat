@@ -1,0 +1,47 @@
+# TV3 Final P0 completion report
+
+**P0 PARTIAL — SPECIFIC BLOCKERS REMAIN.** This branch supplies an opt-in DIRECT Media transfer candidate and GROUP membership-period capture with real rejoin via the existing invitation API. It keeps the accepted DIRECT operations and TV1/TV2 Android sources.
+
+| Source | Exact SHA |
+| --- | --- |
+| TV3 Fast-Track base | `6ce53a584d57d257314e3c7223a36032ceed7313` |
+| Final P0 ancestor | `3bd46647e53f3d7a114b760ce1da7e5eed702894` |
+| TV1 Android Groups PeopleDirectory | `e70d7ac95f8c89d438d8ea16a1e7a830a5fc729f` |
+| TV2 Media and GROUP Android | `725476db9b3f225ebdc6347a1843d2fb52553d4f` |
+
+## Implementation and owner decisions
+
+| Requirement | Previously available | Current status and missing work | Owner / check |
+| --- | --- | --- | --- |
+| Media transfer | Local streaming storage and validation | PARTIAL. Real authenticated DIRECT upload and PostgreSQL persistence. Linked download uses an explicit disposable fixture. | TV3 transfer implementation, TV1 disclosure review, Media HTTP. |
+| Media SEND, history and cleanup | Accepted DIRECT TEXT wire | BLOCKED. Need immutable attachment fingerprint, linked DTO and storage/retention approval. | TV2 SEND/ACK/LIVE and history DTO. TV3 storage and forward migration. |
+| GROUP membership | Existing OWNER invitation and membership ACL | PARTIAL. Disposable periods capture termination and real explicit rejoin. Existing active timestamp is recorded without inferring historical visibility. | TV3 PostgreSQL. TV1/TV3 resolve leave/remove authority, owner departure and existing history boundary. |
+| GROUP messaging | Active-member fence and client codec | BLOCKED. Exact REST SEND response, subscription dispatch, shared sequence and cursor rollout need owner agreement. | TV2 and TV3. GROUP send/history/realtime NOT RUN. |
+| PeopleDirectory | Opt-in backend and scoped picker | ACCEPTED for DTO/route comparison and backend acceptance. Android device integration NOT RUN. | TV1 picker. TV3 Groups HTTP. |
+| Combined backend | Existing Auth, Contacts, DIRECT REST/WSS and C5 | PARTIAL. Regression scope includes current backend and isolated candidates. | TV3 regression. |
+
+Source and evidence are published under the integration branch. Exact local and remote SHA are recorded in the evidence directory's `git-heads.txt`. Three pre-existing Auth fixture reports remain local and untracked.
+
+- [Media transfer contract](TV3_MEDIA_CONTRACT_R1_FINAL.md) and [Media backend handoff](TV3_MEDIA_BACKEND_HANDOFF.md).
+- [GROUP wire compatibility](TV3_GROUP_CHAT_WIRE_R1_FINAL.md) and [Groups backend handoff](TV3_GROUP_BACKEND_HANDOFF.md).
+- [TV1 PeopleDirectory integration](TV3_TV1_PEOPLE_DIRECTORY_INTEGRATION.md) and [TV2 Android compatibility](TV3_TV2_ANDROID_COMPATIBILITY.md).
+- [Exact test commands and evidence layout](TV3_POSTGRESQL_TEST_MATRIX.md).
+
+## Verified test results
+
+| Suite | PASS | FAIL | ERROR | SKIPPED | Exit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Media | 6 | 0 | 0 | 0 | 0 |
+| Rest | 14 | 0 | 0 | 0 | 0 |
+| Groups | 20 | 0 | 0 | 0 | 0 |
+| Contacts | 31 | 0 | 0 | 0 | 0 |
+| Wss | 16 | 0 | 0 | 0 | 0 |
+| Original | 4 | 0 | 0 | 0 | 0 |
+| Verify | 278 | 0 | 0 | 0 | 0 |
+| Verify-first | 277 | 0 | 1 | 0 | 1 |
+
+Focused counts overlap the full verification. PostgreSQL 16.16, Java 21 and Maven 3.9.16 are recorded in the runtime evidence. All four original TV1 regression bodies remain byte-identical and pass.
+
+The first full verify recorded one timeout in the existing WSS rate-limit close assertion. The focused suites passed, and the fresh-container rerun passed without weakening the assertion. Both full runs are included in the manifest.
+
+The evidence directory is `test-artifacts/tv3-final-p0-completion-evidence/`. The executable built by successful verify has SHA-256 `c13047a99aee21b734123f8297cc7ed1c2e9262021660559747151f18207b3a1`. The candidate was exercised in the isolated HTTP test host. [Source SHA-256](SOURCE.sha256) · [Evidence SHA-256](EVIDENCE.sha256).
