@@ -21,6 +21,42 @@ public class MessagingControllerTest {
             com.nexa.chat.feature.messaging.ui.TestScopes.create(USER, UUID.randomUUID(), repository);
     private final String conversation = repository.conversation;
 
+    @Test public void composerSubmissionRejectsBlankAndSettlesFrozenTextOnce() {
+        controller.editDraft(conversation, "   ");
+        assertFailure(controller.sendDraft(conversation), IllegalArgumentException.class);
+        assertEquals(0, repository.calls);
+        assertTrue(controller.localEntries(conversation).isEmpty());
+
+        QueueExecutor ui = new QueueExecutor();
+        List<OutboxState> rendered = new ArrayList<>();
+        var view = controller.observe(ui, () -> controller.localEntries(conversation)
+                .forEach(entry -> rendered.add(entry.getState())));
+        ui.drain();
+        String body = "  exact fixture body  ";
+        controller.editDraft(conversation, body);
+        var result = controller.sendDraft(conversation);
+        assertFailure(controller.sendDraft(conversation), IllegalStateException.class);
+        assertEquals(1, repository.sent.size());
+        var frozen = repository.sent.get(0);
+        assertEquals(body, frozen.getText());
+        assertEquals(frozen.getClientMessageId(),
+                controller.localEntries(conversation).get(0).getMessage().getClientMessageId());
+        assertEquals(OutboxState.SENDING, controller.localEntries(conversation).get(0).getState());
+        assertEquals(body, controller.draft(conversation));
+        ui.drain();
+
+        var ack = repository.persist(0);
+        assertTrue(repository.replies.get(0).complete(ack));
+        assertFalse(repository.replies.get(0).complete(ack));
+        ui.drain();
+        assertEquals(OutboxState.SENT, result.toCompletableFuture().join().getState());
+        assertEquals("", controller.draft(conversation));
+        assertEquals(1, controller.localEntries(conversation).size());
+        assertEquals(List.of(OutboxState.SENDING, OutboxState.SENT), rendered);
+        assertEquals(1, repository.sent.size());
+        view.close();
+    }
+
     @Test public void detachDoesNotDiscardValidAck() {
         QueueExecutor ui = new QueueExecutor();
         AtomicInteger rendered = new AtomicInteger();

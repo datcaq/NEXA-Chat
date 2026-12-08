@@ -14,6 +14,10 @@ public class DirectMessagingResourceTest {
         verify("strings_messaging.xml", false);
     }
 
+    @Test public void localAttachmentHasEnglishAndVietnameseParity() throws Exception {
+        verify("strings_media.xml", true);
+    }
+
     private static void verify(String file, boolean distinct) throws Exception {
         var english = strings("values", file);
         var vietnamese = strings("values-vi", file);
@@ -22,7 +26,11 @@ public class DirectMessagingResourceTest {
         for (var name : english.keySet()) {
             assertFalse(name, vietnamese.get(name).isBlank());
             if (distinct) assertNotEquals(name, english.get(name), vietnamese.get(name));
-            assertEquals(name, english.get(name).contains("%1$s"), vietnamese.get(name).contains("%1$s"));
+            var placeholders = java.util.regex.Pattern.compile("%\\d+\\$[a-z]");
+            assertArrayEquals(name, placeholders.matcher(english.get(name)).results()
+                    .map(java.util.regex.MatchResult::group).sorted().toArray(),
+                    placeholders.matcher(vietnamese.get(name)).results()
+                            .map(java.util.regex.MatchResult::group).sorted().toArray());
         }
     }
 

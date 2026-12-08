@@ -69,9 +69,21 @@ public final class MessagingUiSmokeTest {
         onView(withHint(MessagingTestHost.COMPOSER_HINT)).perform(closeSoftKeyboard());
         onView(withHint(MessagingTestHost.COMPOSER_HINT))
                 .check(matches(withText(MessagingTestFixtures.COMPOSED)));
-        onView(withText(MessagingTestHost.SEND)).perform(click());
-
-        MessagingTestHost.awaitDisplayed(withText(MessagingTestFixtures.COMPOSED_ROW));
+        android.util.Log.i("MessagingSendDiag", "UI04_BEFORE_SEND_ACTION");
+        try {
+            onView(withText(MessagingTestHost.SEND)).perform(click());
+            android.util.Log.i("MessagingSendDiag", "UI04_AFTER_SEND_ACTION");
+            MessagingTestHost.awaitDisplayed(withText(MessagingTestFixtures.COMPOSED_ROW));
+        } finally {
+            String id = host.fixtures.conversation.getId();
+            android.util.Log.i("MessagingSendDiag", "UI04_CHECKPOINT"
+                    + " active=" + host.account().isActive()
+                    + " sending=" + host.account().isSending(id)
+                    + " draftPresent=" + !host.account().draft(id).isEmpty()
+                    + " localStates=" + host.account().localEntries(id).stream()
+                            .map(row -> row.getState().name())
+                            .collect(java.util.stream.Collectors.joining(",")));
+        }
         onView(withHint(MessagingTestHost.COMPOSER_HINT)).check(matches(withText("")));
         onView(withText(MessagingTestHost.SEND)).check(matches(isEnabled()));
         MessagingTestHost.assertVisibleCount(withText(MessagingTestFixtures.COMPOSED_ROW), 1);

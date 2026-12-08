@@ -7,6 +7,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
 import com.nexa.chat.feature.auth.session.SessionRepository;
+import com.nexa.chat.feature.auth.session.SessionSnapshot;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +44,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     private Call opening;
     private DirectRealtimeClient transport;
     private UUID grant;
+    private final DirectChatPresentationState presentation = new DirectChatPresentationState(this::current);
     private final PendingDirectSend pending = new PendingDirectSend();
     private DirectRealtimeClient.State state = DirectRealtimeClient.State.CONNECTING;
     private boolean closed;
@@ -95,6 +97,28 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     }
 
     public LiveData<Snapshot> changes() { return changes; }
+
+    /** Verify the same Auth owner, canonical user and epoch before host reattachment. */
+    public boolean canReattach(ForegroundAuthSession owner, SessionSnapshot admitted) {
+        return auth == owner && admitted != null && admitted.isAuthenticatedIn(epoch)
+                && user.equals(admitted.getCurrentUserId()) && current();
+    }
+
+    /** Detach all Activity-owned references while keeping the valid chat transport in memory. */
+    public void detachForRecreation() { presentation.detach(); }
+
+    boolean attachPresentation(Runnable detach) { return presentation.attach(detach); }
+    void releasePresentation(Runnable detach) { presentation.release(detach); }
+    boolean acceptsPresentation(Runnable detach) { return presentation.accepts(detach); }
+
+    String draft() { return presentation.draft(); }
+    void editDraft(String value) { presentation.edit(value); }
+
+    void sendDraft() {
+        if (send(presentation.draft())) presentation.edit("");
+    }
+
+    void startIfNeeded() { presentation.startOnce(this::connect); }
 
     public void connect() {
         owner.removeCallbacks(reconnect);
@@ -198,7 +222,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         }
     }
 
-    private boolean current() {
+    boolean current() {
         return !closed && auth.isCurrentScope(user, epoch);
     }
 
@@ -215,6 +239,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         if (opening != null) opening.cancel();
         if (transport != null) transport.close();
         rows.clear();
+        presentation.clear();
         pending.clear();
         changes.setValue(new Snapshot(java.util.Collections.emptyList(),
                 DirectRealtimeClient.State.CLOSED, null, null));

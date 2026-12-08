@@ -213,6 +213,34 @@ public final class MessagingLifecycleTest {
         host.fixtures.assertSingleReconciledSend();
     }
 
+    @Test public void lc09_pendingSendSurvivesRepeatedRecreationAndSettlesOnce() throws Exception {
+        openConversation(host);
+        host.fixtures.controlled.holdNextSend();
+        typeDraft(MessagingTestFixtures.COMPOSED);
+        onView(withText(MessagingTestHost.SEND)).perform(click());
+        host.fixtures.controlled.awaitSendEntered();
+
+        String id = host.fixtures.conversation.getId();
+        var original = host.account().localEntries(id);
+        assertEquals(1, original.size());
+        for (int recreation = 0; recreation < 2; recreation++) {
+            MessagingView old = surface(host);
+            host.recreateActivity();
+            MessagingTestHost.awaitDisplayed(withText(MessagingTestFixtures.COMPOSED + " · SENDING"));
+            onMain(() -> assertFalse(old.isAttachedToWindow()));
+            assertTrue(host.account().isSending(id));
+            assertEquals(original, host.account().localEntries(id));
+            host.fixtures.assertSeedOnly();
+        }
+
+        host.fixtures.controlled.completeSend();
+        awaitReconciled(host);
+        MessagingTestHost.awaitDisplayed(withText(MessagingTestFixtures.COMPOSED_ROW));
+        onView(withHint(MessagingTestHost.COMPOSER_HINT)).check(matches(withText("")));
+        MessagingTestHost.assertVisibleCount(withText(MessagingTestFixtures.COMPOSED_ROW), 1);
+        host.fixtures.assertSingleReconciledSend();
+    }
+
     @Test public void lc07_invalidatedAccountCannotLeakLateSendIntoAccountB() throws Exception {
         openConversation(host);
         host.fixtures.controlled.holdNextSend();

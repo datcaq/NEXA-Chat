@@ -19,6 +19,8 @@ public class PendingDirectSendTest {
         assertSame(frozen, pending.operation());
         assertTrue(pending.settle(frozen.clientMessageId(), DirectRealtimeClient.Settlement.SENT));
         assertNull(pending.operation());
+        assertFalse(pending.settle(frozen.clientMessageId(), DirectRealtimeClient.Settlement.SENT));
+        assertEquals(DirectRealtimeClient.Settlement.SENT, pending.settlement());
     }
 
     @Test public void clearingScopeFencesOldOperationSettlement() {
