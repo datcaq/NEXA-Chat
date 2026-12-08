@@ -52,13 +52,13 @@ Short handoff: “Please review the exact candidate commits and the decision row
 | CP5 GROUP SEND/HISTORY | PASS: 35/35 GROUP suite; REST rollout remains gated |
 | CP6 GROUP WSS/LIVE | PASS: 22/22 WSS suite; owner wire acceptance remains open |
 | CP7 owner compatibility | APPROVE WITH CONDITIONS: pinned source comparison complete; independent Android acceptance NOT RUN |
-| CP8 regression/publication | PASS: full Verify 309/309; publication pending final push verification |
+| CP8 regression/publication | PASS: full Verify 309/309; source/evidence pushed and local/remote HEAD verified |
 
 Historical `278 PASS / 0 FAIL / 0 ERROR / 0 SKIPPED` belongs to the baseline and is not a result for this candidate.
 
 ## Exact-head verification evidence
 
-The final candidate HEAD is `d2ed57b8f5e73259093378c9e0621576d2f1cfc9`. The runner archived that committed backend into an isolated directory, used Java 21, Maven 3.9.16 and PostgreSQL 16.16, and restored the pre-existing worktree afterward. The published evidence directory is `evidence/tv3-full-p0-final-11/`.
+The tested backend candidate HEAD is `d2ed57b8f5e73259093378c9e0621576d2f1cfc9`; publication commit `94c739fa266c5cda715aa7fa5e3d065718316860` adds only reports and sanitized evidence. The runner archived the tested backend into an isolated directory, used Java 21, Maven 3.9.16 and PostgreSQL 16.16, and restored the pre-existing worktree afterward. The published evidence directory is `evidence/tv3-full-p0-final-11/`.
 
 | Suite | Tests | Pass | Fail | Error | Skipped | Status |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
