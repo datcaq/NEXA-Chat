@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.Observer;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.nexa.chat.R;
+import com.nexa.chat.feature.messaging.media.LocalAttachmentPanel;
 
 /** Screen bound to one foreground chat model. */
 public final class DirectChatDialog {
@@ -34,6 +35,8 @@ public final class DirectChatDialog {
         content.addView(input);
         content.addView(send);
         content.addView(retry);
+        var attachments = new LocalAttachmentPanel(host, model::current);
+        content.addView(attachments);
         var dialog = new MaterialAlertDialogBuilder(host)
                 .setTitle(R.string.messaging_realtime_title)
                 .setView(content)
@@ -41,6 +44,7 @@ public final class DirectChatDialog {
                 .create();
         Observer<DirectChatViewModel.Snapshot> observer = snapshot -> {
             if (snapshot.state == DirectRealtimeClient.State.CLOSED) {
+                attachments.close();
                 timeline.setText("");
                 input.setText("");
                 dialog.dismiss();
@@ -74,6 +78,7 @@ public final class DirectChatDialog {
                     || ready && snapshot.settlement == DirectRealtimeClient.Settlement.AMBIGUOUS);
         };
         dialog.setOnDismissListener(ignored -> {
+            attachments.close();
             model.changes().removeObserver(observer);
             model.close();
             onDismiss.run();

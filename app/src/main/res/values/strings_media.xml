@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messaging_media_add">Add local attachment</string>
+    <string name="messaging_media_remove">Remove attachment</string>
+    <string name="messaging_media_image">Choose image</string>
+    <string name="messaging_media_file">Choose file</string>
+    <string name="messaging_media_video">Choose video</string>
+    <string name="messaging_media_image_preview">Local image preview</string>
+    <string name="messaging_media_video_preview">Local video thumbnail</string>
+    <string name="messaging_media_preview_unavailable">Preview unavailable</string>
+    <string name="messaging_media_selected">Selected locally · %1$s\n%2$s · %3$s</string>
+    <string name="messaging_media_preparing">Preparing local preview…</string>
+    <string name="messaging_media_error">Cannot open this attachment</string>
+    <string name="messaging_media_unnamed">Unnamed attachment</string>
+    <string name="messaging_media_unknown_size">Size unknown</string>
+    <string name="messaging_media_unknown_type">Type unknown</string>
+</resources>
