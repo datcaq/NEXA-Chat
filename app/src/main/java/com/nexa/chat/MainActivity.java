@@ -15,6 +15,7 @@ import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
 import com.nexa.chat.feature.auth.session.SessionSnapshot;
 import com.nexa.chat.feature.home.HomeFragment;
 import com.nexa.chat.feature.contacts.ContactsFragment;
+import com.nexa.chat.feature.contacts.GroupPeopleDirectory;
 import com.nexa.chat.feature.contacts.ContactsV1Wire;
 import com.nexa.chat.feature.contacts.ContactsRepositoryProvider;
 
@@ -26,9 +27,6 @@ import com.nexa.chat.feature.groups.GroupsAccountScope;
 import com.nexa.chat.feature.groups.GroupsIntegration;
 import com.nexa.chat.feature.groups.data.GroupApi;
 import com.nexa.chat.feature.groups.data.RemoteGroupRepository;
-import com.nexa.chat.feature.groups.model.GroupModels;
-import com.nexa.chat.feature.groups.repository.GroupRepository;
-import com.nexa.chat.feature.groups.repository.PeopleDirectory;
 import java.util.UUID;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
@@ -228,20 +226,9 @@ public class MainActivity extends AppCompatActivity {
         var retrofit = new Retrofit.Builder().baseUrl(origin)
                 .client(auth.scopedHttpClient(messagingHttp, user, epoch))
                 .addConverterFactory(GsonConverterFactory.create()).build();
-        // Invitation eligibility requires its own policy-filtered directory.
-        PeopleDirectory directory = new PeopleDirectory() {
-            @Override public String currentUserId() { return user.toString(); }
-            @Override public void close() { }
-            @Override public void friends(int page, GroupRepository.Result<GroupModels.Page<GroupModels.Person>> result) {
-                scope.dispatch(() -> result.failure("UNAVAILABLE"));
-            }
-            @Override public void searchPhone(String phone, int page,
-                    GroupRepository.Result<GroupModels.Page<GroupModels.Person>> result) {
-                scope.dispatch(() -> result.failure("UNAVAILABLE"));
-            }
-        };
         groups = new GroupsIntegration.Dependencies(
-                new RemoteGroupRepository(retrofit.create(GroupApi.class)), directory, null, scope);
+                new RemoteGroupRepository(retrofit.create(GroupApi.class)),
+                new GroupPeopleDirectory(retrofit, scope), null, scope);
         GroupsIntegration.install(groups);
         return groups;
     }
