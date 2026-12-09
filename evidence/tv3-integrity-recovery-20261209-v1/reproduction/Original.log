@@ -1,0 +1,85 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime\trust.jks" -Djavax.net.ssl.trustStoreType=JKS -Djava.io.tmpdir="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime"
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -----------------------< com.nexa.chat:backend >------------------------
+[INFO] Building backend 0.1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.4.1:clean (default-clean) @ backend ---
+[INFO] Deleting D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\tested-source\backend\target
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ backend ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 2 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ backend ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 73 source files with javac [debug parameters release 21] to target\classes
+[WARNING] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-evidence-recovery-20261209-v1/independent-reproduction-01/tested-source/backend/src/main/java/com/nexa/chat/backend/groups/GroupConfiguration.java:[103,13] withObjectPostProcessor(org.springframework.security.config.annotation.ObjectPostProcessor<?>) in org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer has been deprecated and marked for removal
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-evidence-recovery-20261209-v1/independent-reproduction-01/tested-source/backend/src/main/java/com/nexa/chat/backend/groups/GroupConfiguration.java: D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\tested-source\backend\src\main\java\com\nexa\chat\backend\groups\GroupConfiguration.java uses or overrides a deprecated API.
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-evidence-recovery-20261209-v1/independent-reproduction-01/tested-source/backend/src/main/java/com/nexa/chat/backend/groups/GroupConfiguration.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ backend ---
+[INFO] Copying 7 resources from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ backend ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 33 source files with javac [debug parameters release 21] to target\test-classes
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-evidence-recovery-20261209-v1/independent-reproduction-01/tested-source/backend/src/test/java/com/nexa/chat/backend/auth/SessionLifecycleTest.java: D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\tested-source\backend\src\test\java\com\nexa\chat\backend\auth\SessionLifecycleTest.java uses unchecked or unsafe operations.
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-evidence-recovery-20261209-v1/independent-reproduction-01/tested-source/backend/src/test/java/com/nexa/chat/backend/auth/SessionLifecycleTest.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime\trust.jks" -Djavax.net.ssl.trustStoreType=JKS -Djava.io.tmpdir="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime"
+[INFO] Running com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest
+09:22:40.902 [main] INFO org.testcontainers.images.PullPolicy -- Image pull policy will be performed by: DefaultPullPolicy()
+09:22:40.907 [main] INFO org.testcontainers.utility.ImageNameSubstitutor -- Image name substitution will be performed by: DefaultImageNameSubstitutor (composite of 'ConfigurationFileImageNameSubstitutor' and 'PrefixingImageNameSubstitutor')
+09:22:40.954 [main] INFO org.testcontainers.DockerClientFactory -- Testcontainers version: 1.21.4
+09:22:41.168 [main] INFO org.testcontainers.dockerclient.DockerClientProviderStrategy -- Loaded org.testcontainers.dockerclient.NpipeSocketClientProviderStrategy from ~/.testcontainers.properties, will try it first
+09:22:41.439 [main] INFO org.testcontainers.dockerclient.DockerClientProviderStrategy -- Found Docker environment with local Npipe socket (npipe:////./pipe/docker_engine)
+09:22:41.440 [main] INFO org.testcontainers.DockerClientFactory -- Docker host IP address is localhost
+09:22:41.458 [main] INFO org.testcontainers.DockerClientFactory -- Connected to docker: 
+  Server Version: 29.4.3
+  API Version: 1.54
+  Operating System: Docker Desktop
+  Total Memory: 7793 MB
+  Labels: 
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli
+09:22:41.587 [main] INFO tc.testcontainers/ryuk:0.12.0 -- Creating container for image: testcontainers/ryuk:0.12.0
+09:22:41.824 [main] INFO tc.testcontainers/ryuk:0.12.0 -- Container testcontainers/ryuk:0.12.0 is starting: 21383aadc32af5e2535de917a2cf1648a8dc2b8ac7273b3e6e8cefc76b921e44
+09:22:42.217 [main] INFO tc.testcontainers/ryuk:0.12.0 -- Container testcontainers/ryuk:0.12.0 started in PT0.6300866S
+09:22:42.225 [main] INFO org.testcontainers.utility.RyukResourceReaper -- Ryuk started - will monitor and terminate Testcontainers containers on JVM exit
+09:22:42.225 [main] INFO org.testcontainers.DockerClientFactory -- Checking the system...
+09:22:42.226 [main] INFO org.testcontainers.DockerClientFactory -- ?? Docker server version should be at least 1.6.0
+09:22:42.226 [main] INFO tc.postgres:16-alpine -- Creating container for image: postgres:16-alpine
+09:22:42.287 [main] INFO tc.postgres:16-alpine -- Container postgres:16-alpine is starting: ee603f15f5a1cb999931f3e95e6c0253c72d0d017904ee3939daada209497c80
+09:22:43.711 [main] INFO tc.postgres:16-alpine -- Container postgres:16-alpine started in PT1.4844881S
+09:22:43.712 [main] INFO tc.postgres:16-alpine -- Container is started (JDBC URL: jdbc:postgresql://localhost:56301/test?loggerLevel=OFF)
+09:22:44.234 [main] INFO org.flywaydb.core.internal.resource.ResourceNameValidator -- 1 SQL migrations were detected but not run because they did not follow the filename convention.
+09:22:44.234 [main] INFO org.flywaydb.core.internal.resource.ResourceNameValidator -- Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+09:22:44.240 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:postgresql://localhost:56301/test?loggerLevel=OFF (PostgreSQL 16.16)
+09:22:44.303 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "public"."flyway_schema_history" does not exist yet
+09:22:44.307 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 2 migrations (execution time 00:00.028s)
+09:22:44.327 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "public"."flyway_schema_history" ...
+09:22:44.395 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "public": << Empty Schema >>
+09:22:44.412 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "1 - shared conversations and group invitations"
+09:22:44.485 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "2 - direct text candidate"
+09:22:44.537 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.083s)
+Relationship candidate PostgreSQL 16.16
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.933 s -- in com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  17.126 s
+[INFO] Finished at: 2026-12-09T09:22:48+07:00
+[INFO] ------------------------------------------------------------------------

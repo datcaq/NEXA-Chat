@@ -1,0 +1,18 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime\trust.jks" -Djavax.net.ssl.trustStoreType=JKS -Djava.io.tmpdir="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime"
+Parameter 'NoTypeInformation' is obsolete. This parameter is obsolete and has no effect. The default behavior is to not include type information. Use -IncludeTypeInformation to include type information.
+suite=Media status=PASS tests=16 pass=16 fail=0 error=0 skipped=0 exit=0
+Parameter 'NoTypeInformation' is obsolete. This parameter is obsolete and has no effect. The default behavior is to not include type information. Use -IncludeTypeInformation to include type information.
+suite=Groups status=PASS tests=35 pass=35 fail=0 error=0 skipped=0 exit=0
+Parameter 'NoTypeInformation' is obsolete. This parameter is obsolete and has no effect. The default behavior is to not include type information. Use -IncludeTypeInformation to include type information.
+suite=Rest status=PASS tests=34 pass=34 fail=0 error=0 skipped=0 exit=0
+Parameter 'NoTypeInformation' is obsolete. This parameter is obsolete and has no effect. The default behavior is to not include type information. Use -IncludeTypeInformation to include type information.
+suite=Contacts status=PASS tests=31 pass=31 fail=0 error=0 skipped=0 exit=0
+Parameter 'NoTypeInformation' is obsolete. This parameter is obsolete and has no effect. The default behavior is to not include type information. Use -IncludeTypeInformation to include type information.
+suite=Wss status=PASS tests=22 pass=22 fail=0 error=0 skipped=0 exit=0
+Parameter 'NoTypeInformation' is obsolete. This parameter is obsolete and has no effect. The default behavior is to not include type information. Use -IncludeTypeInformation to include type information.
+suite=Original status=PASS tests=4 pass=4 fail=0 error=0 skipped=0 exit=0
+Parameter 'NoTypeInformation' is obsolete. This parameter is obsolete and has no effect. The default behavior is to not include type information. Use -IncludeTypeInformation to include type information.
+suite=Combined status=PASS tests=46 pass=46 fail=0 error=0 skipped=0 exit=0
+Parameter 'NoTypeInformation' is obsolete. This parameter is obsolete and has no effect. The default behavior is to not include type information. Use -IncludeTypeInformation to include type information.
+suite=Verify status=PASS tests=309 pass=309 fail=0 error=0 skipped=0 exit=0
+Evidence: D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01

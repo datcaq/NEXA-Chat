@@ -1,0 +1,6 @@
+source=D:\01_PROJECTS\Nexa-Chat\source
+head=d2ed57b8f5e73259093378c9e0621576d2f1cfc9
+branch=integration/tv3-full-p0-completion
+startedUtc=2026-12-08T11:28:56.1271205Z
+sourceMode=git-archive-exact-committed-head
+finishedUtc=2026-12-08T11:44:40.0205219Z

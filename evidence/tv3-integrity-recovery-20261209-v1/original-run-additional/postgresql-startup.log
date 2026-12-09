@@ -1,0 +1,85 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+fixing permissions on existing directory /var/lib/postgresql/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/data -l logfile start
+
+waiting for server to start....2026-12-08 11:29:02.083 UTC [47] LOG:  starting PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+sh: locale: not found
+2026-12-08 11:29:02.085 UTC [47] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"
+2026-12-08 11:29:01.448 UTC [41] WARNING:  no usable system locales were found
+initdb: warning: enabling "trust" authentication for local connections
+2026-12-08 11:29:02.090 UTC [50] LOG:  database system was shut down at 2026-12-08 11:29:01 UTC
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-12-08 11:29:02.096 UTC [47] LOG:  database system is ready to accept connections
+ done
+server started
+CREATE DATABASE
+
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down....2026-12-08 11:29:02.243 UTC [47] LOG:  received fast shutdown request
+2026-12-08 11:29:02.244 UTC [47] LOG:  aborting any active transactions
+2026-12-08 11:29:02.246 UTC [47] LOG:  background worker "logical replication launcher" (PID 53) exited with exit code 1
+2026-12-08 11:29:02.247 UTC [48] LOG:  shutting down
+2026-12-08 11:29:02.248 UTC [48] LOG:  checkpoint starting: shutdown immediate
+2026-12-08 11:29:02.293 UTC [48] LOG:  checkpoint complete: wrote 935 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.015 s, sync=0.028 s, total=0.046 s; sync files=301, longest=0.003 s, average=0.001 s; distance=4355 kB, estimate=4355 kB; lsn=0/1949CF0, redo lsn=0/1949CF0
+2026-12-08 11:29:02.299 UTC [47] LOG:  database system is shut down
+ done
+2026-12-08 11:29:02.367 UTC [1] LOG:  starting PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+2026-12-08 11:29:02.368 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-08 11:29:02.368 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-08 11:29:02.369 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"
+2026-12-08 11:29:02.373 UTC [63] LOG:  database system was shut down at 2026-12-08 11:29:02 UTC
+2026-12-08 11:29:02.378 UTC [1] LOG:  database system is ready to accept connections
+2026-12-08 11:34:02.635 UTC [61] LOG:  checkpoint starting: time
+2026-12-08 11:34:06.987 UTC [61] LOG:  checkpoint complete: wrote 45 buffers (0.3%); 0 WAL file(s) added, 0 removed, 0 recycled; write=4.342 s, sync=0.004 s, total=4.352 s; sync files=12, longest=0.002 s, average=0.001 s; distance=252 kB, estimate=252 kB; lsn=0/1988F78, redo lsn=0/1988F40
+2026-12-08 11:39:44.435 UTC [113] ERROR:  duplicate key value violates unique constraint "refresh_credentials_pkey"
+2026-12-08 11:39:44.435 UTC [113] DETAIL:  Key (token_hash)=(04673a0050fcc246be7f7ff6b063898b5fc969bc0acacc2186ae56c9be93682e) already exists.
+2026-12-08 11:39:44.435 UTC [113] STATEMENT:  INSERT INTO nexa_auth_candidate.refresh_credentials(token_hash, session_id, generation)
+	VALUES ($1, $2, $3)
+	
+2026-12-08 11:39:44.707 UTC [113] ERROR:  duplicate key value violates unique constraint "refresh_credentials_pkey"
+2026-12-08 11:39:44.707 UTC [113] DETAIL:  Key (token_hash)=(937a6085abd9136c571ba2f2855b9011d97c12c9eaef508be11922964047e210) already exists.
+2026-12-08 11:39:44.707 UTC [113] STATEMENT:  INSERT INTO nexa_auth_candidate.refresh_credentials(token_hash, session_id, generation)
+	VALUES ($1, $2, $3)
+	
+2026-12-08 11:39:46.979 UTC [114] FATAL:  terminating connection due to administrator command
+2026-12-08 11:39:46.979 UTC [112] FATAL:  terminating connection due to administrator command
+2026-12-08 11:39:46.979 UTC [116] FATAL:  terminating connection due to administrator command
+2026-12-08 11:39:46.979 UTC [119] FATAL:  terminating connection due to administrator command
+2026-12-08 11:39:46.979 UTC [115] FATAL:  terminating connection due to administrator command
+2026-12-08 11:39:46.979 UTC [118] FATAL:  terminating connection due to administrator command
+2026-12-08 11:39:46.979 UTC [121] FATAL:  terminating connection due to administrator command
+2026-12-08 11:39:46.979 UTC [113] FATAL:  terminating connection due to administrator command
+2026-12-08 11:39:46.979 UTC [120] FATAL:  terminating connection due to administrator command
+2026-12-08 11:39:46.980 UTC [117] FATAL:  terminating connection due to administrator command
+2026-12-08 11:39:47.035 UTC [123] FATAL:  database "nexa_auth_combined_disposable" is not currently accepting connections
+2026-12-08 11:44:02.782 UTC [61] LOG:  checkpoint starting: time
+2026-12-08 11:44:21.347 UTC [61] LOG:  checkpoint complete: wrote 182 buffers (1.1%); 0 WAL file(s) added, 0 removed, 0 recycled; write=18.539 s, sync=0.020 s, total=18.566 s; sync files=105, longest=0.004 s, average=0.001 s; distance=705 kB, estimate=705 kB; lsn=0/1A39438, redo lsn=0/1A39400
+2026-12-08 11:44:23.797 UTC [148] ERROR:  cached plan must not change result type
+2026-12-08 11:44:23.797 UTC [148] STATEMENT:  select * from authority_fixture where actor = $1

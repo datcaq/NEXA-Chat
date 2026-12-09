@@ -1,0 +1,17 @@
+[
+  {
+    "commit": "d2ed57b8f5e73259093378c9e0621576d2f1cfc9",
+    "backend_tree": "bfb489f42566a3da19e3c8b557ac0b7e2a10c42a",
+    "metadata": "commit d2ed57b8f5e73259093378c9e0621576d2f1cfc9\nAuthor:     Nguyen Hoang Phuc <nhpntd@gmail.com>\nAuthorDate: Tue Dec 8 18:24:08 2026 +0700\nCommit:     Nguyen Hoang Phuc <nhpntd@gmail.com>\nCommitDate: Tue Dec 8 18:24:08 2026 +0700\n\n    Complete WSS rate-limit close handshake\n"
+  },
+  {
+    "commit": "6929a82b62b8bde91c9437ba1219269eda3a3d85",
+    "backend_tree": "bfb489f42566a3da19e3c8b557ac0b7e2a10c42a",
+    "metadata": "commit 6929a82b62b8bde91c9437ba1219269eda3a3d85\nAuthor:     Nguyen Hoang Phuc <nhpntd@gmail.com>\nAuthorDate: Tue Dec 8 20:00:12 2026 +0700\nCommit:     Nguyen Hoang Phuc <nhpntd@gmail.com>\nCommitDate: Tue Dec 8 20:00:12 2026 +0700\n\n    Finalize publication status in P0 report\n"
+  },
+  {
+    "commit": "4eb9ecb46137a26fb3ea9112813b470460fcb815",
+    "backend_tree": "bfb489f42566a3da19e3c8b557ac0b7e2a10c42a",
+    "metadata": "commit 4eb9ecb46137a26fb3ea9112813b470460fcb815\nAuthor:     Nguyen Hoang Phuc <nhpntd@gmail.com>\nAuthorDate: Tue Dec 8 23:35:41 2026 +0700\nCommit:     Nguyen Hoang Phuc <nhpntd@gmail.com>\nCommitDate: Tue Dec 8 23:35:41 2026 +0700\n\n    Add TV2 independent review evidence handoff\n"
+  }
+]

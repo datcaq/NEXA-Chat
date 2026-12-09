@@ -1,0 +1,5 @@
+path,expected_sha256,actual_sha256,source
+archive.sha256,1bf00862705c42c91f360a1eee0a4b40628853b9c75c67c83dee2f3e0239ceab,1bf00862705c42c91f360a1eee0a4b40628853b9c75c67c83dee2f3e0239ceab,D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\archive.sha256
+candidate-jar.sha256,863cfaabb2541427a41879c73576cc3b5f716ef434d51bb5b7a392df74b1522e,863cfaabb2541427a41879c73576cc3b5f716ef434d51bb5b7a392df74b1522e,D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\candidate-jar.sha256
+postgresql-startup.log,e5adc5e3a9ec3132c6fbc35d087aa51142b8de06c8d9d90e047864d01f2a0093,e5adc5e3a9ec3132c6fbc35d087aa51142b8de06c8d9d90e047864d01f2a0093,D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\postgresql-startup.log
+tested-backend.zip,6e1e0f6e91ed062971f1fe69260076e0cae0b3fbee482888dd65c2e4c23c6f4b,6e1e0f6e91ed062971f1fe69260076e0cae0b3fbee482888dd65c2e4c23c6f4b,D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-backend.zip

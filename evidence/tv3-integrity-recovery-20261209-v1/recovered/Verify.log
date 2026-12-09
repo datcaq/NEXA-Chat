@@ -1,0 +1,1308 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\trust.jks" -Djavax.net.ssl.trustStoreType=JKS -Djava.io.tmpdir="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime"
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -----------------------< com.nexa.chat:backend >------------------------
+[INFO] Building backend 0.1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.4.1:clean (default-clean) @ backend ---
+[INFO] Deleting D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend\target
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ backend ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 2 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ backend ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 73 source files with javac [debug parameters release 21] to target\classes
+[WARNING] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-full-p0-completion-evidence/full-p0-final-11/tested-source/backend/src/main/java/com/nexa/chat/backend/groups/GroupConfiguration.java:[103,13] withObjectPostProcessor(org.springframework.security.config.annotation.ObjectPostProcessor<?>) in org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer has been deprecated and marked for removal
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-full-p0-completion-evidence/full-p0-final-11/tested-source/backend/src/main/java/com/nexa/chat/backend/groups/GroupConfiguration.java: D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend\src\main\java\com\nexa\chat\backend\groups\GroupConfiguration.java uses or overrides a deprecated API.
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-full-p0-completion-evidence/full-p0-final-11/tested-source/backend/src/main/java/com/nexa/chat/backend/groups/GroupConfiguration.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ backend ---
+[INFO] Copying 7 resources from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ backend ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 33 source files with javac [debug parameters release 21] to target\test-classes
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-full-p0-completion-evidence/full-p0-final-11/tested-source/backend/src/test/java/com/nexa/chat/backend/auth/SessionLifecycleTest.java: D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend\src\test\java\com\nexa\chat\backend\auth\SessionLifecycleTest.java uses unchecked or unsafe operations.
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-full-p0-completion-evidence/full-p0-final-11/tested-source/backend/src/test/java/com/nexa/chat/backend/auth/SessionLifecycleTest.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\trust.jks" -Djavax.net.ssl.trustStoreType=JKS -Djava.io.tmpdir="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime"
+[INFO] Running com.nexa.chat.backend.auth.AccessTokensTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.535 s -- in com.nexa.chat.backend.auth.AccessTokensTest
+[INFO] Running com.nexa.chat.backend.auth.AccountPasswordCheckTest
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (C:\Users\Phuc\.m2\repository\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.096 s -- in com.nexa.chat.backend.auth.AccountPasswordCheckTest
+[INFO] Running com.nexa.chat.backend.auth.AuthRestContractTest
+18:39:23.381 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.auth.AuthRestContractTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:39:24.378+07:00  INFO 27492 --- [           main] c.n.c.backend.auth.AuthRestContractTest  : Starting AuthRestContractTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:39:24.381+07:00  INFO 27492 --- [           main] c.n.c.backend.auth.AuthRestContractTest  : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T18:39:29.820+07:00  INFO 27492 --- [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-08T18:39:29.821+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T18:39:29.823+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 2 ms
+2026-12-08T18:39:29.870+07:00  INFO 27492 --- [           main] c.n.c.backend.auth.AuthRestContractTest  : Started AuthRestContractTest in 6.313 seconds (process running for 10.53)
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.467 s -- in com.nexa.chat.backend.auth.AuthRestContractTest
+[INFO] Running com.nexa.chat.backend.auth.AuthRestUnavailableTest
+2026-12-08T18:39:30.548+07:00  INFO 27492 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.nexa.chat.backend.auth.AuthRestUnavailableTest]: AuthRestUnavailableTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T18:39:30.567+07:00  INFO 27492 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.auth.AuthRestUnavailableTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:39:30.629+07:00  INFO 27492 --- [           main] c.n.c.b.auth.AuthRestUnavailableTest     : Starting AuthRestUnavailableTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:39:30.630+07:00  INFO 27492 --- [           main] c.n.c.b.auth.AuthRestUnavailableTest     : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T18:39:31.532+07:00  INFO 27492 --- [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-08T18:39:31.533+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T18:39:31.534+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-08T18:39:31.548+07:00  INFO 27492 --- [           main] c.n.c.b.auth.AuthRestUnavailableTest     : Started AuthRestUnavailableTest in 0.974 seconds (process running for 12.208)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.089 s -- in com.nexa.chat.backend.auth.AuthRestUnavailableTest
+[INFO] Running com.nexa.chat.backend.auth.PasswordVerificationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.219 s -- in com.nexa.chat.backend.auth.PasswordVerificationTest
+[INFO] Running com.nexa.chat.backend.auth.PostgresAuthCandidateTest
+2026-12-08T18:39:31.898+07:00  INFO 27492 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.auth.PostgresAuthCandidateTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:39:32.644+07:00  INFO 27492 --- [           main] c.n.c.b.auth.PostgresAuthCandidateTest   : Starting PostgresAuthCandidateTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:39:32.644+07:00  INFO 27492 --- [           main] c.n.c.b.auth.PostgresAuthCandidateTest   : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T18:39:33.754+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:39:33.921+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 144 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:39:34.856+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T18:39:34.885+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T18:39:34.886+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T18:39:35.032+07:00  INFO 27492 --- [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-08T18:39:35.033+07:00  INFO 27492 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 2385 ms
+2026-12-08T18:39:35.452+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-08T18:39:35.895+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@33c5e52f
+2026-12-08T18:39:35.898+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-08T18:39:35.956+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:39:35.957+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:39:35.977+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:57526/nexa_auth_combined_disposable (PostgreSQL 16.16)
+2026-12-08T18:39:36.085+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:39:36.092+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.042s)
+2026-12-08T18:39:36.127+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:39:36.230+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:39:36.265+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:39:36.417+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:39:36.504+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.153s)
+2026-12-08T18:39:36.736+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:39:36.851+07:00  INFO 27492 --- [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.53.Final
+2026-12-08T18:39:36.911+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:39:37.199+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:39:37.396+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:39:38.946+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:39:39.029+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:39:39.478+07:00  INFO 27492 --- [           main] o.s.d.j.r.query.QueryEnhancerFactory     : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-08T18:39:42.683+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 64598 (http) with context path '/'
+2026-12-08T18:39:42.690+07:00  INFO 27492 --- [           main] c.n.c.b.auth.PostgresAuthCandidateTest   : Started PostgresAuthCandidateTest in 10.768 seconds (process running for 23.35)
+2026-12-08T18:39:43.315+07:00  INFO 27492 --- [o-auto-1-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T18:39:43.316+07:00  INFO 27492 --- [o-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T18:39:43.317+07:00  INFO 27492 --- [o-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+C5 DIRECT admission after block: PostgreSQL waiter pid=114 blocked by pid=112
+2026-12-08T18:39:47.695+07:00  WARN 27492 --- [o-auto-1-exec-8] com.zaxxer.hikari.pool.ProxyConnection   : HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@33c5e52f marked as broken because of SQLSTATE(57P01), ErrorCode(0)
+
+org.postgresql.util.PSQLException: FATAL: terminating connection due to administrator command
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2904) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2589) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:431) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:534) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:437) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:196) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.jdbc.PgPreparedStatement.executeQuery(PgPreparedStatement.java:139) ~[postgresql-42.7.11.jar:42.7.11]
+	at com.zaxxer.hikari.pool.ProxyPreparedStatement.executeQuery(ProxyPreparedStatement.java:52) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeQuery(HikariProxyPreparedStatement.java) ~[HikariCP-6.3.3.jar:na]
+	at org.springframework.jdbc.core.JdbcTemplate$1.doInPreparedStatement(JdbcTemplate.java:732) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:658) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:723) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:754) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:767) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:825) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at com.nexa.chat.backend.auth.PostgresAuthStore.first(PostgresAuthStore.java:159) ~[classes/:na]
+	at com.nexa.chat.backend.auth.PostgresAuthStore.findSession(PostgresAuthStore.java:107) ~[classes/:na]
+	at com.nexa.chat.backend.auth.SessionLifecycle.isCurrent(SessionLifecycle.java:25) ~[classes/:na]
+	at com.nexa.chat.backend.groups.GroupConfiguration.lambda$jwtDecoder$1(GroupConfiguration.java:68) ~[classes/:na]
+	at org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider.getJwt(JwtAuthenticationProvider.java:99) ~[spring-security-oauth2-resource-server-6.5.11.jar:6.5.11]
+	at org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider.authenticate(JwtAuthenticationProvider.java:88) ~[spring-security-oauth2-resource-server-6.5.11.jar:6.5.11]
+	at org.springframework.security.authentication.ProviderManager.authenticate(ProviderManager.java:182) ~[spring-security-core-6.5.11.jar:6.5.11]
+	at org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.doFilterInternal(BearerTokenAuthenticationFilter.java:144) ~[spring-security-oauth2-resource-server-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.authentication.logout.LogoutFilter.doFilter(LogoutFilter.java:107) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.authentication.logout.LogoutFilter.doFilter(LogoutFilter.java:93) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.header.HeaderWriterFilter.doHeadersAfter(HeaderWriterFilter.java:90) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.header.HeaderWriterFilter.doFilterInternal(HeaderWriterFilter.java:75) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.context.SecurityContextHolderFilter.doFilter(SecurityContextHolderFilter.java:82) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.context.SecurityContextHolderFilter.doFilter(SecurityContextHolderFilter.java:69) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter.doFilterInternal(WebAsyncManagerIntegrationFilter.java:62) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.session.DisableEncodeUrlFilter.doFilterInternal(DisableEncodeUrlFilter.java:42) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy.doFilterInternal(FilterChainProxy.java:233) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy.doFilter(FilterChainProxy.java:191) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.ServletRequestPathFilter.doFilter(ServletRequestPathFilter.java:52) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CompositeFilter.doFilter(CompositeFilter.java:74) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.config.annotation.web.configuration.WebSecurityConfiguration$CompositeFilterChainProxy.doFilter(WebSecurityConfiguration.java:319) ~[spring-security-config-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.handler.HandlerMappingIntrospector.lambda$createCacheFilter$4(HandlerMappingIntrospector.java:267) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CompositeFilter.doFilter(CompositeFilter.java:74) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.config.annotation.web.configuration.WebMvcSecurityConfiguration$CompositeFilterChainProxy.doFilter(WebMvcSecurityConfiguration.java:240) ~[spring-security-config-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.DelegatingFilterProxy.invokeDelegate(DelegatingFilterProxy.java:362) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.DelegatingFilterProxy.doFilter(DelegatingFilterProxy.java:278) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:162) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:162) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:162) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:162) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:165) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:88) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:492) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:113) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:83) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:72) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:342) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:399) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:1272) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1797) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:973) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:491) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:63) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+
+2026-12-08T18:39:47.731+07:00  WARN 27492 --- [o-auto-1-exec-9] com.zaxxer.hikari.pool.ProxyConnection   : HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@1278484d marked as broken because of SQLSTATE(57P01), ErrorCode(0)
+
+org.postgresql.util.PSQLException: FATAL: terminating connection due to administrator command
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2904) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2589) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:431) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:534) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:437) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:196) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.jdbc.PgPreparedStatement.executeQuery(PgPreparedStatement.java:139) ~[postgresql-42.7.11.jar:42.7.11]
+	at com.zaxxer.hikari.pool.ProxyPreparedStatement.executeQuery(ProxyPreparedStatement.java:52) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeQuery(HikariProxyPreparedStatement.java) ~[HikariCP-6.3.3.jar:na]
+	at org.springframework.jdbc.core.JdbcTemplate$1.doInPreparedStatement(JdbcTemplate.java:732) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:658) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:723) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:754) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:767) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:825) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at com.nexa.chat.backend.auth.PostgresAuthStore.first(PostgresAuthStore.java:159) ~[classes/:na]
+	at com.nexa.chat.backend.auth.PostgresAuthStore.findSession(PostgresAuthStore.java:107) ~[classes/:na]
+	at com.nexa.chat.backend.auth.SessionLifecycle.isCurrent(SessionLifecycle.java:25) ~[classes/:na]
+	at com.nexa.chat.backend.auth.AccessTokens.verify(AccessTokens.java:102) ~[classes/:na]
+	at com.nexa.chat.backend.auth.AuthRestService.profile(AuthRestService.java:52) ~[classes/:na]
+	at com.nexa.chat.backend.auth.AuthRestController.profile(AuthRestController.java:59) ~[classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:258) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:191) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:991) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:896) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.FrameworkServlet.doGet(FrameworkServlet.java:903) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:564) ~[tomcat-embed-core-10.1.55.jar:6.0]
+	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658) ~[tomcat-embed-core-10.1.55.jar:6.0]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:193) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51) ~[tomcat-embed-websocket-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:162) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:101) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:162) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:108) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:108) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.web.FilterChainProxy.lambda$doFilterInternal$3(FilterChainProxy.java:231) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:370) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.access.intercept.AuthorizationFilter.doFilter(AuthorizationFilter.java:101) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.access.ExceptionTranslationFilter.doFilter(ExceptionTranslationFilter.java:125) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.access.ExceptionTranslationFilter.doFilter(ExceptionTranslationFilter.java:119) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.session.SessionManagementFilter.doFilter(SessionManagementFilter.java:131) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.session.SessionManagementFilter.doFilter(SessionManagementFilter.java:85) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.authentication.AnonymousAuthenticationFilter.doFilter(AnonymousAuthenticationFilter.java:100) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter.doFilter(SecurityContextHolderAwareRequestFilter.java:179) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.savedrequest.RequestCacheAwareFilter.doFilter(RequestCacheAwareFilter.java:63) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.authentication.logout.LogoutFilter.doFilter(LogoutFilter.java:107) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.authentication.logout.LogoutFilter.doFilter(LogoutFilter.java:93) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.header.HeaderWriterFilter.doHeadersAfter(HeaderWriterFilter.java:90) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.header.HeaderWriterFilter.doFilterInternal(HeaderWriterFilter.java:75) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.context.SecurityContextHolderFilter.doFilter(SecurityContextHolderFilter.java:82) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.context.SecurityContextHolderFilter.doFilter(SecurityContextHolderFilter.java:69) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter.doFilterInternal(WebAsyncManagerIntegrationFilter.java:62) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.session.DisableEncodeUrlFilter.doFilterInternal(DisableEncodeUrlFilter.java:42) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:379) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy.doFilterInternal(FilterChainProxy.java:233) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.security.web.FilterChainProxy.doFilter(FilterChainProxy.java:191) ~[spring-security-web-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.ServletRequestPathFilter.doFilter(ServletRequestPathFilter.java:52) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CompositeFilter.doFilter(CompositeFilter.java:74) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.config.annotation.web.configuration.WebSecurityConfiguration$CompositeFilterChainProxy.doFilter(WebSecurityConfiguration.java:319) ~[spring-security-config-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.handler.HandlerMappingIntrospector.lambda$createCacheFilter$4(HandlerMappingIntrospector.java:267) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CompositeFilter.doFilter(CompositeFilter.java:74) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.security.config.annotation.web.configuration.WebMvcSecurityConfiguration$CompositeFilterChainProxy.doFilter(WebMvcSecurityConfiguration.java:240) ~[spring-security-config-6.5.11.jar:6.5.11]
+	at org.springframework.web.filter.DelegatingFilterProxy.invokeDelegate(DelegatingFilterProxy.java:362) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.DelegatingFilterProxy.doFilter(DelegatingFilterProxy.java:278) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:162) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:162) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:162) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:162) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:138) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:165) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:88) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:492) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:113) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:83) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:72) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:342) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:399) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:1272) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1797) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:973) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:491) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:63) ~[tomcat-embed-core-10.1.55.jar:10.1.55]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+
+C5 DIRECT admission after Auth revocation: PostgreSQL waiter pid=126 blocked by pid=124
+C5 logout after DIRECT write admission: PostgreSQL waiter pid=125 blocked by pid=124
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.62 s -- in com.nexa.chat.backend.auth.PostgresAuthCandidateTest
+[INFO] Running com.nexa.chat.backend.auth.SessionLifecycleTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.227 s -- in com.nexa.chat.backend.auth.SessionLifecycleTest
+2026-12-08T18:39:53.753+07:00  INFO 27492 --- [           main] org.testcontainers.DockerClientFactory   : Testcontainers version: 1.21.4
+2026-12-08T18:39:54.130+07:00  INFO 27492 --- [           main] o.t.d.DockerClientProviderStrategy       : Loaded org.testcontainers.dockerclient.NpipeSocketClientProviderStrategy from ~/.testcontainers.properties, will try it first
+2026-12-08T18:39:54.745+07:00  INFO 27492 --- [           main] o.t.d.DockerClientProviderStrategy       : Found Docker environment with local Npipe socket (npipe:////./pipe/docker_engine)
+2026-12-08T18:39:54.749+07:00  INFO 27492 --- [           main] org.testcontainers.DockerClientFactory   : Docker host IP address is localhost
+2026-12-08T18:39:54.799+07:00  INFO 27492 --- [           main] org.testcontainers.DockerClientFactory   : Connected to docker: 
+  Server Version: 29.4.3
+  API Version: 1.54
+  Operating System: Docker Desktop
+  Total Memory: 7793 MB
+  Labels: 
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli
+2026-12-08T18:39:54.837+07:00  INFO 27492 --- [           main] org.testcontainers.images.PullPolicy     : Image pull policy will be performed by: DefaultPullPolicy()
+2026-12-08T18:39:54.842+07:00  INFO 27492 --- [           main] o.t.utility.ImageNameSubstitutor         : Image name substitution will be performed by: DefaultImageNameSubstitutor (composite of 'ConfigurationFileImageNameSubstitutor' and 'PrefixingImageNameSubstitutor')
+2026-12-08T18:39:55.049+07:00  INFO 27492 --- [           main] tc.testcontainers/ryuk:0.12.0            : Creating container for image: testcontainers/ryuk:0.12.0
+2026-12-08T18:39:55.460+07:00  INFO 27492 --- [           main] tc.testcontainers/ryuk:0.12.0            : Container testcontainers/ryuk:0.12.0 is starting: ec7ecc75c1e6a49c9fad8698fb5e112ca642dc0cbf344b1442601d1e0cadcfa7
+2026-12-08T18:39:55.905+07:00  INFO 27492 --- [           main] tc.testcontainers/ryuk:0.12.0            : Container testcontainers/ryuk:0.12.0 started in PT0.856075S
+2026-12-08T18:39:55.912+07:00  INFO 27492 --- [           main] o.t.utility.RyukResourceReaper           : Ryuk started - will monitor and terminate Testcontainers containers on JVM exit
+2026-12-08T18:39:55.913+07:00  INFO 27492 --- [           main] org.testcontainers.DockerClientFactory   : Checking the system...
+2026-12-08T18:39:55.914+07:00  INFO 27492 --- [           main] org.testcontainers.DockerClientFactory   : ?? Docker server version should be at least 1.6.0
+[INFO] Running com.nexa.chat.backend.groups.GroupPostgresTest
+2026-12-08T18:39:56.013+07:00  INFO 27492 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.groups.GroupPostgresTest
+2026-12-08T18:39:56.022+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:39:56.105+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: f0c2db96bfe7c4a4392ad22ca004822e4d5cba1f54e1d7e1b47506ba791dafe1
+2026-12-08T18:39:57.604+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.5814059S
+2026-12-08T18:39:57.606+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:49529/test?loggerLevel=OFF)
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:39:57.656+07:00  INFO 27492 --- [           main] c.n.c.backend.groups.GroupPostgresTest   : Starting GroupPostgresTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:39:57.656+07:00  INFO 27492 --- [           main] c.n.c.backend.groups.GroupPostgresTest   : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T18:39:58.194+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:39:58.258+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 61 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:39:58.401+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T18:39:58.405+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T18:39:58.405+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T18:39:58.471+07:00  INFO 27492 --- [           main] o.a.c.c.C.[Tomcat-1].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T18:39:58.471+07:00  INFO 27492 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 811 ms
+2026-12-08T18:39:58.528+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Starting...
+2026-12-08T18:39:58.562+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-2 - Added connection org.postgresql.jdbc.PgConnection@14efd31b
+2026-12-08T18:39:58.562+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Start completed.
+2026-12-08T18:39:58.565+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:49529/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:39:58.595+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:39:58.597+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 1 migration (execution time 00:00.009s)
+2026-12-08T18:39:58.619+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:39:58.686+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:39:58.699+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:39:58.775+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 1 migration to schema "public", now at version v1 (execution time 00:00.055s)
+2026-12-08T18:39:58.811+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:39:58.816+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:39:58.831+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:39:58.841+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-2)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:39:58.928+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:39:58.951+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:39:59.369+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 49545 (http) with context path '/'
+2026-12-08T18:39:59.374+07:00  INFO 27492 --- [           main] c.n.c.backend.groups.GroupPostgresTest   : Started GroupPostgresTest in 1.759 seconds (process running for 40.034)
+2026-12-08T18:39:59.407+07:00  INFO 27492 --- [o-auto-2-exec-1] o.a.c.c.C.[Tomcat-1].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T18:39:59.407+07:00  INFO 27492 --- [o-auto-2-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T18:39:59.409+07:00  INFO 27492 --- [o-auto-2-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+Isolated Flyway schema history: {version=1, script=V1__shared_conversations_and_group_invitations.sql, checksum=1038252103, success=true}
+2026-12-08T18:40:02.195+07:00  WARN 27492 --- [           main] o.h.engine.jdbc.spi.SqlExceptionHelper   : SQL Error: 0, SQLState: P0001
+2026-12-08T18:40:02.195+07:00 ERROR 27492 --- [           main] o.h.engine.jdbc.spi.SqlExceptionHelper   : ERROR: test failure
+  Where: PL/pgSQL function fail_member() line 1 at RAISE
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.084 s -- in com.nexa.chat.backend.groups.GroupPostgresTest
+[INFO] Running com.nexa.chat.backend.groups.GroupResourceJwtTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.701 s -- in com.nexa.chat.backend.groups.GroupResourceJwtTest
+[INFO] Running com.nexa.chat.backend.groups.GroupServiceTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.520 s -- in com.nexa.chat.backend.groups.GroupServiceTest
+[INFO] Running com.nexa.chat.backend.media.LocalMediaStagingTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.728 s -- in com.nexa.chat.backend.media.LocalMediaStagingTest
+[INFO] Running com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest
+2026-12-08T18:40:08.442+07:00  INFO 27492 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:40:08.529+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:40:08.654+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: aded9c9d9099a9143b156716af07d8ae6f73d8e3e2a6605fbe83f5df93356551
+2026-12-08T18:40:10.252+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.7225129S
+2026-12-08T18:40:10.252+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:49559/nexa_direct_combined_disposable?loggerLevel=OFF)
+2026-12-08T18:40:11.320+07:00  INFO 27492 --- [           main] .m.CombinedPersistentBackendPostgresTest : Starting CombinedPersistentBackendPostgresTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:40:11.321+07:00  INFO 27492 --- [           main] .m.CombinedPersistentBackendPostgresTest : The following 1 profile is active: "direct-disposable-test"
+2026-12-08T18:40:12.472+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:40:12.551+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 75 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:40:13.066+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with ports 0 (http), 0 (https)
+2026-12-08T18:40:13.075+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T18:40:13.076+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T18:40:13.162+07:00  INFO 27492 --- [           main] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T18:40:13.162+07:00  INFO 27492 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1835 ms
+2026-12-08T18:40:13.352+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Starting...
+2026-12-08T18:40:13.383+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-3 - Added connection org.postgresql.jdbc.PgConnection@37b23736
+2026-12-08T18:40:13.384+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Start completed.
+2026-12-08T18:40:13.387+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:40:13.387+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:40:13.387+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:49559/nexa_direct_combined_disposable?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:40:13.415+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:40:13.416+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.010s)
+2026-12-08T18:40:13.436+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:40:13.488+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:40:13.502+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:40:13.591+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:40:13.692+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.109s)
+2026-12-08T18:40:13.831+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:40:13.838+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:40:13.859+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:40:13.876+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-3)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:40:14.089+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:40:14.114+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:40:16.185+07:00  INFO 27492 --- [           main] o.a.t.util.net.NioEndpoint.certificate   : Connector [https-jsse-nio-127.0.0.1-auto-4], TLS virtual host [_default_], certificate type [RSA] configured from keystore [D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\localhost.p12] using alias [tomcat] with trust store [D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\trust.jks]
+2026-12-08T18:40:16.196+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on ports 57258 (http), 57261 (https) with context path '/'
+2026-12-08T18:40:16.213+07:00  INFO 27492 --- [           main] .m.CombinedPersistentBackendPostgresTest : Started CombinedPersistentBackendPostgresTest in 7.761 seconds (process running for 56.873)
+2026-12-08T18:40:16.989+07:00  INFO 27492 --- [1-auto-3-exec-1] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T18:40:16.990+07:00  INFO 27492 --- [1-auto-3-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T18:40:16.992+07:00  INFO 27492 --- [1-auto-3-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+Groups invitation race: PostgreSQL pg_blocking_pids confirms 2 waiters
+WSS barrier COMMITTED sequence=1
+WSS barrier COMMITTED sequence=1
+WSS UUID generation replacement and recipient HISTORY without OPEN verified
+Groups membership race: PostgreSQL pg_blocking_pids confirms 1 waiter
+Groups demo: create/replay=201 changed-payload=409 inbox/reject=200 outsider=404 accept=503 rollback=verified direct-history=200/404
+WSS barrier COMMITTED sequence=1
+WSS revocation witness xid=1283
+WSS barrier BEFORE_ENQUEUE sequence=1
+WSS barrier BEFORE_DELIVERY sequence=1
+DIRECT HTTP requested retirement xid=1436
+DIRECT HTTP original disclosure witness=ALLOWED xid=1437
+DIRECT HTTP original disclosure revocation xid=1447
+WSS barrier BEFORE_DELIVERY sequence=1
+Combined atomic send pid=61 xid=1513
+Combined HTTP logout waiter=62 blocker=61
+Groups V1 integrity: SQLSTATE 23503/23505 enforced for member, owner, invitation and key rows
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:40:58.333+07:00  INFO 27492 --- [           main] o.a.maven.surefire.booter.ForkedBooter   : Starting ForkedBooter v3.5.6 using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:40:58.335+07:00  INFO 27492 --- [           main] o.a.maven.surefire.booter.ForkedBooter   : The following 1 profile is active: "direct-disposable-test"
+2026-12-08T18:40:59.425+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:40:59.516+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 87 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:40:59.623+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with ports 0 (http), 0 (https)
+2026-12-08T18:40:59.625+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T18:40:59.627+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T18:40:59.690+07:00  INFO 27492 --- [           main] o.a.c.c.C.[Tomcat-3].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T18:40:59.690+07:00  INFO 27492 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1349 ms
+2026-12-08T18:40:59.771+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-4 - Starting...
+2026-12-08T18:40:59.827+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-4 - Added connection org.postgresql.jdbc.PgConnection@3835302c
+2026-12-08T18:40:59.827+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-4 - Start completed.
+2026-12-08T18:40:59.831+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:40:59.831+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:40:59.831+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:49559/nexa_direct_combined_disposable?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:40:59.876+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.019s)
+2026-12-08T18:40:59.913+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 2
+2026-12-08T18:40:59.915+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-08T18:40:59.953+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:40:59.959+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:40:59.973+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:40:59.986+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-4)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:41:00.072+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:41:00.094+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:41:00.658+07:00  INFO 27492 --- [           main] o.a.t.util.net.NioEndpoint.certificate   : Connector [https-jsse-nio-127.0.0.1-auto-6], TLS virtual host [_default_], certificate type [RSA] configured from keystore [D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\localhost.p12] using alias [tomcat] with trust store [D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\trust.jks]
+2026-12-08T18:41:00.662+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on ports 54268 (http), 54271 (https) with context path '/'
+2026-12-08T18:41:00.668+07:00  INFO 27492 --- [           main] o.a.maven.surefire.booter.ForkedBooter   : Started ForkedBooter in 2.379 seconds (process running for 101.328)
+2026-12-08T18:41:00.702+07:00  INFO 27492 --- [1-auto-6-exec-6] o.a.c.c.C.[Tomcat-3].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T18:41:00.702+07:00  INFO 27492 --- [1-auto-6-exec-6] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T18:41:00.728+07:00  INFO 27492 --- [1-auto-6-exec-6] o.s.web.servlet.DispatcherServlet        : Completed initialization in 26 ms
+2026-12-08T18:41:00.909+07:00  INFO 27492 --- [           main] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-08T18:41:00.915+07:00  INFO 27492 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-08T18:41:00.939+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:41:00.945+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-4 - Shutdown initiated...
+2026-12-08T18:41:00.950+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-4 - Shutdown completed.
+2026-12-08T18:41:04.929+07:00  INFO 27492 --- [           main] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-08T18:41:04.933+07:00  INFO 27492 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-08T18:41:04.940+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:41:04.941+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Shutdown initiated...
+2026-12-08T18:41:04.946+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Shutdown completed.
+[INFO] Tests run: 29, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 56.90 s -- in com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.ContactsHttpPostgresTest
+2026-12-08T18:41:04.961+07:00  INFO 27492 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.nexa.chat.backend.messaging.ContactsHttpPostgresTest]: ContactsHttpPostgresTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T18:41:04.967+07:00  INFO 27492 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.messaging.ContactsHttpPostgresTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:41:05.025+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:41:05.191+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: 1e6e89e8c4a6d51f1dfceeb03c74a374f597585ee5e44b0ee7b4fa3a899d1c4b
+2026-12-08T18:41:06.802+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.7770794S
+2026-12-08T18:41:06.802+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:51201/nexa_direct_combined_disposable?loggerLevel=OFF)
+2026-12-08T18:41:07.631+07:00  INFO 27492 --- [           main] c.n.c.b.m.ContactsHttpPostgresTest       : Starting ContactsHttpPostgresTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:41:07.632+07:00  INFO 27492 --- [           main] c.n.c.b.m.ContactsHttpPostgresTest       : The following 1 profile is active: "direct-disposable-test"
+2026-12-08T18:41:08.370+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:41:08.426+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 54 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:41:08.551+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with ports 0 (http), 0 (https)
+2026-12-08T18:41:08.554+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T18:41:08.554+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T18:41:08.610+07:00  INFO 27492 --- [           main] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T18:41:08.610+07:00  INFO 27492 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 974 ms
+2026-12-08T18:41:08.668+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-5 - Starting...
+2026-12-08T18:41:08.696+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-5 - Added connection org.postgresql.jdbc.PgConnection@39082334
+2026-12-08T18:41:08.696+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-5 - Start completed.
+2026-12-08T18:41:08.699+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:41:08.699+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:41:08.699+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:51201/nexa_direct_combined_disposable?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:41:08.722+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:41:08.724+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.007s)
+2026-12-08T18:41:08.740+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:41:08.784+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:41:08.794+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:41:08.899+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:41:08.955+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.115s)
+2026-12-08T18:41:08.996+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:41:09.001+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:41:09.019+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:41:09.033+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-5)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:41:09.143+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:41:09.163+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:41:09.646+07:00  INFO 27492 --- [           main] o.a.t.util.net.NioEndpoint.certificate   : Connector [https-jsse-nio-127.0.0.1-auto-8], TLS virtual host [_default_], certificate type [RSA] configured from keystore [D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\localhost.p12] using alias [tomcat] with trust store [D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\trust.jks]
+2026-12-08T18:41:09.652+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on ports 63174 (http), 63177 (https) with context path '/'
+2026-12-08T18:41:09.655+07:00  INFO 27492 --- [           main] c.n.c.b.m.ContactsHttpPostgresTest       : Started ContactsHttpPostgresTest in 4.677 seconds (process running for 110.315)
+2026-12-08T18:41:10.317+07:00  INFO 27492 --- [1-auto-7-exec-1] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T18:41:10.317+07:00  INFO 27492 --- [1-auto-7-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T18:41:10.318+07:00  INFO 27492 --- [1-auto-7-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+Groups invitation race: PostgreSQL pg_blocking_pids confirms 2 waiters
+WSS barrier COMMITTED sequence=1
+WSS barrier COMMITTED sequence=1
+WSS UUID generation replacement and recipient HISTORY without OPEN verified
+Groups membership race: PostgreSQL pg_blocking_pids confirms 1 waiter
+Groups demo: create/replay=201 changed-payload=409 inbox/reject=200 outsider=404 accept=503 rollback=verified direct-history=200/404
+WSS barrier COMMITTED sequence=1
+WSS revocation witness xid=1276
+WSS barrier BEFORE_ENQUEUE sequence=1
+WSS barrier BEFORE_DELIVERY sequence=1
+2026-12-08T18:41:36.676+07:00  WARN 27492 --- [l-2:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Failed to validate connection org.postgresql.jdbc.PgConnection@e65cd52 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-08T18:41:38.608+07:00  WARN 27492 --- [l-2:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Failed to validate connection org.postgresql.jdbc.PgConnection@419f38d5 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-08T18:41:39.669+07:00  WARN 27492 --- [l-2:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Failed to validate connection org.postgresql.jdbc.PgConnection@70141973 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-08T18:41:41.563+07:00  WARN 27492 --- [l-2:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Failed to validate connection org.postgresql.jdbc.PgConnection@21b0c79a (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+DIRECT HTTP requested retirement xid=1438
+DIRECT HTTP original disclosure witness=ALLOWED xid=1439
+DIRECT HTTP original disclosure revocation xid=1449
+2026-12-08T18:41:44.522+07:00  WARN 27492 --- [l-2:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Failed to validate connection org.postgresql.jdbc.PgConnection@13fa88f3 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+WSS barrier BEFORE_DELIVERY sequence=1
+Combined atomic send pid=62 xid=1515
+Combined HTTP logout waiter=64 blocker=62
+Groups V1 integrity: SQLSTATE 23503/23505 enforced for member, owner, invitation and key rows
+2026-12-08T18:41:47.240+07:00  WARN 27492 --- [l-2:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Failed to validate connection org.postgresql.jdbc.PgConnection@25fe9a9b (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:41:48.964+07:00  INFO 27492 --- [           main] o.a.maven.surefire.booter.ForkedBooter   : Starting ForkedBooter v3.5.6 using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:41:48.965+07:00  INFO 27492 --- [           main] o.a.maven.surefire.booter.ForkedBooter   : The following 1 profile is active: "direct-disposable-test"
+2026-12-08T18:41:49.506+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:41:49.565+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 56 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:41:49.665+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with ports 0 (http), 0 (https)
+2026-12-08T18:41:49.667+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T18:41:49.668+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T18:41:49.715+07:00  INFO 27492 --- [           main] o.a.c.c.C.[Tomcat-3].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T18:41:49.715+07:00  INFO 27492 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 748 ms
+2026-12-08T18:41:49.775+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-6 - Starting...
+2026-12-08T18:41:49.805+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-6 - Added connection org.postgresql.jdbc.PgConnection@1f99469b
+2026-12-08T18:41:49.805+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-6 - Start completed.
+2026-12-08T18:41:49.808+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:41:49.808+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:41:49.808+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:51201/nexa_direct_combined_disposable?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:41:49.837+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.011s)
+2026-12-08T18:41:49.875+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 2
+2026-12-08T18:41:49.876+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-08T18:41:49.913+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:41:49.917+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:41:49.937+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:41:49.946+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-6)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:41:50.027+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:41:50.049+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:41:50.257+07:00  WARN 27492 --- [l-2:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Failed to validate connection org.postgresql.jdbc.PgConnection@14efd31b (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-08T18:41:50.453+07:00  INFO 27492 --- [           main] o.a.t.util.net.NioEndpoint.certificate   : Connector [https-jsse-nio-127.0.0.1-auto-10], TLS virtual host [_default_], certificate type [RSA] configured from keystore [D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\localhost.p12] using alias [tomcat] with trust store [D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\trust.jks]
+2026-12-08T18:41:50.458+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on ports 58988 (http), 58991 (https) with context path '/'
+2026-12-08T18:41:50.461+07:00  INFO 27492 --- [           main] o.a.maven.surefire.booter.ForkedBooter   : Started ForkedBooter in 1.524 seconds (process running for 151.121)
+2026-12-08T18:41:50.481+07:00  INFO 27492 --- [-auto-10-exec-7] o.a.c.c.C.[Tomcat-3].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T18:41:50.482+07:00  INFO 27492 --- [-auto-10-exec-7] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T18:41:50.483+07:00  INFO 27492 --- [-auto-10-exec-7] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-08T18:41:50.618+07:00  INFO 27492 --- [           main] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-08T18:41:50.622+07:00  INFO 27492 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-08T18:41:50.627+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:41:50.628+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-6 - Shutdown initiated...
+2026-12-08T18:41:50.633+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-6 - Shutdown completed.
+2026-12-08T18:41:55.346+07:00  WARN 27492 --- [l-2:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Failed to validate connection org.postgresql.jdbc.PgConnection@259ab54c (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-08T18:41:55.799+07:00  WARN 27492 --- [l-2:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Failed to validate connection org.postgresql.jdbc.PgConnection@66aea4db (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-08T18:41:56.657+07:00  INFO 27492 --- [           main] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-08T18:41:56.665+07:00  INFO 27492 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-08T18:41:56.674+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:41:56.675+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-5 - Shutdown initiated...
+2026-12-08T18:41:56.712+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-5 - Shutdown completed.
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 51.76 s -- in com.nexa.chat.backend.messaging.ContactsHttpPostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest
+2026-12-08T18:41:56.727+07:00  INFO 27492 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:41:56.767+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:41:56.868+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: 6d8c2d376e147e3396738f4fef501ba2d8821e725b91dfed0a53ddcb85a465cd
+2026-12-08T18:41:57.350+07:00  WARN 27492 --- [l-2:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Failed to validate connection org.postgresql.jdbc.PgConnection@6cbc1e95 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-08T18:41:58.426+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.6598184S
+2026-12-08T18:41:58.427+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:59023/nexa_direct_combined_disposable?loggerLevel=OFF)
+2026-12-08T18:41:59.833+07:00  INFO 27492 --- [           main] c.n.c.b.m.Day7FullE2ePostgresTest        : Starting Day7FullE2ePostgresTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:41:59.833+07:00  INFO 27492 --- [           main] c.n.c.b.m.Day7FullE2ePostgresTest        : The following 1 profile is active: "direct-disposable-test"
+2026-12-08T18:42:00.437+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:42:00.548+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 109 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:42:00.690+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T18:42:00.692+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T18:42:00.692+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T18:42:00.751+07:00  INFO 27492 --- [           main] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T18:42:00.752+07:00  INFO 27492 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 916 ms
+2026-12-08T18:42:00.816+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-7 - Starting...
+2026-12-08T18:42:00.845+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-7 - Added connection org.postgresql.jdbc.PgConnection@3b99ed6a
+2026-12-08T18:42:00.845+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-7 - Start completed.
+2026-12-08T18:42:00.847+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:42:00.847+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:42:00.847+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:59023/nexa_direct_combined_disposable?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:42:00.873+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:42:00.874+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.007s)
+2026-12-08T18:42:00.889+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:42:00.950+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:42:00.970+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:42:01.059+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:42:01.128+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.125s)
+2026-12-08T18:42:01.161+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:42:01.165+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:42:01.175+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:42:01.213+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-7)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:42:01.309+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:42:01.398+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:42:01.895+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 59039 (http) with context path '/'
+2026-12-08T18:42:01.900+07:00  INFO 27492 --- [           main] c.n.c.b.m.Day7FullE2ePostgresTest        : Started Day7FullE2ePostgresTest in 5.165 seconds (process running for 162.56)
+2026-12-08T18:42:02.195+07:00  INFO 27492 --- [-auto-11-exec-1] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T18:42:02.195+07:00  INFO 27492 --- [-auto-11-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T18:42:02.197+07:00  INFO 27492 --- [-auto-11-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+Recipient C5 block before enqueue: holder=62 waiter=63
+2026-12-08T18:42:05.540+07:00  INFO 27492 --- [         task-1] c.n.c.b.messaging.DirectMediaController  : DIRECT Media transfer stopped at a chunk admission boundary (UNAUTHENTICATED)
+2026-12-08T18:42:07.379+07:00  INFO 27492 --- [         task-2] c.n.c.b.messaging.DirectMediaController  : DIRECT Media transfer stopped at a chunk admission boundary (NOT_FOUND)
+2026-12-08T18:42:08.913+07:00  INFO 27492 --- [         task-3] c.n.c.b.messaging.DirectMediaController  : DIRECT Media transfer stopped at a chunk admission boundary (NOT_FOUND)
+2026-12-08T18:42:10.228+07:00  INFO 27492 --- [         task-4] c.n.c.b.messaging.DirectMediaController  : DIRECT Media transfer stopped at a chunk admission boundary (AUTHORITY_UNAVAILABLE)
+2026-12-08T18:42:12.878+07:00  INFO 27492 --- [         task-6] c.n.c.b.messaging.DirectMediaController  : DIRECT Media transfer stopped at a chunk admission boundary (NOT_FOUND)
+Recipient C5 logout before enqueue: holder=62 waiter=63
+Day 8 recipient: committed order, full queue isolation, replay persistence and REST recovery verified
+Day 8 C5 reconnect before enqueue: holder=62 waiter=63
+Day 8 C5 block before dispatch: holder=62 waiter=63
+Day 8 C5 generation replacement before dispatch: holder=62 waiter=63
+Groups C5 block writer pid=62 accept waiter=63
+Day 7 A/B/C: Contacts friendship, Groups invite/accept, DIRECT bidirectional REST, logout isolation
+Groups C5 logout before admission: holder=62 accept waiter=63
+GROUP message membership fence holder=62 waiter=63
+2026-12-08T18:42:36.550+07:00  INFO 27492 --- [           main] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-08T18:42:36.552+07:00  INFO 27492 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-08T18:42:36.556+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:42:36.558+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-7 - Shutdown initiated...
+2026-12-08T18:42:36.563+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-7 - Shutdown completed.
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 39.85 s -- in com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.Day8FeatureFlagTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.169 s -- in com.nexa.chat.backend.messaging.Day8FeatureFlagTest
+[INFO] Running com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest
+2026-12-08T18:42:36.742+07:00  INFO 27492 --- [           main] tc.postgres:16.16-alpine                 : Creating container for image: postgres:16.16-alpine
+2026-12-08T18:42:36.844+07:00  INFO 27492 --- [           main] tc.postgres:16.16-alpine                 : Container postgres:16.16-alpine is starting: 93882195a227549b918fecd59b8376f4d40edff64ecd883f936b3d85a2c4158c
+2026-12-08T18:42:37.058+07:00  WARN 27492 --- [onnection-adder] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Pool is empty, failed to create/setup connection (2f79f639-7559-4a4a-ac4f-1c2dc614fbec)
+
+org.postgresql.util.PSQLException: Connection to localhost:49529 refused. Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.
+	at org.postgresql.core.v3.ConnectionFactoryImpl.openConnectionImpl(ConnectionFactoryImpl.java:425) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.ConnectionFactory.openConnection(ConnectionFactory.java:52) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.jdbc.PgConnection.<init>(PgConnection.java:290) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.Driver.makeConnection(Driver.java:448) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.Driver.connect(Driver.java:298) ~[postgresql-42.7.11.jar:42.7.11]
+	at com.zaxxer.hikari.util.DriverDataSource.getConnection(DriverDataSource.java:144) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.PoolBase.newConnection(PoolBase.java:370) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.PoolBase.newPoolEntry(PoolBase.java:207) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.createPoolEntry(HikariPool.java:488) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:752) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:731) ~[HikariCP-6.3.3.jar:na]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[na:na]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.net.ConnectException: Connection refused: no further information
+	at java.base/sun.nio.ch.Net.pollConnect(Native Method) ~[na:na]
+	at java.base/sun.nio.ch.Net.pollConnectNow(Net.java:682) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.timedFinishConnect(NioSocketImpl.java:542) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:592) ~[na:na]
+	at java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:327) ~[na:na]
+	at java.base/java.net.Socket.connect(Socket.java:751) ~[na:na]
+	at org.postgresql.core.PGStream.createSocket(PGStream.java:271) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.PGStream.<init>(PGStream.java:132) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.v3.ConnectionFactoryImpl.tryConnect(ConnectionFactoryImpl.java:219) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.v3.ConnectionFactoryImpl.openConnectionImpl(ConnectionFactoryImpl.java:365) ~[postgresql-42.7.11.jar:42.7.11]
+	... 14 common frames omitted
+
+2026-12-08T18:42:38.383+07:00  INFO 27492 --- [           main] tc.postgres:16.16-alpine                 : Container postgres:16.16-alpine started in PT1.6409258S
+2026-12-08T18:42:38.384+07:00  INFO 27492 --- [           main] tc.postgres:16.16-alpine                 : Container is started (JDBC URL: jdbc:postgresql://localhost:63714/test?loggerLevel=OFF)
+2026-12-08T18:42:38.498+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:42:38.498+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:42:38.498+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:63714/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:42:38.537+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:42:38.539+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.007s)
+2026-12-08T18:42:38.554+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:42:38.602+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:42:38.612+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:42:38.693+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:42:38.753+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.106s)
+MEDIA cleanup expired=1 linked-preserved=1 pending-preserved=1 replay-tombstone=1
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.736 s -- in com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.DirectMessagingControllerTest
+2026-12-08T18:42:40.768+07:00  INFO 27492 --- [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-12-08T18:42:40.768+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T18:42:40.768+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-08T18:42:40.791+07:00  INFO 27492 --- [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-12-08T18:42:40.791+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T18:42:40.792+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-08T18:42:40.833+07:00  WARN 27492 --- [           main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.bind.UnsatisfiedServletRequestParameterException: Parameter conditions "type=DIRECT" not met for actual request parameters: type={GROUP}]
+2026-12-08T18:42:40.845+07:00  INFO 27492 --- [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-12-08T18:42:40.845+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T18:42:40.845+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-08T18:42:40.870+07:00  INFO 27492 --- [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-12-08T18:42:40.870+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T18:42:40.870+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-08T18:42:40.909+07:00  INFO 27492 --- [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-12-08T18:42:40.909+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T18:42:40.909+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-08T18:42:40.935+07:00  INFO 27492 --- [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-12-08T18:42:40.935+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T18:42:40.935+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-08T18:42:40.951+07:00  INFO 27492 --- [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-12-08T18:42:40.951+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T18:42:40.952+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-08T18:42:40.970+07:00  WARN 27492 --- [           main] s.c.a.AnnotationConfigApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'directMessagingController': Unsatisfied dependency expressed through constructor parameter 0: No qualifying bean of type 'com.nexa.chat.backend.messaging.DirectMessagingController$Operations' available: expected at least 1 bean which qualifies as autowire candidate. Dependency annotations: {}
+2026-12-08T18:42:40.986+07:00  INFO 27492 --- [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-12-08T18:42:40.986+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T18:42:40.987+07:00  INFO 27492 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.514 s -- in com.nexa.chat.backend.messaging.DirectMessagingControllerTest
+[INFO] Running com.nexa.chat.backend.messaging.DirectPostgresTest
+2026-12-08T18:42:40.999+07:00  INFO 27492 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.nexa.chat.backend.messaging.DirectPostgresTest]: DirectPostgresTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T18:42:41.002+07:00  INFO 27492 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.messaging.DirectPostgresTest
+2026-12-08T18:42:41.006+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:42:41.076+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: 08d66e8a335d5292a4c978ff1fb07498cc0806df3fdda07b5276d82afc6f9273
+2026-12-08T18:42:42.531+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.5252236S
+2026-12-08T18:42:42.531+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:64630/test?loggerLevel=OFF)
+2026-12-08T18:42:42.586+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:64630/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:42:42.618+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:42:42.620+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 1 migration (execution time 00:00.011s)
+2026-12-08T18:42:42.646+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:42:42.689+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:42:42.695+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:42:42.756+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 1 migration to schema "public", now at version v1 (execution time 00:00.046s)
+2026-12-08T18:42:42.851+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:42:42.851+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:42:42.851+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:64630/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:42:42.876+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.009s)
+2026-12-08T18:42:42.906+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 1
+2026-12-08T18:42:42.924+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:42:43.046+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 1 migration to schema "public", now at version v2 (execution time 00:00.106s)
+2026-12-08T18:42:43.070+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:42:43.070+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:42:43.097+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.011s)
+DIRECT PostgreSQL version: 16.16
+DIRECT Flyway before: [{version=1, script=V1__shared_conversations_and_group_invitations.sql, checksum=1038252103, success=true}]
+DIRECT Flyway after: [{version=1, script=V1__shared_conversations_and_group_invitations.sql, checksum=1038252103, success=true}, {version=2, script=V2__direct_text_candidate.sql, checksum=-213881684, success=true}]
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:42:43.235+07:00  INFO 27492 --- [           main] c.n.c.b.messaging.DirectPostgresTest     : Starting DirectPostgresTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:42:43.237+07:00  INFO 27492 --- [           main] c.n.c.b.messaging.DirectPostgresTest     : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T18:42:43.762+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:42:43.837+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 72 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:42:43.956+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:42:43.960+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:42:43.972+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:42:43.973+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-8 - Starting...
+2026-12-08T18:42:43.996+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-8 - Added connection org.postgresql.jdbc.PgConnection@1348900d
+2026-12-08T18:42:43.997+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-8 - Start completed.
+2026-12-08T18:42:44.009+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-8)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:42:44.073+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:42:44.099+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:42:44.345+07:00  INFO 27492 --- [           main] c.n.c.b.messaging.DirectPostgresTest     : Started DirectPostgresTest in 1.144 seconds (process running for 205.005)
+DIRECT observed waiter 76 blocked by 75 on select pg_advisory_xact_lock($1, $2) namespace=4e584441 key=1972262524
+DIRECT observed waiter 76 blocked by 75 on select pg_advisory_xact_lock($1, $2) namespace=4e584441 key=1972262524
+DIRECT observed waiter 76 blocked by 75 on select pg_advisory_xact_lock($1, $2) namespace=4e584441 key=1972262524
+DIRECT observed waiter 76 blocked by 75 on select pg_advisory_xact_lock($1, $2) namespace=4e584441 key=2323151099
+DIRECT constraints: [direct_canonical_pair: CHECK ((account_low < account_high)), direct_conversation_sequence: UNIQUE (conversation_id, server_sequence), direct_high_member: FOREIGN KEY (conversation_id, account_high) REFERENCES conversation_members(conversation_id, user_id) DEFERRABLE INITIALLY DEFERRED, direct_low_member: FOREIGN KEY (conversation_id, account_low) REFERENCES conversation_members(conversation_id, user_id) DEFERRABLE INITIALLY DEFERRED, direct_pairs_account_high_fkey: FOREIGN KEY (account_high) REFERENCES users(id), direct_pairs_account_low_fkey: FOREIGN KEY (account_low) REFERENCES users(id), direct_pairs_conversation_id_fkey: FOREIGN KEY (conversation_id) REFERENCES conversations(id), direct_pairs_last_sequence_check: CHECK ((last_sequence >= 0)), direct_pairs_pkey: PRIMARY KEY (conversation_id), direct_sender_client_key: UNIQUE (sender_id, client_message_id), direct_sender_member: FOREIGN KEY (conversation_id, sender_id) REFERENCES conversation_members(conversation_id, user_id), direct_text_messages_conversation_id_fkey: FOREIGN KEY (conversation_id) REFERENCES direct_pairs(conversation_id), direct_text_messages_payload_check: CHECK (((octet_length(payload) >= 1) AND (octet_length(payload) <= 16000))), direct_text_messages_pkey: PRIMARY KEY (id), direct_text_messages_server_sequence_check: CHECK ((server_sequence > 0)), direct_unique_pair: UNIQUE (account_low, account_high)]
+DIRECT indexes: [CREATE UNIQUE INDEX direct_conversation_sequence ON public.direct_text_messages USING btree (conversation_id, server_sequence), CREATE UNIQUE INDEX direct_pairs_pkey ON public.direct_pairs USING btree (conversation_id), CREATE UNIQUE INDEX direct_sender_client_key ON public.direct_text_messages USING btree (sender_id, client_message_id), CREATE UNIQUE INDEX direct_text_messages_pkey ON public.direct_text_messages USING btree (id), CREATE UNIQUE INDEX direct_unique_pair ON public.direct_pairs USING btree (account_low, account_high)]
+DIRECT observed waiter 76 blocked by 75 on select pg_advisory_xact_lock($1, $2) namespace=4e584441 key=1972262524
+DIRECT observed waiter 76 blocked by 75 on select pg_advisory_xact_lock($1, $2) namespace=4e584441 key=1972262524
+DIRECT observed waiter 76 blocked by 75 on select pg_advisory_xact_lock($1, $2) namespace=4e584441 key=1972262524
+DIRECT observed waiter 76 blocked by 75 on select pg_advisory_xact_lock($1, $2) namespace=4e58444b key=2286239867
+DIRECT lock set discovery restarted the contender transaction: [834, 835]
+DIRECT observed waiter 76 blocked by 75 on select pg_advisory_xact_lock($1, $2) namespace=4e584441 key=1972262524
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.104 s -- in com.nexa.chat.backend.messaging.DirectPostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest
+[INFO] Running com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest
+2026-12-08T18:42:47.125+07:00  INFO 27492 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest]: DirectResponseAdmissionPostgresTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T18:42:47.127+07:00  INFO 27492 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest
+2026-12-08T18:42:47.131+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:42:47.246+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: 323f0dce39a527375264e08c6dd304cb95ff17ca57dd702cbd8141589eee1fb6
+2026-12-08T18:42:48.838+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.707003S
+2026-12-08T18:42:48.839+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:54714/test?loggerLevel=OFF)
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:42:48.883+07:00  INFO 27492 --- [           main] .b.m.DirectResponseAdmissionPostgresTest : Starting DirectResponseAdmissionPostgresTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:42:48.883+07:00  INFO 27492 --- [           main] .b.m.DirectResponseAdmissionPostgresTest : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T18:42:49.459+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:42:49.542+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 81 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:42:49.631+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-9 - Starting...
+2026-12-08T18:42:49.668+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-9 - Added connection org.postgresql.jdbc.PgConnection@3f739fdd
+2026-12-08T18:42:49.668+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-9 - Start completed.
+2026-12-08T18:42:49.671+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:42:49.671+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:42:49.671+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:54714/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:42:49.702+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:42:49.704+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.009s)
+2026-12-08T18:42:49.724+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:42:49.781+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:42:49.791+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:42:49.876+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:42:49.933+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.107s)
+2026-12-08T18:42:49.962+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:42:49.966+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:42:49.977+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:42:49.992+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-9)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:42:50.059+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:42:50.083+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:42:50.331+07:00  INFO 27492 --- [           main] .b.m.DirectResponseAdmissionPostgresTest : Started DirectResponseAdmissionPostgresTest in 1.489 seconds (process running for 210.992)
+DIRECT revocation before storage: waiter pid=63 blocked by pid=61 xid=745 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT storage xid=754 pid=62; response admission xid=755 pid=62
+DIRECT storage xid=778 pid=62; response admission xid=779 pid=62
+DIRECT post-commit session revocation: waiter pid=61 blocked by pid=62 xid=788 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT revocation during persistence: waiter pid=62 blocked by pid=61 xid=796 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT storage xid=796 pid=61; response admission xid=798 pid=61
+DIRECT storage xid=816 pid=61; response admission xid=817 pid=61
+DIRECT admission before revocation: waiter pid=62 blocked by pid=61 xid=817 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.882 s -- in com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.DirectRestCursorTest
+2026-12-08T18:42:52.083+07:00  WARN 27492 --- [           main] s.c.a.AnnotationConfigApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'directCursorKeys' defined in com.nexa.chat.backend.messaging.DirectRestRuntimeConfiguration: Failed to instantiate [com.nexa.chat.backend.messaging.DirectRestCursor$Keys]: Factory method 'directCursorKeys' threw exception with message: Duplicate DIRECT cursor key ID
+2026-12-08T18:42:52.091+07:00  WARN 27492 --- [           main] s.c.a.AnnotationConfigApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'directCursorKeys' defined in com.nexa.chat.backend.messaging.DirectRestRuntimeConfiguration: Failed to instantiate [com.nexa.chat.backend.messaging.DirectRestCursor$Keys]: Factory method 'directCursorKeys' threw exception with message: Duplicate DIRECT cursor key ID
+2026-12-08T18:42:52.098+07:00  WARN 27492 --- [           main] s.c.a.AnnotationConfigApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'directCursorKeys' defined in com.nexa.chat.backend.messaging.DirectRestRuntimeConfiguration: Failed to instantiate [com.nexa.chat.backend.messaging.DirectRestCursor$Keys]: Factory method 'directCursorKeys' threw exception with message: Invalid DIRECT cursor verification key entry
+2026-12-08T18:42:52.106+07:00  WARN 27492 --- [           main] s.c.a.AnnotationConfigApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'directCursorKeys' defined in com.nexa.chat.backend.messaging.DirectRestRuntimeConfiguration: Failed to instantiate [com.nexa.chat.backend.messaging.DirectRestCursor$Keys]: Factory method 'directCursorKeys' threw exception with message: DIRECT cursor key must be 256 bits
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.100 s -- in com.nexa.chat.backend.messaging.DirectRestCursorTest
+[INFO] Running com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest
+2026-12-08T18:42:52.112+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:42:52.211+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: 4364b5bd1e600cd5c4ee66f10d746f856484cbe2f246ea41a64c996ecf15490f
+2026-12-08T18:42:53.791+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.6787575S
+2026-12-08T18:42:53.791+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:50450/test?loggerLevel=OFF)
+2026-12-08T18:42:53.834+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:42:53.834+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:42:53.834+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:50450/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:42:53.868+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:42:53.868+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.010s)
+2026-12-08T18:42:53.891+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:42:53.968+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:42:53.976+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:42:54.050+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:42:54.113+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.097s)
+TV2 R1 disposable PostgreSQL 16.16
+TV2 retirement storage xid=752 revocation xid=753 admission xid=754 message=9709c538-5482-45cf-9f92-d0b81c82bfbc grant=7bedd578-4d19-4786-9b0a-33e54eaacde5
+TV2 R1 reverse open waiter=[104] blocker=102
+TV2 R1 identical send waiter=[114] blocker=112
+TV2 R1 changed send waiter=[120] blocker=118
+TV2 R1 final conflict before original revocation waiter=[230] blocker=228
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 29.87 s -- in com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.DirectRestRegistrationTest
+2026-12-08T18:43:21.997+07:00  WARN 27492 --- [           main] s.c.a.AnnotationConfigApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'directMessagingController': Unsatisfied dependency expressed through constructor parameter 0: No qualifying bean of type 'com.nexa.chat.backend.messaging.DirectMessagingController$Operations' available: expected at least 1 bean which qualifies as autowire candidate. Dependency annotations: {}
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.nexa.chat.backend.messaging.DirectRestRegistrationTest
+[INFO] Running com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest
+2026-12-08T18:43:22.008+07:00  INFO 27492 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest]: GroupCandidateOperationsPostgresTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T18:43:22.009+07:00  INFO 27492 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:43:22.038+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:43:22.135+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: f28377c8b164d77043f9294b83e90d1e87dec71e0bb5dc95df5fa7c23f0f604b
+2026-12-08T18:43:23.710+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.6714871S
+2026-12-08T18:43:23.710+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:64170/nexa_direct_combined_disposable?loggerLevel=OFF)
+2026-12-08T18:43:24.395+07:00  INFO 27492 --- [           main] b.m.GroupCandidateOperationsPostgresTest : Starting GroupCandidateOperationsPostgresTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:43:24.395+07:00  INFO 27492 --- [           main] b.m.GroupCandidateOperationsPostgresTest : The following 1 profile is active: "direct-disposable-test"
+2026-12-08T18:43:24.934+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:43:24.995+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 57 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:43:25.082+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T18:43:25.084+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T18:43:25.084+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T18:43:25.135+07:00  INFO 27492 --- [           main] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T18:43:25.136+07:00  INFO 27492 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 738 ms
+2026-12-08T18:43:25.180+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-10 - Starting...
+2026-12-08T18:43:25.215+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-10 - Added connection org.postgresql.jdbc.PgConnection@5ec1a098
+2026-12-08T18:43:25.215+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-10 - Start completed.
+2026-12-08T18:43:25.217+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:43:25.217+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:43:25.217+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:64170/nexa_direct_combined_disposable?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:43:25.245+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:43:25.247+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.009s)
+2026-12-08T18:43:25.267+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:43:25.301+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:43:25.306+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:43:25.358+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:43:25.399+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.070s)
+2026-12-08T18:43:25.421+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:43:25.423+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:43:25.431+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:43:25.438+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-10)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:43:25.478+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:43:25.496+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:43:25.764+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 63128 (http) with context path '/'
+2026-12-08T18:43:25.767+07:00  INFO 27492 --- [           main] b.m.GroupCandidateOperationsPostgresTest : Started GroupCandidateOperationsPostgresTest in 3.754 seconds (process running for 246.427)
+2026-12-08T18:43:25.973+07:00  INFO 27492 --- [-auto-12-exec-1] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T18:43:25.973+07:00  INFO 27492 --- [-auto-12-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T18:43:25.975+07:00  INFO 27492 --- [-auto-12-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2026-12-08T18:43:27.752+07:00  WARN 27492 --- [   virtual-1442] o.h.engine.jdbc.spi.SqlExceptionHelper   : SQL Error: 0, SQLState: 55P03
+2026-12-08T18:43:27.754+07:00 ERROR 27492 --- [   virtual-1442] o.h.engine.jdbc.spi.SqlExceptionHelper   : ERROR: canceling statement due to lock timeout
+  Where: while locking tuple (0,4) in relation "conversations"
+2026-12-08T18:43:34.411+07:00  INFO 27492 --- [           main] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-08T18:43:34.417+07:00  INFO 27492 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-08T18:43:34.427+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:43:34.428+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-10 - Shutdown initiated...
+2026-12-08T18:43:34.433+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-10 - Shutdown completed.
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.43 s -- in com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest
+2026-12-08T18:43:34.449+07:00  INFO 27492 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T18:43:34.488+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:43:34.595+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: 159ed74023c754b6288b11fda4be8b02b211c1dcc3e46164f0d5fb59772f593d
+2026-12-08T18:43:36.125+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.637353S
+2026-12-08T18:43:36.126+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:50910/nexa_direct_combined_disposable?loggerLevel=OFF)
+2026-12-08T18:43:36.783+07:00  INFO 27492 --- [           main] c.n.c.b.m.GroupWssCandidatePostgresTest  : Starting GroupWssCandidatePostgresTest using Java 21 with PID 27492 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend)
+2026-12-08T18:43:36.783+07:00  INFO 27492 --- [           main] c.n.c.b.m.GroupWssCandidatePostgresTest  : The following 1 profile is active: "direct-disposable-test"
+2026-12-08T18:43:37.340+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T18:43:37.393+07:00  INFO 27492 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 52 ms. Found 4 JPA repository interfaces.
+2026-12-08T18:43:37.564+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with ports 0 (http), 0 (https)
+2026-12-08T18:43:37.569+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T18:43:37.569+07:00  INFO 27492 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T18:43:37.618+07:00  INFO 27492 --- [           main] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T18:43:37.618+07:00  INFO 27492 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 832 ms
+2026-12-08T18:43:37.677+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-11 - Starting...
+2026-12-08T18:43:37.703+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-11 - Added connection org.postgresql.jdbc.PgConnection@6d5b4afc
+2026-12-08T18:43:37.703+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-11 - Start completed.
+2026-12-08T18:43:37.705+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:43:37.705+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:43:37.705+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:50910/nexa_direct_combined_disposable?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:43:37.727+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:43:37.729+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.007s)
+2026-12-08T18:43:37.746+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:43:37.790+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:43:37.798+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:43:37.875+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:43:37.925+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.090s)
+2026-12-08T18:43:37.952+07:00  INFO 27492 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-08T18:43:37.955+07:00  INFO 27492 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-08T18:43:37.971+07:00  INFO 27492 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T18:43:37.985+07:00  INFO 27492 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-11)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T18:43:38.054+07:00  INFO 27492 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T18:43:38.087+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:43:38.520+07:00  INFO 27492 --- [           main] o.a.t.util.net.NioEndpoint.certificate   : Connector [https-jsse-nio-127.0.0.1-auto-14], TLS virtual host [_default_], certificate type [RSA] configured from keystore [D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\localhost.p12] using alias [tomcat] with trust store [D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\.temporary-runtime\trust.jks]
+2026-12-08T18:43:38.524+07:00  INFO 27492 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on ports 56837 (http), 56840 (https) with context path '/'
+2026-12-08T18:43:38.527+07:00  INFO 27492 --- [           main] c.n.c.b.m.GroupWssCandidatePostgresTest  : Started GroupWssCandidatePostgresTest in 4.074 seconds (process running for 259.187)
+2026-12-08T18:43:38.785+07:00  INFO 27492 --- [-auto-13-exec-1] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T18:43:38.786+07:00  INFO 27492 --- [-auto-13-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T18:43:38.787+07:00  INFO 27492 --- [-auto-13-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-08T18:43:42.222+07:00  WARN 27492 --- [onnection-adder] com.zaxxer.hikari.pool.PoolBase          : HikariPool-2 - Pool is empty, failed to create/setup connection (4cb333f5-130b-409c-bb0e-11bba24d2bbc)
+
+org.postgresql.util.PSQLException: Connection to localhost:49529 refused. Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.
+	at org.postgresql.core.v3.ConnectionFactoryImpl.openConnectionImpl(ConnectionFactoryImpl.java:425) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.ConnectionFactory.openConnection(ConnectionFactory.java:52) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.jdbc.PgConnection.<init>(PgConnection.java:290) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.Driver.makeConnection(Driver.java:448) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.Driver.connect(Driver.java:298) ~[postgresql-42.7.11.jar:42.7.11]
+	at com.zaxxer.hikari.util.DriverDataSource.getConnection(DriverDataSource.java:144) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.PoolBase.newConnection(PoolBase.java:370) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.PoolBase.newPoolEntry(PoolBase.java:207) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.createPoolEntry(HikariPool.java:488) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:752) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:731) ~[HikariCP-6.3.3.jar:na]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[na:na]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.net.ConnectException: Connection refused: no further information
+	at java.base/sun.nio.ch.Net.pollConnect(Native Method) ~[na:na]
+	at java.base/sun.nio.ch.Net.pollConnectNow(Net.java:682) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.timedFinishConnect(NioSocketImpl.java:542) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:592) ~[na:na]
+	at java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:327) ~[na:na]
+	at java.base/java.net.Socket.connect(Socket.java:751) ~[na:na]
+	at org.postgresql.core.PGStream.createSocket(PGStream.java:271) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.PGStream.<init>(PGStream.java:132) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.v3.ConnectionFactoryImpl.tryConnect(ConnectionFactoryImpl.java:219) ~[postgresql-42.7.11.jar:42.7.11]
+	at org.postgresql.core.v3.ConnectionFactoryImpl.openConnectionImpl(ConnectionFactoryImpl.java:365) ~[postgresql-42.7.11.jar:42.7.11]
+	... 14 common frames omitted
+
+2026-12-08T18:43:46.427+07:00  INFO 27492 --- [           main] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-08T18:43:46.430+07:00  INFO 27492 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-08T18:43:46.434+07:00  INFO 27492 --- [           main] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T18:43:46.435+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-11 - Shutdown initiated...
+2026-12-08T18:43:46.439+07:00  INFO 27492 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-11 - Shutdown completed.
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.00 s -- in com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.058 s -- in com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest
+[INFO] Running com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest
+2026-12-08T18:43:46.507+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:43:46.628+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: 6fa726326b2e95b1a39ec6ce44fe1dcae4a75b7f793191ea14f64be809d56a06
+2026-12-08T18:43:48.173+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.666337S
+2026-12-08T18:43:48.174+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:61994/test?loggerLevel=OFF)
+2026-12-08T18:43:48.227+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:43:48.227+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:43:48.227+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:61994/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:43:48.250+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:43:48.252+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.008s)
+2026-12-08T18:43:48.267+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:43:48.311+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:43:48.318+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:43:48.379+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:43:48.424+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.075s)
+TV2 persistent Operations PostgreSQL 16.16
+TV2 requested grant retirement storage=830 revocation=831 admission=832 grant=f80136b7-26a4-40b0-b13b-4515bb97ca36
+TV2 atomic binding message=f565b0b3-ef18-44e2-a59f-acc3141ab1b0 grant=d877736c-4019-43cf-9369-5b2d99291b84 generation=1 storage=939 disclosure=939 admission=940
+TV2 persistent account restriction before OPEN waiter=340 blocker=338
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.69 s -- in com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest
+[INFO] Running com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest
+2026-12-08T18:43:57.202+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-08T18:43:57.303+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: ae2f8990b59097685a2b9d191f114094b814689dd87203d725fac4d9d6466dfe
+2026-12-08T18:43:58.863+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.6611648S
+2026-12-08T18:43:58.864+07:00  INFO 27492 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:61437/test?loggerLevel=OFF)
+2026-12-08T18:43:58.917+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-08T18:43:58.918+07:00  INFO 27492 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-08T18:43:58.919+07:00  INFO 27492 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:61437/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-08T18:43:58.954+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-08T18:43:58.956+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.008s)
+2026-12-08T18:43:58.975+07:00  INFO 27492 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-08T18:43:59.030+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-08T18:43:59.039+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-08T18:43:59.144+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-08T18:43:59.211+07:00  INFO 27492 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.132s)
+Relationship candidate PostgreSQL 16.16
+Relationship C5 overlapping account writers holder xid=834
+Relationship C5 overlapping account writers waiter=173 blocker=171
+Relationship C5 overlapping account writers holder committed; waiter returned
+Relationship C5 Auth row revocation before send holder xid=861
+Relationship C5 Auth row revocation before send waiter=202 blocker=200
+Relationship C5 Auth row revocation before send holder committed; waiter returned
+Relationship C5 account restriction before canonical open holder xid=979
+Relationship C5 account restriction before canonical open waiter=332 blocker=330
+Relationship C5 account restriction before canonical open holder committed; waiter returned
+Relationship C5 fresh disclosure before duplicate holder xid=1002
+Relationship C5 fresh disclosure before duplicate waiter=359 blocker=357
+Relationship C5 fresh disclosure before duplicate holder committed; waiter returned
+Relationship C5 block writer after send waiter=388 blocker=386
+Relationship C5 friend acceptance holder xid=1095
+Relationship C5 friend acceptance waiter=465 blocker=463
+Relationship C5 friend acceptance holder committed; waiter returned
+Relationship C5 grant issuance holder xid=1098
+Relationship C5 grant issuance waiter=469 blocker=467
+Relationship C5 grant issuance holder committed; waiter returned
+Relationship C5 requested grant retirement before final conflict holder xid=1127
+Relationship C5 requested grant retirement before final conflict waiter=501 blocker=499
+Relationship C5 requested grant retirement before final conflict holder committed; waiter returned
+Relationship C5 Auth peer disable before OPEN holder xid=1198
+Relationship C5 Auth peer disable before OPEN waiter=586 blocker=584
+Relationship C5 Auth peer disable before OPEN holder committed; waiter returned
+Relationship C5 OPEN grant before Auth peer disable holder xid=1202
+Relationship C5 OPEN grant before Auth peer disable waiter=592 blocker=590
+Relationship C5 OPEN grant before Auth peer disable holder committed; waiter returned
+Relationship C5 new block before send holder xid=1428
+Relationship C5 new block before send waiter=837 blocker=835
+Relationship C5 new block before send holder committed; waiter returned
+Relationship C5 pair eligibility before send holder xid=1432
+Relationship C5 pair eligibility before send waiter=844 blocker=842
+Relationship C5 pair eligibility before send holder committed; waiter returned
+Relationship C5 history replacement before read holder xid=1522
+Relationship C5 history replacement before read waiter=946 blocker=944
+Relationship C5 history replacement before read holder committed; waiter returned
+Relationship C5 block before atomic DIRECT holder xid=1553
+Relationship C5 block before atomic DIRECT waiter=979 blocker=977
+Relationship C5 block before atomic DIRECT holder committed; waiter returned
+Relationship C5 session revoke before atomic DIRECT holder xid=1557
+Relationship C5 session revoke before atomic DIRECT waiter=985 blocker=983
+Relationship C5 session revoke before atomic DIRECT holder committed; waiter returned
+Relationship C5 canonical open before account restriction holder xid=1609
+Relationship C5 canonical open before account restriction waiter=1044 blocker=1042
+Relationship C5 canonical open before account restriction holder committed; waiter returned
+2026-12-08T18:44:24.581+07:00  WARN 27492 --- [l-8:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-8 - Failed to validate connection org.postgresql.jdbc.PgConnection@29ac946e (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 27.44 s -- in com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest
+[INFO] Running com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.148 s -- in com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest
+[INFO] Running com.nexa.chat.backend.privacy.RelationshipAuthorityTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.nexa.chat.backend.privacy.RelationshipAuthorityTest
+[INFO] Running com.nexa.chat.backend.privacy.RelationshipPrivacyTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.nexa.chat.backend.privacy.RelationshipPrivacyTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 309, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ backend ---
+[INFO] Building jar: D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend\target\backend-0.1.0.jar
+[INFO] 
+[INFO] --- spring-boot:3.5.16:repackage (repackage) @ backend ---
+[INFO] Replacing main artifact D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend\target\backend-0.1.0.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-full-p0-completion-evidence\full-p0-final-11\tested-source\backend\target\backend-0.1.0.jar.original
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  05:40 min
+[INFO] Finished at: 2026-12-08T18:44:35+07:00
+[INFO] ------------------------------------------------------------------------

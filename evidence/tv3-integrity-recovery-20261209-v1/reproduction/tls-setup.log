@@ -1,0 +1,4 @@
+Generating 2,048 bit RSA key pair and self-signed certificate (SHA384withRSA) with a validity of 2 days
+	for: CN=localhost
+Certificate stored in file <D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime\localhost.cer>
+Certificate was added to keystore

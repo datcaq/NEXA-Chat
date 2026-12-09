@@ -1,0 +1,175 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime\trust.jks" -Djavax.net.ssl.trustStoreType=JKS -Djava.io.tmpdir="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime"
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -----------------------< com.nexa.chat:backend >------------------------
+[INFO] Building backend 0.1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.4.1:clean (default-clean) @ backend ---
+[INFO] Deleting D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\tested-source\backend\target
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ backend ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 2 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ backend ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 73 source files with javac [debug parameters release 21] to target\classes
+[WARNING] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-evidence-recovery-20261209-v1/independent-reproduction-01/tested-source/backend/src/main/java/com/nexa/chat/backend/groups/GroupConfiguration.java:[103,13] withObjectPostProcessor(org.springframework.security.config.annotation.ObjectPostProcessor<?>) in org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer has been deprecated and marked for removal
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-evidence-recovery-20261209-v1/independent-reproduction-01/tested-source/backend/src/main/java/com/nexa/chat/backend/groups/GroupConfiguration.java: D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\tested-source\backend\src\main\java\com\nexa\chat\backend\groups\GroupConfiguration.java uses or overrides a deprecated API.
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-evidence-recovery-20261209-v1/independent-reproduction-01/tested-source/backend/src/main/java/com/nexa/chat/backend/groups/GroupConfiguration.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ backend ---
+[INFO] Copying 7 resources from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ backend ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 33 source files with javac [debug parameters release 21] to target\test-classes
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-evidence-recovery-20261209-v1/independent-reproduction-01/tested-source/backend/src/test/java/com/nexa/chat/backend/auth/SessionLifecycleTest.java: D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\tested-source\backend\src\test\java\com\nexa\chat\backend\auth\SessionLifecycleTest.java uses unchecked or unsafe operations.
+[INFO] /D:/01_PROJECTS/Nexa-Chat/test-artifacts/tv3-evidence-recovery-20261209-v1/independent-reproduction-01/tested-source/backend/src/test/java/com/nexa/chat/backend/auth/SessionLifecycleTest.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime\trust.jks" -Djavax.net.ssl.trustStoreType=JKS -Djava.io.tmpdir="D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\.temporary-runtime"
+[INFO] Running com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest
+09:18:54.674 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest]: DirectResponseAdmissionPostgresTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+09:18:54.923 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.nexa.chat.backend.NexaBackend for test class com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest
+09:18:55.040 [main] INFO org.testcontainers.images.PullPolicy -- Image pull policy will be performed by: DefaultPullPolicy()
+09:18:55.043 [main] INFO org.testcontainers.utility.ImageNameSubstitutor -- Image name substitution will be performed by: DefaultImageNameSubstitutor (composite of 'ConfigurationFileImageNameSubstitutor' and 'PrefixingImageNameSubstitutor')
+09:18:55.087 [main] INFO org.testcontainers.DockerClientFactory -- Testcontainers version: 1.21.4
+09:18:55.320 [main] INFO org.testcontainers.dockerclient.DockerClientProviderStrategy -- Loaded org.testcontainers.dockerclient.NpipeSocketClientProviderStrategy from ~/.testcontainers.properties, will try it first
+09:18:55.606 [main] INFO org.testcontainers.dockerclient.DockerClientProviderStrategy -- Found Docker environment with local Npipe socket (npipe:////./pipe/docker_engine)
+09:18:55.607 [main] INFO org.testcontainers.DockerClientFactory -- Docker host IP address is localhost
+09:18:55.625 [main] INFO org.testcontainers.DockerClientFactory -- Connected to docker: 
+  Server Version: 29.4.3
+  API Version: 1.54
+  Operating System: Docker Desktop
+  Total Memory: 7793 MB
+  Labels: 
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli
+09:18:55.762 [main] INFO tc.testcontainers/ryuk:0.12.0 -- Creating container for image: testcontainers/ryuk:0.12.0
+09:18:56.011 [main] INFO tc.testcontainers/ryuk:0.12.0 -- Container testcontainers/ryuk:0.12.0 is starting: b5b9304cd56cc97a82877579e74089b5149a0f71c939bc373dbfc5e6c819ac41
+09:18:56.360 [main] INFO tc.testcontainers/ryuk:0.12.0 -- Container testcontainers/ryuk:0.12.0 started in PT0.5979159S
+09:18:56.368 [main] INFO org.testcontainers.utility.RyukResourceReaper -- Ryuk started - will monitor and terminate Testcontainers containers on JVM exit
+09:18:56.368 [main] INFO org.testcontainers.DockerClientFactory -- Checking the system...
+09:18:56.368 [main] INFO org.testcontainers.DockerClientFactory -- ?? Docker server version should be at least 1.6.0
+09:18:56.369 [main] INFO tc.postgres:16-alpine -- Creating container for image: postgres:16-alpine
+09:18:56.432 [main] INFO tc.postgres:16-alpine -- Container postgres:16-alpine is starting: 8afa687182e08d196058e29ff73f8c69ebcc5a787882c6cbef52ac2c9a3d99fb
+09:18:58.091 [main] INFO tc.postgres:16-alpine -- Container postgres:16-alpine started in PT1.7219415S
+09:18:58.092 [main] INFO tc.postgres:16-alpine -- Container is started (JDBC URL: jdbc:postgresql://localhost:54919/test?loggerLevel=OFF)
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-09T09:18:58.852+07:00  INFO 30240 --- [           main] .b.m.DirectResponseAdmissionPostgresTest : Starting DirectResponseAdmissionPostgresTest using Java 21 with PID 30240 (started by Phuc in D:\01_PROJECTS\Nexa-Chat\test-artifacts\tv3-evidence-recovery-20261209-v1\independent-reproduction-01\tested-source\backend)
+2026-12-09T09:18:58.855+07:00  INFO 30240 --- [           main] .b.m.DirectResponseAdmissionPostgresTest : No active profile set, falling back to 1 default profile: "default"
+2026-12-09T09:19:01.365+07:00  INFO 30240 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-09T09:19:01.580+07:00  INFO 30240 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 193 ms. Found 4 JPA repository interfaces.
+2026-12-09T09:19:03.780+07:00  INFO 30240 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-09T09:19:04.088+07:00  INFO 30240 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@5abc5854
+2026-12-09T09:19:04.093+07:00  INFO 30240 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-09T09:19:04.145+07:00  INFO 30240 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-09T09:19:04.146+07:00  INFO 30240 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-09T09:19:04.162+07:00  INFO 30240 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:54919/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-09T09:19:04.289+07:00  INFO 30240 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-09T09:19:04.309+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.070s)
+2026-12-09T09:19:04.351+07:00  INFO 30240 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-09T09:19:04.504+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-09T09:19:04.549+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-09T09:19:04.688+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-09T09:19:04.819+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.163s)
+2026-12-09T09:19:05.063+07:00  INFO 30240 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-09T09:19:05.216+07:00  INFO 30240 --- [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.53.Final
+2026-12-09T09:19:05.297+07:00  INFO 30240 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-09T09:19:05.832+07:00  INFO 30240 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-09T09:19:06.044+07:00  INFO 30240 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-09T09:19:07.643+07:00  INFO 30240 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-09T09:19:07.727+07:00  INFO 30240 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-09T09:19:08.390+07:00  INFO 30240 --- [           main] o.s.d.j.r.query.QueryEnhancerFactory     : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-09T09:19:13.028+07:00  INFO 30240 --- [           main] .b.m.DirectResponseAdmissionPostgresTest : Started DirectResponseAdmissionPostgresTest in 14.853 seconds (process running for 19.124)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (C:\Users\Phuc\.m2\repository\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+DIRECT revocation before storage: waiter pid=63 blocked by pid=61 xid=745 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT storage xid=754 pid=62; response admission xid=755 pid=62
+DIRECT storage xid=778 pid=62; response admission xid=779 pid=62
+DIRECT post-commit session revocation: waiter pid=61 blocked by pid=62 xid=788 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT revocation during persistence: waiter pid=62 blocked by pid=61 xid=796 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+DIRECT storage xid=796 pid=61; response admission xid=798 pid=61
+DIRECT storage xid=816 pid=61; response admission xid=817 pid=61
+DIRECT admission before revocation: waiter pid=62 blocked by pid=61 xid=817 on select pg_advisory_xact_lock($1, $2) (pair key 1972262524)
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.35 s -- in com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest
+2026-12-09T09:19:15.908+07:00  INFO 30240 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-09T09:19:16.014+07:00  INFO 30240 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: 77a7e9a3087f5ec76cab520671d3172d5d71eb33deb8baa1518e629d466d7645
+2026-12-09T09:19:17.601+07:00  INFO 30240 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.6927528S
+2026-12-09T09:19:17.601+07:00  INFO 30240 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:51019/test?loggerLevel=OFF)
+2026-12-09T09:19:17.666+07:00  INFO 30240 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-09T09:19:17.667+07:00  INFO 30240 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-09T09:19:17.667+07:00  INFO 30240 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:51019/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-09T09:19:17.708+07:00  INFO 30240 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-09T09:19:17.711+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.014s)
+2026-12-09T09:19:17.737+07:00  INFO 30240 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-09T09:19:17.807+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-09T09:19:17.823+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-09T09:19:17.959+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-09T09:19:18.043+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.172s)
+TV2 R1 disposable PostgreSQL 16.16
+TV2 retirement storage xid=752 revocation xid=753 admission xid=754 message=e8766047-8281-4822-af99-f1de5904e3e3 grant=d4fb0510-478f-4c05-820a-612138c42e62
+TV2 R1 reverse open waiter=[104] blocker=102
+TV2 R1 identical send waiter=[113] blocker=111
+TV2 R1 changed send waiter=[119] blocker=117
+TV2 R1 final conflict before original revocation waiter=[229] blocker=227
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 29.12 s -- in com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest
+[INFO] Running com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest
+2026-12-09T09:19:45.046+07:00  INFO 30240 --- [           main] tc.postgres:16-alpine                    : Creating container for image: postgres:16-alpine
+2026-12-09T09:19:45.144+07:00  INFO 30240 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine is starting: 5b84db6958a60fe5aa60b6387e56051055fe60aa456347af496e56736953e1cd
+2026-12-09T09:19:46.795+07:00  INFO 30240 --- [           main] tc.postgres:16-alpine                    : Container postgres:16-alpine started in PT1.7487924S
+2026-12-09T09:19:46.796+07:00  INFO 30240 --- [           main] tc.postgres:16-alpine                    : Container is started (JDBC URL: jdbc:postgresql://localhost:61374/test?loggerLevel=OFF)
+2026-12-09T09:19:46.855+07:00  INFO 30240 --- [           main] o.f.c.i.resource.ResourceNameValidator   : 1 SQL migrations were detected but not run because they did not follow the filename convention.
+2026-12-09T09:19:46.856+07:00  INFO 30240 --- [           main] o.f.c.i.resource.ResourceNameValidator   : Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+2026-12-09T09:19:46.857+07:00  INFO 30240 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:61374/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-09T09:19:46.884+07:00  INFO 30240 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-09T09:19:46.886+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.008s)
+2026-12-09T09:19:46.904+07:00  INFO 30240 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-09T09:19:46.945+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-09T09:19:46.972+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - shared conversations and group invitations"
+2026-12-09T09:19:47.053+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - direct text candidate"
+2026-12-09T09:19:47.102+07:00  INFO 30240 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:00.093s)
+TV2 persistent Operations PostgreSQL 16.16
+TV2 requested grant retirement storage=830 revocation=831 admission=832 grant=6c7dc13c-a69d-4a2a-995f-0a9af7431748
+TV2 atomic binding message=a83f1283-32c4-42c3-bebc-3eb8a224e61e grant=3f3f78b4-b92b-4b0d-8871-0449f1b04cfb generation=1 storage=939 disclosure=939 admission=940
+TV2 persistent account restriction before OPEN waiter=340 blocker=338
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.28 s -- in com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 34, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  01:23 min
+[INFO] Finished at: 2026-12-09T09:19:56+07:00
+[INFO] ------------------------------------------------------------------------
