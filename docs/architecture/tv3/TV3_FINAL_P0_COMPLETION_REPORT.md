@@ -45,3 +45,13 @@ Focused counts overlap the full verification. PostgreSQL 16.16, Java 21 and Mave
 The first full verify recorded one timeout in the existing WSS rate-limit close assertion. The focused suites passed, and the fresh-container rerun passed without weakening the assertion. Both full runs are included in the manifest.
 
 The evidence directory is `test-artifacts/tv3-final-p0-completion-evidence/`. The executable built by successful verify has SHA-256 `c13047a99aee21b734123f8297cc7ed1c2e9262021660559747151f18207b3a1`. The candidate was exercised in the isolated HTTP test host. [Source SHA-256](SOURCE.sha256) · [Evidence SHA-256](EVIDENCE.sha256).
+
+## December 10 checkpoint
+
+Status **PARTIAL**. The [master tracker](TV3_MASTER_P0_EXECUTION_TRACKER.md) records owner gates and exact baseline pins. Both TV2 revisions still reject nonempty attachment lists. [Attachment SEND proposal and vectors](TV3_ATTACHMENT_SEND_R1_DECISIONS.md).
+
+Media transfer at b763f04a2d8e75d9f209db0252a06115f9f953ef allows lower byte limits per type within the R1 ceilings of 8/16/32 MiB. Configure image-max-bytes, file-max-bytes and video-max-bytes under nexa.media.direct-candidate. Rollback uses the prior disposable JAR or removal of the overrides.
+
+PostgreSQL 16.16 recorded Media 16 PASS and full Verify 310 PASS. Both exited 0 with zero failures, errors or skips. Candidate JAR SHA-256 is dfb1605bdcbf835a208094e195b03ac5b9733642e6e08a4a5f3a117e045efbbf.
+
+Exact commands, logs, Surefire XML and the executable are in test-artifacts/tv3-master-p0-media-limits-01. [Source manifest](TV3_MASTER_P0_MEDIA_SOURCE.sha256) · [Evidence manifest](TV3_MASTER_P0_MEDIA_EVIDENCE.sha256) · [Staging and rollback](TV3_FINAL_P0_ACCEPTANCE_REPORT.md).
