@@ -172,6 +172,58 @@ class DirectMediaMaintenancePostgresTest {
         "select count(*) from media_candidate_uploads where message_id=?", Integer.class, committed));
   }
 
+  @Test
+  void concurrentLinkageToDistinctMessagesCommitsOnlyOneClaimAndSequence() throws Exception {
+    UUID upload = upload(false, false);
+    var committedLinkPending = new CountDownLatch(1);
+    var releaseCommit = new CountDownLatch(1);
+    var competingPid = new java.util.concurrent.CompletableFuture<Integer>();
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var first = workers.submit(() -> tx.execute(status -> {
+        UUID message = linkFixture(upload);
+        committedLinkPending.countDown();
+        await(releaseCommit);
+        return message;
+      }));
+      try {
+        await(committedLinkPending);
+        var competing = workers.submit(() -> assertThrows(IllegalStateException.class,
+            () -> tx.executeWithoutResult(status -> {
+              competingPid.complete(jdbc.queryForObject("select pg_backend_pid()", Integer.class));
+              linkFixture(upload);
+            })));
+        int pid = competingPid.get(10, TimeUnit.SECONDS);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        boolean blocked;
+        do {
+          blocked = Boolean.TRUE.equals(jdbc.queryForObject(
+              "select cardinality(pg_blocking_pids(?)) > 0", Boolean.class, pid));
+        } while (!blocked && System.nanoTime() < deadline);
+        assertTrue(blocked, "The second transaction must wait for the first claim");
+        releaseCommit.countDown();
+        UUID winner = first.get(10, TimeUnit.SECONDS);
+        competing.get(10, TimeUnit.SECONDS);
+        assertEquals(winner, jdbc.queryForObject(
+            "select message_id from media_candidate_uploads where id=?", UUID.class, upload));
+      } finally {
+        releaseCommit.countDown();
+      }
+    }
+    assertEquals(1, jdbc.queryForObject("select count(*) from direct_text_messages", Integer.class));
+    assertEquals(1L, jdbc.queryForObject(
+        "select last_sequence from direct_pairs where conversation_id=?", Long.class, conversation));
+    assertEquals(1, chunks(upload));
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      assertTrue(latch.await(10, TimeUnit.SECONDS));
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new AssertionError(interrupted);
+    }
+  }
+
   // Database feasibility fixture. The current DIRECT SEND wire still accepts TEXT only.
   private UUID linkFixture(UUID... uploads) {
     return tx.execute(status -> {
