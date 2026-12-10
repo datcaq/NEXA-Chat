@@ -150,6 +150,54 @@ class DirectMediaMaintenancePostgresTest {
   }
 
   @Test
+  void proposedLinkageRollsBackMessageSequenceAndEarlierLinkWhenOneUploadIsUnavailable() throws Exception {
+    UUID first = upload(false, false);
+    UUID unavailable = upload(true, false);
+    UUID fresh = upload(false, false);
+    assertThrows(IllegalStateException.class, () -> linkFixture(first, unavailable));
+    assertEquals(0, jdbc.queryForObject("select count(*) from direct_text_messages", Integer.class));
+    assertEquals(0L, jdbc.queryForObject(
+        "select last_sequence from direct_pairs where conversation_id=?", Long.class, conversation));
+    assertEquals(0, jdbc.queryForObject(
+        "select count(*) from media_candidate_uploads where message_id is not null", Integer.class));
+    assertEquals(1, chunks(first));
+    assertEquals(1, chunks(unavailable));
+
+    UUID committed = linkFixture(first, fresh);
+    assertThrows(IllegalStateException.class, () -> linkFixture(first, fresh));
+    assertEquals(1, jdbc.queryForObject("select count(*) from direct_text_messages", Integer.class));
+    assertEquals(1L, jdbc.queryForObject(
+        "select last_sequence from direct_pairs where conversation_id=?", Long.class, conversation));
+    assertEquals(2, jdbc.queryForObject(
+        "select count(*) from media_candidate_uploads where message_id=?", Integer.class, committed));
+  }
+
+  // Database feasibility fixture. The current DIRECT SEND wire still accepts TEXT only.
+  private UUID linkFixture(UUID... uploads) {
+    return tx.execute(status -> {
+      long next = jdbc.queryForObject("""
+          update direct_pairs set last_sequence=last_sequence+1
+          where conversation_id=? returning last_sequence
+          """, Long.class, conversation);
+      UUID message = UUID.randomUUID();
+      jdbc.update("""
+          insert into direct_text_messages(id,conversation_id,sender_id,client_message_id,
+            authority_binding,payload,server_sequence) values (?,?,?,?,?,'Linkage fixture',?)
+          """, message, conversation, OWNER, UUID.randomUUID(), binding, next);
+      for (UUID upload : uploads) {
+        int linked = jdbc.update("""
+            update media_candidate_uploads set message_id=?
+            where id=? and conversation_id=? and owner_id=? and grant_id=? and grant_generation=1
+              and message_id is null and storage_purged_at is null
+              and upload_expires_at > clock_timestamp()
+            """, message, upload, conversation, OWNER, binding);
+        if (linked != 1) throw new IllegalStateException("Attachment unavailable");
+      }
+      return message;
+    });
+  }
+
+  @Test
   void cleanupRequiresExplicitRetentionApprovalAndBoundedBatches() {
     assertThrows(IllegalArgumentException.class, () -> new DirectMediaMaintenance(jdbc, manager, "", "PT1H"));
     assertThrows(IllegalArgumentException.class,
