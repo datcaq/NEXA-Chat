@@ -97,3 +97,9 @@ Continuation audit verified all 87 IDs against the latest checkpoint. Full Verif
 | E12 | TV2 verdict | TV3 | BLOCKED | — | WAITING FOR OWNER APPROVAL | TV2 | — |
 
 [Exact-source evidence](../../../evidence/tv3-integrity-recovery-20261209-v1/reproduction/) · [Staging probe](TV3_FINAL_P0_ACCEPTANCE_REPORT.md).
+
+### Verified handoff checkpoint
+
+E02, E03, E04, E05, E06, E10 and E11 have a reproducible handoff bundle. Focused source 9a5d82ad7b87c500c1f4702d7253a28eb6462590 passed 8 tests. M05 and M10 gain storage-level evidence for competing attachment claims against distinct fixture messages. The product SEND acceptance rows remain blocked. I10, I11 and E12 await TV2 receipt and verdict.
+
+[Runtime handoff and exact owner decisions](TV3_VERIFIED_RUNTIME_HANDOFF.md).

@@ -65,3 +65,9 @@ The fixture verifies rollback of the inserted message, allocated sequence and fi
 The GROUP audit confirms existing coverage for period-bound history, reconnect, replay and retirement against SEND, enqueue and dispatch. Actual leave/remove/transfer routes await TV1 policy. PeopleDirectory coverage includes eligibility, blocks, owner-only invitation, concurrent invitation and acceptance, outsider isolation and retired session. Android A/B awaits a shared trusted origin. TV2 notification remains unconfirmed following the prior GitHub 403.
 
 See test-artifacts/tv3-continuation-attachment-01 for the exact command, test logs and Surefire reports. [Source manifest](TV3_ATTACHMENT_CONTINUATION_SOURCE.sha256) · [Evidence manifest](TV3_ATTACHMENT_CONTINUATION_EVIDENCE.sha256).
+
+## Verified handoff checkpoint
+
+Focused source 9a5d82ad7b87c500c1f4702d7253a28eb6462590 produced 8 PASS / 0 FAIL / 0 ERROR / 0 SKIPPED, exit 0. Disposable PostgreSQL 16.16 confirmed a second transaction blocked while the first claimed the attachment. The losing message and sequence rolled back. The fixture uses distinct operation IDs and the existing test schema. Same-operation Media SEND, REST/WSS projection and owner acceptance remain blocked.
+
+Both original JAR identities, the verified historical loopback files and the new test command, log, XML and manifests are bundled in test-artifacts/tv3-verified-handoff-01. [Runtime handoff and owner decisions](TV3_VERIFIED_RUNTIME_HANDOFF.md).
