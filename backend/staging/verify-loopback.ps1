@@ -3,16 +3,22 @@ param(
   [Parameter(Mandatory)] [string] $Artifact,
   [Parameter(Mandatory)] [string] $EvidencePath,
   [Parameter(Mandatory)] [string] $Python,
+  [ValidateSet('day7','tv3-full-p0')] [string] $Release = 'day7',
   [int] $HttpsPort = 18443,
   [int] $HttpPort = 18080,
   [string] $LanAddress,
   [switch] $QuickTunnel
 )
 $ErrorActionPreference = 'Stop'
+$source = '99456395b5a502b816294b1d9eeacb0303b9e62b'
 $expected = 'a147894d5f3265450926c3ba5f2e7fde1c3a7194a78e0140fDEDED2C30326929'
+if ($Release -eq 'tv3-full-p0') {
+  $source = 'd2ed57b8f5e73259093378c9e0621576d2f1cfc9'
+  $expected = '6215547a234d4b434cfe1f9dc66b26d9e9c0c0c22a1734b96307e4d975ab6061'
+}
 $artifactPath = (Resolve-Path -LiteralPath $Artifact).Path
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $artifactPath).Hash -ne $expected) {
-  throw 'Expected the exact previously verified executable JAR for commit 99456395.'
+  throw "Expected the exact previously verified executable JAR for commit $source."
 }
 $evidence = [IO.Path]::GetFullPath($EvidencePath)
 if (Test-Path -LiteralPath $evidence) { throw 'Use a new evidence directory.' }
@@ -121,6 +127,12 @@ try {
   $started = $true
   & docker @compose up -d --wait --wait-timeout 130 *> "$evidence/compose-start.log"
   Check-Native 'Start isolated staging services'
+  $mounted = & docker @compose exec -T app sha256sum /run/stage/backend.jar
+  Check-Native 'Hash the mounted executable'
+  if (($mounted -split '\s+')[0] -ne $expected) { throw 'Mounted JAR hash differs from the pinned release.' }
+  @("source=$source", "jar=$mounted", "project=$project") | Set-Content "$evidence/artifact-identity.txt"
+  & docker @compose exec -T app java -version *> "$evidence/java-version.txt"
+  Check-Native 'Record Java runtime'
   & docker @compose ps --format json | Set-Content "$evidence/compose-health.json"
   Check-Native 'Record isolated health'
   & docker @compose images --format json | Set-Content "$evidence/images.json"
