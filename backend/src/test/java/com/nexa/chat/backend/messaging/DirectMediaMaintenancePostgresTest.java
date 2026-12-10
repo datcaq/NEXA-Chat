@@ -215,6 +215,18 @@ class DirectMediaMaintenancePostgresTest {
     assertEquals(1, chunks(upload));
   }
 
+  @Test
+  void duplicateAttachmentListCannotCommitAnyMessageOrLink() throws Exception {
+    UUID repeated = upload(false, false);
+    assertThrows(IllegalStateException.class, () -> linkFixture(repeated, repeated));
+    assertEquals(0, jdbc.queryForObject("select count(*) from direct_text_messages", Integer.class));
+    assertEquals(0L, jdbc.queryForObject(
+        "select last_sequence from direct_pairs where conversation_id=?", Long.class, conversation));
+    assertNull(jdbc.queryForObject(
+        "select message_id from media_candidate_uploads where id=?", UUID.class, repeated));
+    assertEquals(1, chunks(repeated));
+  }
+
   private static void await(CountDownLatch latch) {
     try {
       assertTrue(latch.await(10, TimeUnit.SECONDS));

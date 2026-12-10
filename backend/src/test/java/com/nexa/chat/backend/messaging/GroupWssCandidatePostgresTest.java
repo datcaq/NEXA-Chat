@@ -116,6 +116,41 @@ class GroupWssCandidatePostgresTest {
   }
 
   @Test
+  void sharedSubscriptionConcealsNonmembershipWithoutConsumingCapacity() throws Exception {
+    Actor owner = actor(), member = actor(), outsider = actor();
+    UUID hidden = group(owner, member);
+    UUID firstAuthorized = group(outsider, owner);
+    UUID secondAuthorized = group(outsider, member);
+    try (var sender = new Peer(owner); var peer = new Peer(outsider)) {
+      var hiddenResponse = subscribe(outsider, peer.generation, hidden);
+      var missingResponse = subscribe(outsider, peer.generation, UUID.randomUUID());
+      assertEquals(404, hiddenResponse.getStatusCode().value());
+      assertEquals(404, missingResponse.getStatusCode().value());
+      assertEquals("no-store", hiddenResponse.getHeaders().getCacheControl());
+      assertEquals("no-store", missingResponse.getHeaders().getCacheControl());
+
+      var hiddenBody = assertInstanceOf(com.fasterxml.jackson.databind.node.ObjectNode.class,
+          hiddenResponse.getBody());
+      var missingBody = assertInstanceOf(com.fasterxml.jackson.databind.node.ObjectNode.class,
+          missingResponse.getBody());
+      UUID.fromString(hiddenBody.required("requestId").asText());
+      UUID.fromString(missingBody.required("requestId").asText());
+      var concealed = hiddenBody.deepCopy();
+      var absent = missingBody.deepCopy();
+      concealed.remove("requestId");
+      absent.remove("requestId");
+      assertEquals("NOT_FOUND", concealed.required("code").asText());
+      assertEquals(absent, concealed);
+
+      assertEquals(201, subscribe(outsider, peer.generation, firstAuthorized).getStatusCode().value());
+      assertEquals(201, subscribe(outsider, peer.generation, secondAuthorized).getStatusCode().value());
+      sender.send(hidden, UUID.randomUUID(), "Hidden GROUP witness");
+      sender.next("group.message.ack");
+      assertNoFrame(peer);
+    }
+  }
+
+  @Test
   void membershipRetirementBeforeEnqueuePreventsProtectedLive() throws Exception {
     checkRetirement(DirectWebSocketGateway.Stage.BEFORE_ENQUEUE);
   }
