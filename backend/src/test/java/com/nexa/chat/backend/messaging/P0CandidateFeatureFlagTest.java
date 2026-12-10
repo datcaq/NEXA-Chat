@@ -1,12 +1,29 @@
 package com.nexa.chat.backend.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.nexa.chat.backend.groups.GroupCandidateOperations;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class P0CandidateFeatureFlagTest {
+  @Test
+  void mediaLimitsMayBeReducedButCannotExceedTheR1Ceilings() {
+    var limits = DirectMediaR1.uploadLimits(1024, 2048, 4096);
+    assertThat(limits.imageBytes()).isEqualTo(1024);
+    assertThat(limits.fileBytes()).isEqualTo(2048);
+    assertThat(limits.videoBytes()).isEqualTo(4096);
+    assertThatThrownBy(() -> DirectMediaR1.uploadLimits(8388609, 2048, 4096))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> DirectMediaR1.uploadLimits(1024, 16777217, 4096))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> DirectMediaR1.uploadLimits(1024, 2048, 33554433))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> DirectMediaR1.uploadLimits(0, 2048, 4096))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   private ApplicationContextRunner runner() throws ClassNotFoundException {
     return new ApplicationContextRunner().withUserConfiguration(DirectMediaController.class,
         DirectMediaR1.class, DirectMediaMaintenance.class,

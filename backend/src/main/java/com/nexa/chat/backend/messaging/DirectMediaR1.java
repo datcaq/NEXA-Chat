@@ -47,15 +47,27 @@ class DirectMediaR1 {
       RelationshipAuthority authority, PostgresRelationshipWriter writer,
       AtomicOriginalDisclosure disclosure, PostgresHistoryVisibility history,
       PostgresDirectAdmission admission, @Value("${nexa.media.direct-candidate.staging-directory}")
-      String stagingDirectory) throws IOException {
+      String stagingDirectory,
+      @Value("${nexa.media.direct-candidate.image-max-bytes:8388608}") int imageBytes,
+      @Value("${nexa.media.direct-candidate.file-max-bytes:16777216}") int fileBytes,
+      @Value("${nexa.media.direct-candidate.video-max-bytes:33554432}") int videoBytes) throws IOException {
     this.jdbc = jdbc;
     this.conversations = new DirectMessageStore(jdbc);
     this.policy = new PersistentDirectRestPolicy(jdbc, sessions, reader, authority, writer,
         disclosure, history, admission);
     this.staging = new LocalMediaStaging(java.nio.file.Path.of(stagingDirectory),
-        LocalMediaStaging.Limits.defaults());
+        uploadLimits(imageBytes, fileBytes, videoBytes));
     this.tx = new TransactionTemplate(transactions);
     this.tx.setTimeout(10);
+  }
+
+  static LocalMediaStaging.Limits uploadLimits(int imageBytes, int fileBytes, int videoBytes) {
+    var ceiling = LocalMediaStaging.Limits.defaults();
+    if (imageBytes > ceiling.imageBytes() || fileBytes > ceiling.fileBytes()
+        || videoBytes > ceiling.videoBytes()) {
+      throw new IllegalArgumentException("Media upload limit exceeds the R1 contract");
+    }
+    return new LocalMediaStaging.Limits(imageBytes, fileBytes, videoBytes);
   }
 
   record Metadata(UUID attachmentId, UUID conversationId, UUID messageId, String mediaType,
