@@ -48,6 +48,7 @@ import org.springframework.transaction.support.TransactionTemplate;
     "server.address=127.0.0.1", "nexa.auth.postgres-candidate.enabled=true",
     "nexa.privacy.postgres-candidate.enabled=true", "nexa.groups.postgres-directory-candidate.enabled=true",
     "nexa.groups.membership-period-candidate.enabled=true", "nexa.messaging.group-candidate.enabled=true",
+    "nexa.groups.lifecycle-candidate.enabled=true",
     "nexa.messaging.group-candidate.cursor-ttl-seconds=600", "nexa.messaging.group-candidate.max-body-bytes=16000",
     "nexa.messaging.group-candidate.lock-timeout-ms=750",
     "nexa.messaging.group-wss-candidate.enabled=true", "nexa.messaging.direct-rest.enabled=true",
@@ -81,8 +82,99 @@ class GroupWssCandidatePostgresTest {
   }
   @BeforeAll static void schema(@Autowired JdbcTemplate jdbc, @Autowired PlatformTransactionManager manager) throws Exception {
     GroupCandidateOperationsPostgresTest.schema(jdbc, manager);
+    var lifecycle = new org.springframework.core.io.ClassPathResource("db/groups-candidate/lifecycle.sql");
+    new TransactionTemplate(manager).executeWithoutResult(status -> {
+      try {
+        jdbc.execute(lifecycle.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+      } catch (java.io.IOException failure) {
+        throw new java.io.UncheckedIOException(failure);
+      }
+    });
   }
   @AfterAll static void stop() throws Exception { CombinedPersistentBackendPostgresTest.stopJwks(); }
+
+  @Test
+  void lifecycleTransfersAtomicallyAndRetiresMembersThroughHttp() throws Exception {
+    Actor owner = actor(), member = actor(), other = actor();
+    UUID group = group(owner, member);
+    UUID ownerPeriod = period(group, owner), memberPeriod = period(group, member);
+    assertEquals(409, lifecycle(HttpMethod.POST, group, "/membership-periods/" + ownerPeriod + "/leave",
+        owner, null));
+    assertEquals(409, lifecycle(HttpMethod.DELETE, group, "/members/" + owner.id() + "/periods/" + ownerPeriod,
+        owner, null));
+    assertEquals(403, lifecycle(HttpMethod.PUT, group, "/ownership/" + UUID.randomUUID(),
+        member, Map.of("targetUserId", owner.id(), "targetPeriodId", ownerPeriod)));
+    var transfer = Map.of("targetUserId", member.id(), "targetPeriodId", memberPeriod);
+    String operation = "/ownership/" + UUID.randomUUID();
+    var start = new CountDownLatch(1);
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var first = workers.submit(() -> { start.await(); return lifecycle(HttpMethod.PUT, group, operation, owner, transfer); });
+      var second = workers.submit(() -> { start.await(); return lifecycle(HttpMethod.PUT, group, operation, owner, transfer); });
+      start.countDown();
+      assertEquals(204, first.get(10, TimeUnit.SECONDS));
+      assertEquals(204, second.get(10, TimeUnit.SECONDS));
+    }
+    assertEquals(member.id(), jdbc.queryForObject("""
+        select user_id from conversation_members where conversation_id=? and role='OWNER' and status='ACTIVE'
+        """, UUID.class, group));
+    assertEquals(1, jdbc.queryForObject("select count(*) from group_candidate_owner_transfers where conversation_id=?",
+        Integer.class, group));
+    assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update("""
+        update conversation_members set role='MEMBER' where conversation_id=? and user_id=?
+        """, group, member.id()));
+    assertEquals("OWNER", jdbc.queryForObject("select role from conversation_members where conversation_id=? and user_id=?",
+        String.class, group, member.id()));
+    try (var peer = new Peer(owner); var sender = new Peer(member)) {
+      assertEquals(201, subscribe(owner, peer.generation, group).getStatusCode().value());
+      String path = "/members/" + owner.id() + "/periods/" + ownerPeriod;
+      assertEquals(404, lifecycle(HttpMethod.DELETE, group, path, other, null));
+      assertEquals(204, lifecycle(HttpMethod.DELETE, group, path, member, null));
+      assertEquals(204, lifecycle(HttpMethod.DELETE, group, path, member, null));
+      assertEquals("REMOVED", jdbc.queryForObject(
+          "select end_reason from group_candidate_membership_periods where id=?", String.class, ownerPeriod));
+      sender.send(group, UUID.randomUUID(), "After removal");
+      sender.next("group.message.ack");
+      assertNoFrame(peer);
+    }
+  }
+
+  @Test
+  void samePeriodConcurrentLeaveIsIdempotent() throws Exception {
+    Actor owner = actor(), member = actor();
+    UUID group = group(owner, member);
+    UUID period = period(group, member);
+    String path = "/membership-periods/" + period + "/leave";
+    var start = new CountDownLatch(1);
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var first = workers.submit(() -> { start.await(); return lifecycle(HttpMethod.POST, group, path, member, null); });
+      var second = workers.submit(() -> { start.await(); return lifecycle(HttpMethod.POST, group, path, member, null); });
+      start.countDown();
+      assertEquals(204, first.get(10, TimeUnit.SECONDS));
+      assertEquals(204, second.get(10, TimeUnit.SECONDS));
+    }
+    assertEquals("LEFT", jdbc.queryForObject(
+        "select end_reason from group_candidate_membership_periods where id=?", String.class, period));
+    assertEquals(0, jdbc.queryForObject("""
+        select count(*) from group_candidate_membership_periods
+        where conversation_id=? and user_id=? and ended_at is null
+        """, Integer.class, group, member.id()));
+  }
+
+  private UUID period(UUID group, Actor actor) {
+    var headers = new HttpHeaders();
+    headers.setBearerAuth(actor.bearer());
+    var response = http.exchange("/api/v1/groups/" + group + "/members/" + actor.id() + "/current-period",
+        HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
+    assertEquals(200, response.getStatusCode().value());
+    return UUID.fromString(response.getBody().required("periodId").asText());
+  }
+
+  private int lifecycle(HttpMethod method, UUID group, String path, Actor actor, Object payload) {
+    var headers = new HttpHeaders();
+    headers.setBearerAuth(actor.bearer());
+    return http.exchange("/api/v1/groups/" + group + path, method, new HttpEntity<>(payload, headers),
+        Void.class).getStatusCode().value();
+  }
 
   @Test
   void committedAckLiveExactReplayReconnectAndOutsiderIsolation() throws Exception {
