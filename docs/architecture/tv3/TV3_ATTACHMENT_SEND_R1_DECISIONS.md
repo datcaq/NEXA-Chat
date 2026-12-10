@@ -17,3 +17,16 @@ Hash compact UTF‑8 JSON array `["nexa-direct-media-r1",actor,conversation,gran
 | Hello | A, B | `efd160823709f806445e9f6581d4dab0ac9db4e323a7ba7035d03b02532613b1` |
 
 Acceptance needs concurrent reuse of the same upload, reordered retry conflict, atomic rollback after message allocation, ACK only after commit, and independently admitted HISTORY/LIVE/download. For GROUP, TV2 must also confirm REST SEND response and shared subscription errors. TV1 must approve member removal, last-owner behavior, transfer and legacy history visibility. Test the eventual lifecycle through actual mutation endpoints with SEND racing leave/remove, accept racing remove, and stale cursor/generation after rejoin.
+
+The Java vector test verifies the three published digests. The disposable PostgreSQL feasibility fixture inserts a message and adjusts the sequence inside the linkage transaction, verifies rollback if the second upload is expired, and confirms that a later commit links two uploads while preventing their reuse for another message. The fixture exercises storage transactions. Exact same-operation retry, current DIRECT authority during SEND, the message wire and ACK/HISTORY/LIVE await TV2 approval and runtime integration.
+
+## Membership decisions for TV1
+
+| Decision | Proposed test after approval |
+| --- | --- |
+| Member leave and OWNER removal | Race each mutation with SEND using the conversation lock. If retirement commits first, assert no new message or sequence. If SEND commits first, assert fresh recipient admission still suppresses delivery after retirement. |
+| Transfer and last OWNER | Once the allowed transition is specified, race transfer with departure. Assert one ACTIVE owner, no partial transfer and no unauthorized result disclosure. |
+| Remove versus accept | Use the same conversation lock for both operations. Assert one effective state and no duplicate active period. TV1 must settle whether the prior invitation is consumed or cancelled in each ordering. |
+| History and rejoin | Persist a fresh period after explicit re-invitation. Check that the old cursor and socket generation cannot see or deliver old content. TV1 must approve the initial history boundary for existing groups. |
+
+The existing disposable tests already exercise rejoin, stale cursor and subscription rejection, retirement racing SEND, and revocation before enqueue or dispatch. The fixture-driven retirement cases do not settle lifecycle policy.

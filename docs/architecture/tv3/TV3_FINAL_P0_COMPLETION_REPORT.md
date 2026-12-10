@@ -55,3 +55,13 @@ Media transfer at b763f04a2d8e75d9f209db0252a06115f9f953ef allows lower byte lim
 PostgreSQL 16.16 recorded Media 16 PASS and full Verify 310 PASS. Both exited 0 with zero failures, errors or skips. Candidate JAR SHA-256 is dfb1605bdcbf835a208094e195b03ac5b9733642e6e08a4a5f3a117e045efbbf.
 
 Exact commands, logs, Surefire XML and the executable are in test-artifacts/tv3-master-p0-media-limits-01. [Source manifest](TV3_MASTER_P0_MEDIA_SOURCE.sha256) · [Evidence manifest](TV3_MASTER_P0_MEDIA_EVIDENCE.sha256) · [Staging and rollback](TV3_FINAL_P0_ACCEPTANCE_REPORT.md).
+
+## Continuation checkpoint
+
+The focused test source is 6dbdeb7ea7fdcc23e32baa67b90a7558c154ab7e. Maven 3.9.16 ran the fingerprint and linkage feasibility suites on Java 21 with disposable PostgreSQL 16.16 for the linkage fixture. Result 7 PASS / 0 FAIL / 0 ERROR / 0 SKIPPED, exit 0. The published JAR remains the prior b763f04 build. This slice changes test sources only.
+
+The fixture verifies rollback of the inserted message, allocated sequence and first attachment update when a second upload is expired. A later transaction links both valid uploads and a distinct message cannot claim them again. The three published SHA-256 vectors pass. Attachment SEND runtime and owner approval remain pending.
+
+The GROUP audit confirms existing coverage for period-bound history, reconnect, replay and retirement against SEND, enqueue and dispatch. Actual leave/remove/transfer routes await TV1 policy. PeopleDirectory coverage includes eligibility, blocks, owner-only invitation, concurrent invitation and acceptance, outsider isolation and retired session. Android A/B awaits a shared trusted origin. TV2 notification remains unconfirmed following the prior GitHub 403.
+
+See test-artifacts/tv3-continuation-attachment-01 for the exact command, test logs and Surefire reports. [Source manifest](TV3_ATTACHMENT_CONTINUATION_SOURCE.sha256) · [Evidence manifest](TV3_ATTACHMENT_CONTINUATION_EVIDENCE.sha256).

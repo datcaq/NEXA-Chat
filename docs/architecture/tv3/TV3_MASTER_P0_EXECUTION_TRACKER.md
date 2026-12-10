@@ -4,6 +4,8 @@ TV3 baseline B is `d2ed57b8f5e73259093378c9e0621576d2f1cfc9` with independent ev
 
 DONE applies to the stated disposable scope. The requested ID ranges map to the acceptance conditions below. B and L identify the tested source and evidence commit.
 
+Continuation audit verified all 87 IDs against the latest checkpoint. Full Verify 310 and Media 16 refer to tested source `b763f04a2d8e75d9f209db0252a06115f9f953ef`. The published checkpoint `4a798149855d45269648de271c66aea04697377b` added reports and manifests only. Its TV1, TV2 and PR #41 owner pins still match the remote. The Attachment SEND feasibility tests preserve the M04–M08 runtime approval gate.
+
 | ID | Acceptance condition | Owner | Status | Source / evidence | Dependency | Reviewer | Date |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M01 | Upload HTTP | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
