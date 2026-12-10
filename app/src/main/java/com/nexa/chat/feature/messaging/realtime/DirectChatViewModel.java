@@ -198,7 +198,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         }
     }
 
-    private boolean current() {
+    boolean current() {
         return !closed && auth.isCurrentScope(user, epoch);
     }
 
