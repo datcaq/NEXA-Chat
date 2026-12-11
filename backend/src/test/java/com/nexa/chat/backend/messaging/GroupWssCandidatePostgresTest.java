@@ -49,6 +49,7 @@ import org.springframework.transaction.support.TransactionTemplate;
     "nexa.privacy.postgres-candidate.enabled=true", "nexa.groups.postgres-directory-candidate.enabled=true",
     "nexa.groups.membership-period-candidate.enabled=true", "nexa.messaging.group-candidate.enabled=true",
     "nexa.groups.lifecycle-candidate.enabled=true",
+    "nexa.contacts.candidate.enabled=true", "nexa.groups.relationship-invitations-candidate.enabled=true",
     "nexa.messaging.group-candidate.cursor-ttl-seconds=600", "nexa.messaging.group-candidate.max-body-bytes=16000",
     "nexa.messaging.group-candidate.lock-timeout-ms=750",
     "nexa.messaging.group-wss-candidate.enabled=true", "nexa.messaging.direct-rest.enabled=true",
@@ -201,6 +202,58 @@ class GroupWssCandidatePostgresTest {
         HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
     assertEquals(200, response.getStatusCode().value());
     return UUID.fromString(response.getBody().required("periodId").asText());
+  }
+
+  @Test
+  void staleLeaveAndRemovalCannotRetireConcurrentInvitationAcceptance() throws Exception {
+    Actor owner = actor(), member = actor();
+    jdbc.update("""
+        insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable)
+        values (?,true),(?,true)
+        """, owner.id(), member.id());
+    UUID friendship = UUID.randomUUID();
+    assertEquals(200, request(HttpMethod.POST, "/api/v1/contacts/friend-requests", owner,
+        Map.of("recipientId", member.id(), "operationId", friendship)).getStatusCode().value());
+    assertEquals(200, request(HttpMethod.POST, "/api/v1/contacts/friend-requests/" + friendship + "/accept",
+        member, null).getStatusCode().value());
+    UUID group = group(owner, member);
+    for (boolean voluntary : List.of(true, false)) {
+      UUID old = period(group, member);
+      String path = voluntary ? "/membership-periods/" + old + "/leave"
+          : "/members/" + member.id() + "/periods/" + old;
+      HttpMethod method = voluntary ? HttpMethod.POST : HttpMethod.DELETE;
+      Actor retireBy = voluntary ? member : owner;
+      assertEquals(204, lifecycle(method, group, path, retireBy, null));
+      var invited = request(HttpMethod.POST, "/api/v1/groups/" + group + "/invitations",
+          owner, Map.of("inviteeUserIds", List.of(member.id())));
+      assertEquals(200, invited.getStatusCode().value());
+      String accept = "/api/v1/group-invitations/" + invited.getBody().get(0).required("id").asText() + "/accept";
+      var start = new CountDownLatch(1);
+      try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+        var stale = workers.submit(() -> { start.await(); return lifecycle(method, group, path, retireBy, null); });
+        var fresh = workers.submit(() -> {
+          start.await();
+          return request(HttpMethod.POST, accept, member, null).getStatusCode().value();
+        });
+        start.countDown();
+        assertEquals(200, fresh.get(10, TimeUnit.SECONDS));
+        assertTrue(List.of(204, 404).contains(stale.get(10, TimeUnit.SECONDS)));
+      }
+      assertNotEquals(old, period(group, member));
+      assertEquals(404, lifecycle(method, group, path, retireBy, null));
+      assertEquals(voluntary ? "LEFT" : "REMOVED", jdbc.queryForObject(
+          "select end_reason from group_candidate_membership_periods where id=?", String.class, old));
+      assertEquals(1, jdbc.queryForObject("""
+          select count(*) from group_candidate_membership_periods
+          where conversation_id=? and user_id=? and ended_at is null
+          """, Integer.class, group, member.id()));
+    }
+  }
+
+  private ResponseEntity<JsonNode> request(HttpMethod method, String path, Actor actor, Object payload) {
+    var headers = new HttpHeaders();
+    headers.setBearerAuth(actor.bearer());
+    return http.exchange(path, method, new HttpEntity<>(payload, headers), JsonNode.class);
   }
 
   private int lifecycle(HttpMethod method, UUID group, String path, Actor actor, Object payload) {
