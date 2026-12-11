@@ -160,6 +160,40 @@ class GroupWssCandidatePostgresTest {
         """, Integer.class, group, member.id()));
   }
 
+  @Test
+  void competingTransfersToDifferentTargetsCommitOnlyOneOwnerAndRejectAdminRemoval() throws Exception {
+    Actor owner = actor(), member = actor(), admin = actor();
+    UUID group = group(owner, member);
+    addMember(group, admin, "ADMIN");
+    UUID memberPeriod = period(group, member), adminPeriod = period(group, admin);
+    assertEquals(403, lifecycle(HttpMethod.DELETE, group,
+        "/members/" + member.id() + "/periods/" + memberPeriod, admin, null));
+    var start = new CountDownLatch(1);
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var first = workers.submit(() -> {
+        start.await();
+        return lifecycle(HttpMethod.PUT, group, "/ownership/" + UUID.randomUUID(), owner,
+            Map.of("targetUserId", member.id(), "targetPeriodId", memberPeriod));
+      });
+      var second = workers.submit(() -> {
+        start.await();
+        return lifecycle(HttpMethod.PUT, group, "/ownership/" + UUID.randomUUID(), owner,
+            Map.of("targetUserId", admin.id(), "targetPeriodId", adminPeriod));
+      });
+      start.countDown();
+      var outcomes = List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
+      assertTrue(outcomes.containsAll(List.of(204, 403)), outcomes.toString());
+    }
+    UUID winner = jdbc.queryForObject("""
+        select user_id from conversation_members where conversation_id=? and role='OWNER' and status='ACTIVE'
+        """, UUID.class, group);
+    assertTrue(List.of(member.id(), admin.id()).contains(winner));
+    assertEquals(winner, jdbc.queryForObject(
+        "select target_id from group_candidate_owner_transfers where conversation_id=?", UUID.class, group));
+    assertEquals("MEMBER", jdbc.queryForObject("select role from conversation_members where conversation_id=? and user_id=?",
+        String.class, group, owner.id()));
+  }
+
   private UUID period(UUID group, Actor actor) {
     var headers = new HttpHeaders();
     headers.setBearerAuth(actor.bearer());
@@ -254,13 +288,18 @@ class GroupWssCandidatePostgresTest {
 
   private void checkRetirement(DirectWebSocketGateway.Stage stage) throws Exception {
     Actor a = actor(), b = actor(); UUID group = group(a, b);
+    UUID period = period(group, b);
     try (var left = new Peer(a); var right = new Peer(b)) {
       assertEquals(201, subscribe(b, right.generation, group).getStatusCode().value());
       var gate = barrier.arm(stage, group, b.id());
       try {
         left.send(group, UUID.randomUUID(), "Must remain concealed after retirement");
         left.next("group.message.ack"); assertTrue(gate.reached().await(8, TimeUnit.SECONDS));
-        retire(group, b); gate.release().countDown();
+        assertEquals(204, lifecycle(HttpMethod.DELETE, group, "/members/" + b.id() + "/periods/" + period,
+            a, null));
+        assertEquals("REMOVED", jdbc.queryForObject(
+            "select end_reason from group_candidate_membership_periods where id=?", String.class, period));
+        gate.release().countDown();
         assertTrue(gate.finished().await(8, TimeUnit.SECONDS)); assertNoFrame(right);
         assertEquals(404, subscribe(b, right.generation, group).getStatusCode().value());
         assertEquals(1, count(group));
@@ -397,17 +436,14 @@ class GroupWssCandidatePostgresTest {
   private UUID group(Actor owner, Actor member) {
     UUID group = membership.create(owner.id(), owner.caller().sessionId(), UUID.randomUUID().toString(),
         new GroupContracts.Create("GROUP shared WSS candidate", List.of())).group().conversation().id;
-    new TransactionTemplate(manager).executeWithoutResult(status -> {
-      jdbc.queryForObject("select id from conversations where id=? for update", UUID.class, group);
-      jdbc.update("insert into conversation_members(id,conversation_id,user_id,role,status,joined_at) values (?,?,?,'MEMBER','ACTIVE',clock_timestamp())",
-          UUID.randomUUID(), group, member.id());
-    }); return group;
+    addMember(group, member, "MEMBER");
+    return group;
   }
-  private void retire(UUID group, Actor actor) {
+  private void addMember(UUID group, Actor actor, String role) {
     new TransactionTemplate(manager).executeWithoutResult(status -> {
       jdbc.queryForObject("select id from conversations where id=? for update", UUID.class, group);
-      jdbc.update("update conversation_members set status='REMOVED',left_at=clock_timestamp() where conversation_id=? and user_id=?",
-          group, actor.id());
+      jdbc.update("insert into conversation_members(id,conversation_id,user_id,role,status,joined_at) values (?,?,?,?,'ACTIVE',clock_timestamp())",
+          UUID.randomUUID(), group, actor.id(), role);
     });
   }
   private int count(UUID group) { return jdbc.queryForObject("select count(*) from group_candidate_text_messages where conversation_id=?", Integer.class, group); }
