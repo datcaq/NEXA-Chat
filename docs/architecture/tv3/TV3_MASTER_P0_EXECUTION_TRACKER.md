@@ -32,11 +32,11 @@ Continuation audit verified all 87 IDs against the latest checkpoint. Full Verif
 | G07 | REST HISTORY route | TV3 | BLOCKED | — | WAITING FOR OWNER APPROVAL | TV2 | — |
 | G08 | Invite/accept | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
 | G09 | Explicit rejoin | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
-| G10 | Member leave | TV3 | BLOCKED | — | WAITING FOR OWNER APPROVAL | TV1 | — |
-| G11 | Owner remove | TV3 | BLOCKED | — | WAITING FOR OWNER APPROVAL | TV1 | — |
-| G12 | Owner transfer | TV3 | BLOCKED | — | WAITING FOR OWNER APPROVAL | TV1 | — |
-| G13 | Last owner | TV3 | BLOCKED | — | WAITING FOR OWNER APPROVAL | TV1 | — |
-| G14 | Legacy history boundary | TV3 | BLOCKED | — | WAITING FOR OWNER APPROVAL | TV1 | — |
+| G10 | Member leave | TV3 | READY FOR TV1 REVIEW | 8949552f4eaa42653759bc63bbfd3e21a083b6b7 | PostgreSQL disposable evidence | TV1 | 2026-12-10 |
+| G11 | Owner remove | TV3 | READY FOR TV1 REVIEW | 8949552f4eaa42653759bc63bbfd3e21a083b6b7 | PostgreSQL disposable evidence | TV1 | 2026-12-10 |
+| G12 | Owner transfer | TV3 | READY FOR TV1 REVIEW | 8949552f4eaa42653759bc63bbfd3e21a083b6b7 | PostgreSQL disposable evidence | TV1 | 2026-12-10 |
+| G13 | Last owner | TV3 | READY FOR TV1 REVIEW | 8949552f4eaa42653759bc63bbfd3e21a083b6b7 | PostgreSQL disposable evidence | TV1 | 2026-12-10 |
+| G14 | Legacy history boundary | TV3 | READY FOR TV1 REVIEW | 8949552f4eaa42653759bc63bbfd3e21a083b6b7 | PostgreSQL disposable evidence | TV1 | 2026-12-10 |
 | G15 | Replay/race | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
 | G16 | Lifecycle races | TV3 | BLOCKED | — | WAITING FOR OWNER APPROVAL | TV2 | — |
 | G17 | Stale generation/cursor | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
