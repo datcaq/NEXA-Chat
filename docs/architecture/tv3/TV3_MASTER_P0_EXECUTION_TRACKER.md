@@ -38,7 +38,7 @@ Continuation audit verified all 87 IDs against the latest checkpoint. Full Verif
 | G13 | Last owner | TV3 | READY FOR TV1 REVIEW | 8949552f4eaa42653759bc63bbfd3e21a083b6b7 | PostgreSQL disposable evidence | TV1 | 2026-12-10 |
 | G14 | Legacy history boundary | TV3 | READY FOR TV1 REVIEW | 8949552f4eaa42653759bc63bbfd3e21a083b6b7 | PostgreSQL disposable evidence | TV1 | 2026-12-10 |
 | G15 | Replay/race | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
-| G16 | Lifecycle races | TV3 | BLOCKED | — | WAITING FOR OWNER APPROVAL | TV2 | — |
+| G16 | Lifecycle races | TV3 | READY FOR TV1 REVIEW | 87ef559a23d76bd7d4cbb78897a44212748b64c5 | HTTP, WSS and PostgreSQL membership races | TV1 | 2026-12-11 |
 | G17 | Stale generation/cursor | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
 | G18 | Recipient revoke | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
 | P01 | Exact E.164 | TV3 | DONE | B / exact-source evidence | — | TV1 | 2026-12-09 |

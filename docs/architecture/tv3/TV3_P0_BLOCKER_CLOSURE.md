@@ -23,6 +23,24 @@ Before migration, require exactly one ACTIVE OWNER per GROUP. The migration abor
 
 After migration run the same owner-count check and verify every transfer receipt references both actor and target periods. Preserve the original owner after any failed migration or transfer. For rollback, disable the lifecycle candidate routes and use the prior candidate executable. The forward tables can remain in place without discarding history. Production schema rollout needs separate approval.
 
+Run these read-only checks on the disposable database. The first query must produce zero rows both before and after migration. The second inventories the periods that remain fail-closed for legacy history.
+
+```sql
+SELECT c.id, count(m.id) AS active_owners
+FROM conversations c
+LEFT JOIN conversation_members m ON m.conversation_id = c.id
+  AND m.role = 'OWNER' AND m.status = 'ACTIVE'
+WHERE c.type = 'GROUP'
+GROUP BY c.id
+HAVING count(m.id) <> 1;
+
+SELECT count(*) AS periods_without_verified_cutoff
+FROM group_candidate_membership_periods
+WHERE first_visible_sequence IS NULL;
+```
+
+The executable migration aborts before creating lifecycle objects if the first check fails. Keep historical cutoffs without a verifiable source as NULL. Rejoining through a fresh invitation obtains a new period and committed sequence boundary.
+
 ## TV2 decisions
 
 The reviewed TV2 mapper currently rejects nonempty attachment IDs. The recommended decision package keeps uploaded bytes separate from a committed message, uses ordered IDs plus the server digest in an immutable fingerprint, and applies the existing concealed admission semantics before returning any attachment metadata. TV2 needs to confirm attachment-only and mixed body rules, ACK/HISTORY/LIVE DTOs and replay handling. [Canonical proposal and executable vectors](TV3_ATTACHMENT_SEND_R1_DECISIONS.md).
