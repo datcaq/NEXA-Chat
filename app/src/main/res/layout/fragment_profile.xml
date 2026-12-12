@@ -29,6 +29,9 @@
             android:textAppearance="?attr/textAppearanceBody2" />
 
         <ImageView
+            android:id="@+id/profile_avatar"
+            android:scaleType="centerCrop"
+            android:saveEnabled="false"
             android:layout_width="72dp"
             android:layout_height="72dp"
             android:layout_marginTop="20dp"
@@ -37,6 +40,21 @@
             android:padding="16dp"
             android:src="@drawable/ic_home_profile"
             app:tint="?attr/colorPrimary" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/profile_choose_avatar"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/profile_choose_avatar"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/profile_avatar_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/profile_name_field"

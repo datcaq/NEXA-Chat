@@ -66,6 +66,7 @@ public final class ProfileFragment extends Fragment {
             model.initialize(getString(R.string.profile_mock_name), "");
         } else {
             model.initialize(serverName, serverBio);
+            bindAvatar(view, model);
             ((TextView) view.findViewById(R.id.profile_notice)).setText(R.string.profile_update_unavailable);
             view.findViewById(R.id.profile_settings).setVisibility(View.VISIBLE);
             view.findViewById(R.id.profile_settings).setOnClickListener(v -> showLanguageSettings());
@@ -150,6 +151,43 @@ public final class ProfileFragment extends Fragment {
             }
         });
     }
+    private void bindAvatar(View root, ProfileViewModel model) {
+        var image = (android.widget.ImageView) root.findViewById(R.id.profile_avatar);
+        View choose = root.findViewById(R.id.profile_choose_avatar);
+        TextView status = root.findViewById(R.id.profile_avatar_status);
+        var resolver = requireContext().getApplicationContext().getContentResolver();
+        var picker = requireActivity().getActivityResultRegistry().register(
+                model.pickerKey, getViewLifecycleOwner(),
+                new androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+                uri -> model.selectAvatar(resolver, uri));
+        choose.setOnClickListener(v -> {
+            try {
+                picker.launch("image/*");
+            } catch (android.content.ActivityNotFoundException unavailable) {
+                model.finishPreview(model.beginPreview(), null);
+            }
+        });
+        model.phase().observe(getViewLifecycleOwner(), phase -> choose.setVisibility(
+                phase == ProfileViewModel.Phase.VIEWING ? View.GONE : View.VISIBLE));
+        var tint = image.getImageTintList();
+        int padding = image.getPaddingLeft();
+        model.avatarState().observe(getViewLifecycleOwner(), state -> {
+            boolean ready = model.preview() != null;
+            int inset = ready ? 0 : padding;
+            image.setPadding(inset, inset, inset, inset);
+            image.setImageTintList(ready ? null : tint);
+            if (ready) image.setImageBitmap(model.preview());
+            else image.setImageResource(R.drawable.ic_home_profile);
+            image.setContentDescription(getText(ready ? R.string.profile_local_avatar
+                    : R.string.profile_avatar_preview));
+            choose.setEnabled(state != ProfileViewModel.AvatarState.LOADING);
+            status.setVisibility(state == ProfileViewModel.AvatarState.EMPTY ? View.GONE : View.VISIBLE);
+            if (state == ProfileViewModel.AvatarState.ERROR) status.setText(R.string.profile_image_error);
+            else if (state == ProfileViewModel.AvatarState.LOADING) status.setText(R.string.profile_image_loading);
+            else status.setText(R.string.profile_local_avatar);
+        });
+    }
+
     androidx.appcompat.app.AlertDialog showLanguageSettings() {
         var labels = new CharSequence[] {getText(R.string.profile_language_en),
                 getText(R.string.profile_language_vi), getText(R.string.profile_language_system)};

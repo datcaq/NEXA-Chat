@@ -18,4 +18,8 @@
     <string name="profile_language_en">English</string>
     <string name="profile_language_vi">Tiếng Việt</string>
     <string name="profile_language_system">Theo ngôn ngữ thiết bị</string>
+    <string name="profile_choose_avatar">Chọn ảnh</string>
+    <string name="profile_local_avatar">Ảnh chỉ được xem trước trên máy, chưa tải lên.</string>
+    <string name="profile_image_loading">Đang mở ảnh…</string>
+    <string name="profile_image_error">Không mở được ảnh. Hãy chọn ảnh khác hoặc ảnh nhỏ hơn.</string>
 </resources>

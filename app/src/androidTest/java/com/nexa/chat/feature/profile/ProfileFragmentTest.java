@@ -194,6 +194,105 @@ public final class ProfileFragmentTest {
         }
     }
 
+    @Test
+    public void avatarIsLocalOnlyAndClearedOnCancelAndScopeRetirement() throws Exception {
+        var bytes = new java.io.ByteArrayOutputStream();
+        var source = android.graphics.Bitmap.createBitmap(1200, 600, android.graphics.Bitmap.Config.ARGB_8888);
+        assertTrue(source.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes));
+        var preview = AvatarPreview.decode(new java.io.ByteArrayInputStream(bytes.toByteArray()));
+        assertTrue(preview.getWidth() <= 512);
+        assertEquals(preview.getWidth(), 2 * preview.getHeight());
+        var store = new androidx.lifecycle.ViewModelStore();
+        var profile = new ProfileFragment(null, "A", "").useSessionStore(store);
+        try (var host = launchProfile(profile)) {
+            host.onActivity(activity -> {
+                var model = new ViewModelProvider(() -> store).get(ProfileViewModel.class);
+                click(activity, R.id.profile_edit);
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.profile_choose_avatar).getVisibility());
+                model.selectAvatar(activity.getContentResolver(), android.net.Uri.parse("file:///invalid"));
+                assertEquals(ProfileViewModel.AvatarState.ERROR, model.avatarState().getValue());
+                model.finishPreview(model.beginPreview(), preview);
+                assertEquals(ProfileViewModel.AvatarState.PREVIEW, model.avatarState().getValue());
+            });
+            host.recreate();
+            host.onActivity(activity -> {
+                activity.getSupportFragmentManager().beginTransaction().replace(R.id.main_content,
+                        new ProfileFragment(null, "A", "").useSessionStore(store)).commitNow();
+                var model = new ViewModelProvider(() -> store).get(ProfileViewModel.class);
+                var image = (android.widget.ImageView) activity.findViewById(R.id.profile_avatar);
+                assertEquals(preview, ((android.graphics.drawable.BitmapDrawable) image.getDrawable()).getBitmap());
+                assertEquals(activity.getString(R.string.profile_local_avatar), image.getContentDescription());
+                click(activity, R.id.profile_cancel);
+                assertNull(model.preview());
+                click(activity, R.id.profile_edit);
+                model.finishPreview(model.beginPreview(), preview);
+                int pending = model.beginPreview();
+                store.clear();
+                model.finishPreview(pending, preview);
+                assertNull(model.preview());
+                assertEquals(ProfileViewModel.AvatarState.EMPTY, model.avatarState().getValue());
+            });
+        }
+    }
+
+    // Substitute only the external picker result. Read a real, unpublished MediaStore row.
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
+    @Test
+    public void systemPickerResultLoadsContentUriIntoVerifiedDraft() throws Exception {
+        var instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
+        var resolver = instrumentation.getTargetContext().getContentResolver();
+        var values = new android.content.ContentValues();
+        values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
+                "nexa-preview-" + java.util.UUID.randomUUID() + ".png");
+        values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png");
+        values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+        var uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+        assertNotNull(uri);
+        try {
+            try (var stream = resolver.openOutputStream(uri)) {
+                assertNotNull(stream);
+                var source = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888);
+                source.eraseColor(android.graphics.Color.BLUE);
+                assertTrue(source.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream));
+            }
+            var filter = new android.content.IntentFilter(android.content.Intent.ACTION_GET_CONTENT);
+            filter.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+            filter.addDataType("image/*");
+            var result = new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK,
+                    new android.content.Intent().setData(uri));
+            var monitor = instrumentation.addMonitor(filter, result, true);
+            try (var host = launchProfile(new ProfileFragment(null, "A", ""))) {
+                var ready = new java.util.concurrent.CountDownLatch(1);
+                host.onActivity(activity -> {
+                    var fragment = activity.getSupportFragmentManager().findFragmentById(R.id.main_content);
+                    var model = new ViewModelProvider(fragment).get(ProfileViewModel.class);
+                    model.avatarState().observe(fragment.getViewLifecycleOwner(), state -> {
+                        if (state == ProfileViewModel.AvatarState.PREVIEW) ready.countDown();
+                    });
+                    click(activity, R.id.profile_edit);
+                    click(activity, R.id.profile_choose_avatar);
+                });
+                assertEquals(1, monitor.getHits());
+                assertTrue(ready.await(15, java.util.concurrent.TimeUnit.SECONDS));
+                host.onActivity(activity -> {
+                    var image = (android.widget.ImageView) activity.findViewById(R.id.profile_avatar);
+                    var bitmap = ((android.graphics.drawable.BitmapDrawable) image.getDrawable()).getBitmap();
+                    assertEquals(android.graphics.Color.BLUE, bitmap.getPixel(0, 0));
+                    assertEquals(activity.getString(R.string.profile_local_avatar), image.getContentDescription());
+                });
+            } finally {
+                instrumentation.removeMonitor(monitor);
+            }
+        } finally {
+            resolver.delete(uri, null, null);
+        }
+    }
+
+    @Test(expected = java.io.IOException.class)
+    public void corruptImageRejected() throws Exception {
+        AvatarPreview.decode(new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}));
+    }
+
     private static ActivityScenario<MainActivity> launchProfile(ProfileFragment fragment) {
         ActivityScenario<MainActivity> host = ActivityScenario.launch(MainActivity.class);
         try {
