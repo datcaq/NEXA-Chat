@@ -30,6 +30,9 @@ public final class GroupChatWire {
             this.conversation = java.util.Objects.requireNonNull(conversation);
             this.clientMessageId = java.util.Objects.requireNonNull(clientMessageId);
             this.body = java.util.Objects.requireNonNull(body);
+            if (body.indexOf('\0') >= 0 || body.codePoints().allMatch(Character::isWhitespace)) {
+                throw new IllegalArgumentException("Invalid GROUP message body");
+            }
         }
 
         private JsonObject payload() {
@@ -126,13 +129,40 @@ public final class GroupChatWire {
         private final BooleanSupplier currentScope;
         private final Set<UUID> seen = new HashSet<>();
         private UUID generation;
+        private UUID subscription;
 
         public Delivery(UUID conversation, BooleanSupplier currentScope) {
             this.conversation = java.util.Objects.requireNonNull(conversation);
             this.currentScope = java.util.Objects.requireNonNull(currentScope);
         }
 
-        public void bindGeneration(UUID generation) { this.generation = generation; }
+        public void bindGeneration(UUID generation) {
+            this.generation = java.util.Objects.requireNonNull(generation);
+            subscription = null;
+        }
+
+        /** Binds the verified subscription response to the accepted READY generation. */
+        public boolean bindSubscription(UUID callbackGeneration, UUID subscriptionId) {
+            if (!active(callbackGeneration)) return false;
+            subscription = java.util.Objects.requireNonNull(subscriptionId);
+            return true;
+        }
+
+        /** An unsubscribe response may retire only the currently bound subscription. */
+        public boolean subscriptionClosed(UUID callbackGeneration, String body) throws IOException {
+            if (!active(callbackGeneration) || subscription == null) return false;
+            try {
+                var frame = JsonParser.parseString(body).getAsJsonObject();
+                if (!"subscription.closed".equals(string(frame, "type"))
+                        || !generation.equals(uuid(frame, "connectionGeneration"))
+                        || !subscription.equals(uuid(frame, "subscriptionId"))
+                        || !active(callbackGeneration)) return false;
+                subscription = null;
+                return true;
+            } catch (RuntimeException invalid) {
+                throw new IOException("Invalid subscription close", invalid);
+            }
+        }
 
         public Ack ack(UUID callbackGeneration, String body, UUID pendingClientMessageId) throws IOException {
             if (!active(callbackGeneration) || pendingClientMessageId == null) return null;
@@ -148,10 +178,11 @@ public final class GroupChatWire {
         }
 
         public Message live(UUID callbackGeneration, String body) throws IOException {
-            if (!active(callbackGeneration)) return null;
+            if (!active(callbackGeneration) || subscription == null) return null;
             try {
                 var frame = frame(body, "group.message.live");
-                if (frame == null) return null;
+                if (frame == null || !generation.equals(uuid(frame, "connectionGeneration"))
+                        || !subscription.equals(uuid(frame, "subscriptionId"))) return null;
                 var message = new Message(frame.getAsJsonObject("payload"), conversation);
                 return admit(callbackGeneration, message) ? message : null;
             } catch (RuntimeException invalid) {
@@ -169,6 +200,7 @@ public final class GroupChatWire {
 
         public void clear() {
             generation = null;
+            subscription = null;
             seen.clear();
         }
 
@@ -211,7 +243,10 @@ public final class GroupChatWire {
 
     private static String sequence(JsonObject json) {
         String value = string(json, "serverSequence");
-        if (!value.matches("[1-9][0-9]*")) throw new IllegalArgumentException("Invalid GROUP sequence");
+        if (value.length() > 19 || !value.matches("[1-9][0-9]*")) {
+            throw new IllegalArgumentException("Invalid GROUP sequence");
+        }
+        Long.parseLong(value);
         return value;
     }
 }

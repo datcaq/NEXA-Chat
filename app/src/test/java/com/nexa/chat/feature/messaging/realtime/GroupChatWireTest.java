@@ -32,6 +32,11 @@ public class GroupChatWireTest {
         assertEquals(payload, frame.getAsJsonObject("payload"));
     }
 
+    @Test public void rejectsBlankAndNulGroupBodiesAtTheWireBoundary() {
+        assertThrows(IllegalArgumentException.class, () -> new GroupChatWire.Send(C, PENDING, "\t\n "));
+        assertThrows(IllegalArgumentException.class, () -> new GroupChatWire.Send(C, PENDING, "body\0NUL"));
+    }
+
     @Test public void admitsOnlyPersistedMatchingGroupAckFromCurrentGeneration() throws Exception {
         var active = new AtomicBoolean(true);
         var delivery = new GroupChatWire.Delivery(C, active::get);
@@ -66,12 +71,79 @@ public class GroupChatWireTest {
         delivery.bindGeneration(old);
         assertTrue(delivery.admit(old, history.items.get(0)));
         delivery.bindGeneration(current);
-        String live = frame("group.message.live", C, message);
+        UUID subscription = UUID.randomUUID();
+        String live = liveFrame(current, subscription, message);
+        assertNull(delivery.live(current, live));
+        assertFalse(delivery.bindSubscription(old, subscription));
+        assertTrue(delivery.bindSubscription(current, subscription));
         assertNull(delivery.live(old, live));
         assertNull(delivery.live(current, live));
         String next = live.replace(MESSAGE.toString(), UUID.randomUUID().toString());
+        assertNull(delivery.live(current, next.replace(current.toString(), old.toString())));
+        assertNull(delivery.live(current, next.replace(subscription.toString(), UUID.randomUUID().toString())));
         assertNotNull(delivery.live(current, next));
         assertNull(delivery.live(current, next));
+        UUID replacement = UUID.randomUUID();
+        assertTrue(delivery.bindSubscription(current, replacement));
+        String fresh = live.replace(MESSAGE.toString(), UUID.randomUUID().toString());
+        assertNull(delivery.live(current, fresh));
+        assertNotNull(delivery.live(current, fresh.replace(subscription.toString(), replacement.toString())));
+        delivery.clear();
+        assertNull(delivery.live(current, fresh));
+    }
+
+    private static String liveFrame(UUID generation, UUID subscription, String payload) {
+        var event = JsonParser.parseString(frame("group.message.live", C, payload)).getAsJsonObject();
+        event.addProperty("connectionGeneration", generation.toString());
+        event.addProperty("subscriptionId", subscription.toString());
+        return event.toString();
+    }
+
+    @Test public void subscriptionClosedCannotRetireAReplacementBinding() throws Exception {
+        var delivery = new GroupChatWire.Delivery(C, () -> true);
+        UUID oldGeneration = UUID.randomUUID(), generation = UUID.randomUUID();
+        UUID oldSubscription = UUID.randomUUID(), subscription = UUID.randomUUID();
+        delivery.bindGeneration(generation);
+        assertTrue(delivery.bindSubscription(generation, oldSubscription));
+        assertTrue(delivery.bindSubscription(generation, subscription));
+        String closed = "{\"type\":\"subscription.closed\",\"connectionGeneration\":\""
+                + generation + "\",\"subscriptionId\":\"" + subscription + "\"}";
+        assertFalse(delivery.subscriptionClosed(oldGeneration, closed));
+        assertFalse(delivery.subscriptionClosed(generation,
+                closed.replace(generation.toString(), oldGeneration.toString())));
+        assertFalse(delivery.subscriptionClosed(generation,
+                closed.replace(subscription.toString(), oldSubscription.toString())));
+        String live = liveFrame(generation, subscription, messageWithSequence("2"));
+        assertNotNull(delivery.live(generation, live));
+        assertTrue(delivery.subscriptionClosed(generation, closed));
+        assertFalse(delivery.subscriptionClosed(generation, closed));
+        assertNull(delivery.live(generation, live.replace(MESSAGE.toString(), UUID.randomUUID().toString())));
+    }
+
+    @Test public void readsOnlyPositiveSignedLongSequencesAcrossAckLiveAndHistory() throws Exception {
+        var delivery = new GroupChatWire.Delivery(C, () -> true);
+        UUID generation = UUID.randomUUID(), subscription = UUID.randomUUID();
+        delivery.bindGeneration(generation);
+        assertTrue(delivery.bindSubscription(generation, subscription));
+        String max = Long.toString(Long.MAX_VALUE);
+        String overflow = "9223372036854775808";
+        String ack = frame("group.message.ack", C, "{\"messageId\":\"" + MESSAGE
+                + "\",\"clientMessageId\":\"" + PENDING + "\",\"persisted\":true,\"serverSequence\":\"" + max + "\"}");
+        assertEquals(max, delivery.ack(generation, ack, PENDING).serverSequence);
+        assertThrows(IOException.class, () -> delivery.ack(generation, ack.replace(max, overflow), PENDING));
+        assertThrows(IOException.class, () -> delivery.live(generation,
+                liveFrame(generation, subscription, messageWithSequence(overflow))));
+        assertEquals(max, delivery.live(generation, liveFrame(generation, subscription,
+                messageWithSequence(max))).serverSequence);
+        String history = "{\"items\":[" + messageWithSequence(overflow) + "],\"nextCursor\":null}";
+        assertThrows(IOException.class, () -> GroupChatWire.History.parse(C, history));
+        assertEquals(max, GroupChatWire.History.parse(C, history.replace(overflow, max)).items.get(0).serverSequence);
+    }
+
+    private static String messageWithSequence(String sequence) {
+        return "{\"messageId\":\"" + MESSAGE + "\",\"conversationId\":\"" + C
+                + "\",\"senderUserId\":\"" + UUID.randomUUID() + "\",\"serverSequence\":\"" + sequence
+                + "\",\"createdAt\":\"2026-12-08T03:00:00Z\",\"messageType\":\"TEXT\",\"body\":\"fixture\"}";
     }
 
     private static String frame(String type, UUID conversation, String payload) {
