@@ -448,6 +448,75 @@ class GroupWssCandidatePostgresTest {
   }
 
   @Test
+  void removedMemberCannotReuseQueuedLiveOrHistoryCursorAfterHttpRejoin() throws Exception {
+    Actor owner = actor(), member = actor();
+    jdbc.update("""
+        insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable)
+        values (?,true),(?,true)
+        """, owner.id(), member.id());
+    UUID friendship = UUID.randomUUID();
+    assertEquals(200, request(HttpMethod.POST, "/api/v1/contacts/friend-requests", owner,
+        Map.of("recipientId", member.id(), "operationId", friendship)).getStatusCode().value());
+    assertEquals(200, request(HttpMethod.POST, "/api/v1/contacts/friend-requests/" + friendship + "/accept",
+        member, null).getStatusCode().value());
+    UUID group = group(owner, member), old = period(group, member);
+    String history = "/api/v1/groups/" + group + "/messages";
+    try (var sender = new Peer(owner); var recipient = new Peer(member)) {
+      assertEquals(201, subscribe(member, recipient.generation, group).getStatusCode().value());
+      for (String body : List.of("First old-period message", "Second old-period message")) {
+        sender.send(group, UUID.randomUUID(), body);
+        sender.next("group.message.ack");
+        recipient.next("group.message.live");
+      }
+      var firstPage = request(HttpMethod.GET, history + "?limit=1", member, null);
+      assertEquals(200, firstPage.getStatusCode().value());
+      String oldCursor = firstPage.getBody().required("nextCursor").asText();
+      assertFalse(oldCursor.isBlank());
+      var gate = barrier.arm(DirectWebSocketGateway.Stage.BEFORE_DELIVERY, group, member.id());
+      try {
+        sender.send(group, UUID.randomUUID(), "Queued in retired period");
+        sender.next("group.message.ack");
+        assertTrue(gate.reached().await(8, TimeUnit.SECONDS));
+        assertEquals(204, lifecycle(HttpMethod.DELETE, group,
+            "/members/" + member.id() + "/periods/" + old, owner, null));
+        var revoked = subscribe(member, recipient.generation, group);
+        assertEquals(404, revoked.getStatusCode().value());
+        assertEquals("NOT_FOUND", revoked.getBody().required("code").asText());
+        assertEquals("no-store", revoked.getHeaders().getCacheControl());
+        var invited = request(HttpMethod.POST, "/api/v1/groups/" + group + "/invitations",
+            owner, Map.of("inviteeUserIds", List.of(member.id())));
+        assertEquals(200, invited.getStatusCode().value());
+        String accept = "/api/v1/group-invitations/" + invited.getBody().get(0).required("id").asText() + "/accept";
+        assertEquals(200, request(HttpMethod.POST, accept, member, null).getStatusCode().value());
+        assertNotEquals(old, period(group, member));
+        assertEquals("REMOVED", jdbc.queryForObject(
+            "select end_reason from group_candidate_membership_periods where id=?", String.class, old));
+        var stale = request(HttpMethod.GET, history + "?limit=1&cursor=" + oldCursor, member, null);
+        assertEquals(400, stale.getStatusCode().value());
+        assertEquals("INVALID_CURSOR", stale.getBody().required("code").asText());
+      } finally {
+        gate.release().countDown();
+      }
+      assertTrue(gate.finished().await(8, TimeUnit.SECONDS));
+      assertNoFrame(recipient);
+      try (var reconnected = new Peer(member)) {
+        assertNotEquals(recipient.generation, reconnected.generation);
+        assertEquals(404, subscribe(member, recipient.generation, group).getStatusCode().value());
+        assertEquals(201, subscribe(member, reconnected.generation, group).getStatusCode().value());
+        sender.send(group, UUID.randomUUID(), "Current period message");
+        var ack = sender.next("group.message.ack");
+        assertEquals(ack.at("/payload/messageId"), reconnected.next("group.message.live").at("/payload/messageId"));
+        var historyAfterRejoin = request(HttpMethod.GET, history, member, null);
+        assertEquals(200, historyAfterRejoin.getStatusCode().value());
+        var items = historyAfterRejoin.getBody().required("items");
+        assertEquals(1, items.size());
+        assertEquals(ack.at("/payload/messageId"), items.get(0).required("messageId"));
+        assertEquals(4, count(group));
+      }
+    }
+  }
+
+  @Test
   void senderLogoutAfterCommitSuppressesAckAndStillDeliversToAuthorizedRecipient() throws Exception {
     Actor a = actor(), b = actor(); UUID group = group(a, b);
     try (var left = new Peer(a); var right = new Peer(b)) {
