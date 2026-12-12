@@ -36,7 +36,7 @@ Continuation audit verified all 87 IDs against the latest checkpoint. Full Verif
 | G11 | Owner remove | TV3 | READY FOR TV1 REVIEW | 8949552f4eaa42653759bc63bbfd3e21a083b6b7 | PostgreSQL disposable evidence | TV1 | 2026-12-10 |
 | G12 | Owner transfer | TV3 | READY FOR TV1 REVIEW | 8949552f4eaa42653759bc63bbfd3e21a083b6b7 | PostgreSQL disposable evidence | TV1 | 2026-12-10 |
 | G13 | Last owner | TV3 | READY FOR TV1 REVIEW | 8949552f4eaa42653759bc63bbfd3e21a083b6b7 | PostgreSQL disposable evidence | TV1 | 2026-12-10 |
-| G14 | Legacy history boundary | TV3 | PARTIAL | 5a37c884d9c96076820e883458546a0112c7bbd3 | PostgreSQL HTTP/TLS WSS retirement and rejoin evidence | TV1 cutoff / TV2 wire and original cases | 2026-12-12 |
+| G14 | Legacy history boundary | TV3 | PARTIAL | 909227a9330717569969697081ea33f896a2cfc4 | Audited prospective cutoff, period-bound REST SEND and GROUP idle sweep | TV1 independent review / TV2 Android wire and GROUP attachments | 2026-12-13 |
 | G15 | Replay/race | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
 | G16 | Lifecycle races | TV3 | READY FOR TV1 REVIEW | 87ef559a23d76bd7d4cbb78897a44212748b64c5 | HTTP, WSS and PostgreSQL membership races | TV1 | 2026-12-11 |
 | G17 | Stale generation/cursor | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
