@@ -22,6 +22,18 @@ public final class ProfileFragment extends Fragment {
     private final ViewModelProvider.Factory factory;
     private final String serverName;
     private final String serverBio;
+    private androidx.lifecycle.ViewModelStore sessionStore;
+
+    public static ProfileFragment forVerified(
+            com.nexa.chat.feature.auth.session.ForegroundAuthSession.SelfProfile profile,
+            androidx.lifecycle.ViewModelStore store) {
+        return forVerified(profile).useSessionStore(store);
+    }
+
+    ProfileFragment useSessionStore(androidx.lifecycle.ViewModelStore store) {
+        sessionStore = store;
+        return this;
+    }
 
     public ProfileFragment() {
         this(null, null, null);
@@ -47,7 +59,8 @@ public final class ProfileFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        ProfileViewModel model = (factory == null ? new ViewModelProvider(this)
+        androidx.lifecycle.ViewModelStoreOwner owner = sessionStore == null ? this : () -> sessionStore;
+        ProfileViewModel model = (factory == null ? new ViewModelProvider(owner)
                 : new ViewModelProvider(this, factory)).get(ProfileViewModel.class);
         if (serverName == null) {
             model.initialize(getString(R.string.profile_mock_name), "");
@@ -138,11 +151,18 @@ public final class ProfileFragment extends Fragment {
         });
     }
     androidx.appcompat.app.AlertDialog showLanguageSettings() {
-        var labels = new CharSequence[] {getText(R.string.profile_language_en), getText(R.string.profile_language_vi)};
+        var labels = new CharSequence[] {getText(R.string.profile_language_en),
+                getText(R.string.profile_language_vi), getText(R.string.profile_language_system)};
+        var locales = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales();
+        int selected = locales.isEmpty() ? 2 : "vi".equals(locales.get(0).getLanguage()) ? 1 : 0;
         return new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.profile_language_title)
-                .setItems(labels, (dialog, index) -> androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
-                        androidx.core.os.LocaleListCompat.forLanguageTags(index == 0 ? "en" : "vi")))
+                .setSingleChoiceItems(labels, selected, (dialog, index) -> {
+                    dialog.dismiss();
+                    androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
+                            androidx.core.os.LocaleListCompat.forLanguageTags(
+                                    index == 2 ? "" : index == 0 ? "en" : "vi"));
+                })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }

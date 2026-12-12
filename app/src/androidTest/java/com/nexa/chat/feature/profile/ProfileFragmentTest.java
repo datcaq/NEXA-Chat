@@ -150,6 +150,8 @@ public final class ProfileFragmentTest {
             host.onActivity(activity -> {
                 var dialog = profile.showLanguageSettings();
                 var choices = dialog.getListView();
+                assertEquals(activity.getString(R.string.profile_language_system),
+                        choices.getAdapter().getItem(2).toString());
                 assertEquals("Tiếng Việt", choices.getAdapter().getItem(1).toString());
                 assertTrue(choices.performItemClick(null, 1, choices.getAdapter().getItemId(1)));
             });
@@ -161,6 +163,34 @@ public final class ProfileFragmentTest {
         } finally {
             instrumentation.runOnMainSync(() -> androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(previous));
             instrumentation.waitForIdleSync();
+        }
+    }
+
+    @Test
+    public void verifiedDraftSurvivesRemountButNotScopeRetirement() {
+        var store = new androidx.lifecycle.ViewModelStore();
+        try (var host = launchProfile(new ProfileFragment(null, "A", "Original").useSessionStore(store))) {
+            host.onActivity(activity -> {
+                click(activity, R.id.profile_edit);
+                name(activity).setText("Draft A");
+                bio(activity).setText("Private");
+                click(activity, R.id.profile_save);
+            });
+            host.recreate();
+            host.onActivity(activity -> {
+                activity.getSupportFragmentManager().beginTransaction().replace(R.id.main_content,
+                        new ProfileFragment(null, "A", "Original").useSessionStore(store)).commitNow();
+                assertEquals("Draft A", name(activity).getText().toString());
+                assertEquals("Private", bio(activity).getText().toString());
+                assertFeedback(activity, R.string.profile_update_unavailable);
+                store.clear();
+                activity.getSupportFragmentManager().beginTransaction().replace(R.id.main_content,
+                        new ProfileFragment(null, "B", "Other").useSessionStore(store)).commitNow();
+                assertEquals("B", name(activity).getText().toString());
+                assertEquals("Other", bio(activity).getText().toString());
+                assertFalse(name(activity).isEnabled());
+                store.clear();
+            });
         }
     }
 

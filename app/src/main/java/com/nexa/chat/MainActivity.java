@@ -1,6 +1,7 @@
 package com.nexa.chat;
 
 import android.os.Bundle;
+import androidx.lifecycle.ViewModelStore;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -39,19 +40,22 @@ public class MainActivity extends AppCompatActivity {
         final SessionSnapshot scope;
         final String tab;
         final DirectChatViewModel chat;
+        final ViewModelStore profileStore;
 
         RetainedSession(ForegroundAuthSession auth, SessionSnapshot scope, String tab,
-                        DirectChatViewModel chat) {
+                        DirectChatViewModel chat, ViewModelStore profileStore) {
             this.auth = auth;
             this.scope = scope;
             this.tab = tab;
             this.chat = chat;
+            this.profileStore = profileStore;
         }
     }
 
     private ForegroundAuthSession auth;
     private RetainedSession retained;
-    private boolean handedOff;
+    private ViewModelStore profileStore;
+    private volatile boolean handedOff;
     private volatile boolean bindingClosed;
     private ForegroundShell shell;
     private Button logout;
@@ -116,6 +120,8 @@ public class MainActivity extends AppCompatActivity {
         if (auth != null) {
             auth.checkExpiry();
             renderSession();
+            // Re-project local account access. Membership decisions remain server-owned.
+            if (groups != null && GroupsIntegration.get() == groups) groups.scope.sessionChanged();
         }
     }
 
@@ -133,6 +139,7 @@ public class MainActivity extends AppCompatActivity {
                 || !admitted.getCurrentUserId().equals(mountedScope.getCurrentUserId()))) {
             clearMessaging();
             clearGroups();
+            clearProfile();
         }
         if (admitted == null) {
             discardRetainedChat();
@@ -160,8 +167,14 @@ public class MainActivity extends AppCompatActivity {
             var contacts = new ContactsFragment(repository, admitted.getCurrentUserId(),
                     () -> !bindingClosed && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch()),
                     BuildConfig.CONTACTS_DEMO, messageFriend);
+            // Only the same verified account and epoch may inherit unsaved edits.
+            boolean sameScope = previousBinding != null && previousBinding.auth == auth
+                    && admitted.isAuthenticatedIn(previousBinding.scope.getSessionEpoch())
+                    && admitted.getCurrentUserId().equals(previousBinding.scope.getCurrentUserId());
+            if (previousBinding != null && !sameScope) previousBinding.profileStore.clear();
+            profileStore = sameScope ? previousBinding.profileStore : new ViewModelStore();
             var profile = auth.selfProfile(admitted.getCurrentUserId(), admitted.getSessionEpoch())
-                    .map(com.nexa.chat.feature.profile.ProfileFragment::forVerified).orElse(null);
+                    .map(info -> com.nexa.chat.feature.profile.ProfileFragment.forVerified(info, profileStore)).orElse(null);
             if (BuildConfig.AUTH_BASE_URL.startsWith("https://")) {
                 UUID user = admitted.getCurrentUserId();
                 UUID epoch = admitted.getSessionEpoch();
@@ -175,15 +188,14 @@ public class MainActivity extends AppCompatActivity {
             if (BuildConfig.AUTH_BASE_URL.startsWith("https://")) {
                 var dependencies = bindGroups(admitted);
                 openGroups = () -> {
-                    if (groups == dependencies && dependencies.scope.hasAccess()) {
+                    if (groups == dependencies && GroupsIntegration.get() == dependencies
+                            && dependencies.scope.hasAccess()) {
                         GroupsIntegration.open(this);
                     }
                 };
             }
             var home = new HomeFragment(contacts, profile, messages, openGroups);
-            if (previousBinding != null && previousBinding.auth == auth
-                    && admitted.isAuthenticatedIn(previousBinding.scope.getSessionEpoch())
-                    && admitted.getCurrentUserId().equals(previousBinding.scope.getCurrentUserId())) {
+            if (sameScope) {
                 home.selectInitialTab(previousBinding.tab);
             }
             try {
@@ -246,6 +258,7 @@ public class MainActivity extends AppCompatActivity {
     private void discardRetainedChat() {
         var abandoned = retained;
         retained = null;
+        if (abandoned != null) abandoned.profileStore.clear();
         if (abandoned != null && abandoned.chat != null) abandoned.chat.close();
     }
 
@@ -266,7 +279,7 @@ public class MainActivity extends AppCompatActivity {
         var user = admitted.getCurrentUserId();
         var epoch = admitted.getSessionEpoch();
         var scope = new GroupsAccountScope(user, epoch,
-                () -> auth.isCurrentScope(user, epoch)
+                () -> !bindingClosed && !handedOff && auth.isCurrentScope(user, epoch)
                         ? GroupsAccountScope.Access.ACTIVE : GroupsAccountScope.Access.EXPIRED,
                 this::runOnUiThread);
         var origin = HttpUrl.get(BuildConfig.AUTH_BASE_URL);
@@ -313,7 +326,12 @@ public class MainActivity extends AppCompatActivity {
         if (!(fragment instanceof HomeFragment)) return null;
         var candidate = detachMessagingForRecreation(scope);
         handedOff = true;
-        return new RetainedSession(auth, scope, ((HomeFragment) fragment).selectedTab(), candidate);
+        return new RetainedSession(auth, scope, ((HomeFragment) fragment).selectedTab(), candidate, profileStore);
+    }
+
+    private void clearProfile() {
+        if (profileStore != null) profileStore.clear();
+        profileStore = null;
     }
 
     @Override protected void onDestroy() {
@@ -321,6 +339,7 @@ public class MainActivity extends AppCompatActivity {
         discardRetainedChat();
         clearMessaging();
         clearGroups();
+        if (!handedOff) clearProfile();
         if (shell != null) shell.close();
         if (auth != null && !handedOff) auth.close();
         super.onDestroy();
