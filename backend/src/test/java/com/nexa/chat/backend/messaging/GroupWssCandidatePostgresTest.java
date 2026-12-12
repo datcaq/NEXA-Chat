@@ -306,6 +306,23 @@ class GroupWssCandidatePostgresTest {
     assertTrue(older.getBody().required("nextCursor").isNull());
     assertEquals(409, request(HttpMethod.GET, history + "?limit=1&cursor=" + cursor, legacy, null)
         .getStatusCode().value(), "Legacy history remains unavailable even with another cursor");
+    jdbc.update("""
+        update group_candidate_membership_periods set visibility_revision=visibility_revision+1
+        where conversation_id=? and user_id=? and ended_at is null
+        """, group, member.id());
+    var stale = request(HttpMethod.GET, history + "?limit=1&cursor=" + cursor, member, null);
+    assertEquals(400, stale.getStatusCode().value());
+    assertEquals("INVALID_CURSOR", stale.getBody().required("code").asText());
+    jdbc.execute("alter table group_candidate_streams rename to g14_test_stream_outage");
+    try {
+      var outage = request(HttpMethod.GET, history, member, null);
+      assertEquals(503, outage.getStatusCode().value());
+      assertEquals("AUTHORITY_UNAVAILABLE", outage.getBody().required("code").asText());
+      assertFalse(outage.getBody().has("items"));
+    } finally {
+      jdbc.execute("alter table g14_test_stream_outage rename to group_candidate_streams");
+    }
+    assertEquals(200, request(HttpMethod.GET, history, member, null).getStatusCode().value());
   }
 
   @Test

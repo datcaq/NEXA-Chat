@@ -167,8 +167,8 @@ class GroupCandidateOperationsPostgresTest {
   @Test
   void revokedSenderDoesNotPreventIndependentCurrentRecipientAdmission() {
     Actor owner = actor(), member = actor(); UUID group = group(owner, member);
-    var sent = groups.send(owner.caller(), group, UUID.randomUUID(), "Committed before logout");
     var recipient = groups.subscribe(member.caller(), group);
+    var sent = groups.send(owner.caller(), group, UUID.randomUUID(), "Committed before logout");
     logout(owner);
     denied(401, () -> groups.requireDelivery(owner.caller(), sent.membership(), sent.message().messageId()));
     groups.requireDelivery(member.caller(), recipient, sent.message().messageId());
