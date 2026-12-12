@@ -378,7 +378,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       if (target.actor.userId().equals(message.senderUserId())) continue;
       UUID subscription = target.subscription(message.conversationId());
       var membership = target.groupMembership(message.conversationId(), subscription);
-      if (membership == null) continue;
+      if (membership == null || Long.parseLong(message.serverSequence()) <= membership.liveAfter()) continue;
       var ticket = new Output(Map.of("type", "group.message.live", "schemaVersion", 1,
           "connectionGeneration", target.generation, "subscriptionId", subscription,
           "conversationId", message.conversationId(), "payload", message), null, subscription, false,

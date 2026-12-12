@@ -326,6 +326,31 @@ class GroupWssCandidatePostgresTest {
   }
 
   @Test
+  void lateFanoutBeforeSubscriptionWatermarkCannotRetireFreshSubscription() throws Exception {
+    Actor owner = actor(), member = actor();
+    UUID group = group(owner, member);
+    try (var sender = new Peer(owner); var recipient = new Peer(member)) {
+      var gate = barrier.arm(DirectWebSocketGateway.Stage.COMMITTED, group, owner.id());
+      try {
+        sender.send(group, UUID.randomUUID(), "Committed before subscribe");
+        assertTrue(gate.reached().await(8, TimeUnit.SECONDS));
+        assertEquals(1, count(group));
+        assertEquals(201, subscribe(member, recipient.generation, group).getStatusCode().value());
+      } finally {
+        gate.release().countDown();
+      }
+      sender.next("group.message.ack");
+      assertNoFrame(recipient);
+      sender.send(group, UUID.randomUUID(), "Committed after subscribe");
+      var ack = sender.next("group.message.ack").required("payload");
+      var live = recipient.next("group.message.live").required("payload");
+      assertEquals(ack.required("messageId"), live.required("messageId"));
+      assertEquals("2", live.required("serverSequence").asText());
+      assertEquals(2, count(group));
+    }
+  }
+
+  @Test
   void committedAckLiveExactReplayReconnectAndOutsiderIsolation() throws Exception {
     Actor a = actor(), b = actor(), c = actor(); UUID group = group(a, b), key = UUID.randomUUID();
     try (var left = new Peer(a); var right = new Peer(b); var outsider = new Peer(c)) {
