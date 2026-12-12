@@ -323,6 +323,16 @@ class GroupCandidateOperationsPostgresTest {
     assertNull(jdbc.queryForObject("select first_visible_sequence from group_candidate_membership_periods where conversation_id=?",
         Long.class, LEGACY_GROUP));
     denied(409, () -> groups.history(owner.caller(), LEGACY_GROUP, 1, null));
+    jdbc.execute("alter table group_candidate_cutoff_audit rename to g14_test_audit_outage");
+    try {
+      denied(503, () -> groups.send(owner.caller(), LEGACY_GROUP, UUID.randomUUID(), "Must wait for cutoff"));
+      assertEquals(0L, watermark(LEGACY_GROUP));
+      assertNull(jdbc.queryForObject(
+          "select first_visible_sequence from group_candidate_membership_periods where conversation_id=?",
+          Long.class, LEGACY_GROUP));
+    } finally {
+      jdbc.execute("alter table g14_test_audit_outage rename to group_candidate_cutoff_audit");
+    }
     assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update("""
         update group_candidate_membership_periods set first_visible_sequence=2,visibility_revision=2
         where conversation_id=?

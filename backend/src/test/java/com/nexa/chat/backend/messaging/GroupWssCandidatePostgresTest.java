@@ -50,6 +50,8 @@ import org.springframework.transaction.support.TransactionTemplate;
     "nexa.groups.membership-period-candidate.enabled=true", "nexa.messaging.group-candidate.enabled=true",
     "nexa.groups.lifecycle-candidate.enabled=true",
     "nexa.messaging.group-history-candidate.enabled=true",
+    "nexa.messaging.group-send-candidate.enabled=true",
+    "nexa.messaging.group-candidate.idle-revalidation-seconds=2",
     "nexa.contacts.candidate.enabled=true", "nexa.groups.relationship-invitations-candidate.enabled=true",
     "nexa.messaging.group-candidate.cursor-ttl-seconds=600", "nexa.messaging.group-candidate.max-body-bytes=16000",
     "nexa.messaging.group-candidate.lock-timeout-ms=750",
@@ -97,9 +99,15 @@ class GroupWssCandidatePostgresTest {
 
   @Test
   void lifecycleTransfersAtomicallyAndRetiresMembersThroughHttp() throws Exception {
-    Actor owner = actor(), member = actor(), other = actor();
+    Actor owner = actor(), member = actor(), other = actor(), administrator = actor();
     UUID group = group(owner, member);
+    addMember(group, administrator, "ADMIN");
     UUID ownerPeriod = period(group, owner), memberPeriod = period(group, member);
+    UUID adminPeriod = period(group, administrator);
+    assertEquals(403, lifecycle(HttpMethod.DELETE, group, "/members/" + member.id() + "/periods/" + memberPeriod,
+        administrator, null));
+    Long memberBoundary = jdbc.queryForObject(
+        "select first_visible_sequence from group_candidate_membership_periods where id=?", Long.class, memberPeriod);
     assertEquals(409, lifecycle(HttpMethod.POST, group, "/membership-periods/" + ownerPeriod + "/leave",
         owner, null));
     assertEquals(409, lifecycle(HttpMethod.DELETE, group, "/members/" + owner.id() + "/periods/" + ownerPeriod,
@@ -126,6 +134,15 @@ class GroupWssCandidatePostgresTest {
         """, group, member.id()));
     assertEquals("OWNER", jdbc.queryForObject("select role from conversation_members where conversation_id=? and user_id=?",
         String.class, group, member.id()));
+    assertEquals(memberPeriod, period(group, member));
+    assertEquals(memberBoundary, jdbc.queryForObject(
+        "select first_visible_sequence from group_candidate_membership_periods where id=?", Long.class, memberPeriod));
+    String adminPath = "/members/" + administrator.id() + "/periods/" + adminPeriod;
+    assertEquals(404, lifecycle(HttpMethod.DELETE, group, adminPath, other, null));
+    assertEquals(403, lifecycle(HttpMethod.DELETE, group, adminPath, owner, null));
+    assertEquals(204, lifecycle(HttpMethod.DELETE, group, adminPath, member, null));
+    assertEquals("REMOVED", jdbc.queryForObject(
+        "select end_reason from group_candidate_membership_periods where id=?", String.class, adminPeriod));
     try (var peer = new Peer(owner); var sender = new Peer(member)) {
       assertEquals(201, subscribe(owner, peer.generation, group).getStatusCode().value());
       String path = "/members/" + owner.id() + "/periods/" + ownerPeriod;
@@ -454,6 +471,62 @@ class GroupWssCandidatePostgresTest {
         assertEquals(404, subscribe(b, right.generation, group).getStatusCode().value());
         assertEquals(1, count(group));
       } finally { gate.release().countDown(); }
+    }
+  }
+
+  @Test
+  void idleSweepReleasesRetiredGroupSubscriptionWithoutClosingSocket() throws Exception {
+    Actor owner = actor(), member = actor();
+    UUID retired = group(owner, member), unaffected = group(owner, member), replacement = group(owner, member);
+    try (var recipient = new Peer(member); var sender = new Peer(owner)) {
+      assertEquals(201, subscribe(member, recipient.generation, retired).getStatusCode().value());
+      assertEquals(201, subscribe(member, recipient.generation, unaffected).getStatusCode().value());
+      assertEquals(503, subscribe(member, recipient.generation, replacement).getStatusCode().value());
+      assertEquals(204, lifecycle(HttpMethod.DELETE, retired,
+          "/members/" + member.id() + "/periods/" + period(retired, member), owner, null));
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+      int status;
+      do {
+        status = subscribe(member, recipient.generation, replacement).getStatusCode().value();
+        if (status == 503) java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(100));
+      } while (status == 503 && System.nanoTime() < deadline);
+      assertEquals(201, status);
+      assertEquals(404, subscribe(member, recipient.generation, retired).getStatusCode().value());
+      sender.send(unaffected, UUID.randomUUID(), "Unrelated subscription survived");
+      sender.next("group.message.ack");
+      assertEquals(unaffected.toString(), recipient.next("group.message.live").required("conversationId").asText());
+    }
+  }
+
+  @Test
+  void restSendRequiresCurrentPeriodAndPublishesLiveOnlyForCreatedOperation() throws Exception {
+    Actor owner = actor(), member = actor(), outsider = actor();
+    UUID group = group(owner, member), ownerPeriod = period(group, owner), key = UUID.randomUUID();
+    String messages = "/api/v1/groups/" + group + "/messages";
+    var payload = Map.of("membershipPeriodId", ownerPeriod, "clientMessageId", key,
+        "messageType", "TEXT", "body", "Committed over HTTP");
+    try (var recipient = new Peer(member)) {
+      assertEquals(201, subscribe(member, recipient.generation, group).getStatusCode().value());
+      assertEquals(404, request(HttpMethod.POST, messages, outsider, payload).getStatusCode().value());
+      var created = request(HttpMethod.POST, messages, owner, payload);
+      assertEquals(201, created.getStatusCode().value());
+      assertEquals("no-store", created.getHeaders().getCacheControl());
+      assertTrue(created.getBody().required("persisted").asBoolean());
+      assertEquals(created.getBody().required("messageId"),
+          recipient.next("group.message.live").at("/payload/messageId"));
+      var replay = request(HttpMethod.POST, messages, owner, payload);
+      assertEquals(200, replay.getStatusCode().value());
+      assertEquals(created.getBody(), replay.getBody());
+      assertNoFrame(recipient);
+      assertEquals(409, request(HttpMethod.POST, messages, owner,
+          Map.of("membershipPeriodId", ownerPeriod, "clientMessageId", key,
+              "messageType", "TEXT", "body", "Changed")).getStatusCode().value());
+      assertEquals(404, request(HttpMethod.POST, messages, owner,
+          Map.of("membershipPeriodId", UUID.randomUUID(), "clientMessageId", UUID.randomUUID(),
+              "messageType", "TEXT", "body", "Stale operation")).getStatusCode().value());
+      assertEquals(1, count(group));
+      assertEquals(created.getBody().required("messageId"),
+          request(HttpMethod.GET, messages, member, null).getBody().at("/items/0/messageId"));
     }
   }
 

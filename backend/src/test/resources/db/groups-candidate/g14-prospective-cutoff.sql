@@ -1,5 +1,16 @@
 -- Forward-only candidate migration. Apply after g14-current-send.sql.
 -- Existing periods stay NULL until an authorized operation initializes them.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM group_candidate_text_messages m JOIN group_candidate_streams s
+      ON s.conversation_id=m.conversation_id WHERE m.server_sequence>s.last_sequence
+  ) THEN
+    RAISE EXCEPTION 'GROUP allocator is behind stored messages; reconcile before enabling cutoff';
+  END IF;
+END;
+$$;
+
 CREATE TABLE group_candidate_cutoff_audit (
   period_id uuid PRIMARY KEY REFERENCES group_candidate_membership_periods(id),
   audited_last_sequence bigint NOT NULL CHECK (audited_last_sequence >= 0)

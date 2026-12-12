@@ -45,7 +45,8 @@ import org.springframework.web.socket.adapter.standard.StandardWebSocketSession;
 @RestController
 @ConditionalOnProperty(name = {"nexa.messaging.direct-wss.enabled", "nexa.messaging.direct-rest.enabled",
     "nexa.privacy.postgres-candidate.enabled", "nexa.auth.postgres-candidate.enabled"}, havingValue = "true")
-class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeInterceptor {
+class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeInterceptor,
+    com.nexa.chat.backend.groups.GroupCommittedDelivery {
   private static final CloseStatus CAPACITY = new CloseStatus(1013);
   private static final String ACTOR = DirectWebSocketGateway.class.getName() + ".actor";
   enum Stage { COMMITTED, BEFORE_ENQUEUE, BEFORE_DELIVERY }
@@ -73,13 +74,16 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   private final int sendTimeout;
   private final int idleSeconds;
   private final java.util.concurrent.ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor();
+  private final java.util.concurrent.ScheduledExecutorService groupRevalidation;
 
   DirectWebSocketGateway(DirectRestOperations operations, DirectRealtimeRecipientAdmission recipients,
       ObjectMapper json, org.springframework.core.env.Environment environment,
       org.springframework.beans.factory.ObjectProvider<TestBarrier> testBarrier, DirectWssProperties limits,
       org.springframework.beans.factory.ObjectProvider<GroupCandidateOperations> groupCandidate,
       org.springframework.beans.factory.ObjectProvider<GroupTestBarrier> groupTestBarrier,
-      org.springframework.beans.factory.ObjectProvider<GroupSubscriptionTestBarrier> groupSubscriptionTestBarrier) {
+      org.springframework.beans.factory.ObjectProvider<GroupSubscriptionTestBarrier> groupSubscriptionTestBarrier,
+      @org.springframework.beans.factory.annotation.Value("${nexa.messaging.group-candidate.idle-revalidation-seconds:15}")
+      int groupRevalidationSeconds) {
     this.operations = operations;
     this.recipients = recipients;
     this.groups = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
@@ -103,6 +107,11 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     this.sendTimeout = limits.sendTimeoutMs();
     heartbeat.scheduleWithFixedDelay(this::checkSessions, limits.heartbeatSeconds(),
         limits.heartbeatSeconds(), TimeUnit.SECONDS);
+    groupRevalidation = groups == null ? null : Executors.newSingleThreadScheduledExecutor();
+    if (groupRevalidation != null) {
+      int interval = Math.clamp(groupRevalidationSeconds, 1, 30);
+      groupRevalidation.scheduleWithFixedDelay(this::checkGroupSubscriptions, interval, interval, TimeUnit.SECONDS);
+    }
   }
 
   private void requireSocketSession(DirectVerifiedPrincipal actor) {
@@ -369,7 +378,24 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       connection.report(denied.error(), true);
     } finally {
       // The commit is independent of final sender admission and socket delivery.
-      if (committed != null && committed.created()) fanoutGroup(committed.message());
+      if (committed != null) publishCommittedGroupSend(committed);
+    }
+  }
+
+  @Override
+  public void publishCommittedGroupSend(GroupCandidateOperations.SendResult committed) {
+    if (groups != null && committed.created()) fanoutGroup(committed.message());
+  }
+
+  private void checkGroupSubscriptions() {
+    for (Connection connection : connections.values()) {
+      for (var binding : connection.groupBindings().entrySet()) {
+        try {
+          groups.revalidateSubscription(connection.actor.ownerCaller(), binding.getValue());
+        } catch (GroupProblem denied) {
+          connection.unsubscribe(binding.getKey());
+        }
+      }
     }
   }
 
@@ -424,6 +450,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   @PreDestroy
   void shutdown() {
     heartbeat.shutdownNow();
+    if (groupRevalidation != null) groupRevalidation.shutdownNow();
     connections.values().forEach(connection -> connection.close(CloseStatus.GOING_AWAY));
   }
 
@@ -477,6 +504,13 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
 
     synchronized GroupCandidateOperations.Membership groupMembership(UUID conversation, UUID subscription) {
       return subscription != null && subscription.equals(subscription(conversation)) ? groupMemberships.get(conversation) : null;
+    }
+
+    synchronized Map<UUID, GroupCandidateOperations.Membership> groupBindings() {
+      var snapshot = new HashMap<UUID, GroupCandidateOperations.Membership>();
+      if (isCurrent()) groupMemberships.forEach((conversation, membership) ->
+          snapshot.put(subscriptions.get(conversation), membership));
+      return snapshot;
     }
 
     synchronized UUID subscription(UUID conversation) {
