@@ -82,6 +82,8 @@ class GroupCandidateOperationsPostgresTest {
         .getContentAsString(StandardCharsets.UTF_8);
     String currentSend = new ClassPathResource("db/groups-candidate/g14-current-send.sql")
         .getContentAsString(StandardCharsets.UTF_8);
+    String prospectiveCutoff = new ClassPathResource("db/groups-candidate/g14-prospective-cutoff.sql")
+        .getContentAsString(StandardCharsets.UTF_8);
     new TransactionTemplate(manager).executeWithoutResult(status -> {
       jdbc.execute(periods);
       jdbc.update("insert into users(id) values (?)", LEGACY_OWNER);
@@ -90,6 +92,7 @@ class GroupCandidateOperationsPostgresTest {
           UUID.randomUUID(), LEGACY_GROUP, LEGACY_OWNER);
       jdbc.execute(messages);
       jdbc.execute(currentSend);
+      jdbc.execute(prospectiveCutoff);
     });
   }
 
@@ -311,7 +314,7 @@ class GroupCandidateOperationsPostgresTest {
   }
 
   @Test
-  void migrationDoesNotInventHistoryBoundaryForExistingMemberships() {
+  void migrationDoesNotInventHistoryBoundaryForExistingMemberships() throws Exception {
     String phone = "+1202555" + phones.incrementAndGet(), password = UUID.randomUUID().toString();
     jdbc.update("insert into nexa_auth_candidate.accounts(user_id,phone_e164,password_hash,enabled) values (?,?,?,true)",
         LEGACY_OWNER, phone, PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(password));
@@ -319,12 +322,43 @@ class GroupCandidateOperationsPostgresTest {
     Actor owner = login(LEGACY_OWNER, phone, password);
     assertNull(jdbc.queryForObject("select first_visible_sequence from group_candidate_membership_periods where conversation_id=?",
         Long.class, LEGACY_GROUP));
-    var subscription = groups.subscribe(owner.caller(), LEGACY_GROUP);
     denied(409, () -> groups.history(owner.caller(), LEGACY_GROUP, 1, null));
+    assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update("""
+        update group_candidate_membership_periods set first_visible_sequence=2,visibility_revision=2
+        where conversation_id=?
+        """, LEGACY_GROUP));
     UUID key = UUID.randomUUID();
-    var sent = groups.send(owner.caller(), LEGACY_GROUP, key, "Current message");
+    GroupCandidateOperations.Membership subscription;
+    GroupCandidateOperations.SendResult sent;
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var cutoff = new java.util.concurrent.atomic.AtomicReference<
+          java.util.concurrent.Future<GroupCandidateOperations.Membership>>();
+      var pendingSend = new TransactionTemplate(manager).execute(status -> {
+        jdbc.queryForObject("select last_sequence from group_candidate_streams where conversation_id=? for update",
+            Long.class, LEGACY_GROUP);
+        int holder = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+        cutoff.set(workers.submit(() -> groups.subscribe(owner.caller(), LEGACY_GROUP)));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        boolean waiting = false;
+        while (!waiting && System.nanoTime() < deadline) {
+          waiting = jdbc.queryForObject(
+              "select exists(select 1 from pg_stat_activity where ?=any(pg_blocking_pids(pid)))",
+              Boolean.class, holder);
+          if (!waiting) java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+        }
+        assertTrue(waiting, "Expected cutoff transaction to wait on the stream allocator lock");
+        return workers.submit(() -> groups.send(owner.caller(), LEGACY_GROUP, key, "Current message"));
+      });
+      subscription = cutoff.get().get(15, TimeUnit.SECONDS);
+      sent = pendingSend.get(15, TimeUnit.SECONDS);
+    }
+    assertEquals(1L, subscription.firstVisibleSequence());
+    assertEquals(0L, jdbc.queryForObject(
+        "select audited_last_sequence from group_candidate_cutoff_audit where period_id=?",
+        Long.class, subscription.periodId()));
     assertTrue(sent.created());
-    groups.requireDelivery(owner.caller(), subscription, sent.message().messageId());
+    assertEquals("1", sent.message().serverSequence());
+    assertEquals(List.of(sent.message()), groups.history(owner.caller(), LEGACY_GROUP, 1, null).items());
     assertEquals(sent.message(), groups.send(owner.caller(), LEGACY_GROUP, key, "Current message").message());
     denied(404, () -> groups.requireDelivery(owner.caller(),
         groups.subscribe(owner.caller(), LEGACY_GROUP), sent.message().messageId()));

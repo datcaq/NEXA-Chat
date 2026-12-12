@@ -265,7 +265,7 @@ class GroupWssCandidatePostgresTest {
   }
 
   @Test
-  void legacyNullHistoryDeniesButCurrentWssSendAndFreshLiveStillWork() throws Exception {
+  void legacyHistoryOpensProspectivelyAndFreshWssSendAndLiveStillWork() throws Exception {
     UUID group = GroupCandidateOperationsPostgresTest.LEGACY_GROUP;
     Actor legacy = loginActor(GroupCandidateOperationsPostgresTest.LEGACY_OWNER);
     Actor member = actor(), outsider = actor();
@@ -280,8 +280,14 @@ class GroupWssCandidatePostgresTest {
         where conversation_id=? and user_id=? and ended_at is null
         """, Long.class, group, legacy.id()));
     try (var left = new Peer(legacy); var right = new Peer(member)) {
+      right.send(group, UUID.randomUUID(), "Before prospective cutoff");
+      assertEquals("1", right.next("group.message.ack").at("/payload/serverSequence").asText());
       assertEquals(201, subscribe(legacy, left.generation, group).getStatusCode().value());
       assertEquals(201, subscribe(member, right.generation, group).getStatusCode().value());
+      assertEquals(2L, jdbc.queryForObject("""
+          select first_visible_sequence from group_candidate_membership_periods where id=?
+          """, Long.class, period(group, legacy)));
+      assertTrue(request(HttpMethod.GET, history, legacy, null).getBody().required("items").isEmpty());
       UUID op = UUID.randomUUID();
       left.send(group, op, "Current legacy send");
       var ack = left.next("group.message.ack").required("payload");
@@ -293,19 +299,23 @@ class GroupWssCandidatePostgresTest {
       right.send(group, UUID.randomUUID(), "Current reply");
       var reply = right.next("group.message.ack").required("payload");
       assertEquals(reply.required("messageId"), left.next("group.message.live").required("payload").required("messageId"));
-      assertEquals(2, count(group));
-      assertEquals("2", jdbc.queryForObject(
+      assertEquals(3, count(group));
+      assertEquals("3", jdbc.queryForObject(
           "select last_sequence::text from group_candidate_streams where conversation_id=?", String.class, group));
     }
     var page = request(HttpMethod.GET, history + "?limit=1", member, null);
     assertEquals(200, page.getStatusCode().value());
-    assertEquals("2", page.getBody().required("items").get(0).required("serverSequence").asText());
+    assertEquals("3", page.getBody().required("items").get(0).required("serverSequence").asText());
     String cursor = page.getBody().required("nextCursor").asText();
     var older = request(HttpMethod.GET, history + "?limit=1&cursor=" + cursor, member, null);
-    assertEquals("1", older.getBody().required("items").get(0).required("serverSequence").asText());
-    assertTrue(older.getBody().required("nextCursor").isNull());
-    assertEquals(409, request(HttpMethod.GET, history + "?limit=1&cursor=" + cursor, legacy, null)
-        .getStatusCode().value(), "Legacy history remains unavailable even with another cursor");
+    assertEquals("2", older.getBody().required("items").get(0).required("serverSequence").asText());
+    assertFalse(older.getBody().required("nextCursor").isNull());
+    assertEquals(400, request(HttpMethod.GET, history + "?limit=1&cursor=" + cursor, legacy, null)
+        .getStatusCode().value(), "A cursor issued to another actor remains invalid");
+    var legacyItems = request(HttpMethod.GET, history, legacy, null).getBody().required("items");
+    assertEquals(2, legacyItems.size());
+    assertEquals("3", legacyItems.get(0).required("serverSequence").asText());
+    assertEquals("2", legacyItems.get(1).required("serverSequence").asText());
     jdbc.update("""
         update group_candidate_membership_periods set visibility_revision=visibility_revision+1
         where conversation_id=? and user_id=? and ended_at is null

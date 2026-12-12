@@ -38,6 +38,7 @@ public final class GroupCandidateOperations {
   public record Page(List<Message> items, String nextCursor, Membership membership) {}
   private record Stored(Message message, UUID period, boolean currentSend) {}
   private record Cursor(long watermark, long before, long expiresAt) {}
+  private record Admission<T>(UUID period, T result) {}
 
   private static final String COLUMNS =
       "id,conversation_id,sender_id,sender_period_id,payload,created_at,server_sequence,current_send ";
@@ -74,8 +75,7 @@ public final class GroupCandidateOperations {
     requireOutsideTransaction();
     if (clientMessageId == null || body == null || body.isBlank() || body.indexOf('\0') >= 0
         || body.getBytes(StandardCharsets.UTF_8).length > maxBodyBytes) throw invalid();
-    return execute(() -> {
-      Membership membership = current(caller, conversationId);
+    return withDeliveryBoundary(caller, conversationId, membership -> {
       List<Stored> prior = jdbc.query("select " + COLUMNS + """
           from group_candidate_text_messages
           where conversation_id=? and sender_id=? and client_message_id=?
@@ -83,8 +83,7 @@ public final class GroupCandidateOperations {
       if (!prior.isEmpty()) {
         Stored original = prior.getFirst();
         if (!original.period().equals(membership.periodId())
-            || (membership.firstVisibleSequence() == null ? !original.currentSend()
-                : Long.parseLong(original.message().serverSequence()) < membership.firstVisibleSequence()))
+            || Long.parseLong(original.message().serverSequence()) < membership.firstVisibleSequence())
           throw concealed();
         if (!original.message().body().equals(body))
           throw new GroupProblem(409, "IDEMPOTENCY_CONFLICT", "Operation payload changed");
@@ -123,13 +122,12 @@ public final class GroupCandidateOperations {
   public Membership subscribe(VerifiedCaller caller, UUID conversationId, Consumer<Membership> reserve) {
     requireOutsideTransaction();
     Objects.requireNonNull(reserve);
-    return execute(() -> {
-      Membership membership = current(caller, conversationId);
-      membership = new Membership(membership.conversationId(), membership.actorId(), membership.periodId(),
+    return withDeliveryBoundary(caller, conversationId, membership -> {
+      Membership admitted = new Membership(membership.conversationId(), membership.actorId(), membership.periodId(),
           membership.visibilityRevision(), membership.firstVisibleSequence(), membership.eligibilityEpoch(),
           watermark(conversationId));
-      reserve.accept(membership);
-      return membership;
+      reserve.accept(admitted);
+      return admitted;
     });
   }
 
@@ -146,16 +144,16 @@ public final class GroupCandidateOperations {
         || !expected.actorId().equals(caller.userId())) throw concealed();
     execute(() -> {
       Membership actual = current(caller, expected.conversationId());
-      if (!actual.periodId().equals(expected.periodId())
+      if (actual.firstVisibleSequence() == null || !actual.periodId().equals(expected.periodId())
           || actual.visibilityRevision() != expected.visibilityRevision()
           || actual.eligibilityEpoch() != expected.eligibilityEpoch()
           || !Objects.equals(actual.firstVisibleSequence(), expected.firstVisibleSequence())) throw concealed();
       int count = jdbc.queryForObject("""
           select count(*) from group_candidate_text_messages
           where id=? and conversation_id=? and server_sequence>?
-            and ((?::bigint is null and current_send) or server_sequence>=?::bigint)
+            and server_sequence>=?
           """, Integer.class, messageId, actual.conversationId(), expected.liveAfter(),
-          actual.firstVisibleSequence(), actual.firstVisibleSequence());
+          actual.firstVisibleSequence());
       if (count != 1) throw concealed();
       reserve.run();
       return Boolean.TRUE;
@@ -192,6 +190,35 @@ public final class GroupCandidateOperations {
   private long watermark(UUID conversationId) {
     return jdbc.queryForObject("select last_sequence from group_candidate_streams where conversation_id=?",
         Long.class, conversationId);
+  }
+
+  private <T> T withDeliveryBoundary(VerifiedCaller caller, UUID conversationId,
+      java.util.function.Function<Membership, T> action) {
+    Admission<T> admission = execute(() -> {
+      Membership membership = current(caller, conversationId);
+      if (membership.firstVisibleSequence() != null) {
+        return new Admission<>(membership.periodId(), action.apply(membership));
+      }
+      // The conversation lock is already held. Lock the authoritative allocator before
+      // persisting the prospective boundary and committing this initialization transaction.
+      Long boundary = jdbc.queryForObject("""
+          select last_sequence+1 from group_candidate_streams where conversation_id=? for update
+          """, Long.class, conversationId);
+      int updated = jdbc.update("""
+          update group_candidate_membership_periods
+          set first_visible_sequence=?, visibility_revision=visibility_revision+1
+          where id=? and first_visible_sequence is null and ended_at is null
+          """, boundary, membership.periodId());
+      if (updated != 1) throw unavailable();
+      return new Admission<T>(membership.periodId(), null);
+    });
+    if (admission.result() != null) return admission.result();
+    return execute(() -> {
+      Membership membership = current(caller, conversationId);
+      if (!membership.periodId().equals(admission.period())) throw concealed();
+      if (membership.firstVisibleSequence() == null) throw unavailable();
+      return action.apply(membership);
+    });
   }
 
   private Membership current(VerifiedCaller caller, UUID conversationId) {
