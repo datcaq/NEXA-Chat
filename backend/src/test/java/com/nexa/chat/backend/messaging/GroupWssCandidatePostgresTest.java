@@ -49,6 +49,7 @@ import org.springframework.transaction.support.TransactionTemplate;
     "nexa.privacy.postgres-candidate.enabled=true", "nexa.groups.postgres-directory-candidate.enabled=true",
     "nexa.groups.membership-period-candidate.enabled=true", "nexa.messaging.group-candidate.enabled=true",
     "nexa.groups.lifecycle-candidate.enabled=true",
+    "nexa.messaging.group-history-candidate.enabled=true",
     "nexa.contacts.candidate.enabled=true", "nexa.groups.relationship-invitations-candidate.enabled=true",
     "nexa.messaging.group-candidate.cursor-ttl-seconds=600", "nexa.messaging.group-candidate.max-body-bytes=16000",
     "nexa.messaging.group-candidate.lock-timeout-ms=750",
@@ -264,6 +265,50 @@ class GroupWssCandidatePostgresTest {
   }
 
   @Test
+  void legacyNullHistoryDeniesButCurrentWssSendAndFreshLiveStillWork() throws Exception {
+    UUID group = GroupCandidateOperationsPostgresTest.LEGACY_GROUP;
+    Actor legacy = loginActor(GroupCandidateOperationsPostgresTest.LEGACY_OWNER);
+    Actor member = actor(), outsider = actor();
+    addMember(group, member, "MEMBER");
+    String history = "/api/v1/groups/" + group + "/messages";
+    var denied = request(HttpMethod.GET, history, legacy, null);
+    assertEquals(409, denied.getStatusCode().value());
+    assertEquals("HISTORY_UNAVAILABLE", denied.getBody().required("code").asText());
+    assertEquals(404, request(HttpMethod.GET, history, outsider, null).getStatusCode().value());
+    assertNull(jdbc.queryForObject("""
+        select first_visible_sequence from group_candidate_membership_periods
+        where conversation_id=? and user_id=? and ended_at is null
+        """, Long.class, group, legacy.id()));
+    try (var left = new Peer(legacy); var right = new Peer(member)) {
+      assertEquals(201, subscribe(legacy, left.generation, group).getStatusCode().value());
+      assertEquals(201, subscribe(member, right.generation, group).getStatusCode().value());
+      UUID op = UUID.randomUUID();
+      left.send(group, op, "Current legacy send");
+      var ack = left.next("group.message.ack").required("payload");
+      var live = right.next("group.message.live").required("payload");
+      assertEquals(ack.required("messageId"), live.required("messageId"));
+      left.send(group, op, "Current legacy send");
+      assertEquals(ack, left.next("group.message.ack").required("payload"));
+      assertNoFrame(right);
+      right.send(group, UUID.randomUUID(), "Current reply");
+      var reply = right.next("group.message.ack").required("payload");
+      assertEquals(reply.required("messageId"), left.next("group.message.live").required("payload").required("messageId"));
+      assertEquals(2, count(group));
+      assertEquals("2", jdbc.queryForObject(
+          "select last_sequence::text from group_candidate_streams where conversation_id=?", String.class, group));
+    }
+    var page = request(HttpMethod.GET, history + "?limit=1", member, null);
+    assertEquals(200, page.getStatusCode().value());
+    assertEquals("2", page.getBody().required("items").get(0).required("serverSequence").asText());
+    String cursor = page.getBody().required("nextCursor").asText();
+    var older = request(HttpMethod.GET, history + "?limit=1&cursor=" + cursor, member, null);
+    assertEquals("1", older.getBody().required("items").get(0).required("serverSequence").asText());
+    assertTrue(older.getBody().required("nextCursor").isNull());
+    assertEquals(409, request(HttpMethod.GET, history + "?limit=1&cursor=" + cursor, legacy, null)
+        .getStatusCode().value(), "Legacy history remains unavailable even with another cursor");
+  }
+
+  @Test
   void committedAckLiveExactReplayReconnectAndOutsiderIsolation() throws Exception {
     Actor a = actor(), b = actor(), c = actor(); UUID group = group(a, b), key = UUID.randomUUID();
     try (var left = new Peer(a); var right = new Peer(b); var outsider = new Peer(c)) {
@@ -475,8 +520,12 @@ class GroupWssCandidatePostgresTest {
         new HttpEntity<>(Map.of("conversationId", group), headers), JsonNode.class);
   }
   private Actor actor() {
-    UUID id = UUID.randomUUID(); String phone = "+1202555" + phones.incrementAndGet(), password = UUID.randomUUID().toString();
+    UUID id = UUID.randomUUID();
     jdbc.update("insert into users(id) values (?)", id);
+    return loginActor(id);
+  }
+  private Actor loginActor(UUID id) {
+    String phone = "+1202555" + phones.incrementAndGet(), password = UUID.randomUUID().toString();
     jdbc.update("insert into nexa_auth_candidate.accounts(user_id,phone_e164,password_hash,enabled) values (?,?,?,true)",
         id, phone, PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(password));
     assertTrue(relationships.registerAccountEligibility(id, true));

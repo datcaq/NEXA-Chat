@@ -33,14 +33,14 @@ public final class GroupCandidateOperations {
   public record Message(UUID messageId, UUID conversationId, UUID senderUserId,
       String serverSequence, Instant createdAt, String messageType, String body) {}
   public record Membership(UUID conversationId, UUID actorId, UUID periodId,
-      long visibilityRevision, long firstVisibleSequence, long eligibilityEpoch) {}
+      long visibilityRevision, Long firstVisibleSequence, long eligibilityEpoch, long liveAfter) {}
   public record SendResult(Message message, boolean created, Membership membership) {}
   public record Page(List<Message> items, String nextCursor, Membership membership) {}
-  private record Stored(Message message, UUID period) {}
+  private record Stored(Message message, UUID period, boolean currentSend) {}
   private record Cursor(long watermark, long before, long expiresAt) {}
 
   private static final String COLUMNS =
-      "id,conversation_id,sender_id,sender_period_id,payload,created_at,server_sequence ";
+      "id,conversation_id,sender_id,sender_period_id,payload,created_at,server_sequence,current_send ";
   private static final byte[] PURPOSE = "NEXA/GROUP/CANDIDATE/CURSOR/1"
       .getBytes(StandardCharsets.US_ASCII);
   private final JdbcTemplate jdbc;
@@ -83,7 +83,8 @@ public final class GroupCandidateOperations {
       if (!prior.isEmpty()) {
         Stored original = prior.getFirst();
         if (!original.period().equals(membership.periodId())
-            || Long.parseLong(original.message().serverSequence()) < membership.firstVisibleSequence())
+            || (membership.firstVisibleSequence() == null ? !original.currentSend()
+                : Long.parseLong(original.message().serverSequence()) < membership.firstVisibleSequence()))
           throw concealed();
         if (!original.message().body().equals(body))
           throw new GroupProblem(409, "IDEMPOTENCY_CONFLICT", "Operation payload changed");
@@ -96,8 +97,8 @@ public final class GroupCandidateOperations {
       UUID messageId = UUID.randomUUID();
       jdbc.update("""
           insert into group_candidate_text_messages
-          (id,conversation_id,sender_id,sender_period_id,client_message_id,payload,server_sequence)
-          values (?,?,?,?,?,?,?)
+          (id,conversation_id,sender_id,sender_period_id,client_message_id,payload,server_sequence,current_send)
+          values (?,?,?,?,?,?,?,true)
           """, messageId, conversationId, caller.userId(), membership.periodId(), clientMessageId,
           body, sequence);
       Message message = jdbc.queryForObject("select " + COLUMNS
@@ -124,6 +125,9 @@ public final class GroupCandidateOperations {
     Objects.requireNonNull(reserve);
     return execute(() -> {
       Membership membership = current(caller, conversationId);
+      membership = new Membership(membership.conversationId(), membership.actorId(), membership.periodId(),
+          membership.visibilityRevision(), membership.firstVisibleSequence(), membership.eligibilityEpoch(),
+          watermark(conversationId));
       reserve.accept(membership);
       return membership;
     });
@@ -142,11 +146,16 @@ public final class GroupCandidateOperations {
         || !expected.actorId().equals(caller.userId())) throw concealed();
     execute(() -> {
       Membership actual = current(caller, expected.conversationId());
-      if (!actual.equals(expected)) throw concealed();
+      if (!actual.periodId().equals(expected.periodId())
+          || actual.visibilityRevision() != expected.visibilityRevision()
+          || actual.eligibilityEpoch() != expected.eligibilityEpoch()
+          || !Objects.equals(actual.firstVisibleSequence(), expected.firstVisibleSequence())) throw concealed();
       int count = jdbc.queryForObject("""
           select count(*) from group_candidate_text_messages
-          where id=? and conversation_id=? and server_sequence>=?
-          """, Integer.class, messageId, actual.conversationId(), actual.firstVisibleSequence());
+          where id=? and conversation_id=? and server_sequence>?
+            and ((?::bigint is null and current_send) or server_sequence>=?::bigint)
+          """, Integer.class, messageId, actual.conversationId(), expected.liveAfter(),
+          actual.firstVisibleSequence(), actual.firstVisibleSequence());
       if (count != 1) throw concealed();
       reserve.run();
       return Boolean.TRUE;
@@ -158,9 +167,10 @@ public final class GroupCandidateOperations {
     if (limit < 1 || limit > 100) throw invalid();
     return execute(() -> {
       Membership membership = current(caller, conversationId);
-      long currentWatermark = jdbc.queryForObject(
-          "select last_sequence from group_candidate_streams where conversation_id=?",
-          Long.class, conversationId);
+      if (membership.firstVisibleSequence() == null) {
+        throw new GroupProblem(409, "HISTORY_UNAVAILABLE", "History visibility is unavailable");
+      }
+      long currentWatermark = watermark(conversationId);
       Cursor cursor = token == null ? new Cursor(currentWatermark, Long.MAX_VALUE,
           Math.addExact(clock.instant().getEpochSecond(), cursorTtl))
           : open(caller, membership, limit, token);
@@ -179,6 +189,11 @@ public final class GroupCandidateOperations {
     });
   }
 
+  private long watermark(UUID conversationId) {
+    return jdbc.queryForObject("select last_sequence from group_candidate_streams where conversation_id=?",
+        Long.class, conversationId);
+  }
+
   private Membership current(VerifiedCaller caller, UUID conversationId) {
     if (conversationId == null) throw concealed();
     fence.requireActive(caller, conversationId);
@@ -189,9 +204,8 @@ public final class GroupCandidateOperations {
         where p.conversation_id=? and p.user_id=? and p.ended_at is null for share of p,e
         """, (row, index) -> {
           Long first = row.getObject("first_visible_sequence", Long.class);
-          if (first == null) throw unavailable(); // Historical bootstrap needs owner approval.
           return new Membership(conversationId, caller.userId(), row.getObject("id", UUID.class),
-              row.getLong("visibility_revision"), first, row.getLong("eligibility_epoch"));
+              row.getLong("visibility_revision"), first, row.getLong("eligibility_epoch"), 0);
         }, conversationId, caller.userId());
     if (periods.size() != 1) throw concealed();
     if (!caller.withinTokenLifetime()) throw new GroupProblem(401, "UNAUTHENTICATED", "Authentication required");
@@ -259,7 +273,8 @@ public final class GroupCandidateOperations {
     return new Stored(new Message(row.getObject("id", UUID.class),
         row.getObject("conversation_id", UUID.class), row.getObject("sender_id", UUID.class),
         Long.toString(row.getLong("server_sequence")), row.getTimestamp("created_at").toInstant(),
-        "TEXT", row.getString("payload")), row.getObject("sender_period_id", UUID.class));
+        "TEXT", row.getString("payload")), row.getObject("sender_period_id", UUID.class),
+        row.getBoolean("current_send"));
   }
   private static void uuid(ByteBuffer data, UUID value) {
     data.putLong(value.getMostSignificantBits()).putLong(value.getLeastSignificantBits());

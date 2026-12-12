@@ -80,6 +80,8 @@ class GroupCandidateOperationsPostgresTest {
         .getContentAsString(StandardCharsets.UTF_8);
     String messages = new ClassPathResource("db/groups-candidate/group-text.sql")
         .getContentAsString(StandardCharsets.UTF_8);
+    String currentSend = new ClassPathResource("db/groups-candidate/g14-current-send.sql")
+        .getContentAsString(StandardCharsets.UTF_8);
     new TransactionTemplate(manager).executeWithoutResult(status -> {
       jdbc.execute(periods);
       jdbc.update("insert into users(id) values (?)", LEGACY_OWNER);
@@ -87,6 +89,7 @@ class GroupCandidateOperationsPostgresTest {
       jdbc.update("insert into conversation_members(id,conversation_id,user_id,role,status,joined_at) values (?,?,?,'OWNER','ACTIVE',clock_timestamp())",
           UUID.randomUUID(), LEGACY_GROUP, LEGACY_OWNER);
       jdbc.execute(messages);
+      jdbc.execute(currentSend);
     });
   }
 
@@ -96,6 +99,7 @@ class GroupCandidateOperationsPostgresTest {
   void committedSendAndConcurrentReplayAllocateOneSequence() throws Exception {
     Actor owner = actor(), member = actor(), outsider = actor();
     UUID group = group(owner, member), key = UUID.randomUUID();
+    var subscription = groups.subscribe(member.caller(), group);
     try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
       CountDownLatch start = new CountDownLatch(1);
       var first = pool.submit(() -> { start.await(); return groups.send(owner.caller(), group, key, "Frozen body"); });
@@ -110,7 +114,7 @@ class GroupCandidateOperationsPostgresTest {
           "select id from group_candidate_text_messages where conversation_id=?", UUID.class, group));
       denied(409, () -> groups.send(owner.caller(), group, key, "Changed body"));
       denied(404, () -> groups.send(outsider.caller(), group, key, "Frozen body"));
-      groups.requireDelivery(member.caller(), groups.subscribe(member.caller(), group), a.message().messageId());
+      groups.requireDelivery(member.caller(), subscription, a.message().messageId());
       assertEquals(1, groups.history(member.caller(), group, 100, null).items().size());
     }
   }
@@ -315,10 +319,16 @@ class GroupCandidateOperationsPostgresTest {
     Actor owner = login(LEGACY_OWNER, phone, password);
     assertNull(jdbc.queryForObject("select first_visible_sequence from group_candidate_membership_periods where conversation_id=?",
         Long.class, LEGACY_GROUP));
-    denied(503, () -> groups.subscribe(owner.caller(), LEGACY_GROUP));
-    denied(503, () -> groups.history(owner.caller(), LEGACY_GROUP, 1, null));
-    denied(503, () -> groups.send(owner.caller(), LEGACY_GROUP, UUID.randomUUID(), "Unknown bootstrap"));
-    assertEquals(0, count(LEGACY_GROUP));
+    var subscription = groups.subscribe(owner.caller(), LEGACY_GROUP);
+    denied(409, () -> groups.history(owner.caller(), LEGACY_GROUP, 1, null));
+    UUID key = UUID.randomUUID();
+    var sent = groups.send(owner.caller(), LEGACY_GROUP, key, "Current message");
+    assertTrue(sent.created());
+    groups.requireDelivery(owner.caller(), subscription, sent.message().messageId());
+    assertEquals(sent.message(), groups.send(owner.caller(), LEGACY_GROUP, key, "Current message").message());
+    denied(404, () -> groups.requireDelivery(owner.caller(),
+        groups.subscribe(owner.caller(), LEGACY_GROUP), sent.message().messageId()));
+    assertEquals(1, count(LEGACY_GROUP));
   }
 
   private Actor actor() {
