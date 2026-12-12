@@ -26,6 +26,7 @@ import com.nexa.chat.feature.messaging.realtime.DirectConversationListView;
 import com.nexa.chat.feature.messaging.repository.ScopedDirectConversationRepository;
 import com.nexa.chat.feature.groups.GroupsAccountScope;
 import com.nexa.chat.feature.groups.GroupsIntegration;
+import com.nexa.chat.feature.groupshost.GroupHostNavigator;
 import com.nexa.chat.feature.groups.data.GroupApi;
 import com.nexa.chat.feature.groups.data.RemoteGroupRepository;
 import java.util.UUID;
@@ -62,6 +63,7 @@ public class MainActivity extends AppCompatActivity {
     private SessionSnapshot mountedScope;
     private boolean showingAuth;
     private GroupsIntegration.Dependencies groups;
+    private GroupHostNavigator groupHost;
     private DirectChatViewModel chat;
     private DirectConversationListView messages;
     private final OkHttpClient messagingHttp = new OkHttpClient();
@@ -286,14 +288,17 @@ public class MainActivity extends AppCompatActivity {
         var retrofit = new Retrofit.Builder().baseUrl(origin)
                 .client(auth.scopedHttpClient(messagingHttp, user, epoch))
                 .addConverterFactory(GsonConverterFactory.create()).build();
+        groupHost = new GroupHostNavigator(scope);
         groups = new GroupsIntegration.Dependencies(
                 new RemoteGroupRepository(retrofit.create(GroupApi.class)),
-                new GroupPeopleDirectory(retrofit, scope), null, scope);
+                new GroupPeopleDirectory(retrofit, scope), groupHost, scope);
         GroupsIntegration.install(groups);
         return groups;
     }
 
     private void clearGroups() {
+        if (groupHost != null) groupHost.close();
+        groupHost = null;
         var previous = groups;
         groups = null;
         if (previous == null) return;
