@@ -167,6 +167,7 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     registry.add("spring.servlet.multipart.enabled", () -> "true");
     registry.add("spring.servlet.multipart.max-file-size", () -> "3MB");
     registry.add("nexa.media.direct-candidate.enabled", () -> "true");
+    registry.add("nexa.messaging.direct-epochs.enabled", () -> "true");
     registry.add("nexa.media.settlement-candidate.enabled", () -> "true");
     registry.add("nexa.media.direct-candidate.staging-directory", () -> System.getProperty("java.io.tmpdir"));
     registry.add("spring.datasource.url", DB::getJdbcUrl);
@@ -193,6 +194,8 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     jdbc.execute(new ClassPathResource("db/media-candidate/schema-candidate.sql")
         .getContentAsString(StandardCharsets.UTF_8));
     jdbc.execute(new ClassPathResource("media-settlement-candidate/V5__direct_media_projection.sql")
+        .getContentAsString(StandardCharsets.UTF_8));
+    jdbc.execute(new ClassPathResource("revocation-candidate/V6__direct_epoch.sql")
         .getContentAsString(StandardCharsets.UTF_8));
     UUID existing = provision("+12025552211"), opted = provision("+12025552212");
     jdbc.update("insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable) values (?,true)", opted);
@@ -2085,6 +2088,68 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     }
     assertEquals(1,messages(ab));
     assertEquals(1,storage.watermark(ab.conversation()));
+  }
+
+  public static class RemoteNode {
+    public static void main(String[] args) throws Exception {
+      byte[] key=new byte[32];
+      new java.security.SecureRandom().nextBytes(key);
+      try(var host=new org.springframework.boot.builder.SpringApplicationBuilder(
+          com.nexa.chat.backend.NexaBackend.class,ConflictHooks.class).profiles("direct-disposable-test")
+          .run("--server.address=127.0.0.1","--server.port=0","--spring.flyway.enabled=false",
+            "--nexa.auth.postgres-candidate.enabled=true","--nexa.user-api.enabled=true",
+            "--nexa.privacy.postgres-candidate.enabled=true","--nexa.messaging.direct-rest.enabled=true",
+            "--nexa.messaging.direct-rest.cursor-key="+java.util.Base64.getEncoder().encodeToString(key),
+            "--nexa.messaging.direct-rest.cursor-key-id=37")) {
+        Files.writeString(Path.of(args[0]),""+host.getBean(org.apache.catalina.connector.Connector.class).getLocalPort());
+        System.in.read();
+      }
+    }
+  }
+
+  @Test void multiNodeBlockRetiresRemoteSubscription() throws Exception {
+    Actor a=login("+12025552351"),b=login("+12025552352"),c=login("+12025552353");
+    var ab=wireOpen(a,b);
+    wireOpen(b,a);
+    var bc=wireOpen(b,c);
+    Path file=Files.createTempFile("node",".args"),port=Files.createTempFile("node",".port");
+    Files.writeString(file,"-cp\n\""+System.getProperty("java.class.path").replace('\\','/')+"\"\n");
+    var builder=new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin","java").toString(),
+        "@"+file,RemoteNode.class.getName(),port.toString()).redirectErrorStream(true)
+        .redirectOutput(ProcessBuilder.Redirect.INHERIT);
+    builder.environment().putAll(Map.of("SPRING_DATASOURCE_URL",DB.getJdbcUrl(),
+        "SPRING_DATASOURCE_USERNAME",DB.getUsername(),"SPRING_DATASOURCE_PASSWORD",DB.getPassword(),
+        "NEXA_AUTH_ISSUER",ISSUER,"NEXA_AUTH_SIGNING_KID",KEY_ID,"NEXA_AUTH_PRIVATE_KEY_FILE",privateKey.toString(),
+        "NEXA_AUTH_PUBLIC_KEY_FILE",publicKey.toString(),"NEXA_AUTH_JWK_SET_URI","https://127.0.0.1:"+jwks.getAddress().getPort()+"/jwks"));
+    Process child=builder.start();
+    try {
+      long deadline=System.nanoTime()+java.time.Duration.ofSeconds(75).toNanos();
+      while(child.isAlive() && Files.size(port)==0 && System.nanoTime()<deadline)
+        child.waitFor(100,java.util.concurrent.TimeUnit.MILLISECONDS);
+      assertTrue(child.isAlive() && Files.size(port)>0,"remote TLS host startup");
+      String url="https://127.0.0.1:"+Files.readString(port)+"/api/v1/users/me/blocks/"+a.user();
+      try(var peer=new Peer(b)) {
+        var h=headers(b);
+        h.set("X-Realtime-Connection",peer.generation);
+        h.set("X-Nexa-Retirement","1");
+        var sub=http.exchange("/realtime/subscriptions",HttpMethod.POST,
+            new HttpEntity<>(Map.of("conversationId",ab.conversation()),h),JsonNode.class);
+        assertEquals(201,sub.getStatusCode().value());
+        for(var method:List.of(HttpMethod.PUT,HttpMethod.PUT,HttpMethod.DELETE))
+          assertEquals(204,http.exchange(url,method,new HttpEntity<>(headers(b)),Void.class).getStatusCode().value());
+        var frame=peer.next("subscription.retired");
+        assertEquals(sub.getBody().required("subscriptionId"),frame.required("subscriptionId"));
+        assertEquals("NOT_FOUND",frame.required("code").asText());
+        assertEquals(1L,jdbc.queryForObject("select epoch from public.direct_retirements where conversation_id=?",Long.class,ab.conversation()));
+        assertEquals(201,subscribe(b,peer.generation,bc).getStatusCode().value());
+        System.out.printf("Remote block writer PID=%d observer PID=%d epoch=1%n",child.pid(),ProcessHandle.current().pid());
+      }
+    } finally {
+      child.getOutputStream().close();
+      if(!child.waitFor(10,java.util.concurrent.TimeUnit.SECONDS)) child.destroyForcibly().waitFor();
+      Files.deleteIfExists(file);
+      Files.deleteIfExists(port);
+    }
   }
 
   private Actor login(String phone) {

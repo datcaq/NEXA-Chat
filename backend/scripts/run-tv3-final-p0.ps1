@@ -10,7 +10,7 @@ Runs the TV3 Final P0 suites against an archived, exact backend commit using dis
 param(
   [string] $Checkout = (Join-Path $PSScriptRoot '../..'),
   [Parameter(Mandatory)] [ValidatePattern('^[0-9a-f]{40}$')] [string] $ExpectedHead,
-  [ValidateSet('Media','Groups','Rest','Contacts','Wss','DirectWss','GroupWss','Auth','Original','Combined','UserProfile','UserBlock','UserPrivacy','UserRace','UserHttp','UserWss','UserApi','Settlement','Verify')]
+  [ValidateSet('Media','Groups','Rest','Contacts','Wss','DirectWss','GroupWss','Auth','Original','Combined','UserProfile','UserBlock','UserPrivacy','UserRace','UserHttp','UserWss','UserApi','Settlement','MultiNode','Verify')]
   [string[]] $Suite = @('Media','Groups','Rest','Contacts','DirectWss','GroupWss','Auth','Original','Combined','Verify'),
   [string] $Maven = 'mvn.cmd',
   [string] $MavenRepository,
@@ -80,6 +80,7 @@ $selectors = @{
   Auth = 'PostgresAuthCandidateTest,AuthRestContractTest,SessionLifecycleTest'
   Original = 'PostgresRelationshipCandidateTest#tv1A*'
   Combined = 'Day7FullE2ePostgresTest,CombinedPersistentBackendPostgresTest'
+  MultiNode = 'CombinedPersistentBackendPostgresTest#multiNode*'
   Settlement = 'CombinedPersistentBackendPostgresTest#settlement*,DirectAttachmentFingerprintProposalTest'
   UserApi = 'CombinedPersistentBackendPostgresTest#user*,Day7FullE2ePostgresTest#user*+mediaActualHttp*'
   UserProfile = 'CombinedPersistentBackendPostgresTest#userProfile*'

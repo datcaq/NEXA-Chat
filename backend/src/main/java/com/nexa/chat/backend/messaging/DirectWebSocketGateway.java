@@ -111,6 +111,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     this.rate = limits.messagesPerSecond();
     this.idleSeconds = limits.idleSeconds();
     this.sendTimeout = limits.sendTimeoutMs();
+    durable = environment.getProperty("nexa.messaging.direct-epochs.enabled",Boolean.class,false);
     heartbeat.scheduleWithFixedDelay(this::checkSessions, limits.heartbeatSeconds(),
         limits.heartbeatSeconds(), TimeUnit.SECONDS);
     groupRevalidation = groups == null ? null : Executors.newSingleThreadScheduledExecutor();
@@ -172,7 +173,9 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     UUID conversation = id(parse(request.getInputStream().readNBytes(maxFrame + 1), Set.of("conversationId")), "conversationId");
     UUID subscription;
     try {
-      subscription = operations.subscribeSocket(actor, conversation, () -> connection.subscribe(conversation));
+      subscription = operations.subscribeSocket(actor, conversation, () -> durable
+          ? connection.bindDirect(conversation,epoch(conversation),"1".equals(request.getHeader("X-Nexa-Retirement")))
+          : connection.subscribe(conversation));
     } catch (DirectRestErrors.Failure denied) {
       if (groups == null || denied.error() != NOT_FOUND) throw denied;
       var reserved = new java.util.concurrent.atomic.AtomicReference<UUID>();
@@ -198,6 +201,34 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   ResponseEntity<DirectRestErrors.ErrorBody> error(DirectRestErrors.Failure failure) {
     return failure.error().response();
   }
+
+  private final boolean durable;
+  @org.springframework.beans.factory.annotation.Autowired
+  private org.springframework.jdbc.core.JdbcTemplate epochs;
+
+  private final java.util.concurrent.ScheduledExecutorService scanner = Executors.newSingleThreadScheduledExecutor();
+
+  @jakarta.annotation.PostConstruct
+  void startScanner() {
+    if (durable) scanner.scheduleWithFixedDelay(() -> {
+      for (var connection : connections.values()) {
+        try {
+          connection.bindings.forEach((conversation,binding) -> {
+            if (epoch(conversation)!=binding.epoch()) connection.invalidate(conversation,binding);
+          });
+        } catch (RuntimeException unavailable) {
+          connection.close(CAPACITY);
+        }
+      }
+    },1,1,TimeUnit.SECONDS);
+  }
+
+  private long epoch(UUID conversation) {
+    return epochs.queryForObject("select coalesce((select epoch from public.direct_retirements where conversation_id=?),0)",
+        Long.class,conversation);
+  }
+
+  private record Binding(UUID id,long epoch,boolean observe) {}
 
   record Subscription(UUID subscriptionId, UUID connectionGeneration) {}
   record GroupDelivery(GroupCandidateOperations.Message message, GroupCandidateOperations.Membership membership) {}
@@ -358,6 +389,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         barrier.reached(Stage.BEFORE_ENQUEUE, message);
         operations.admitLive(target.actor, message, () -> {
           recipients.requireCommittedWireDelivery(target.actor, message);
+          target.requireEpoch(message.conversationId(),subscription);
           target.reserve(ticket);
         });
         target.publish(ticket);
@@ -489,6 +521,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
 
   @PreDestroy
   void shutdown() {
+    scanner.shutdownNow();
     heartbeat.shutdownNow();
     if (groupRevalidation != null) groupRevalidation.shutdownNow();
     connections.values().forEach(connection -> connection.close(CloseStatus.GOING_AWAY));
@@ -533,6 +566,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         throw UNAVAILABLE.failure();
       }
       UUID id = UUID.randomUUID();
+      bindings.remove(conversation);
       UUID prior = subscriptions.put(conversation, id);
       if (prior != null) observers.remove(prior);
       groupMemberships.remove(conversation);
@@ -563,8 +597,32 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       return isCurrent() ? subscriptions.get(conversation) : null;
     }
 
+    private final Map<UUID,Binding> bindings = new java.util.concurrent.ConcurrentHashMap<>();
+
+    synchronized UUID bindDirect(UUID conversation,long current,boolean observe) {
+      UUID id=subscribe(conversation);
+      bindings.put(conversation,new Binding(id,current,observe));
+      return id;
+    }
+
+    synchronized void invalidate(UUID conversation,Binding expected) {
+      if (!expected.id().equals(subscription(conversation))) return;
+      retireDirect(conversation);
+      if (expected.observe()) offer(new Output(Map.of("type","subscription.retired","schemaVersion",1,
+          "connectionGeneration",generation,"conversationId",conversation,"subscriptionId",expected.id(),
+          "code","NOT_FOUND"),null,null,false));
+    }
+
+    void requireEpoch(UUID conversation,UUID id) {
+      if (!durable) return;
+      Binding binding=bindings.get(conversation);
+      if (binding==null || !id.equals(binding.id()) || epoch(conversation)!=binding.epoch())
+        throw NOT_FOUND.failure();
+    }
+
     synchronized void retireDirect(UUID conversation) {
       if (groupMemberships.containsKey(conversation)) return;
+      bindings.remove(conversation);
       UUID id = subscriptions.remove(conversation);
       if (id == null) return;
       reserved.removeIf(item -> id.equals(item.subscription()));
@@ -588,7 +646,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       observers.remove(id);
       var removed = subscriptions.entrySet().stream().filter(entry -> entry.getValue().equals(id))
           .map(Map.Entry::getKey).findFirst();
-      removed.ifPresent(conversation -> { subscriptions.remove(conversation); groupMemberships.remove(conversation); });
+      removed.ifPresent(conversation -> { bindings.remove(conversation); subscriptions.remove(conversation); groupMemberships.remove(conversation); });
       return removed.isPresent();
     }
 
@@ -646,6 +704,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
               barrier.reached(Stage.BEFORE_DELIVERY, item.message());
               Output selected = item;
               operations.admitLive(actor, item.message(), () -> {
+                requireEpoch(selected.message().conversationId(),selected.subscription());
                 recipients.requireCommittedWireDelivery(actor, selected.message());
                 if (!selected.subscription().equals(subscription(selected.message().conversationId()))) {
                   throw NOT_FOUND.failure();
