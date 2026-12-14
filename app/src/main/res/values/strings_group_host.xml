@@ -1,0 +1,10 @@
+<resources>
+    <string name="group_host_title">Group chat</string>
+    <string name="group_host_checking">Checking access…</string>
+    <string name="group_host_denied">Group chat access could not be verified.</string>
+    <string name="group_host_no_history">History unavailable.</string>
+    <string name="group_host_empty">No messages yet.</string>
+    <string name="group_host_pending">Pending messages: %1$d</string>
+    <string name="group_host_no_transport">Sending is not connected yet.</string>
+    <string name="group_host_read_only">Sending is not allowed.</string>
+</resources>

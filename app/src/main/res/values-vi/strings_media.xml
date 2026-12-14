@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messaging_media_add">Thêm tệp đính kèm cục bộ</string>
+    <string name="messaging_media_remove">Xóa tệp đính kèm</string>
+    <string name="messaging_media_image">Chọn ảnh</string>
+    <string name="messaging_media_file">Chọn tệp</string>
+    <string name="messaging_media_video">Chọn video</string>
+    <string name="messaging_media_image_preview">Xem trước ảnh cục bộ</string>
+    <string name="messaging_media_video_preview">Ảnh thu nhỏ của video cục bộ</string>
+    <string name="messaging_media_preview_unavailable">Không xem trước được</string>
+    <string name="messaging_media_selected">Đã chọn trên thiết bị · %1$s\n%2$s · %3$s</string>
+    <string name="messaging_media_preparing">Đang chuẩn bị bản xem trước…</string>
+    <string name="messaging_media_error">Không thể mở tệp đính kèm này</string>
+    <string name="messaging_media_unnamed">Tệp đính kèm không có tên</string>
+    <string name="messaging_media_unknown_size">Không rõ kích thước</string>
+    <string name="messaging_media_unknown_type">Không rõ loại tệp</string>
+</resources>

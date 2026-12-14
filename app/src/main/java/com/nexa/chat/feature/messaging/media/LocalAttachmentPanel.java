@@ -1,0 +1,227 @@
+package com.nexa.chat.feature.messaging.media;
+
+import android.content.ActivityNotFoundException;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.format.Formatter;
+import android.view.View;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.nexa.chat.R;
+import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.BooleanSupplier;
+
+/** Local-only attachment picker and preview owned by one authenticated dialog. */
+public final class LocalAttachmentPanel extends LinearLayout
+        implements DefaultLifecycleObserver, AutoCloseable {
+    private final AppCompatActivity host;
+    private final LocalAttachmentSelection<LocalAttachmentReader.Result> selection;
+    private final ActivityResultLauncher<PickVisualMediaRequest> visual;
+    private final ActivityResultLauncher<String[]> document;
+    private final ExecutorService reader = Executors.newSingleThreadExecutor();
+    private final Button add;
+    private final Button remove;
+    private final ImageView preview;
+    private final TextView summary;
+    private AlertDialog chooser;
+    private LocalAttachment.Kind picking;
+    private CancellationSignal cancellation;
+    private Future<?> task;
+    private boolean closed;
+
+    public LocalAttachmentPanel(AppCompatActivity host, BooleanSupplier currentScope) {
+        super(host);
+        this.host = host;
+        selection = new LocalAttachmentSelection<>(currentScope);
+        setOrientation(VERTICAL);
+
+        // This dialog can be opened after Activity STARTED, so use an explicit registration lifetime.
+        var registry = host.getActivityResultRegistry();
+        String key = "direct-local-media-" + UUID.randomUUID();
+        visual = registry.register(key + "-visual", new ActivityResultContracts.PickVisualMedia(),
+                this::picked);
+        document = registry.register(key + "-file", new ActivityResultContracts.OpenDocument(),
+                this::picked);
+
+        add = new Button(host);
+        add.setText(R.string.messaging_media_add);
+        add.setOnClickListener(ignored -> choose());
+        summary = new TextView(host);
+        summary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        preview = new ImageView(host);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        remove = new Button(host);
+        remove.setText(R.string.messaging_media_remove);
+        remove.setOnClickListener(ignored -> {
+            cancelPreparation();
+            selection.cancel();
+            render();
+        });
+
+        addView(add);
+        addView(summary);
+        int height = Math.round(80 * getResources().getDisplayMetrics().density);
+        addView(preview, new LayoutParams(LayoutParams.MATCH_PARENT, height));
+        addView(remove);
+        host.getLifecycle().addObserver(this);
+        render();
+    }
+
+    private void choose() {
+        if (!selection.active() || picking != null) return;
+        var choices = new CharSequence[]{host.getText(R.string.messaging_media_image),
+                host.getText(R.string.messaging_media_file), host.getText(R.string.messaging_media_video)};
+        chooser = new MaterialAlertDialogBuilder(host).setTitle(R.string.messaging_media_add)
+                .setItems(choices, (dialog, index) -> launch(LocalAttachment.Kind.values()[index]))
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        chooser.setOnDismissListener(ignored -> chooser = null);
+        chooser.show();
+    }
+
+    private void launch(LocalAttachment.Kind kind) {
+        if (!selection.active() || picking != null) return;
+        picking = kind;
+        render();
+        try {
+            if (kind == LocalAttachment.Kind.FILE) {
+                document.launch(new String[]{"*/*"});
+            } else {
+                var filter = kind == LocalAttachment.Kind.IMAGE
+                        ? ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE
+                        : ActivityResultContracts.PickVisualMedia.VideoOnly.INSTANCE;
+                visual.launch(new PickVisualMediaRequest.Builder().setMediaType(filter).build());
+            }
+        } catch (ActivityNotFoundException | IllegalStateException unavailable) {
+            picking = null;
+            selection.finish(selection.begin(), null);
+            render();
+        }
+    }
+
+    private void picked(Uri uri) {
+        var kind = picking;
+        picking = null;
+        if (!selection.active()) {
+            close();
+            return;
+        }
+        if (uri != null && kind != null) {
+            prepare(uri, kind);
+        } else {
+            render(); // Picker cancellation preserves a previous selection, if any.
+        }
+    }
+
+    private void prepare(Uri uri, LocalAttachment.Kind kind) {
+        cancelPreparation();
+        long request = selection.begin();
+        if (request < 0) return;
+        render();
+
+        var signal = new CancellationSignal();
+        cancellation = signal;
+        var resolver = host.getApplicationContext().getContentResolver();
+        var main = new Handler(Looper.getMainLooper());
+        var target = new WeakReference<>(this);
+        task = reader.submit(() -> {
+            LocalAttachmentReader.Result result;
+            try {
+                result = LocalAttachmentReader.read(resolver, uri, kind, signal);
+            } catch (IOException | RuntimeException unavailable) {
+                result = null;
+            }
+            var prepared = result;
+            main.post(() -> {
+                var panel = target.get();
+                if (panel != null) panel.prepared(request, prepared);
+            });
+        });
+    }
+
+    private void prepared(long request, LocalAttachmentReader.Result result) {
+        if (!selection.active()) {
+            close();
+            return;
+        }
+        if (!selection.finish(request, result)) return;
+        task = null;
+        cancellation = null;
+        render();
+    }
+
+    private void render() {
+        add.setEnabled(selection.active() && picking == null
+                && selection.status() != LocalAttachmentSelection.Status.PREPARING);
+        var result = selection.selected();
+        Bitmap bitmap = result == null ? null : result.thumbnail;
+        preview.setImageBitmap(bitmap);
+        preview.setVisibility(bitmap == null ? GONE : VISIBLE);
+        preview.setContentDescription(bitmap == null ? null : host.getText(
+                result.metadata.kind == LocalAttachment.Kind.VIDEO
+                        ? R.string.messaging_media_video_preview : R.string.messaging_media_image_preview));
+        var status = selection.status();
+        summary.setVisibility(status == LocalAttachmentSelection.Status.CANCELLED ? GONE : VISIBLE);
+        remove.setVisibility(status == LocalAttachmentSelection.Status.CANCELLED ? GONE : VISIBLE);
+        switch (status) {
+            case PREPARING: summary.setText(R.string.messaging_media_preparing); break;
+            case FAILED: summary.setText(R.string.messaging_media_error); break;
+            case SELECTED: renderMetadata(result); break;
+            case CANCELLED: summary.setText(""); break;
+        }
+    }
+
+    private void renderMetadata(LocalAttachmentReader.Result result) {
+        var metadata = result.metadata;
+        String name = metadata.name.isEmpty() ? host.getString(R.string.messaging_media_unnamed) : metadata.name;
+        String size = metadata.size == null ? host.getString(R.string.messaging_media_unknown_size)
+                : Formatter.formatShortFileSize(host, metadata.size);
+        String type = metadata.mime == null ? host.getString(R.string.messaging_media_unknown_type) : metadata.mime;
+        String details = host.getString(R.string.messaging_media_selected, name, size, type);
+        if (metadata.kind != LocalAttachment.Kind.FILE && result.thumbnail == null) {
+            details += "\n" + host.getString(R.string.messaging_media_preview_unavailable);
+        }
+        summary.setText(details);
+    }
+
+    private void cancelPreparation() {
+        if (task != null) task.cancel(true);
+        if (cancellation != null) cancellation.cancel();
+        task = null;
+        cancellation = null;
+    }
+
+    @Override public void onDestroy(LifecycleOwner owner) { close(); }
+
+    @Override public void close() {
+        if (closed) return;
+        closed = true;
+        selection.close();
+        picking = null;
+        cancelPreparation();
+        reader.shutdownNow();
+        visual.unregister();
+        document.unregister();
+        if (chooser != null) chooser.dismiss();
+        host.getLifecycle().removeObserver(this);
+        render();
+    }
+}

@@ -18,7 +18,32 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    defaultConfig { buildConfigField("boolean", "CONTACTS_DEMO", "false") }
+
+    defaultConfig { buildConfigField("boolean", "CONTACTS_REMOTE", "false") }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    defaultConfig {
+        buildConfigField("String", "AUTH_BASE_URL", "\"\"")
+    }
+
     buildTypes {
+        debug {
+            if (providers.gradleProperty("nexaDeviceB").orNull == "true") {
+                applicationIdSuffix = ".deviceb"
+            }
+            manifestPlaceholders["nexaDebugNetworkConfig"] =
+                if (providers.gradleProperty("nexaDisposableUserCa").orNull == "true")
+                    "@xml/auth_disposable_network" else "@xml/auth_local_network"
+            buildConfigField("boolean", "CONTACTS_DEMO", (providers.gradleProperty("nexaContactsDemo").orNull == "true").toString())
+            buildConfigField("boolean", "CONTACTS_REMOTE", (providers.gradleProperty("nexaContactsRemote").orNull == "true").toString())
+            val authUrl = providers.gradleProperty("nexaAuthBaseUrl").orNull.orEmpty()
+            require(authUrl.none { it.isISOControl() || it == '\"' || it == '\\' })
+            buildConfigField("String", "AUTH_BASE_URL", "\"${authUrl}\"")
+        }
         release {
             optimization {
                 enable = true
@@ -33,6 +58,7 @@ android {
 }
 
 dependencies {
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.7")
     implementation("androidx.lifecycle:lifecycle-livedata:2.8.7")
     implementation("androidx.recyclerview:recyclerview:1.4.0")

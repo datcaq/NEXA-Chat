@@ -1,0 +1,156 @@
+package com.nexa.chat.feature.messaging.realtime;
+
+import com.nexa.chat.feature.groups.GroupsAccountScope;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * One UI-thread owner per account scope and GROUP screen. Never store a screen in a
+ * registry. Invalidate before switching accounts or destroying the host.
+ */
+public final class GroupHostAdapter {
+    enum Reason { OPEN, FOREGROUND, RECONNECT }
+
+    // Only TV2 can install a resolver. The public factory has no approved backend yet.
+    interface Resolver {
+        void resolve(GroupsAccountScope account, UUID group, Reason reason, Request request);
+    }
+
+    public static GroupHostAdapter create(GroupsAccountScope account, UUID group) {
+        return new GroupHostAdapter(account, group, (scope, id, reason, request) -> request.deny());
+    }
+
+    private final Thread ui = Thread.currentThread();
+    private final UUID group;
+    private GroupsAccountScope account;
+    private GroupsAccountScope.Registration closed;
+    private GroupsAccountScope.Registration access;
+    private Resolver resolver;
+    private Request pending;
+    private GroupConversation current;
+
+    GroupHostAdapter(GroupsAccountScope account, UUID group, Resolver resolver) {
+        this.group = Objects.requireNonNull(group);
+        this.resolver = Objects.requireNonNull(resolver);
+        this.account = Objects.requireNonNull(account);
+        closed = account.onClosed(this::invalidate);
+        try {
+            access = account.onAccessChanged(() -> {
+                if (!account.hasAccess()) invalidate();
+            });
+        } catch (RuntimeException failure) {
+            closed.close();
+            throw failure;
+        }
+    }
+
+    public void open(Consumer<Optional<GroupPresentation>> result) {
+        request(Reason.OPEN, result);
+    }
+
+    public void foreground(Consumer<Optional<GroupPresentation>> result) {
+        request(Reason.FOREGROUND, result);
+    }
+
+    public void reconnect(Consumer<Optional<GroupPresentation>> result) {
+        request(Reason.RECONNECT, result);
+    }
+
+    private void checkThread() {
+        if (Thread.currentThread() != ui) throw new IllegalStateException("Use GROUP UI thread");
+    }
+
+    private boolean active() {
+        return account != null && account.hasAccess();
+    }
+
+    private void request(Reason reason, Consumer<Optional<GroupPresentation>> result) {
+        checkThread();
+        Objects.requireNonNull(result);
+        if (!active()) {
+            invalidate();
+            result.accept(Optional.empty());
+            return;
+        }
+        if (pending != null) pending.callback = null;
+        Request next = new Request(result);
+        pending = next;
+        // Even during a refresh no previously authorized rows or SEND remain usable.
+        retirePresentation();
+        if (pending != next) return; // clear() may have torn down the host
+        try {
+            resolver.resolve(account, group, reason, next);
+        } catch (RuntimeException failure) {
+            if (pending == next) invalidate();
+            throw failure;
+        }
+    }
+
+    private void retirePresentation() {
+        GroupConversation old = current;
+        current = null;
+        if (old != null) old.invalidate();
+    }
+
+    /** Terminal. Releases view, pending result consumer and account registrations. */
+    public void invalidate() {
+        checkThread();
+        if (account == null) return;
+        account = null;
+        resolver = null;
+        if (pending != null) pending.callback = null;
+        pending = null;
+        closed.close();
+        access.close();
+        closed = access = null;
+        retirePresentation();
+    }
+
+    /** One-shot response capability. Never exposed to host callers. */
+    final class Request {
+        private Consumer<Optional<GroupPresentation>> callback;
+
+        private Request(Consumer<Optional<GroupPresentation>> callback) {
+            this.callback = callback;
+        }
+
+        void deny() {
+            checkThread();
+            if (pending != this) return;
+            finish(null);
+        }
+
+        // A future TV2 resolver must verify the exact period and revision before
+        // admission. Only test sources provide a successful resolver today.
+        GroupConversation.Link verified(GroupMembership.HistoryState history,
+                                        GroupMembership.Messaging messaging,
+                                        Long firstVisible, Long deliveryFloor) {
+            checkThread();
+            if (pending != this) return null;
+            if (!active()) {
+                invalidate();
+                return null;
+            }
+            GroupConversation owner = new GroupConversation(group, GroupHostAdapter.this::active,
+                    history, messaging, firstVisible, deliveryFloor);
+            GroupConversation.Link link = owner.admitted();
+            if (link == null || pending != this || !active()) {
+                owner.invalidate();
+                if (pending == this) invalidate();
+                return null;
+            }
+            current = owner;
+            finish(owner);
+            return current == owner ? link : null;
+        }
+
+        private void finish(GroupConversation value) {
+            Consumer<Optional<GroupPresentation>> result = callback;
+            callback = null;
+            pending = null;
+            result.accept(Optional.ofNullable(value));
+        }
+    }
+}

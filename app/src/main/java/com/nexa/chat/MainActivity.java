@@ -1,18 +1,352 @@
 package com.nexa.chat;
 
 import android.os.Bundle;
-
+import androidx.lifecycle.ViewModelStore;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.fragment.app.FragmentContainerView;
+import com.nexa.chat.core.session.ForegroundShell;
+import com.nexa.chat.feature.auth.AuthFragment;
+import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
+import com.nexa.chat.feature.auth.session.SessionSnapshot;
+import com.nexa.chat.feature.home.HomeFragment;
+import com.nexa.chat.feature.contacts.ContactsFragment;
+import com.nexa.chat.feature.contacts.GroupPeopleDirectory;
+import com.nexa.chat.feature.contacts.ContactsV1Wire;
+import com.nexa.chat.feature.contacts.ContactsRepositoryProvider;
+
+import com.nexa.chat.feature.messaging.realtime.DirectChatDialog;
+import com.nexa.chat.feature.messaging.realtime.DirectChatViewModel;
+import com.nexa.chat.feature.messaging.realtime.DirectConversationListView;
+import com.nexa.chat.feature.messaging.repository.ScopedDirectConversationRepository;
+import com.nexa.chat.feature.groups.GroupsAccountScope;
+import com.nexa.chat.feature.groups.GroupsIntegration;
+import com.nexa.chat.feature.groupshost.GroupHostNavigator;
+import com.nexa.chat.feature.groups.data.GroupApi;
+import com.nexa.chat.feature.groups.data.RemoteGroupRepository;
+import java.util.UUID;
+import retrofit2.Retrofit;
+import retrofit2.converter.gson.GsonConverterFactory;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
 
 public class MainActivity extends AppCompatActivity {
+    private static final class RetainedSession {
+        final ForegroundAuthSession auth;
+        final SessionSnapshot scope;
+        final String tab;
+        final DirectChatViewModel chat;
+        final ViewModelStore profileStore;
+
+        RetainedSession(ForegroundAuthSession auth, SessionSnapshot scope, String tab,
+                        DirectChatViewModel chat, ViewModelStore profileStore) {
+            this.auth = auth;
+            this.scope = scope;
+            this.tab = tab;
+            this.chat = chat;
+            this.profileStore = profileStore;
+        }
+    }
+
+    private ForegroundAuthSession auth;
+    private RetainedSession retained;
+    private ViewModelStore profileStore;
+    private volatile boolean handedOff;
+    private volatile boolean bindingClosed;
+    private ForegroundShell shell;
+    private Button logout;
+    private SessionSnapshot mountedScope;
+    private boolean showingAuth;
+    private GroupsIntegration.Dependencies groups;
+    private GroupHostNavigator groupHost;
+    private DirectChatViewModel chat;
+    private DirectConversationListView messages;
+    private final OkHttpClient messagingHttp = new OkHttpClient();
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().hide();
+        boolean configured = !BuildConfig.AUTH_BASE_URL.isEmpty();
+        // Always rebuild protected views from live authority, never from restored fragment state.
+        super.onCreate(configured ? null : savedInstanceState);
+        if (getSupportActionBar() != null) getSupportActionBar().hide();
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), configured);
+        if (!configured) {
+            setContentView(R.layout.activity_main);
+            return;
         }
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        setContentView(R.layout.activity_main);
+        try {
+            retained = (RetainedSession) getLastCustomNonConfigurationInstance();
+            auth = retained == null
+                    ? new ForegroundAuthSession(BuildConfig.AUTH_BASE_URL) : retained.auth;
+            auth.checkExpiry();
+        } catch (IllegalArgumentException invalidOrigin) {
+            setContentView(R.layout.activity_main);
+            return;
+        }
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        logout = new Button(this);
+        logout.setText(R.string.auth_logout);
+        logout.setVisibility(View.GONE);
+        var logoutLayout = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        root.addView(logout, logoutLayout);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            int top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
+            if (logoutLayout.topMargin != top) {
+                logoutLayout.topMargin = top;
+                logout.setLayoutParams(logoutLayout);
+            }
+            return insets;
+        });
+        FragmentContainerView body = new FragmentContainerView(this);
+        body.setId(R.id.main_content);
+        root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+
+        shell = new ForegroundShell(auth, body::post, this::renderSession);
+        logout.setOnClickListener(view -> {
+            shell.logout();
+            renderSession();
+        });
+        shell.start();
+    }
+
+    @Override protected void onPostResume() {
+        super.onPostResume();
+        if (auth != null) {
+            auth.checkExpiry();
+            renderSession();
+            // Re-project local account access. Membership decisions remain server-owned.
+            if (groups != null && GroupsIntegration.get() == groups) groups.scope.sessionChanged();
+        }
+    }
+
+    private void renderSession() {
+        if (shell == null || bindingClosed || isDestroyed()
+                || getSupportFragmentManager().isStateSaved()) return;
+        SessionSnapshot admitted = shell.home().orElse(null);
+        RetainedSession previousBinding = retained;
+        if (admitted == null && isRetainedSessionCurrent()) {
+            // Wait for this Activity's coordinator to admit the retained live session.
+            return;
+        }
+        if (mountedScope != null && (admitted == null
+                || !admitted.getSessionEpoch().equals(mountedScope.getSessionEpoch())
+                || !admitted.getCurrentUserId().equals(mountedScope.getCurrentUserId()))) {
+            clearMessaging();
+            clearGroups();
+            clearProfile();
+        }
+        if (admitted == null) {
+            discardRetainedChat();
+            if (!showingAuth) {
+                showingAuth = true;
+                mountedScope = null;
+                logout.setVisibility(View.GONE);
+                getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.main_content, AuthFragment.forForeground(auth)).commitNow();
+            }
+        } else if (mountedScope == null
+                || !mountedScope.getSessionEpoch().equals(admitted.getSessionEpoch())
+                || !mountedScope.getCurrentUserId().equals(admitted.getCurrentUserId())) {
+            showingAuth = false;
+            mountedScope = admitted;
+            logout.setVisibility(View.VISIBLE);
+            boolean remoteContacts = BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
+                    && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch());
+            var repository = remoteContacts
+                    ? ContactsV1Wire.bind(BuildConfig.AUTH_BASE_URL, auth, admitted)
+                    : ContactsRepositoryProvider.create(BuildConfig.CONTACTS_DEMO, admitted.getCurrentUserId());
+            java.util.function.Consumer<UUID> messageFriend = remoteContacts
+                    && BuildConfig.AUTH_BASE_URL.startsWith("https://")
+                    ? peer -> openDirectChat(admitted, peer, null) : null;
+            var contacts = new ContactsFragment(repository, admitted.getCurrentUserId(),
+                    () -> !bindingClosed && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch()),
+                    BuildConfig.CONTACTS_DEMO, messageFriend);
+            // Only the same verified account and epoch may inherit unsaved edits.
+            boolean sameScope = previousBinding != null && previousBinding.auth == auth
+                    && admitted.isAuthenticatedIn(previousBinding.scope.getSessionEpoch())
+                    && admitted.getCurrentUserId().equals(previousBinding.scope.getCurrentUserId());
+            if (previousBinding != null && !sameScope) previousBinding.profileStore.clear();
+            profileStore = sameScope ? previousBinding.profileStore : new ViewModelStore();
+            var profile = auth.selfProfile(admitted.getCurrentUserId(), admitted.getSessionEpoch())
+                    .map(info -> com.nexa.chat.feature.profile.ProfileFragment.forVerified(info, profileStore)).orElse(null);
+            if (BuildConfig.AUTH_BASE_URL.startsWith("https://")) {
+                UUID user = admitted.getCurrentUserId();
+                UUID epoch = admitted.getSessionEpoch();
+                var current = (java.util.function.BooleanSupplier) () -> !bindingClosed && auth.isCurrentScope(user, epoch);
+                var direct = new ScopedDirectConversationRepository(auth.scopedHttpClient(messagingHttp, user, epoch),
+                        HttpUrl.get(BuildConfig.AUTH_BASE_URL), current);
+                messages = new DirectConversationListView(this, direct, current,
+                        row -> openDirectChat(admitted, UUID.fromString(row.getPeerUserId()), UUID.fromString(row.getId())));
+            }
+            Runnable openGroups = null;
+            if (BuildConfig.AUTH_BASE_URL.startsWith("https://")) {
+                var dependencies = bindGroups(admitted);
+                openGroups = () -> {
+                    if (groups == dependencies && GroupsIntegration.get() == dependencies
+                            && dependencies.scope.hasAccess()) {
+                        GroupsIntegration.open(this);
+                    }
+                };
+            }
+            var home = new HomeFragment(contacts, profile, messages, openGroups);
+            if (sameScope) {
+                home.selectInitialTab(previousBinding.tab);
+            }
+            try {
+                getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.main_content, home).commitNow();
+                if (previousBinding != null) {
+                    retained = null;
+                    reattachMessaging(admitted, previousBinding.chat);
+                }
+                if (messages != null) messages.refresh();
+            } finally {
+                discardRetainedChat();
+            }
+        }
+    }
+
+    private void openDirectChat(SessionSnapshot scope, UUID peer, UUID conversation) {
+        if (bindingClosed || mountedScope != scope || peer.equals(scope.getCurrentUserId())
+                || !auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch())) return;
+        var opened = new DirectChatViewModel(auth, BuildConfig.AUTH_BASE_URL,
+                scope.getCurrentUserId(), scope.getSessionEpoch(), peer, conversation);
+        reattachMessaging(scope, opened);
+    }
+
+    private DirectChatViewModel detachMessagingForRecreation(SessionSnapshot admitted) {
+        var candidate = chat;
+        if (candidate == null) return null;
+        if (!candidate.canReattach(auth, admitted)) {
+            closeChat();
+            return null;
+        }
+        chat = null;
+        candidate.detachForRecreation();
+        return candidate;
+    }
+
+    private void reattachMessaging(SessionSnapshot admitted, DirectChatViewModel candidate) {
+        if (candidate == null) return;
+        if (bindingClosed || isFinishing() || isDestroyed() || mountedScope != admitted
+                || !candidate.canReattach(auth, currentForegroundHome())
+                || !candidate.canReattach(auth, admitted)) {
+            candidate.close();
+            return;
+        }
+        closeChat();
+        chat = candidate;
+        boolean presented = false;
+        try {
+            DirectChatDialog.show(this, candidate, () -> {
+                if (chat != candidate) return;
+                chat = null;
+                if (messages != null) messages.refresh();
+            });
+            presented = candidate.canReattach(auth, admitted);
+        } finally {
+            if (!presented) closeChat();
+        }
+    }
+
+    private void discardRetainedChat() {
+        var abandoned = retained;
+        retained = null;
+        if (abandoned != null) abandoned.profileStore.clear();
+        if (abandoned != null && abandoned.chat != null) abandoned.chat.close();
+    }
+
+    private void closeChat() {
+        var old = chat;
+        chat = null;
+        if (old != null) old.close();
+    }
+
+    private void clearMessaging() {
+        closeChat();
+        if (messages != null) messages.close();
+        messages = null;
+        messagingHttp.dispatcher().cancelAll();
+    }
+
+    private GroupsIntegration.Dependencies bindGroups(SessionSnapshot admitted) {
+        var user = admitted.getCurrentUserId();
+        var epoch = admitted.getSessionEpoch();
+        var scope = new GroupsAccountScope(user, epoch,
+                () -> !bindingClosed && !handedOff && auth.isCurrentScope(user, epoch)
+                        ? GroupsAccountScope.Access.ACTIVE : GroupsAccountScope.Access.EXPIRED,
+                this::runOnUiThread);
+        var origin = HttpUrl.get(BuildConfig.AUTH_BASE_URL);
+        var retrofit = new Retrofit.Builder().baseUrl(origin)
+                .client(auth.scopedHttpClient(messagingHttp, user, epoch))
+                .addConverterFactory(GsonConverterFactory.create()).build();
+        groupHost = new GroupHostNavigator(scope);
+        groups = new GroupsIntegration.Dependencies(
+                new RemoteGroupRepository(retrofit.create(GroupApi.class)),
+                new GroupPeopleDirectory(retrofit, scope), groupHost, scope);
+        GroupsIntegration.install(groups);
+        return groups;
+    }
+
+    private void clearGroups() {
+        if (groupHost != null) groupHost.close();
+        groupHost = null;
+        var previous = groups;
+        groups = null;
+        if (previous == null) return;
+        previous.scope.close();
+        if (GroupsIntegration.get() == previous) GroupsIntegration.install(null);
+    }
+
+    /** Current verified presentation scope for owner modules reattaching a fresh view. */
+    public SessionSnapshot currentForegroundHome() {
+        return shell == null ? null : shell.home().orElse(null);
+    }
+
+    private boolean isRetainedSessionCurrent() {
+        return retained != null && auth.isCurrentScope(
+                retained.scope.getCurrentUserId(), retained.scope.getSessionEpoch());
+    }
+
+    @Override public Object onRetainCustomNonConfigurationInstance() {
+        if (isFinishing() || !isChangingConfigurations()) return null;
+        if (isRetainedSessionCurrent()) {
+            // A second configuration change can happen before the new shell has mounted Home.
+            var handoff = retained;
+            retained = null;
+            handedOff = true;
+            return handoff;
+        }
+        SessionSnapshot scope = currentForegroundHome();
+        if (scope == null) return null;
+        var fragment = getSupportFragmentManager().findFragmentById(R.id.main_content);
+        if (!(fragment instanceof HomeFragment)) return null;
+        var candidate = detachMessagingForRecreation(scope);
+        handedOff = true;
+        return new RetainedSession(auth, scope, ((HomeFragment) fragment).selectedTab(), candidate, profileStore);
+    }
+
+    private void clearProfile() {
+        if (profileStore != null) profileStore.clear();
+        profileStore = null;
+    }
+
+    @Override protected void onDestroy() {
+        bindingClosed = true;
+        discardRetainedChat();
+        clearMessaging();
+        clearGroups();
+        if (!handedOff) clearProfile();
+        if (shell != null) shell.close();
+        if (auth != null && !handedOff) auth.close();
+        super.onDestroy();
     }
 }

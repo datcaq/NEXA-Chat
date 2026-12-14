@@ -1,0 +1,10 @@
+<resources>
+    <string name="group_host_title">Trò chuyện nhóm</string>
+    <string name="group_host_checking">Đang kiểm tra quyền truy cập…</string>
+    <string name="group_host_denied">Không thể xác minh quyền truy cập trò chuyện nhóm.</string>
+    <string name="group_host_no_history">Không thể xem lịch sử.</string>
+    <string name="group_host_empty">Chưa có tin nhắn.</string>
+    <string name="group_host_pending">Tin đang chờ: %1$d</string>
+    <string name="group_host_no_transport">Chưa kết nối chức năng gửi tin.</string>
+    <string name="group_host_read_only">Bạn không có quyền gửi tin.</string>
+</resources>
