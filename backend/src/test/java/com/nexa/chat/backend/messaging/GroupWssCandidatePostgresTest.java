@@ -657,6 +657,14 @@ class GroupWssCandidatePostgresTest {
         member, null).getStatusCode().value());
     UUID group = group(owner, member), old = period(group, member);
     String history = "/api/v1/groups/" + group + "/messages";
+    String authority = "/api/v1/groups/" + group + "/membership-authority";
+    var before = request(HttpMethod.GET, authority, member, null);
+    assertEquals(200, before.getStatusCode().value());
+    assertEquals("no-store", before.getHeaders().getCacheControl());
+    assertEquals(member.id().toString(), before.getBody().required("accountId").asText());
+    assertEquals(group.toString(), before.getBody().required("conversationId").asText());
+    assertEquals(old.toString(), before.getBody().required("membershipPeriodId").asText());
+    assertEquals(404, request(HttpMethod.GET, authority, actor(), null).getStatusCode().value());
     try (var sender = new Peer(owner); var recipient = new Peer(member)) {
       var originalBinding = subscribe(member, recipient.generation, group);
       assertEquals(201, originalBinding.getStatusCode().value());
@@ -677,6 +685,10 @@ class GroupWssCandidatePostgresTest {
         assertTrue(gate.reached().await(8, TimeUnit.SECONDS));
         assertEquals(204, lifecycle(HttpMethod.DELETE, group,
             "/members/" + member.id() + "/periods/" + old, owner, null));
+        var retired = request(HttpMethod.GET, authority, member, null);
+        assertEquals(404, retired.getStatusCode().value());
+        assertEquals("NOT_FOUND", retired.getBody().required("code").asText());
+        assertEquals("no-store", retired.getHeaders().getCacheControl());
         var revoked = subscribe(member, recipient.generation, group);
         assertEquals(404, revoked.getStatusCode().value());
         assertEquals("NOT_FOUND", revoked.getBody().required("code").asText());
@@ -687,6 +699,11 @@ class GroupWssCandidatePostgresTest {
         String accept = "/api/v1/group-invitations/" + invited.getBody().get(0).required("id").asText() + "/accept";
         assertEquals(200, request(HttpMethod.POST, accept, member, null).getStatusCode().value());
         assertNotEquals(old, period(group, member));
+        var freshAuthority = request(HttpMethod.GET, authority, member, null);
+        assertEquals(200, freshAuthority.getStatusCode().value());
+        assertEquals(period(group, member).toString(),
+            freshAuthority.getBody().required("membershipPeriodId").asText());
+        assertEquals("4", freshAuthority.getBody().required("firstVisibleSequence").asText());
         assertEquals("REMOVED", jdbc.queryForObject(
             "select end_reason from group_candidate_membership_periods where id=?", String.class, old));
         var stale = request(HttpMethod.GET, history + "?limit=1&cursor=" + oldCursor, member, null);

@@ -195,6 +195,11 @@ public final class GroupCandidateOperations {
         || !Objects.equals(actual.firstVisibleSequence(), expected.firstVisibleSequence())) throw concealed();
   }
 
+  public Membership resolveMembership(VerifiedCaller caller, UUID conversationId) {
+    requireOutsideTransaction();
+    return execute(() -> current(caller, conversationId));
+  }
+
   public Page history(VerifiedCaller caller, UUID conversationId, int limit, String token) {
     requireOutsideTransaction();
     if (limit < 1 || limit > 100) throw invalid();

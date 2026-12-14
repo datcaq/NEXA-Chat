@@ -22,6 +22,18 @@ class GroupHistoryCandidateController {
     this.groups = groups;
   }
 
+  @GetMapping("/api/v1/groups/{group}/membership-authority")
+  ResponseEntity<Authority> authority(Authentication authentication, @PathVariable UUID group) {
+    var caller = VerifiedCaller.fromAuthentication(authentication);
+    if (caller == null) throw new GroupProblem(401, "UNAUTHENTICATED", "Authentication required");
+    var membership = groups.resolveMembership(caller, group);
+    Long cutoff = membership.firstVisibleSequence();
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        .body(new Authority(membership.conversationId(), membership.actorId(), membership.periodId(),
+            Long.toString(membership.eligibilityEpoch()), Long.toString(membership.visibilityRevision()),
+            cutoff == null ? null : cutoff.toString()));
+  }
+
   @GetMapping("/api/v1/groups/{group}/messages")
   ResponseEntity<History> history(Authentication authentication, @PathVariable UUID group,
       @RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
@@ -41,4 +53,9 @@ class GroupHistoryCandidateController {
   record History(List<GroupCandidateOperations.Message> items,
       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
       String nextCursor) {}
+
+  record Authority(UUID conversationId, UUID accountId, UUID membershipPeriodId,
+      String eligibilityEpoch, String visibilityRevision,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
+      String firstVisibleSequence) {}
 }
