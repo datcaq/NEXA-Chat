@@ -2,6 +2,11 @@ package com.nexa.chat.backend.groups;
 
 import com.nexa.chat.backend.messaging.CombinedDirectBackend.VerifiedCaller;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
+import java.io.IOException;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -20,18 +25,27 @@ import org.springframework.web.bind.annotation.*;
 class GroupSendCandidateController {
   private final GroupCandidateOperations groups;
   private final ObjectProvider<GroupCommittedDelivery> realtime;
+  private final ObjectReader requests;
 
   GroupSendCandidateController(GroupCandidateOperations groups,
-      ObjectProvider<GroupCommittedDelivery> realtime) {
+      ObjectProvider<GroupCommittedDelivery> realtime, ObjectMapper json) {
     this.groups = groups;
     this.realtime = realtime;
+    this.requests = json.readerFor(JsonNode.class)
+        .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+        .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
   }
 
-  @PostMapping("/api/v1/groups/{group}/messages")
-  ResponseEntity<Ack> send(Authentication authentication, @PathVariable UUID group, @RequestBody JsonNode body) {
+  @PostMapping(path = "/api/v1/groups/{group}/messages", consumes = "application/json")
+  ResponseEntity<Ack> send(Authentication authentication, @PathVariable UUID group, @RequestBody byte[] body) {
     var caller = VerifiedCaller.fromAuthentication(authentication);
     if (caller == null) throw new GroupProblem(401, "UNAUTHENTICATED", "Authentication required");
-    Send request = parse(body);
+    Send request;
+    try {
+      request = parse(requests.readValue(body));
+    } catch (IOException malformed) {
+      throw invalidRequest();
+    }
     var outcome = groups.send(caller, group, request.membershipPeriodId(), request.clientMessageId(), request.body());
     var message = outcome.message();
     try {

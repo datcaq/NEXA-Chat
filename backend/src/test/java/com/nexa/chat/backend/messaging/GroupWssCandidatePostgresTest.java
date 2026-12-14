@@ -30,6 +30,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
@@ -607,6 +608,18 @@ class GroupWssCandidatePostgresTest {
       assertEquals(400, rejected.getStatusCode().value());
       assertEquals("INVALID_REQUEST", rejected.getBody().required("code").asText());
       assertEquals("no-store", rejected.getHeaders().getCacheControl());
+      var jsonHeaders = new HttpHeaders();
+      jsonHeaders.setBearerAuth(owner.bearer());
+      jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
+      String valid = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(payload);
+      for (String ambiguous : List.of(
+          "{\"messageType\":\"IMAGE\"," + valid.substring(1), valid + " {}")) {
+        var invalid = http.exchange(messages, HttpMethod.POST,
+            new HttpEntity<>(ambiguous, jsonHeaders), JsonNode.class);
+        assertEquals(400, invalid.getStatusCode().value());
+        assertEquals("INVALID_REQUEST", invalid.getBody().required("code").asText());
+        assertEquals("no-store", invalid.getHeaders().getCacheControl());
+      }
       assertEquals(0, count(group));
       var created = request(HttpMethod.POST, messages, owner, payload);
       assertEquals(201, created.getStatusCode().value());
@@ -682,6 +695,12 @@ class GroupWssCandidatePostgresTest {
       }
       assertTrue(gate.finished().await(8, TimeUnit.SECONDS));
       assertNoFrame(recipient);
+      var queuedSend = request(HttpMethod.POST, history, member,
+          Map.of("membershipPeriodId", old, "clientMessageId", UUID.randomUUID(),
+              "messageType", "TEXT", "body", "Unpersisted operation from the retired period"));
+      assertEquals(404, queuedSend.getStatusCode().value());
+      assertEquals("NOT_FOUND", queuedSend.getBody().required("code").asText());
+      assertEquals(3, count(group));
       try (var reconnected = new Peer(member)) {
         assertNotEquals(recipient.generation, reconnected.generation);
         assertEquals(404, subscribe(member, recipient.generation, group).getStatusCode().value());
