@@ -22,4 +22,5 @@
     <string name="profile_local_avatar">Ảnh chỉ được xem trước trên máy, chưa tải lên.</string>
     <string name="profile_image_loading">Đang mở ảnh…</string>
     <string name="profile_image_error">Không mở được ảnh. Hãy chọn ảnh khác hoặc ảnh nhỏ hơn.</string>
+    <string name="profile_image_replacement_error">Không mở được ảnh mới. Bạn vẫn đang chọn ảnh trước đó.</string>
 </resources>

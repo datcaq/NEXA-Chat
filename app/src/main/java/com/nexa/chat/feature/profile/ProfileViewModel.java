@@ -65,7 +65,8 @@ public final class ProfileViewModel extends ViewModel {
     void finishPreview(int ticket, Bitmap bitmap) {
         if (cleared || ticket != generation || !hasDraft()) return;
         work = null;
-        preview = bitmap;
+        // A failed replacement must not discard an already selected draft.
+        if (bitmap != null) preview = bitmap;
         avatarState.setValue(bitmap == null ? AvatarState.ERROR : AvatarState.PREVIEW);
     }
 
@@ -134,6 +135,7 @@ public final class ProfileViewModel extends ViewModel {
     void cancel() {
         if (hasDraft() && phase.getValue() != Phase.SAVING) {
             discardPreview();
+            draftName = draftBio = null;
             phase.setValue(Phase.VIEWING);
         }
     }

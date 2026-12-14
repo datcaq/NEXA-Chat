@@ -221,6 +221,13 @@ public final class ProfileFragmentTest {
                 var model = new ViewModelProvider(() -> store).get(ProfileViewModel.class);
                 var image = (android.widget.ImageView) activity.findViewById(R.id.profile_avatar);
                 assertEquals(preview, ((android.graphics.drawable.BitmapDrawable) image.getDrawable()).getBitmap());
+                model.selectAvatar(activity.getContentResolver(), null);
+                assertEquals(ProfileViewModel.AvatarState.PREVIEW, model.avatarState().getValue());
+                model.selectAvatar(activity.getContentResolver(), android.net.Uri.parse("file:///invalid"));
+                assertEquals(ProfileViewModel.AvatarState.ERROR, model.avatarState().getValue());
+                assertEquals(preview, model.preview());
+                TextView status = activity.findViewById(R.id.profile_avatar_status);
+                assertEquals(activity.getString(R.string.profile_image_replacement_error), status.getText());
                 assertEquals(activity.getString(R.string.profile_local_avatar), image.getContentDescription());
                 click(activity, R.id.profile_cancel);
                 assertNull(model.preview());
@@ -291,6 +298,39 @@ public final class ProfileFragmentTest {
     @Test(expected = java.io.IOException.class)
     public void corruptImageRejected() throws Exception {
         AvatarPreview.decode(new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}));
+    }
+
+    @Test
+    public void languageChoiceReturnsFromEnglishToSystem() {
+        var instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
+        var previous = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales();
+        try {
+            for (int choice : new int[] {0, 2}) {
+                var profile = new ProfileFragment(null, "Local", "");
+                try (var host = launchProfile(profile)) {
+                    host.onActivity(activity -> {
+                        var list = profile.showLanguageSettings().getListView();
+                        assertTrue(list.performItemClick(null, choice, list.getAdapter().getItemId(choice)));
+                    });
+                    host.recreate();
+                    host.onActivity(activity -> {
+                        var locales = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales();
+                        if (choice == 0) {
+                            assertEquals("en", locales.get(0).getLanguage());
+                            assertEquals("Choose photo", activity.getString(R.string.profile_choose_avatar));
+                        } else {
+                            assertTrue(locales.isEmpty());
+                            assertEquals(android.content.res.Resources.getSystem().getConfiguration()
+                                            .getLocales().get(0).getLanguage(),
+                                    activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                        }
+                    });
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync(() -> androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(previous));
+            instrumentation.waitForIdleSync();
+        }
     }
 
     private static ActivityScenario<MainActivity> launchProfile(ProfileFragment fragment) {

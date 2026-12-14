@@ -182,7 +182,8 @@ public final class ProfileFragment extends Fragment {
                     : R.string.profile_avatar_preview));
             choose.setEnabled(state != ProfileViewModel.AvatarState.LOADING);
             status.setVisibility(state == ProfileViewModel.AvatarState.EMPTY ? View.GONE : View.VISIBLE);
-            if (state == ProfileViewModel.AvatarState.ERROR) status.setText(R.string.profile_image_error);
+            if (state == ProfileViewModel.AvatarState.ERROR) status.setText(ready
+                    ? R.string.profile_image_replacement_error : R.string.profile_image_error);
             else if (state == ProfileViewModel.AvatarState.LOADING) status.setText(R.string.profile_image_loading);
             else status.setText(R.string.profile_local_avatar);
         });
