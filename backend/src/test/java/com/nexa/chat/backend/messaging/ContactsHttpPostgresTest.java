@@ -14,11 +14,7 @@ import org.springframework.http.*;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.test.context.TestPropertySource;
 
-@TestPropertySource(properties = {
-    "nexa.contacts.candidate.enabled=true",
-    "nexa.groups.people-directory-candidate.enabled=true",
-    "nexa.groups.relationship-invitations-candidate.enabled=true"
-})
+@TestPropertySource(properties = "nexa.contacts.candidate.enabled=true")
 class ContactsHttpPostgresTest extends CombinedPersistentBackendPostgresTest {
   private static final String ROOT = "/api/v1/contacts";
   private static final String PASSWORD = "disposable-contacts-only";
@@ -70,39 +66,6 @@ class ContactsHttpPostgresTest extends CombinedPersistentBackendPostgresTest {
     assertEquals(0, jdbc.queryForObject("""
         select count(*) from nexa_relationship_candidate.direct_authority_grants where pair_id=?
         """, Integer.class, pairId));
-  }
-
-  @Test
-  void groupPeopleDirectoryConcealsIneligibleBlockedAndRevokedResults() {
-    Person owner = account("+12025550686"), candidate = account("+12025550687");
-    String searchPath = "/api/v1/groups/people/search";
-    String friendsPath = "/api/v1/groups/people/friends";
-    Map<String, String> query = Map.of("phoneE164", candidate.phone());
-    var absent = callPath(owner, HttpMethod.POST, searchPath, Map.of("phoneE164", "+12025550699"));
-    assertEquals(404, absent.getStatusCode().value());
-    discoverable(candidate);
-    assertEquals(404, callPath(owner, HttpMethod.POST, searchPath, query).getStatusCode().value());
-    UUID operation = UUID.randomUUID();
-    success(submit(owner, Map.of("recipientId", candidate.id(), "operationId", operation)));
-    success(resolve(candidate, operation, "accept"));
-    var result = success(callPath(owner, HttpMethod.POST, searchPath, query));
-    assertEquals(candidate.id().toString(), result.at("/items/0/id").asText());
-    assertFalse(result.toString().contains(candidate.phone()));
-    assertEquals(candidate.id().toString(), success(callPath(owner, HttpMethod.GET, friendsPath, null))
-        .at("/items/0/id").asText());
-    var pair = AccountPair.of(owner.id(), candidate.id());
-    for (UUID blocker : java.util.List.of(owner.id(), candidate.id())) {
-      writer.block(pair, blocker);
-      var denied = callPath(owner, HttpMethod.POST, searchPath, query);
-      assertEquals(404, denied.getStatusCode().value());
-      assertEquals(absent.getBody().required("code"), denied.getBody().required("code"));
-      assertEquals("no-store", denied.getHeaders().getCacheControl());
-      assertTrue(success(callPath(owner, HttpMethod.GET, friendsPath, null)).required("items").isEmpty());
-      writer.unblock(pair, blocker);
-    }
-    assertEquals(204, http.postForEntity("/api/v1/auth/logout", Map.of("refreshToken", owner.refresh()),
-        Void.class).getStatusCode().value());
-    assertEquals(401, callPath(owner, HttpMethod.POST, searchPath, query).getStatusCode().value());
   }
 
   @Test
@@ -179,13 +142,9 @@ class ContactsHttpPostgresTest extends CombinedPersistentBackendPostgresTest {
   }
 
   private ResponseEntity<JsonNode> call(Person person, HttpMethod method, String path, Object body) {
-    return callPath(person, method, ROOT + path, body);
-  }
-
-  private ResponseEntity<JsonNode> callPath(Person person, HttpMethod method, String path, Object body) {
     var headers = new HttpHeaders();
     headers.setBearerAuth(person.bearer());
-    return http.exchange(path, method, new HttpEntity<>(body, headers), JsonNode.class);
+    return http.exchange(ROOT + path, method, new HttpEntity<>(body, headers), JsonNode.class);
   }
 
   private static JsonNode success(ResponseEntity<JsonNode> reply) {

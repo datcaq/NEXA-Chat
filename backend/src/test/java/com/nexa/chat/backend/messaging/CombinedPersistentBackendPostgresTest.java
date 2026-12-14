@@ -751,6 +751,7 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     Opened ab = wireOpen(a, b), ba = wireOpen(b, a);
     allowHistory(a.user(), ab.conversation());
     allowHistory(b.user(), ab.conversation());
+    wssBarrier.freezeRateWindow(a.user());
     try (var sender = new Peer(a); var receiver = new Peer(b)) {
       assertEquals(201, subscribe(b, receiver.generation, ba).getStatusCode().value());
       for (int index = 1; index <= 4; index++) {
@@ -770,6 +771,8 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
           select count(*) from nexa_relationship_candidate.direct_operation_disclosures where grant_id=?
           """, Integer.class, ab.grant().id()));
       assertEquals(4, ok(get(messagesPath(ab), a)).required("items").size());
+    } finally {
+      wssBarrier.resumeRateWindow();
     }
   }
 
@@ -1072,6 +1075,15 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
 
   static final class WssBarrier implements DirectWebSocketGateway.TestBarrier {
     private final java.util.concurrent.ConcurrentMap<UUID, Gate> pending = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile UUID frozenRateActor;
+
+    void freezeRateWindow(UUID actor) { frozenRateActor = actor; }
+    void resumeRateWindow() { frozenRateActor = null; }
+
+    @Override public long rateLimitNanoTime(UUID actor) {
+      return actor.equals(frozenRateActor) ? 0 : System.nanoTime();
+    }
+
     record Gate(DirectWebSocketGateway.Stage stage, CountDownLatch reached, CountDownLatch release) {}
     Gate arm(DirectWebSocketGateway.Stage stage, UUID key) {
       var gate = new Gate(stage, new CountDownLatch(1), new CountDownLatch(1));

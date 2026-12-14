@@ -50,7 +50,10 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   private static final CloseStatus CAPACITY = new CloseStatus(1013);
   private static final String ACTOR = DirectWebSocketGateway.class.getName() + ".actor";
   enum Stage { COMMITTED, BEFORE_ENQUEUE, BEFORE_DELIVERY }
-  interface TestBarrier { void reached(Stage stage, Message message); }
+  interface TestBarrier {
+    void reached(Stage stage, Message message);
+    default long rateLimitNanoTime(UUID actor) { return System.nanoTime(); }
+  }
   interface GroupTestBarrier {
     void reached(Stage stage, GroupCandidateOperations.Message message, UUID targetAccount);
   }
@@ -465,12 +468,13 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     final Map<UUID, GroupCandidateOperations.Membership> groupMemberships = new HashMap<>();
     final ArrayBlockingQueue<Output> queue = new ArrayBlockingQueue<>(maxQueue);
     final Set<Output> reserved = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-    long second = System.nanoTime();
+    long second;
     int frames;
 
     Connection(WebSocketSession socket, DirectVerifiedPrincipal actor) {
       this.socket = socket;
       this.actor = actor;
+      this.second = barrier.rateLimitNanoTime(actor.userId());
     }
 
     SessionKey key() { return new SessionKey(actor.userId(), actor.sessionId()); }
@@ -478,7 +482,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     boolean isCurrent() { return !closed.get() && current.get(key()) == this; }
 
     synchronized boolean acceptFrame() {
-      long now = System.nanoTime();
+      long now = barrier.rateLimitNanoTime(actor.userId());
       if (now - second >= TimeUnit.SECONDS.toNanos(1)) {
         second = now;
         frames = 0;

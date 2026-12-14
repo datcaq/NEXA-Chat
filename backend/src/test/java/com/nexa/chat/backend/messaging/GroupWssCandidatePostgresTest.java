@@ -53,6 +53,7 @@ import org.springframework.transaction.support.TransactionTemplate;
     "nexa.messaging.group-send-candidate.enabled=true",
     "nexa.messaging.group-candidate.idle-revalidation-seconds=2",
     "nexa.contacts.candidate.enabled=true", "nexa.groups.relationship-invitations-candidate.enabled=true",
+    "nexa.groups.people-directory-candidate.enabled=true",
     "nexa.messaging.group-candidate.cursor-ttl-seconds=600", "nexa.messaging.group-candidate.max-body-bytes=16000",
     "nexa.messaging.group-candidate.lock-timeout-ms=3000",
     "nexa.messaging.group-wss-candidate.enabled=true", "nexa.messaging.direct-rest.enabled=true",
@@ -527,6 +528,43 @@ class GroupWssCandidatePostgresTest {
         assertEquals(1, count(group));
       } finally { gate.release().countDown(); }
     }
+  }
+
+  @Test
+  void groupPeopleDirectoryConcealsIneligibleBlockedAndRevokedResults() {
+    Actor owner = actor(), candidate = actor();
+    String phone = jdbc.queryForObject("select phone_e164 from nexa_auth_candidate.accounts where user_id=?",
+        String.class, candidate.id());
+    String search = "/api/v1/groups/people/search", friends = "/api/v1/groups/people/friends";
+    var query = Map.of("phoneE164", phone);
+    var absent = request(HttpMethod.POST, search, owner, Map.of("phoneE164", "+12025550699"));
+    assertEquals(404, absent.getStatusCode().value());
+    jdbc.update("insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable) values (?,true)",
+        candidate.id());
+    assertEquals(404, request(HttpMethod.POST, search, owner, query).getStatusCode().value());
+    UUID operation = UUID.randomUUID();
+    assertEquals(200, request(HttpMethod.POST, "/api/v1/contacts/friend-requests", owner,
+        Map.of("recipientId", candidate.id(), "operationId", operation)).getStatusCode().value());
+    assertEquals(200, request(HttpMethod.POST, "/api/v1/contacts/friend-requests/" + operation + "/accept",
+        candidate, null).getStatusCode().value());
+    var admitted = request(HttpMethod.POST, search, owner, query);
+    assertEquals(200, admitted.getStatusCode().value());
+    assertEquals(candidate.id().toString(), admitted.getBody().at("/items/0/id").asText());
+    assertFalse(admitted.getBody().toString().contains(phone));
+    assertEquals(candidate.id().toString(), request(HttpMethod.GET, friends, owner, null).getBody().at("/items/0/id").asText());
+    var pair = DirectMessagingService.AccountPair.of(owner.id(), candidate.id());
+    for (UUID blocker : List.of(owner.id(), candidate.id())) {
+      relationships.block(pair, blocker);
+      var denied = request(HttpMethod.POST, search, owner, query);
+      assertEquals(404, denied.getStatusCode().value());
+      assertEquals(absent.getBody().required("code"), denied.getBody().required("code"));
+      assertEquals("no-store", denied.getHeaders().getCacheControl());
+      assertTrue(request(HttpMethod.GET, friends, owner, null).getBody().required("items").isEmpty());
+      relationships.unblock(pair, blocker);
+    }
+    assertEquals(204, http.postForEntity("/api/v1/auth/logout", Map.of("refreshToken", owner.refresh()),
+        Void.class).getStatusCode().value());
+    assertEquals(401, request(HttpMethod.POST, search, owner, query).getStatusCode().value());
   }
 
   @Test
