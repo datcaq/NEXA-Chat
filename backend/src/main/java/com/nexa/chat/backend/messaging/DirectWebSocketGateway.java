@@ -200,6 +200,14 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
 
   record Subscription(UUID subscriptionId, UUID connectionGeneration) {}
   record GroupDelivery(GroupCandidateOperations.Message message, GroupCandidateOperations.Membership membership) {}
+  // Invalidate before releasing the database pair fence. A rollback may require
+  // resubscription but can never restore already queued data.
+  @org.springframework.transaction.event.TransactionalEventListener(
+      phase = org.springframework.transaction.event.TransactionPhase.BEFORE_COMMIT)
+  public void blocked(com.nexa.chat.backend.privacy.PostgresRelationshipWriter.DirectBlocked event) {
+    for (Connection connection : connections.values()) connection.retireDirect(event.conversationId());
+  }
+
   record Output(Object frame, Message message, UUID subscription, boolean completesSend, GroupDelivery group) {
     Output(Object frame, Message message, UUID subscription, boolean completesSend) {
       this(frame, message, subscription, completesSend, null);
@@ -541,6 +549,14 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       return isCurrent() ? subscriptions.get(conversation) : null;
     }
 
+    synchronized void retireDirect(UUID conversation) {
+      if (groupMemberships.containsKey(conversation)) return;
+      UUID id = subscriptions.remove(conversation);
+      if (id == null) return;
+      reserved.removeIf(item -> id.equals(item.subscription()));
+      queue.removeIf(item -> id.equals(item.subscription()));
+    }
+
     synchronized boolean unsubscribe(UUID id) {
       var removed = subscriptions.entrySet().stream().filter(entry -> entry.getValue().equals(id))
           .map(Map.Entry::getKey).findFirst();
@@ -614,7 +630,12 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
             }
             if (!isCurrent()) break;
             if (item.completesSend()) sending.set(false);
-            write(item.frame());
+            if (item.message() != null && item.group() == null) {
+              synchronized (this) {
+                if (!item.subscription().equals(subscription(item.message().conversationId()))) continue;
+                write(item.frame());
+              }
+            } else write(item.frame());
           } catch (DirectRestErrors.Failure denied) {
             if (denied.error() != NOT_FOUND) {
               report(denied.error(), item.completesSend());

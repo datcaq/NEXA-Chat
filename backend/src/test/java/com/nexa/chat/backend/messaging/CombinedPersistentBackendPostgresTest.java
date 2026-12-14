@@ -1740,6 +1740,117 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     patchRace(login("+12025552105"),"","displayName","Test");
   }
 
+  @Test void userBlockDirectional() throws Exception {
+    Actor a = login("+12025552106"), b = login("+12025552107");
+    String path = "/blocks/" + b.user(), reverse = "/blocks/" + a.user();
+    api(a,"PUT",reverse,null,400);
+    api(a,"PUT","/blocks/invalid",null,400);
+    api(a,"PUT",path,Map.of("actor",b.user()),400);
+    var ab = wireOpen(a,b);
+    var ba = wireOpen(b,a);
+    allowHistory(a.user(),ab.conversation());
+    UUID key = UUID.randomUUID();
+    assertEquals(201,wireSend(a,ab,key,"before").getStatusCode().value());
+    for (int i=0;i<2;i++) api(a,"PUT",path,null,204);
+    assertTrue(api(a,"GET",path,null,200).required("blocked").asBoolean());
+    assertFalse(api(b,"GET",reverse,null,200).required("blocked").asBoolean());
+    assertEquals(404,get(messagesPath(ab),a).getStatusCode().value());
+    assertEquals(404,wireSend(a,ab,key,"before").getStatusCode().value());
+    assertEquals(404,wireSend(b,ba,UUID.randomUUID(),"after").getStatusCode().value());
+    api(b,"PUT",reverse,null,204);
+    for (int i=0;i<2;i++) api(a,"DELETE",path,null,204);
+    assertTrue(api(b,"GET",reverse,null,200).required("blocked").asBoolean());
+    api(b,"DELETE",reverse,null,204);
+    assertEquals(404,wireSend(a,ab,UUID.randomUUID(),"stale").getStatusCode().value());
+    assertEquals(1,messages(ab));
+    assertEquals(1,storage.watermark(ab.conversation()));
+  }
+
+  @Test void userWssBlockQueuedDelivery() throws Exception {
+    Actor a = login("+12025552108"), b = login("+12025552109"), c = login("+12025552110");
+    var ab = wireOpen(a,b);
+    wireOpen(b,a);
+    var bc = wireOpen(b,c);
+    allowHistory(b.user(),ab.conversation());
+    allowHistory(b.user(),bc.conversation());
+    try (var left = new Peer(a); var right = new Peer(b)) {
+      var result = subscribe(b,right.generation,ab);
+      assertEquals(201,result.getStatusCode().value());
+      var sub = result.getBody();
+      var key = UUID.randomUUID();
+      var pause = wssBarrier.arm(DirectWebSocketGateway.Stage.BEFORE_DELIVERY,key);
+      try {
+        left.send(ab,key,"queued");
+        left.next("message.ack");
+        await(pause.reached());
+        assertEquals(1,messages(ab));
+        api(b,"PUT","/blocks/"+a.user(),null,204);
+        assertEquals(404,subscribe(b,right.generation,ab).getStatusCode().value());
+        assertEquals(201,subscribe(b,right.generation,bc).getStatusCode().value());
+      } finally { pause.release().countDown(); }
+      left.send(ab,UUID.randomUUID(),"blocked");
+      var frame = left.next("sync.error");
+      assertEquals("NOT_FOUND",frame.at("/payload/code").asText());
+      assertEquals(1,storage.watermark(ab.conversation()));
+      assertTrue(right.frames.isEmpty());
+      System.out.printf("User WSS %s A/B conversation=AB sub=%s xid=%s committed=1 sync.error NOT_FOUND%n",
+          java.time.Instant.now(),sub.required("subscriptionId"),jdbc.queryForObject(
+          "select xmin::text from nexa_relationship_candidate.user_blocks where pair_id=(select id from nexa_relationship_candidate.relationship_pairs where account_low=? and account_high=?)",
+          String.class,ab.pair().low(),ab.pair().high()));
+    }
+    try (var again = new Peer(b)) {
+      assertEquals(404,subscribe(b,again.generation,ab).getStatusCode().value());
+    }
+  }
+
+  private void waitForPairWaiters(int expected) {
+    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+    do {
+      int count = jdbc.queryForObject("""
+          select count(*) from pg_locks where locktype='advisory' and not granted
+            and classid=1314407489 and cardinality(pg_blocking_pids(pid))>0
+          """,Integer.class);
+      if (count >= expected) {
+        System.out.println("Relationship C5 DIRECT pair waiters=" + count);
+        return;
+      }
+    } while (System.nanoTime() < deadline);
+    fail("Expected DIRECT pair waiters " + expected + jdbc.queryForList("""
+        select pid,locktype,mode,classid,pg_blocking_pids(pid) from pg_locks where not granted
+        """));
+  }
+
+  @Test void userRaceBlockBeforeRestAndWss() throws Exception {
+    Actor a = login("+12025552111"), b = login("+12025552112");
+    var ab = wireOpen(a,b);
+    var ba = wireOpen(b,a);
+    try (var left = new Peer(a); var pool = java.util.concurrent.Executors.newFixedThreadPool(3)) {
+      var release = new CountDownLatch(1);
+      var locked = new CountDownLatch(1);
+      var holder = pool.submit(() -> transaction.executeWithoutResult(status -> {
+        writer.lockPair(ab.pair());
+        locked.countDown();
+        await(release);
+      }));
+      java.util.concurrent.Future<JsonNode> block;
+      java.util.concurrent.Future<ResponseEntity<JsonNode>> send;
+      try {
+        await(locked);
+        block = pool.submit(() -> api(b,"PUT","/blocks/"+a.user(),null,204));
+        waitForPairWaiters(1);
+        send = pool.submit(() -> wireSend(b,ba,UUID.randomUUID(),"rest"));
+        left.send(ab,UUID.randomUUID(),"socket");
+        waitForPairWaiters(3);
+      } finally { release.countDown(); }
+      holder.get();
+      block.get();
+      assertEquals(404,send.get().getStatusCode().value());
+      assertEquals("NOT_FOUND",left.next("sync.error").at("/payload/code").asText());
+      assertEquals(0,messages(ab));
+      assertEquals(0,storage.watermark(ab.conversation()));
+    }
+  }
+
   private Actor login(String phone) {
     return loginExisting(phone, provision(phone));
   }

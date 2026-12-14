@@ -74,6 +74,13 @@ public final class PostgresRelationshipWriter {
     directionChange(pair, actor, DirectionFact.CONSENT, false);
   }
 
+  /** Caller must hold this C5 fence before locking the authenticated account/session. */
+  public void lockPair(AccountPair pair) {
+    fences.lock(List.of(pair));
+  }
+
+  public record DirectBlocked(UUID conversationId) {}
+
   public void block(AccountPair pair, UUID actor) {
     directionChange(pair, actor, DirectionFact.BLOCK, true);
   }

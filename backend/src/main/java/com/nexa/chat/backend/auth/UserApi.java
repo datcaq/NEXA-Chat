@@ -6,6 +6,9 @@ import com.nexa.chat.backend.messaging.CombinedDirectBackend.VerifiedCaller;
 import com.nexa.chat.backend.security.TransactionSessionFence;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import com.nexa.chat.backend.messaging.DirectMessagingService.AccountPair;
+import com.nexa.chat.backend.privacy.PostgresRelationshipWriter;
+import org.springframework.context.ApplicationEventPublisher;
 import java.util.*;
 import java.util.function.Function;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -21,6 +24,8 @@ import org.springframework.web.bind.annotation.*;
 @ConditionalOnProperty(name = {"nexa.user-api.enabled", "nexa.auth.postgres-candidate.enabled"},
     havingValue = "true")
 final class UserApi {
+  private final PostgresRelationshipWriter writer;
+  private final ApplicationEventPublisher events;
   private final JdbcTemplate db;
   private final TransactionTemplate tx;
   private final TransactionSessionFence sessions;
@@ -30,7 +35,9 @@ final class UserApi {
       .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
   UserApi(JdbcTemplate db, PlatformTransactionManager manager, TransactionSessionFence sessions,
-      PostgresAuthStore profiles) {
+      PostgresAuthStore profiles, PostgresRelationshipWriter writer, ApplicationEventPublisher events) {
+    this.writer = writer;
+    this.events = events;
     this.db = db;
     this.tx = new TransactionTemplate(manager);
     tx.setTimeout(12);
@@ -98,6 +105,44 @@ final class UserApi {
       return work.apply(caller.userId());
     });
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);
+  }
+
+  @RequestMapping(path="/blocks/{peer}", method={RequestMethod.GET,RequestMethod.PUT,RequestMethod.DELETE})
+  ResponseEntity<?> block(Authentication auth, @PathVariable String peer, HttpServletRequest request)
+      throws IOException {
+    var caller = actor(auth);
+    UUID id = caller.userId();
+    UUID other;
+    try { other = UUID.fromString(peer); } catch (IllegalArgumentException bad) { throw invalid(); }
+    if (!peer.equals(other.toString()) || other.equals(id) || request.getInputStream().read() != -1
+        || request.getQueryString() != null) throw invalid();
+    boolean low = id.toString().compareTo(peer) < 0;
+    AccountPair pair = low ? new AccountPair(id,other) : new AccountPair(other,id);
+    boolean read = request.getMethod().equals("GET") || request.getMethod().equals("HEAD");
+    boolean put = request.getMethod().equals("PUT");
+    boolean blocked = Boolean.TRUE.equals(tx.execute(status -> {
+      db.execute("set local lock_timeout='8s'");
+      writer.lockPair(pair);
+      fence(caller);
+      if (read) return db.queryForObject("""
+          SELECT EXISTS(SELECT FROM nexa_relationship_candidate.relationship_pairs p
+            JOIN nexa_relationship_candidate.user_blocks b ON b.pair_id=p.id
+            WHERE p.account_low=? AND p.account_high=? AND b.actor_is_low=?)
+          """, Boolean.class, pair.low(),pair.high(),low);
+      if (put) {
+        if (Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS(SELECT FROM nexa_auth_candidate.accounts WHERE user_id=?)
+            """, Boolean.class,other))) {
+          writer.block(pair,id);
+          db.query("SELECT conversation_id FROM public.direct_pairs WHERE account_low=? AND account_high=?",
+              (rs,n) -> rs.getObject(1,UUID.class),pair.low(),pair.high())
+              .forEach(key -> events.publishEvent(new PostgresRelationshipWriter.DirectBlocked(key)));
+        }
+      } else writer.unblock(pair,id);
+      return false;
+    }));
+    if (read) return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("blocked",blocked));
+    return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
   }
 
   @PostMapping("/avatar")
