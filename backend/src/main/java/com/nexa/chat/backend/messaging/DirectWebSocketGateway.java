@@ -300,10 +300,9 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   }
 
   private void send(Connection connection, JsonNode node) {
-    int version = node.path("schemaVersion").isIntegralNumber()
-        && node.path("schemaVersion").canConvertToInt() ? node.path("schemaVersion").intValue() : 0;
-    if ((version != 2 && (version != 1 || groupSendPeriodRequired))
-        || !connection.sending.compareAndSet(false, true)) {
+    requireFields(node, Set.of("type", "schemaVersion", "conversationId", "payload"));
+    if (!node.get("schemaVersion").isIntegralNumber() || !node.get("schemaVersion").canConvertToInt()
+        || node.get("schemaVersion").intValue() != 1 || !connection.sending.compareAndSet(false, true)) {
       connection.close(CloseStatus.PROTOCOL_ERROR);
       return;
     }
@@ -358,9 +357,10 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       connection.close(CloseStatus.PROTOCOL_ERROR);
       return;
     }
-    requireFields(node, Set.of("type", "schemaVersion", "conversationId", "payload"));
-    if (!node.get("schemaVersion").isIntegralNumber() || !node.get("schemaVersion").canConvertToInt()
-        || node.get("schemaVersion").intValue() != 1 || !connection.sending.compareAndSet(false, true)) {
+    int version = node.path("schemaVersion").isIntegralNumber()
+        && node.path("schemaVersion").canConvertToInt() ? node.path("schemaVersion").intValue() : 0;
+    if ((version != 2 && (version != 1 || groupSendPeriodRequired))
+        || !connection.sending.compareAndSet(false, true)) {
       connection.close(CloseStatus.PROTOCOL_ERROR);
       return;
     }
