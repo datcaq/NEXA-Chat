@@ -563,6 +563,13 @@ class GroupWssCandidatePostgresTest {
     try (var recipient = new Peer(member)) {
       assertEquals(201, subscribe(member, recipient.generation, group).getStatusCode().value());
       assertEquals(404, request(HttpMethod.POST, messages, outsider, payload).getStatusCode().value());
+      var unsupported = new java.util.HashMap<String, Object>(payload);
+      unsupported.put("attachmentIds", List.of(UUID.randomUUID()));
+      var rejected = request(HttpMethod.POST, messages, owner, unsupported);
+      assertEquals(400, rejected.getStatusCode().value());
+      assertEquals("INVALID_REQUEST", rejected.getBody().required("code").asText());
+      assertEquals("no-store", rejected.getHeaders().getCacheControl());
+      assertEquals(0, count(group));
       var created = request(HttpMethod.POST, messages, owner, payload);
       assertEquals(201, created.getStatusCode().value());
       assertEquals("no-store", created.getHeaders().getCacheControl());
