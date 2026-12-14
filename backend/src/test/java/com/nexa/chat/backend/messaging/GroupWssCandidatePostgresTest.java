@@ -658,7 +658,9 @@ class GroupWssCandidatePostgresTest {
     UUID group = group(owner, member), old = period(group, member);
     String history = "/api/v1/groups/" + group + "/messages";
     try (var sender = new Peer(owner); var recipient = new Peer(member)) {
-      assertEquals(201, subscribe(member, recipient.generation, group).getStatusCode().value());
+      var originalBinding = subscribe(member, recipient.generation, group);
+      assertEquals(201, originalBinding.getStatusCode().value());
+      String oldSubscription = originalBinding.getBody().required("subscriptionId").asText();
       for (String body : List.of("First old-period message", "Second old-period message")) {
         sender.send(group, UUID.randomUUID(), body);
         sender.next("group.message.ack");
@@ -704,7 +706,9 @@ class GroupWssCandidatePostgresTest {
       try (var reconnected = new Peer(member)) {
         assertNotEquals(recipient.generation, reconnected.generation);
         assertEquals(404, subscribe(member, recipient.generation, group).getStatusCode().value());
-        assertEquals(201, subscribe(member, reconnected.generation, group).getStatusCode().value());
+        var freshBinding = subscribe(member, reconnected.generation, group);
+        assertEquals(201, freshBinding.getStatusCode().value());
+        String freshSubscription = freshBinding.getBody().required("subscriptionId").asText();
         sender.send(group, UUID.randomUUID(), "Current period message");
         var ack = sender.next("group.message.ack");
         assertEquals(ack.at("/payload/messageId"), reconnected.next("group.message.live").at("/payload/messageId"));
@@ -714,6 +718,18 @@ class GroupWssCandidatePostgresTest {
         assertEquals(1, items.size());
         assertEquals(ack.at("/payload/messageId"), items.get(0).required("messageId"));
         assertEquals(4, count(group));
+        UUID currentPeriod = period(group, member), key = UUID.randomUUID();
+        reconnected.sendBound(group, oldSubscription, currentPeriod, key);
+        assertEquals("NOT_FOUND", reconnected.next("sync.error").at("/payload/code").asText());
+        reconnected.sendBound(group, freshSubscription, old, key);
+        assertEquals("NOT_FOUND", reconnected.next("sync.error").at("/payload/code").asText());
+        assertEquals(4, count(group));
+        reconnected.sendBound(group, freshSubscription, currentPeriod, key);
+        var freshAck = reconnected.next("group.message.ack").required("payload");
+        assertEquals("5", freshAck.required("serverSequence").asText());
+        reconnected.sendBound(group, freshSubscription, currentPeriod, key);
+        assertEquals(freshAck, reconnected.next("group.message.ack").required("payload"));
+        assertEquals(5, count(group));
       }
     }
   }
@@ -906,6 +922,12 @@ class GroupWssCandidatePostgresTest {
     void send(UUID group, UUID key, String body) throws Exception {
       socket.sendText(json.writeValueAsString(Map.of("type", "group.message.send", "schemaVersion", 1,
           "conversationId", group, "payload", Map.of("clientMessageId", key, "body", body))), true).get(8, TimeUnit.SECONDS);
+    }
+    void sendBound(UUID group, String subscription, UUID period, UUID key) throws Exception {
+      socket.sendText(json.writeValueAsString(Map.of("type", "group.message.send", "schemaVersion", 2,
+          "conversationId", group, "connectionGeneration", generation, "subscriptionId", subscription,
+          "payload", Map.of("clientMessageId", key, "membershipPeriodId", period, "body", "Bound TEXT"))),
+          true).get(8, TimeUnit.SECONDS);
     }
     @Override public void close() { socket.abort(); }
   }

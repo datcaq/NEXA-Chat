@@ -65,6 +65,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   private final DirectRestOperations operations;
   private final DirectRealtimeRecipientAdmission recipients;
   private final GroupCandidateOperations groups;
+  private final boolean groupSendPeriodRequired;
   private final ObjectMapper json;
   private final ObjectReader reader;
   private final Map<UUID, Connection> connections = new ConcurrentHashMap<>();
@@ -92,6 +93,8 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     this.groups = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
         && environment.getProperty("nexa.messaging.group-wss-candidate.enabled", Boolean.class, false)
         ? groupCandidate.getIfAvailable() : null;
+    this.groupSendPeriodRequired = environment.getProperty(
+        "nexa.messaging.group-wss-candidate.require-period", Boolean.class, false);
     this.barrier = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
         ? testBarrier.getIfAvailable(() -> (stage, message) -> {}) : (stage, message) -> {};
     this.groupBarrier = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
@@ -297,9 +300,10 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   }
 
   private void send(Connection connection, JsonNode node) {
-    requireFields(node, Set.of("type", "schemaVersion", "conversationId", "payload"));
-    if (!node.get("schemaVersion").isIntegralNumber() || !node.get("schemaVersion").canConvertToInt()
-        || node.get("schemaVersion").intValue() != 1 || !connection.sending.compareAndSet(false, true)) {
+    int version = node.path("schemaVersion").isIntegralNumber()
+        && node.path("schemaVersion").canConvertToInt() ? node.path("schemaVersion").intValue() : 0;
+    if ((version != 2 && (version != 1 || groupSendPeriodRequired))
+        || !connection.sending.compareAndSet(false, true)) {
       connection.close(CloseStatus.PROTOCOL_ERROR);
       return;
     }
@@ -363,10 +367,26 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     GroupCandidateOperations.SendResult committed = null;
     try {
       var payload = node.get("payload");
-      requireFields(payload, Set.of("clientMessageId", "body"));
+      requireFields(node, version == 2
+          ? Set.of("type", "schemaVersion", "conversationId", "connectionGeneration", "subscriptionId", "payload")
+          : Set.of("type", "schemaVersion", "conversationId", "payload"));
+      requireFields(payload, version == 2 ? Set.of("clientMessageId", "membershipPeriodId", "body")
+          : Set.of("clientMessageId", "body"));
       UUID conversation = id(node, "conversationId");
       UUID clientMessageId = id(payload, "clientMessageId");
-      committed = groups.send(connection.actor.ownerCaller(), conversation, clientMessageId, string(payload, "body"));
+      if (version == 2) {
+        UUID subscription = id(node, "subscriptionId");
+        UUID expectedPeriod = id(payload, "membershipPeriodId");
+        var binding = connection.groupMembership(conversation, subscription);
+        if (!connection.generation.equals(id(node, "connectionGeneration"))
+            || binding == null || !binding.periodId().equals(expectedPeriod)) throw NOT_FOUND.failure();
+        committed = groups.sendSubscribed(connection.actor.ownerCaller(), binding, clientMessageId,
+            string(payload, "body"), () -> {
+              if (!binding.equals(connection.groupMembership(conversation, subscription))) throw NOT_FOUND.failure();
+            });
+      } else {
+        committed = groups.send(connection.actor.ownerCaller(), conversation, clientMessageId, string(payload, "body"));
+      }
       var message = committed.message();
       groupBarrier.reached(Stage.COMMITTED, message, connection.actor.userId());
       var ticket = new GroupDelivery(message, committed.membership());

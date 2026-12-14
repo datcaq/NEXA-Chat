@@ -77,10 +77,24 @@ public final class GroupCandidateOperations {
 
   public SendResult send(VerifiedCaller caller, UUID conversationId, UUID expectedPeriod,
       UUID clientMessageId, String body) {
+    return send(caller, conversationId, expectedPeriod, clientMessageId, body, membership -> {});
+  }
+
+  public SendResult sendSubscribed(VerifiedCaller caller, Membership binding, UUID clientMessageId,
+      String body, Runnable checkSubscription) {
+    return send(caller, binding.conversationId(), binding.periodId(), clientMessageId, body, membership -> {
+      requireSameBinding(membership, binding);
+      checkSubscription.run();
+    });
+  }
+
+  private SendResult send(VerifiedCaller caller, UUID conversationId, UUID expectedPeriod,
+      UUID clientMessageId, String body, Consumer<Membership> checkAdmission) {
     requireOutsideTransaction();
     if (clientMessageId == null || body == null || body.isBlank() || body.indexOf('\0') >= 0
         || body.getBytes(StandardCharsets.UTF_8).length > maxBodyBytes) throw invalid();
     return withDeliveryBoundary(caller, conversationId, expectedPeriod, membership -> {
+      checkAdmission.accept(membership);
       List<Stored> prior = jdbc.query("select " + COLUMNS + """
           from group_candidate_text_messages
           where conversation_id=? and sender_id=? and client_message_id=?
@@ -169,11 +183,16 @@ public final class GroupCandidateOperations {
   private Membership requireCurrentBinding(VerifiedCaller caller, Membership expected) {
     if (caller == null || expected == null || !expected.actorId().equals(caller.userId())) throw concealed();
     Membership actual = current(caller, expected.conversationId());
-    if (actual.firstVisibleSequence() == null || !actual.periodId().equals(expected.periodId())
+    requireSameBinding(actual, expected);
+    return actual;
+  }
+
+  private static void requireSameBinding(Membership actual, Membership expected) {
+    if (actual.firstVisibleSequence() == null || !actual.actorId().equals(expected.actorId())
+        || !actual.periodId().equals(expected.periodId())
         || actual.visibilityRevision() != expected.visibilityRevision()
         || actual.eligibilityEpoch() != expected.eligibilityEpoch()
         || !Objects.equals(actual.firstVisibleSequence(), expected.firstVisibleSequence())) throw concealed();
-    return actual;
   }
 
   public Page history(VerifiedCaller caller, UUID conversationId, int limit, String token) {
