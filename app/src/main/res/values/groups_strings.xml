@@ -55,5 +55,5 @@
  <string name="groups_invitee">Người được mời: %1$s</string>
  <string name="groups_confirm">Tạo nhóm “%1$s” với %2$d lời mời?</string>
  <string name="groups_confirm_title">Xác nhận tạo nhóm</string>
- <string name="groups_success">Đã tạo nhóm. Người được mời cần chấp nhận để trở thành thành viên.</string>
+ <string name="groups_success">Đã tạo nhóm. Người được mời cần chấp nhận để gia nhập nhóm.</string>
 </resources>
