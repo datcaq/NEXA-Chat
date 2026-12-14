@@ -162,6 +162,9 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       }
     });
     jwks.start();
+    registry.add("nexa.user-api.enabled", () -> "true");
+    registry.add("spring.servlet.multipart.enabled", () -> "true");
+    registry.add("spring.servlet.multipart.max-file-size", () -> "3MB");
     registry.add("spring.datasource.url", DB::getJdbcUrl);
     registry.add("spring.datasource.username", DB::getUsername);
     registry.add("spring.datasource.password", DB::getPassword);
@@ -1626,6 +1629,50 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
         .expirationTime(java.util.Date.from(expires)).build());
     shortToken.sign(new RSASSASigner(signingKeys.getPrivate()));
     return new Actor(actor.user(), shortToken.serialize(), actor.refresh(), actor.caller());
+  }
+
+  private final com.fasterxml.jackson.databind.ObjectMapper userMapper = new com.fasterxml.jackson.databind.ObjectMapper();
+
+  private java.net.http.HttpResponse<byte[]> userCall(Actor actor, String method, String suffix,
+      String type, byte[] bytes, int status) throws Exception {
+    var builder = java.net.http.HttpRequest.newBuilder(java.net.URI.create(
+        "https://127.0.0.1:" + wssConnector.getLocalPort() + "/api/v1/users/me" + suffix))
+        .timeout(java.time.Duration.ofSeconds(20));
+    if (actor != null) builder.header("Authorization", "Bearer " + actor.bearer());
+    if (type != null) builder.header("Content-Type", type);
+    var response = java.net.http.HttpClient.newHttpClient().send(builder.method(method,
+        bytes == null ? java.net.http.HttpRequest.BodyPublishers.noBody()
+            : java.net.http.HttpRequest.BodyPublishers.ofInputStream(() -> new java.io.ByteArrayInputStream(bytes)))
+        .build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+    if (status > 0) assertEquals(status, response.statusCode());
+    assertTrue(response.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
+    return response;
+  }
+
+  private JsonNode api(Actor actor, String method, String path, Object body, int status) throws Exception {
+    return userMapper.readTree(userCall(actor, method, path, body == null ? null : "application/json",
+        body == null ? null : userMapper.writeValueAsBytes(body), status).body());
+  }
+
+  @Test void userProfilePatch() throws Exception {
+    Actor a = login("+12025552101"), b = login("+12025552102");
+    api(null, "PATCH", "", Map.of(), 401);
+    api(a, "PATCH", "", Map.of("bio","x"), 400);
+    for (var bad : List.of(Map.of("userId",1),Map.of("displayName"," "),Map.of("bio",true),
+        Map.of("bio","a".repeat(501)),Map.of("displayName","a".repeat(81))))
+      api(a, "PATCH", "", userMapper.valueToTree(bad).deepCopy() instanceof com.fasterxml.jackson.databind.node.ObjectNode n
+          ? n.put("expectedVersion",0) : null, 400);
+    String name = Character.toString(0x1f642).repeat(80);
+    var first = api(a,"PATCH","",Map.of("expectedVersion",0,"displayName",name,"bio","abc"),200);
+    assertEquals(name, first.required("displayName").asText());
+    assertEquals(1, first.required("version").asInt());
+    var second = api(a,"PATCH","",Map.of("expectedVersion",1,"displayName"," A "),200);
+    assertEquals("abc", second.required("bio").asText());
+    assertEquals("A", second.required("displayName").asText());
+    api(a,"PATCH","",Map.of("expectedVersion",1,"bio",""),409);
+    assertTrue(api(a,"PATCH","",userMapper.createObjectNode().put("expectedVersion",2)
+        .putNull("bio"),200).required("bio").isNull());
+    assertEquals(0, api(b,"GET","",null,200).required("version").asInt());
   }
 
   private Actor login(String phone) {

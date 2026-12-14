@@ -10,7 +10,7 @@ Runs the TV3 Final P0 suites against an archived, exact backend commit using dis
 param(
   [string] $Checkout = (Join-Path $PSScriptRoot '../..'),
   [Parameter(Mandatory)] [ValidatePattern('^[0-9a-f]{40}$')] [string] $ExpectedHead,
-  [ValidateSet('Media','Groups','Rest','Contacts','Wss','DirectWss','GroupWss','Auth','Original','Combined','Verify')]
+  [ValidateSet('Media','Groups','Rest','Contacts','Wss','DirectWss','GroupWss','Auth','Original','Combined','UserProfile','UserBlock','UserPrivacy','UserRace','UserHttp','UserWss','Verify')]
   [string[]] $Suite = @('Media','Groups','Rest','Contacts','DirectWss','GroupWss','Auth','Original','Combined','Verify'),
   [string] $Maven = 'mvn.cmd',
   [string] $MavenRepository,
@@ -80,6 +80,12 @@ $selectors = @{
   Auth = 'PostgresAuthCandidateTest,AuthRestContractTest,SessionLifecycleTest'
   Original = 'PostgresRelationshipCandidateTest#tv1A*'
   Combined = 'Day7FullE2ePostgresTest,CombinedPersistentBackendPostgresTest'
+  UserProfile = 'CombinedPersistentBackendPostgresTest#userProfile*'
+  UserBlock = 'CombinedPersistentBackendPostgresTest#userBlock*'
+  UserPrivacy = 'CombinedPersistentBackendPostgresTest#userPrivacy*'
+  UserRace = 'CombinedPersistentBackendPostgresTest#userRace*'
+  UserHttp = 'CombinedPersistentBackendPostgresTest#userHttp*'
+  UserWss = 'CombinedPersistentBackendPostgresTest#userWss*'
   Verify = ''
 }
 $results = [Collections.Generic.List[object]]::new()
