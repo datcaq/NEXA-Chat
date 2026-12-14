@@ -24,6 +24,7 @@ record AvatarImage(String type, int width, int height, byte[] bytes) {
       if (png ? header.getLong() != 0x89504e470d0a1a0aL || header.getLong(raw.length-8) != 0x49454e44ae426082L
           : header.getShort() != (short) 0xffd8 || header.getShort(raw.length-2) != (short) 0xffd9)
         throw invalid();
+      if (png) verifyChunks(header);
       try (var in = new MemoryCacheImageInputStream(new ByteArrayInputStream(raw))) {
         var readers = ImageIO.getImageReaders(in);
         if (!readers.hasNext()) throw invalid();
@@ -63,6 +64,29 @@ record AvatarImage(String type, int width, int height, byte[] bytes) {
     } catch (IOException | RuntimeException malformed) {
       throw invalid();
     } finally { DECODERS.release(); }
+  }
+
+  private static void verifyChunks(java.nio.ByteBuffer data) {
+    data.position(8);
+    var crc = new java.util.zip.CRC32();
+    while (data.remaining() >= 12) {
+      int length = data.getInt();
+      if (length < 0 || length > data.remaining() - 8) throw invalid();
+      int start = data.position();
+      int type = data.getInt();
+      // No compressed metadata or animation streams in this static-image endpoint.
+      if (type == 0x69434350 || type == 0x7a545874 || type == 0x69545874 || type == 0x6163544c)
+        throw invalid();
+      crc.reset();
+      crc.update(data.array(),start,length+4);
+      data.position(start+length+4);
+      if ((int)crc.getValue() != data.getInt()) throw invalid();
+      if (type == 0x49454e44) {
+        if (length != 0 || data.hasRemaining()) throw invalid();
+        return;
+      }
+    }
+    throw invalid();
   }
 
   private static UserApi.Failure invalid() { return new UserApi.Failure(422, "INVALID_IMAGE"); }

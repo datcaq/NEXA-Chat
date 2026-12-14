@@ -1714,6 +1714,9 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   @Test void userProfileAvatar() throws Exception {
     Actor a = login("+12025552103"), b = login("+12025552104");
     var png = image("png", 5);
+    var corrupt = png.clone();
+    corrupt[29] ^= 1;
+    upload(a,0,"image/png",corrupt,422);
     upload(a,0,"image/jpeg",png,422);
     upload(a,0,"image/png",new byte[24],422);
     upload(a,0,"image/png",image("png",4097),422);
@@ -1790,6 +1793,10 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     api(a,"PUT",reverse,null,400);
     api(a,"PUT","/blocks/invalid",null,400);
     api(a,"PUT",path,Map.of("actor",b.user()),400);
+    api(a,"PUT",path,null,404);
+    api(a,"PUT","/blocks/"+UUID.randomUUID(),null,404);
+    assertFalse(api(a,"GET",path,null,200).required("blocked").asBoolean());
+    var group = seedGroup(a,b);
     var ab = wireOpen(a,b);
     var ba = wireOpen(b,a);
     allowHistory(a.user(),ab.conversation());
@@ -1799,6 +1806,13 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     assertTrue(api(a,"GET",path,null,200).required("blocked").asBoolean());
     assertFalse(api(b,"GET",reverse,null,200).required("blocked").asBoolean());
     assertEquals(404,get(messagesPath(ab),a).getStatusCode().value());
+    for (Actor member : List.of(a,b)) {
+      assertEquals(200,get("/api/v1/groups/"+group,member).getStatusCode().value());
+    }
+    assertEquals("OWNER",jdbc.queryForObject(
+        "select role from conversation_members where conversation_id=? and user_id=?",String.class,group,a.user()));
+    assertEquals(404,http.postForEntity("/api/v1/conversations/direct",
+        new HttpEntity<>(Map.of("peerUserId",a.user()),headers(b)),JsonNode.class).getStatusCode().value());
     assertEquals(404,wireSend(a,ab,key,"before").getStatusCode().value());
     assertEquals(404,wireSend(b,ba,UUID.randomUUID(),"after").getStatusCode().value());
     api(b,"PUT",reverse,null,204);
@@ -1825,7 +1839,9 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       var pause = wssBarrier.arm(DirectWebSocketGateway.Stage.BEFORE_DELIVERY,key);
       try {
         left.send(ab,key,"queued");
-        left.next("message.ack");
+        var ack = left.next("message.ack");
+        System.out.printf("User WSS %s session=A1 peer=B1 conversation=AB message=%s request=%s%n",
+            java.time.Instant.now(),ack.at("/payload/messageId"),key);
         await(pause.reached());
         assertEquals(1,messages(ab));
         api(b,"PUT","/blocks/"+a.user(),null,204);
@@ -1835,6 +1851,8 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       left.send(ab,UUID.randomUUID(),"blocked");
       var frame = left.next("sync.error");
       assertEquals("NOT_FOUND",frame.at("/payload/code").asText());
+      assertFalse(frame.toString().contains("queued"));
+      System.out.printf("User WSS error requestId=%s%n",frame.at("/payload/requestId"));
       assertEquals(1,storage.watermark(ab.conversation()));
       assertTrue(right.frames.isEmpty());
       System.out.printf("User WSS %s A/B conversation=AB sub=%s xid=%s committed=1 sync.error NOT_FOUND%n",
@@ -1915,6 +1933,7 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     assertEquals("no-store",result.getHeaders().getCacheControl());
     assertFalse(ok(result).toString().contains("+12025552114"));
     assertEquals(initial,api(a,"GET",path,null,200));
+    seedPair(a.user(),b.user());
     api(b,"PUT","/blocks/"+a.user(),null,204);
     assertEquals(404,http.postForEntity(search,lookup,JsonNode.class).getStatusCode().value());
     api(b,"DELETE","/blocks/"+a.user(),null,204);
@@ -1929,6 +1948,11 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
 
   @Test void userHttpLogout() throws Exception {
     Actor a = login("+12025552116"), b = login("+12025552117");
+    var expired = expiring(a,java.time.Instant.now().minusSeconds(120));
+    api(expired,"PATCH","",Map.of("expectedVersion",0,"bio","expired"),401);
+    api(expired,"PATCH","/privacy",Map.of("expectedVersion",0,"discoverable",true),401);
+    api(expired,"PUT","/blocks/"+b.user(),null,401);
+    userCall(expired,"GET","/avatar",null,null,401);
     api(a,"PATCH","",Map.of("expectedVersion",0,"bio",""),200);
     assertEquals("",api(a,"GET","",null,200).required("bio").asText());
     assertEquals(204,http.postForEntity("/api/v1/auth/logout",
@@ -1937,6 +1961,45 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     api(a,"GET","/privacy",null,401);
     api(a,"PUT","/blocks/"+b.user(),null,401);
     userCall(a,"GET","/avatar",null,null,401);
+  }
+
+  @Test void userPrivacyOptOutSerializesWithSearch() throws Exception {
+    Actor a = login("+12025552121"), b = login("+12025552122");
+    api(b,"PATCH","/privacy",Map.of("expectedVersion",0,"discoverable",true),200);
+    var lookup = new HttpEntity<>(Map.of("phoneE164","+12025552122"),headers(a));
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(3)) {
+      var release = new CountDownLatch(1);
+      var locked = new java.util.concurrent.CompletableFuture<Integer>();
+      var holder = pool.submit(() -> transaction.executeWithoutResult(status -> {
+        jdbc.queryForObject("select user_id from nexa_relationship_candidate.account_eligibility where user_id=? for update",
+            UUID.class,b.user());
+        locked.complete(jdbc.queryForObject("select pg_backend_pid()",Integer.class));
+        await(release);
+      }));
+      java.util.concurrent.Future<JsonNode> patch;
+      java.util.concurrent.Future<ResponseEntity<JsonNode>> search;
+      try {
+        int pid = locked.get(5,TimeUnit.SECONDS);
+        patch = pool.submit(() -> api(b,"PATCH","/privacy",Map.of("expectedVersion",1,"discoverable",false),200));
+        int waiter = waitingOn(pid);
+        search = pool.submit(() -> http.postForEntity("/api/v1/contacts/search",lookup,JsonNode.class));
+        int reader = waitingOn(waiter);
+        System.out.printf("Privacy fence holder=%d patch=%d search=%d%n",pid,waiter,reader);
+      } finally { release.countDown(); }
+      holder.get();
+      assertFalse(patch.get().required("discoverable").booleanValue());
+      assertEquals(404,search.get().getStatusCode().value());
+    }
+  }
+
+  private int waitingOn(int pid) {
+    long deadline = System.nanoTime()+Duration.ofSeconds(3).toNanos();
+    do {
+      var waiting = jdbc.queryForList("select pid from pg_stat_activity where ?=any(pg_blocking_pids(pid))",
+          Integer.class,pid);
+      if (!waiting.isEmpty()) return waiting.getFirst();
+    } while (System.nanoTime()<deadline);
+    throw new AssertionError("Missing PostgreSQL lock wait");
   }
 
   private Actor login(String phone) {

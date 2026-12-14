@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import com.nexa.chat.backend.messaging.DirectMessagingService.AccountPair;
 import com.nexa.chat.backend.privacy.PostgresRelationshipWriter;
+import com.nexa.chat.backend.privacy.RelationshipAuthority;
 import org.springframework.context.ApplicationEventPublisher;
 import java.util.*;
 import java.util.function.Function;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 @ConditionalOnProperty(name = {"nexa.user-api.enabled", "nexa.auth.postgres-candidate.enabled"},
     havingValue = "true")
 final class UserApi {
+  private final RelationshipAuthority authority;
   private final PostgresRelationshipWriter writer;
   private final ApplicationEventPublisher events;
   private final JdbcTemplate db;
@@ -35,7 +37,9 @@ final class UserApi {
       .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
   UserApi(JdbcTemplate db, PlatformTransactionManager manager, TransactionSessionFence sessions,
-      PostgresAuthStore profiles, PostgresRelationshipWriter writer, ApplicationEventPublisher events) {
+      PostgresAuthStore profiles, PostgresRelationshipWriter writer, ApplicationEventPublisher events,
+      RelationshipAuthority authority) {
+    this.authority = authority;
     this.writer = writer;
     this.events = events;
     this.db = db;
@@ -130,14 +134,22 @@ final class UserApi {
             WHERE p.account_low=? AND p.account_high=? AND b.actor_is_low=?)
           """, Boolean.class, pair.low(),pair.high(),low);
       if (put) {
-        if (Boolean.TRUE.equals(db.queryForObject("""
-            SELECT EXISTS(SELECT FROM nexa_auth_candidate.accounts WHERE user_id=?)
-            """, Boolean.class,other))) {
-          writer.block(pair,id);
-          db.query("SELECT conversation_id FROM public.direct_pairs WHERE account_low=? AND account_high=?",
-              (rs,n) -> rs.getObject(1,UUID.class),pair.low(),pair.high())
-              .forEach(key -> events.publishEvent(new PostgresRelationshipWriter.DirectBlocked(key)));
+        // A guessed UUID followed by GET must not distinguish hidden strangers from absent peers.
+        boolean known = Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS(SELECT FROM nexa_relationship_candidate.relationship_pairs
+                          WHERE account_low=? AND account_high=?)
+            """, Boolean.class,pair.low(),pair.high()));
+        if (!known) {
+          var verdict = authority.decide(caller, new RelationshipAuthority.Query(
+              pair, RelationshipAuthority.Purpose.DISCOVER, null, null)).verdict();
+          if (verdict == RelationshipAuthority.Verdict.UNAVAILABLE)
+            throw new Failure(503,"AUTHORITY_UNAVAILABLE");
+          if (verdict != RelationshipAuthority.Verdict.ALLOWED) throw new Failure(404,"NOT_FOUND");
         }
+        writer.block(pair,id);
+        db.query("SELECT conversation_id FROM public.direct_pairs WHERE account_low=? AND account_high=?",
+            (rs,n) -> rs.getObject(1,UUID.class),pair.low(),pair.high())
+            .forEach(key -> events.publishEvent(new PostgresRelationshipWriter.DirectBlocked(key)));
       } else writer.unblock(pair,id);
       return false;
     }));
@@ -189,7 +201,14 @@ final class UserApi {
   ResponseEntity<?> upload(Authentication auth, HttpServletRequest request) throws Exception {
     if (!Objects.toString(request.getContentType(),"").toLowerCase(Locale.ROOT).startsWith("multipart/form-data;"))
       throw new Failure(415,"UNSUPPORTED_MEDIA_TYPE");
-    var parts = request.getParts();
+    Collection<jakarta.servlet.http.Part> parts;
+    try {
+      parts = request.getParts();
+    } catch (IllegalStateException tooLarge) {
+      throw new Failure(413,"PAYLOAD_TOO_LARGE");
+    } catch (jakarta.servlet.ServletException malformed) {
+      throw invalid();
+    }
     var version = request.getPart("version");
     var file = request.getPart("file");
     if (parts.size() != 2 || version == null || file == null || version.getSize() > 19) throw invalid();
