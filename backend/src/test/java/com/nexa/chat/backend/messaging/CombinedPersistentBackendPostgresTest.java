@@ -162,6 +162,7 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       }
     });
     jwks.start();
+    registry.add("nexa.contacts.candidate.enabled", () -> "true");
     registry.add("nexa.user-api.enabled", () -> "true");
     registry.add("spring.servlet.multipart.enabled", () -> "true");
     registry.add("spring.servlet.multipart.max-file-size", () -> "3MB");
@@ -186,6 +187,8 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   @BeforeAll
   void applyDisposableSchema() throws Exception {
     applyDisposableSchema(jdbc, manager);
+    jdbc.execute(new ClassPathResource("user-api-candidate/V4__privacy_versions.sql")
+        .getContentAsString(StandardCharsets.UTF_8));
     jdbc.execute(new ClassPathResource("user-api-candidate/V3__private_avatar.sql")
         .getContentAsString(StandardCharsets.UTF_8));
   }
@@ -1849,6 +1852,50 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       assertEquals(0,messages(ab));
       assertEquals(0,storage.watermark(ab.conversation()));
     }
+  }
+
+  @Test void userPrivacySettings() throws Exception {
+    var a = login("+12025552113");
+    var b = login("+12025552114");
+    String path = "/privacy";
+    var initial = api(b,"GET",path,null,200);
+    assertFalse(initial.required("discoverable").asBoolean());
+    assertEquals(0,initial.required("version").asInt());
+    api(b,"PATCH",path,Map.of("discoverable",true),400);
+    api(b,"PATCH",path,Map.of("expectedVersion",0,"discoverable","true"),400);
+    api(b,"PATCH",path,Map.of("expectedVersion",0,"discoverable",true,"userId",a.user()),400);
+    var lookup = new HttpEntity<>(Map.of("phoneE164","+12025552114"),headers(a));
+    String search = "/api/v1/contacts/search";
+    assertEquals(404,http.postForEntity(search,lookup,JsonNode.class).getStatusCode().value());
+    var enable = Map.of("expectedVersion",0,"discoverable",true);
+    assertTrue(api(b,"PATCH",path,enable,200).required("discoverable").asBoolean());
+    api(b,"PATCH",path,enable,409);
+    var result = http.postForEntity(search,lookup,JsonNode.class);
+    assertEquals("no-store",result.getHeaders().getCacheControl());
+    assertFalse(ok(result).toString().contains("+12025552114"));
+    assertEquals(initial,api(a,"GET",path,null,200));
+    api(b,"PUT","/blocks/"+a.user(),null,204);
+    assertEquals(404,http.postForEntity(search,lookup,JsonNode.class).getStatusCode().value());
+    api(b,"DELETE","/blocks/"+a.user(),null,204);
+    assertEquals(200,http.postForEntity(search,lookup,JsonNode.class).getStatusCode().value());
+    api(b,"PATCH",path,Map.of("expectedVersion",1,"discoverable",false),200);
+    assertEquals(404,http.postForEntity(search,lookup,JsonNode.class).getStatusCode().value());
+  }
+
+  @Test void userPrivacyRace() throws Exception {
+    patchRace(login("+12025552115"),"/privacy","discoverable",true);
+  }
+
+  @Test void userHttpLogout() throws Exception {
+    Actor a = login("+12025552116"), b = login("+12025552117");
+    api(a,"PATCH","",Map.of("expectedVersion",0,"bio",""),200);
+    assertEquals("",api(a,"GET","",null,200).required("bio").asText());
+    assertEquals(204,http.postForEntity("/api/v1/auth/logout",
+        Map.of("refreshToken",a.refresh()),Void.class).getStatusCode().value());
+    api(a,"PATCH","",Map.of("expectedVersion",1,"bio","denied"),401);
+    api(a,"GET","/privacy",null,401);
+    api(a,"PUT","/blocks/"+b.user(),null,401);
+    userCall(a,"GET","/avatar",null,null,401);
   }
 
   private Actor login(String phone) {

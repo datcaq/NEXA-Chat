@@ -145,6 +145,46 @@ final class UserApi {
     return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
   }
 
+  record Privacy(boolean discoverable,long version) {}
+
+  private Privacy settings(UUID id) {
+    return db.query("""
+        SELECT discoverable, version FROM nexa_relationship_candidate.user_discovery_settings
+        WHERE user_id=?
+        """,(rs,n) -> new Privacy(rs.getBoolean(1),rs.getLong(2)),id)
+        .stream().findFirst().orElse(new Privacy(false,0));
+  }
+
+  @GetMapping("/privacy")
+  ResponseEntity<?> privacy(Authentication auth) {
+    return own(auth,this::settings);
+  }
+
+  @PatchMapping("/privacy")
+  ResponseEntity<?> privacy(Authentication auth, HttpServletRequest request) {
+    var body = patch(request, Set.of("discoverable"));
+    if (!body.path("discoverable").isBoolean()) throw invalid();
+    long expected = body.get("expectedVersion").longValue();
+    return own(auth,id -> {
+      // DISCOVER readers take FOR SHARE on the same eligibility row.
+      if (db.queryForList("""
+          SELECT user_id FROM nexa_relationship_candidate.account_eligibility
+          WHERE user_id=? FOR UPDATE
+          """,UUID.class,id).isEmpty()) throw new Failure(503,"AUTHORITY_UNAVAILABLE");
+      db.update("""
+          INSERT INTO nexa_relationship_candidate.user_discovery_settings(user_id,discoverable)
+          VALUES (?,false) ON CONFLICT (user_id) DO NOTHING
+          """,id);
+      if (db.update("""
+          UPDATE nexa_relationship_candidate.user_discovery_settings
+          SET discoverable=?, version=version+1,updated_at=statement_timestamp()
+          WHERE user_id=? AND version=?
+          """,body.get("discoverable").booleanValue(),id,expected) != 1)
+        throw new Failure(409,"PRIVACY_VERSION_CONFLICT");
+      return settings(id);
+    });
+  }
+
   @PostMapping("/avatar")
   ResponseEntity<?> upload(Authentication auth, HttpServletRequest request) throws Exception {
     if (!Objects.toString(request.getContentType(),"").toLowerCase(Locale.ROOT).startsWith("multipart/form-data;"))
