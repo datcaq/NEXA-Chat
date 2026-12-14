@@ -54,7 +54,7 @@ import org.springframework.transaction.support.TransactionTemplate;
     "nexa.messaging.group-candidate.idle-revalidation-seconds=2",
     "nexa.contacts.candidate.enabled=true", "nexa.groups.relationship-invitations-candidate.enabled=true",
     "nexa.messaging.group-candidate.cursor-ttl-seconds=600", "nexa.messaging.group-candidate.max-body-bytes=16000",
-    "nexa.messaging.group-candidate.lock-timeout-ms=750",
+    "nexa.messaging.group-candidate.lock-timeout-ms=3000",
     "nexa.messaging.group-wss-candidate.enabled=true", "nexa.messaging.direct-rest.enabled=true",
     "nexa.messaging.direct-wss.enabled=true", "nexa.messaging.direct-wss.max-queue=2",
     "nexa.messaging.direct-wss.max-subscriptions=2", "nexa.messaging.direct-wss.messages-per-second=10",
@@ -285,8 +285,23 @@ class GroupWssCandidatePostgresTest {
   void legacyHistoryOpensProspectivelyAndFreshWssSendAndLiveStillWork() throws Exception {
     UUID group = GroupCandidateOperationsPostgresTest.LEGACY_GROUP;
     Actor legacy = loginActor(GroupCandidateOperationsPostgresTest.LEGACY_OWNER);
-    Actor member = actor(), outsider = actor();
+    Actor member = actor(), outsider = actor(), removed = actor();
     addMember(group, member, "MEMBER");
+    addMember(group, removed, "MEMBER");
+    UUID removedPeriod = period(group, removed);
+    jdbc.update("""
+        insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable)
+        values (?,true),(?,true)
+        """, legacy.id(), outsider.id());
+    UUID friendship = UUID.randomUUID();
+    assertEquals(200, request(HttpMethod.POST, "/api/v1/contacts/friend-requests", legacy,
+        Map.of("recipientId", outsider.id(), "operationId", friendship)).getStatusCode().value());
+    assertEquals(200, request(HttpMethod.POST, "/api/v1/contacts/friend-requests/" + friendship + "/accept",
+        outsider, null).getStatusCode().value());
+    var invited = request(HttpMethod.POST, "/api/v1/groups/" + group + "/invitations",
+        legacy, Map.of("inviteeUserIds", List.of(outsider.id())));
+    assertEquals(200, invited.getStatusCode().value());
+    String accept = "/api/v1/group-invitations/" + invited.getBody().get(0).required("id").asText() + "/accept";
     String history = "/api/v1/groups/" + group + "/messages";
     var denied = request(HttpMethod.GET, history, legacy, null);
     assertEquals(409, denied.getStatusCode().value());
@@ -299,7 +314,29 @@ class GroupWssCandidatePostgresTest {
     try (var left = new Peer(legacy); var right = new Peer(member)) {
       right.send(group, UUID.randomUUID(), "Before prospective cutoff");
       assertEquals("1", right.next("group.message.ack").at("/payload/serverSequence").asText());
-      assertEquals(201, subscribe(legacy, left.generation, group).getStatusCode().value());
+      try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+        var cutoff = new java.util.concurrent.atomic.AtomicReference<
+            java.util.concurrent.Future<ResponseEntity<JsonNode>>>();
+        var pending = new TransactionTemplate(manager).execute(status -> {
+          jdbc.queryForObject("select last_sequence from group_candidate_streams where conversation_id=? for update",
+              Long.class, group);
+          int holder = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+          cutoff.set(workers.submit(() -> subscribe(legacy, left.generation, group)));
+          awaitCutoffWaiters(holder, 1);
+          var historyRead = workers.submit(() -> request(HttpMethod.GET, history, legacy, null).getStatusCode().value());
+          var acceptance = workers.submit(() -> request(HttpMethod.POST, accept, outsider, null).getStatusCode().value());
+          var removal = workers.submit(() -> lifecycle(HttpMethod.DELETE, group,
+              "/members/" + removed.id() + "/periods/" + removedPeriod, legacy, null));
+          awaitCutoffWaiters(holder, 4);
+          return List.of(historyRead, acceptance, removal);
+        });
+        assertEquals(201, cutoff.get().get(8, TimeUnit.SECONDS).getStatusCode().value());
+        assertEquals(200, pending.get(0).get(8, TimeUnit.SECONDS));
+        assertEquals(200, pending.get(1).get(8, TimeUnit.SECONDS));
+        assertEquals(204, pending.get(2).get(8, TimeUnit.SECONDS));
+      }
+      assertEquals(404, request(HttpMethod.GET, history, removed, null).getStatusCode().value());
+      assertTrue(request(HttpMethod.GET, history, outsider, null).getBody().required("items").isEmpty());
       assertEquals(201, subscribe(member, right.generation, group).getStatusCode().value());
       assertEquals(2L, jdbc.queryForObject("""
           select first_visible_sequence from group_candidate_membership_periods where id=?
@@ -350,6 +387,24 @@ class GroupWssCandidatePostgresTest {
       jdbc.execute("alter table g14_test_stream_outage rename to group_candidate_streams");
     }
     assertEquals(200, request(HttpMethod.GET, history, member, null).getStatusCode().value());
+  }
+
+  private void awaitCutoffWaiters(int holder, int expected) {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+    int waiting;
+    do {
+      waiting = jdbc.queryForObject("""
+          with recursive blocked(pid) as (
+            select ?::integer
+            union
+            select a.pid from pg_stat_activity a join blocked b on b.pid=any(pg_blocking_pids(a.pid))
+          )
+          select count(*)-1 from blocked
+          """, Integer.class, holder);
+      if (waiting >= expected) return;
+      java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+    } while (System.nanoTime() < deadline);
+    fail("Expected " + expected + " PostgreSQL cutoff waiters, observed " + waiting);
   }
 
   @Test
