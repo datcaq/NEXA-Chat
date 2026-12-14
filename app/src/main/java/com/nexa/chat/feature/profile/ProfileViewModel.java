@@ -15,7 +15,7 @@ import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 
 public final class ProfileViewModel extends ViewModel {
-    enum Phase { VIEWING, EDITING, INVALID_NAME, UNSAVED, SAVING, SAVE_ERROR, SAVED }
+    enum Phase { VIEWING, EDITING, INVALID_NAME, UNSAVED, SAVING, SAVE_ERROR, SAVED, INVALID_BIO, CONFLICT, NETWORK, REVIEW, INVALID_EDIT, UNCHANGED }
 
     private final MutableLiveData<Phase> phase = new MutableLiveData<>(Phase.VIEWING);
     private final Executor mockScheduler;
@@ -97,6 +97,85 @@ public final class ProfileViewModel extends ViewModel {
     // MainActivity retains this store only for the same verified UUID and epoch.
     private SelfProfile verified;
 
+    private ProfileMutation remote;
+    private Runnable cancelRequest;
+    private boolean refreshRequired;
+    private int requestId;
+
+    void bind(SelfProfile profile, ProfileMutation transport) {
+        if (cleared || !transport.current(profile.id)) return;
+        // The store already belongs to this exact login and epoch. Never roll back
+        // a PATCH result to the older login GET on reattachment.
+        if (remote != null && remote.current(profile.id)) return;
+        retireRequest();
+        remote = transport;
+        initializeVerified(profile);
+    }
+
+    private void retireRequest() {
+        requestId++;
+        if (cancelRequest != null) cancelRequest.run();
+        cancelRequest = null;
+        refreshRequired = false;
+    }
+
+    boolean needsRefresh() { return refreshRequired; }
+
+    void submit() {
+        if (cleared || verified == null || remote == null || !remote.current(verified.id)
+                || !hasDraft() || phase.getValue() == Phase.SAVING) return;
+        SelfProfile base = verified;
+        var delta = ProfileMutation.changes(base, draftName, draftBio);
+        boolean refresh = refreshRequired;
+        if (!refresh) {
+            if (delta.has("displayName") && !ProfileMutation.valid(ProfileMutation.stripName(draftName), true)) {
+                phase.setValue(Phase.INVALID_NAME);
+                return;
+            }
+            if (!ProfileMutation.valid(draftBio, false)) {
+                phase.setValue(Phase.INVALID_BIO);
+                return;
+            }
+            if (delta.size() == 1) {
+                phase.setValue(Phase.UNCHANGED);
+                return;
+            }
+        }
+        int ticket = ++requestId;
+        phase.setValue(Phase.SAVING);
+        if (cleared || ticket != requestId || !remote.current(base.id)) return;
+        Runnable cancel = remote.submit(refresh ? null : delta, (result, updated) -> {
+            if (cleared || ticket != requestId || !remote.current(base.id)) return;
+            requestId++;
+            cancelRequest = null;
+            refreshRequired = true;
+            if (result == ProfileMutation.Result.CONFLICT) {
+                phase.setValue(Phase.CONFLICT);
+            } else if (result == ProfileMutation.Result.INVALID) {
+                refreshRequired = refresh;
+                phase.setValue(Phase.INVALID_EDIT);
+            } else if (result != ProfileMutation.Result.OK || updated == null || !base.id.equals(updated.id)
+                    || updated.version < base.version || (!refresh && updated.version != base.version + 1)) {
+                phase.setValue(Phase.NETWORK);
+            } else {
+                refreshRequired = false;
+                verified = updated;
+                name = updated.displayName == null ? "" : updated.displayName;
+                bio = updated.bio == null ? "" : updated.bio;
+                if (refresh) {
+                    if (!delta.has("displayName")) draftName = name;
+                    if (!delta.has("bio")) draftBio = bio;
+                    phase.setValue(Phase.REVIEW);
+                } else {
+                    draftName = draftBio = null;
+                    phase.setValue(Phase.SAVED);
+                }
+            }
+        });
+        if (ticket == requestId) cancelRequest = cancel;
+        else cancel.run();
+    }
+
     SelfProfile selfProfile() { return verified; }
 
     void initializeVerified(SelfProfile profile) {
@@ -145,7 +224,8 @@ public final class ProfileViewModel extends ViewModel {
         }
         draftName = nameInput;
         draftBio = bioInput;
-        if (phase.getValue() == Phase.UNSAVED || phase.getValue() == Phase.SAVE_ERROR
+        if (phase.getValue() == Phase.INVALID_BIO || phase.getValue() == Phase.INVALID_EDIT
+                || phase.getValue() == Phase.UNCHANGED || phase.getValue() == Phase.UNSAVED || phase.getValue() == Phase.SAVE_ERROR
                 || (phase.getValue() == Phase.INVALID_NAME && hasDisplayName(nameInput))) {
             phase.setValue(Phase.EDITING);
         }
@@ -199,6 +279,8 @@ public final class ProfileViewModel extends ViewModel {
     @Override
     protected void onCleared() {
         cleared = true;
+        retireRequest();
+        remote = null;
         verified = null;
         name = bio = null;
         discardPreview();

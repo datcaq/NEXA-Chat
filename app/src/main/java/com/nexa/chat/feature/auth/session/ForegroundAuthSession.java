@@ -82,7 +82,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
         }
 
         // Read tokens before any JSONObject coercion or floating-point conversion.
-        static SelfProfile parse(String json, UUID account) throws IOException {
+        public static SelfProfile parse(String json, UUID account) throws IOException {
             try (JsonReader in = new JsonReader(new StringReader(json))) {
                 var fields = new HashSet<String>();
                 String id = null, name = null, bio = null, avatar = null;

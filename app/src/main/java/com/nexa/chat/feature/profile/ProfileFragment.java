@@ -22,6 +22,19 @@ import com.nexa.chat.feature.auth.session.ForegroundAuthSession.SelfProfile;
 public final class ProfileFragment extends Fragment {
     private final ViewModelProvider.Factory factory;
     private final SelfProfile verified;
+    private ProfileMutation transport;
+
+    public static ProfileFragment forVerified(SelfProfile profile, androidx.lifecycle.ViewModelStore store,
+            com.nexa.chat.feature.auth.session.ForegroundAuthSession auth, java.util.UUID epoch, String origin) {
+        return editable(profile, store, new ProfileHttp(auth, profile.id, epoch, origin));
+    }
+
+    static ProfileFragment editable(SelfProfile profile, androidx.lifecycle.ViewModelStore store,
+                                    ProfileMutation transport) {
+        ProfileFragment fragment = forVerified(profile, store);
+        fragment.transport = transport;
+        return fragment;
+    }
     private final String serverName;
     private final String serverBio;
     private androidx.lifecycle.ViewModelStore sessionStore;
@@ -77,11 +90,13 @@ public final class ProfileFragment extends Fragment {
         if (mock) {
             model.initialize(getString(R.string.profile_mock_name), "");
         } else {
-            if (verified != null) model.initializeVerified(verified);
+            if (transport != null) model.bind(verified, transport);
+            else if (verified != null) model.initializeVerified(verified);
             else model.initialize(serverName, serverBio);
             bindAvatar(view, model);
             ((TextView) view.findViewById(R.id.profile_notice)).setText(
-                    verified != null && !model.selfProfile().profileComplete
+                    transport != null ? R.string.profile_remote_notice
+                            : verified != null && !model.selfProfile().profileComplete
                             ? R.string.profile_incomplete_unavailable : R.string.profile_update_unavailable);
             view.findViewById(R.id.profile_settings).setVisibility(View.VISIBLE);
             view.findViewById(R.id.profile_settings).setOnClickListener(v -> showLanguageSettings());
@@ -119,6 +134,7 @@ public final class ProfileFragment extends Fragment {
         cancel.setOnClickListener(v -> model.cancel());
         save.setOnClickListener(v -> {
             if (mock) model.save();
+            else if (transport != null) model.submit();
             else model.validateUnsavedDraft();
         });
 
@@ -145,20 +161,33 @@ public final class ProfileFragment extends Fragment {
             save.setVisibility(viewing ? View.GONE : View.VISIBLE);
             cancel.setEnabled(!saving);
             save.setEnabled(!saving);
-            if (!mock) ((TextView) save).setText(R.string.profile_check_draft);
+            if (!mock) ((TextView) save).setText(transport == null ? R.string.profile_check_draft
+                    : model.needsRefresh() ? R.string.profile_reload : R.string.profile_apply);
             progress.setVisibility(saving ? View.VISIBLE : View.GONE);
             nameField.setError(phase == ProfileViewModel.Phase.INVALID_NAME
-                    ? getText(R.string.profile_name_required) : null);
+                    ? getText(transport == null ? R.string.profile_name_required : R.string.profile_bad_name) : null);
 
             int message = 0;
             if (phase == ProfileViewModel.Phase.SAVED) {
-                message = R.string.profile_saved_mock;
+                message = mock ? R.string.profile_saved_mock : R.string.profile_applied;
             } else if (phase == ProfileViewModel.Phase.SAVE_ERROR) {
                 message = R.string.profile_save_error;
             } else if (phase == ProfileViewModel.Phase.UNSAVED) {
                 message = R.string.profile_update_unavailable;
             } else if (saving) {
-                message = R.string.profile_saving;
+                message = mock ? R.string.profile_saving : R.string.profile_wait;
+            } else if (phase == ProfileViewModel.Phase.INVALID_BIO) {
+                message = R.string.profile_bad_bio;
+            } else if (phase == ProfileViewModel.Phase.NETWORK) {
+                message = R.string.profile_network;
+            } else if (phase == ProfileViewModel.Phase.CONFLICT) {
+                message = R.string.profile_conflict;
+            } else if (phase == ProfileViewModel.Phase.INVALID_EDIT) {
+                message = R.string.profile_invalid;
+            } else if (phase == ProfileViewModel.Phase.UNCHANGED) {
+                message = R.string.profile_unchanged;
+            } else if (phase == ProfileViewModel.Phase.REVIEW) {
+                message = R.string.profile_review;
             }
             feedback.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
             if (message != 0) {

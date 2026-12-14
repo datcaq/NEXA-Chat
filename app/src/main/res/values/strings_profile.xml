@@ -25,4 +25,16 @@
     <string name="profile_image_error">Cannot open this photo. Try a smaller or different image.</string>
     <string name="profile_image_replacement_error">Could not open the new photo. The previous preview is still selected.</string>
     <string name="profile_incomplete_unavailable">Your profile is incomplete. Changes cannot be saved yet.</string>
+    <string name="profile_remote_notice">Only name and bio are saved. Your photo stays local.</string>
+    <string name="profile_apply">Save</string>
+    <string name="profile_reload">Reload</string>
+    <string name="profile_bad_name">Use 1–80 characters without control characters.</string>
+    <string name="profile_bad_bio">Use up to 500 valid characters.</string>
+    <string name="profile_wait">Updating profile…</string>
+    <string name="profile_applied">Profile saved.</string>
+    <string name="profile_network">Could not confirm the update. Reload before saving again.</string>
+    <string name="profile_conflict">Profile changed elsewhere. Reload to review your draft.</string>
+    <string name="profile_invalid">Check the edited fields.</string>
+    <string name="profile_unchanged">No name or bio changes.</string>
+    <string name="profile_review">Latest profile loaded. Review edits before saving or cancel to see server values.</string>
 </resources>
