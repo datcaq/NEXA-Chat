@@ -100,6 +100,52 @@ final class UserApi {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);
   }
 
+  @PostMapping("/avatar")
+  ResponseEntity<?> upload(Authentication auth, HttpServletRequest request) throws Exception {
+    if (!Objects.toString(request.getContentType(),"").toLowerCase(Locale.ROOT).startsWith("multipart/form-data;"))
+      throw new Failure(415,"UNSUPPORTED_MEDIA_TYPE");
+    var parts = request.getParts();
+    var version = request.getPart("version");
+    var file = request.getPart("file");
+    if (parts.size() != 2 || version == null || file == null || version.getSize() > 19) throw invalid();
+    long expected;
+    try (var in = version.getInputStream()) {
+      String value = new String(in.readNBytes(20), java.nio.charset.StandardCharsets.US_ASCII);
+      if (!value.matches("0|[1-9][0-9]{0,18}")) throw invalid();
+      expected = Long.parseLong(value);
+    } catch (NumberFormatException bad) { throw invalid(); }
+    var image = AvatarImage.read(file);
+    return own(auth, id -> {
+      if (db.update("""
+          UPDATE nexa_auth_candidate.accounts SET profile_version=profile_version+1,
+              avatar_url='/api/v1/users/me/avatar'
+          WHERE user_id=? AND enabled AND profile_version=?
+          """, id, expected) != 1) throw new Failure(409,"PROFILE_VERSION_CONFLICT");
+      db.update("""
+          INSERT INTO nexa_auth_candidate.private_avatars
+            (user_id,avatar_id,content_type,width,height,revision,payload)
+          VALUES (?,?,?,?,?,?,?) ON CONFLICT (user_id) DO UPDATE SET
+            avatar_id=excluded.avatar_id,content_type=excluded.content_type,width=excluded.width,
+            height=excluded.height,revision=excluded.revision,payload=excluded.payload,
+            updated_at=statement_timestamp()
+          """, id, UUID.randomUUID(), image.type(), image.width(), image.height(), expected+1, image.bytes());
+      return profiles.profile(id).orElseThrow();
+    });
+  }
+
+  @GetMapping("/avatar")
+  ResponseEntity<?> readAvatar(Authentication auth) {
+    var caller = actor(auth);
+    return tx.execute(status -> {
+      fence(caller);
+      return db.query("""
+          SELECT content_type,payload FROM nexa_auth_candidate.private_avatars WHERE user_id=?
+          """, (rs,row) -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+          .contentType(MediaType.parseMediaType(rs.getString(1))).body(rs.getBytes(2)),caller.userId())
+          .stream().findFirst().orElseThrow(() -> new Failure(404,"NOT_FOUND"));
+    });
+  }
+
   @PatchMapping
   ResponseEntity<?> profile(Authentication auth, HttpServletRequest request) {
     var body = patch(request, Set.of("displayName", "bio"));

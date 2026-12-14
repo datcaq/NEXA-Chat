@@ -111,9 +111,15 @@ final class AuthRestController {
     @Override public String toString() { return "Auth credentials [redacted]"; }
   }
 
+  record Avatar(UUID id, String contentType, int width, int height, long revision, Instant updatedAt) {}
+
   @JsonInclude(JsonInclude.Include.ALWAYS)
   record Profile(UUID id, String displayName, String bio, String avatarUrl,
-      boolean profileComplete, long version) {
+      boolean profileComplete, long version,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Avatar avatar) {
+    Profile(UUID id, String displayName, String bio, String avatarUrl, boolean profileComplete, long version) {
+      this(id, displayName, bio, avatarUrl, profileComplete, version, null);
+    }
     Profile {
       Objects.requireNonNull(id);
       if (version < 0) throw new IllegalArgumentException("Negative profile version");

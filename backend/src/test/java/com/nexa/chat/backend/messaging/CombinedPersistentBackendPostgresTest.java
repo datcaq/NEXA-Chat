@@ -186,6 +186,8 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   @BeforeAll
   void applyDisposableSchema() throws Exception {
     applyDisposableSchema(jdbc, manager);
+    jdbc.execute(new ClassPathResource("user-api-candidate/V3__private_avatar.sql")
+        .getContentAsString(StandardCharsets.UTF_8));
   }
 
   static void applyDisposableSchema(JdbcTemplate jdbc, PlatformTransactionManager manager) throws Exception {
@@ -1673,6 +1675,69 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     assertTrue(api(a,"PATCH","",userMapper.createObjectNode().put("expectedVersion",2)
         .putNull("bio"),200).required("bio").isNull());
     assertEquals(0, api(b,"GET","",null,200).required("version").asInt());
+  }
+
+  private JsonNode upload(Actor a, long version, String mime, byte[] data, int status) throws Exception {
+    var out = new java.io.ByteArrayOutputStream();
+    out.write(("--avatar\r\nContent-Disposition: form-data; name=\"version\"\r\n\r\n" + version +
+        "\r\n--avatar\r\nContent-Disposition: form-data; name=\"file\"; filename=\"ignored.jpg\"\r\n" +
+        "Content-Type: " + mime + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+    out.write(data);
+    out.write("\r\n--avatar--\r\n".getBytes(StandardCharsets.US_ASCII));
+    return userMapper.readTree(userCall(a,"POST","/avatar","multipart/form-data; boundary=avatar",
+        out.toByteArray(),status).body());
+  }
+
+  private byte[] image(String type, int width) throws Exception {
+    var bytes = new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(width, 2,
+        java.awt.image.BufferedImage.TYPE_INT_RGB),type,bytes);
+    return bytes.toByteArray();
+  }
+
+  @Test void userProfileAvatar() throws Exception {
+    Actor a = login("+12025552103"), b = login("+12025552104");
+    var png = image("png", 5);
+    upload(a,0,"image/jpeg",png,422);
+    upload(a,0,"image/png",new byte[24],422);
+    upload(a,0,"image/png",image("png",4097),422);
+    upload(a,0,"image/png",new byte[2097153],413);
+    upload(a,0,"text/plain",png,415);
+    var first = upload(a,0,"image/png",png,200);
+    assertEquals(5, first.required("avatar").required("width").asInt());
+    upload(a,0,"image/png",png,409);
+    userCall(b,"GET","/avatar",null,null,404);
+    userCall(null,"GET","/avatar",null,null,401);
+    var read = userCall(a,"GET","/avatar",null,null,200);
+    assertEquals(5,javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(read.body())).getWidth());
+    var second = upload(a,1,"image/jpeg",image("jpeg",8),200);
+    assertNotEquals(first.required("avatar").required("id"), second.required("avatar").required("id"));
+    assertEquals(second.required("avatar"),api(a,"GET","",null,200).required("avatar"));
+    assertEquals(1,jdbc.queryForObject("select count(*) from nexa_auth_candidate.private_avatars where user_id=?",
+        Integer.class,a.user()));
+    jdbc.execute("alter table nexa_auth_candidate.private_avatars add constraint fail_write check(width<>9)");
+    try { upload(a,2,"image/png",image("png",9),503); }
+    finally { jdbc.execute("alter table nexa_auth_candidate.private_avatars drop constraint fail_write"); }
+    assertEquals(second,api(a,"GET","",null,200));
+  }
+
+  private void patchRace(Actor actor,String path,String field,Object value) throws Exception {
+    byte[] body = userMapper.writeValueAsBytes(Map.of("expectedVersion",0,field,value));
+    var gate = new java.util.concurrent.CyclicBarrier(2);
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      java.util.concurrent.Callable<Integer> patch = () -> {
+        gate.await(5,TimeUnit.SECONDS);
+        return userCall(actor,"PATCH",path,"application/json",body,0).statusCode();
+      };
+      var one = pool.submit(patch);
+      var two = pool.submit(patch);
+      assertEquals(java.util.Set.of(200,409),java.util.Set.of(one.get(),two.get()));
+    }
+    assertEquals(1,api(actor,"GET",path,null,200).required("version").asInt());
+  }
+
+  @Test void userProfileRace() throws Exception {
+    patchRace(login("+12025552105"),"","displayName","Test");
   }
 
   private Actor login(String phone) {

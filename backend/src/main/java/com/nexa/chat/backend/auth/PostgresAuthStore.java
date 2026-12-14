@@ -28,6 +28,8 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
           rs.getObject("id", UUID.class),
           rs.getObject("absolute_expires_at", OffsetDateTime.class).toInstant(),
           rs.getBoolean("enabled"), rs.getObject("revoked_at") != null);
+  @org.springframework.beans.factory.annotation.Value("${nexa.user-api.enabled:false}")
+  private boolean userApi;
   private final DataSource dataSource;
   private final JdbcTemplate jdbc;
   private final TransactionTemplate writes;
@@ -67,6 +69,21 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
 
   @Override
   public Optional<AuthRestController.Profile> profile(UUID user) {
+    if (userApi) {
+      return first("""
+          SELECT a.user_id, a.display_name, a.bio, a.profile_complete, a.profile_version,
+                 v.avatar_id,v.content_type,v.width,v.height,v.revision,v.updated_at
+          FROM nexa_auth_candidate.accounts a LEFT JOIN nexa_auth_candidate.private_avatars v USING(user_id)
+          WHERE a.user_id=? AND a.enabled
+          """, (rs, row) -> {
+        UUID avatar = rs.getObject("avatar_id", UUID.class);
+        return new AuthRestController.Profile(user, rs.getString("display_name"), rs.getString("bio"),
+            avatar == null ? null : "/api/v1/users/me/avatar", rs.getBoolean("profile_complete"),
+            rs.getLong("profile_version"), avatar == null ? null : new AuthRestController.Avatar(avatar,
+            rs.getString("content_type"), rs.getInt("width"), rs.getInt("height"),
+            rs.getLong("revision"), rs.getTimestamp("updated_at").toInstant()));
+      }, user);
+    }
     return first("""
         SELECT * FROM nexa_auth_candidate.accounts WHERE user_id = ? AND enabled
         """, (rs, row) -> new AuthRestController.Profile(rs.getObject("user_id", UUID.class),
