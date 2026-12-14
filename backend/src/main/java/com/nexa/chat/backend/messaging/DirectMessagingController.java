@@ -27,6 +27,8 @@ import org.springframework.web.bind.annotation.*;
 @ConditionalOnProperty(name = "nexa.messaging.direct-rest.enabled", havingValue = "true")
 final class DirectMessagingController {
   private final Operations operations;
+  @org.springframework.beans.factory.annotation.Autowired(required=false)
+  private MediaSettlement media;
 
   DirectMessagingController(Operations operations) {
     this.operations = operations;
@@ -75,8 +77,11 @@ final class DirectMessagingController {
     var headerValues = Collections.list(request.getHeaders(AUTHORITY_HEADER));
     if (headerValues.size() != 1) throw INVALID_REQUEST.failure();
     UUID authority = DirectRestContracts.canonicalUuid(headerValues.getFirst(), INVALID_REQUEST);
-    SendOutcome outcome = operations.sendWithFinalAdmission(principal, conversation, authority,
-        DirectRestContracts.text(content));
+    var parsed = DirectRestContracts.text(content,media != null);
+    SendOutcome outcome = parsed.attachments().isEmpty()
+        ? operations.sendWithFinalAdmission(principal,conversation,authority,parsed)
+        : ((DirectRestOperations)operations).sendWithFinalAdmission(principal,conversation,authority,
+            parsed,media::notifyCreated);
     return response(outcome.replay() ? 200 : 201, outcome.result());
   }
 

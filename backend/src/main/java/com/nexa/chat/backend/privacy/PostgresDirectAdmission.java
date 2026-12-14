@@ -70,7 +70,7 @@ public final class PostgresDirectAdmission {
   }
 
   Verdict admit(UUID actor, UUID session, Outcome outcome, Evidence evidence, String requestedText) {
-    return switch (decide(actor, session, outcome, evidence, requestedText, () -> true)) {
+    return switch (decide(actor, session, outcome, evidence, requestedText, List.of(), () -> true)) {
       case ALLOWED -> Verdict.ALLOWED;
       case DENIED, UNAUTHENTICATED -> Verdict.DENIED;
       case UNAVAILABLE -> Verdict.UNAVAILABLE;
@@ -78,12 +78,18 @@ public final class PostgresDirectAdmission {
   }
 
   public RestVerdict admitRest(VerifiedCaller caller, Outcome outcome, Evidence evidence, String requestedText) {
+    return admitRest(caller,outcome,evidence,requestedText,List.of());
+  }
+
+  public RestVerdict admitRest(VerifiedCaller caller, Outcome outcome, Evidence evidence, String requestedText,
+                              List<UUID> attachments) {
     if (caller == null) return RestVerdict.UNAUTHENTICATED;
-    return decide(caller.userId(), caller.sessionId(), outcome, evidence, requestedText, caller::withinTokenLifetime);
+    return decide(caller.userId(), caller.sessionId(), outcome, evidence, requestedText,
+        List.copyOf(attachments),caller::withinTokenLifetime);
   }
 
   private RestVerdict decide(UUID actor, UUID session, Outcome outcome, Evidence evidence, String requestedText,
-                             java.util.function.BooleanSupplier tokenCurrent) {
+                             List<UUID> attachments, java.util.function.BooleanSupplier tokenCurrent) {
     Objects.requireNonNull(outcome);
     if (TransactionSynchronizationManager.isActualTransactionActive()) {
       throw new IllegalStateException("Response admission requires a completed storage transaction");
@@ -107,7 +113,7 @@ public final class PostgresDirectAdmission {
             Purpose.REQUESTED_SCOPE, requestedGrant, null));
         requireAvailableAndAllowed(actor, session, new Query(evidence.originalPair(),
             Purpose.ORIGINAL_OPERATION, evidence.originalGrant(), evidence.message()));
-        return exactOperation(actor, outcome, evidence, requestedText) ? RestVerdict.ALLOWED : RestVerdict.DENIED;
+        return exactOperation(actor, outcome, evidence, requestedText,attachments) ? RestVerdict.ALLOWED : RestVerdict.DENIED;
       });
     } catch (Concealed denied) {
       return RestVerdict.DENIED;
@@ -134,12 +140,15 @@ public final class PostgresDirectAdmission {
     if (verdict != Verdict.ALLOWED) throw new Concealed();
   }
 
-  private boolean exactOperation(UUID actor, Outcome outcome, Evidence evidence, String requestedText) {
+  private boolean exactOperation(UUID actor, Outcome outcome, Evidence evidence, String requestedText,List<UUID> attachments) {
     var requested = evidence.requestedPair();
     var original = evidence.originalPair();
     return Boolean.TRUE.equals(jdbc.query("""
         SELECT (m.conversation_id=requested.conversation_id AND m.authority_binding=?
-                    AND m.payload IS NOT DISTINCT FROM ?) AS exact
+                    AND m.payload IS NOT DISTINCT FROM ?
+                   AND coalesce((select string_agg(entry->>'attachmentId',',' order by pos)
+                       from jsonb_array_elements(nullif(to_jsonb(m)->'media_items','null'::jsonb))
+                       with ordinality as a(entry,pos)),'')=?) AS exact
           FROM public.direct_text_messages m
           JOIN public.direct_pairs committed ON committed.conversation_id=m.conversation_id
           JOIN public.direct_pairs requested ON requested.conversation_id=?
@@ -147,7 +156,9 @@ public final class PostgresDirectAdmission {
            AND m.id=? AND m.sender_id=? AND m.client_message_id=? AND m.authority_binding=?
            AND m.conversation_id=? AND committed.account_low=? AND committed.account_high=?
         """, (row, index) -> outcome == Outcome.CONFLICT ? !row.getBoolean("exact") : row.getBoolean("exact"),
-        evidence.requestedBinding(), requestedText, evidence.requestedConversation(), requested.low(), requested.high(),
+        evidence.requestedBinding(), attachments.isEmpty() ? requestedText : "~"+requestedText,
+        attachments.stream().map(UUID::toString).collect(java.util.stream.Collectors.joining(",")),
+        evidence.requestedConversation(), requested.low(), requested.high(),
         evidence.message(), actor, evidence.clientKey(), evidence.originalGrant().id(),
         evidence.originalConversation(), original.low(), original.high()).stream().findFirst().orElse(false));
   }

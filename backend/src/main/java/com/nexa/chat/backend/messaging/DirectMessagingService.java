@@ -74,10 +74,26 @@ public final class DirectMessagingService {
     }
   }
 
-  public record Send(UUID conversationId, UUID clientMessageId, UUID originalBinding, String text) {}
+  public record Send(UUID conversationId, UUID clientMessageId, UUID originalBinding, String text, List<UUID> attachments) {
+    public Send { attachments = List.copyOf(attachments); }
+    public Send(UUID conversationId, UUID clientMessageId, UUID originalBinding, String text) {
+      this(conversationId,clientMessageId,originalBinding,text,List.of());
+    }
+  }
 
   public record Message(UUID id, UUID conversationId, UUID senderId, UUID clientMessageId,
-                        String text, Instant createdAt, long serverSequence) {}
+                        String text, Instant createdAt, long serverSequence,
+                        List<MediaSettlement.Item> attachments) {
+    public static Message fromStorage(UUID id, UUID conversation, UUID sender, UUID key,
+        String payload, Instant created, long sequence, String items) {
+      return new Message(id,conversation,sender,key,items == null ? payload : payload.substring(1),
+          created,sequence,MediaSettlement.decode(items));
+    }
+    public Message(UUID id, UUID conversationId, UUID senderId, UUID clientMessageId,
+                   String text, Instant createdAt, long serverSequence) {
+      this(id,conversationId,senderId,clientMessageId,text,createdAt,serverSequence,List.of());
+    }
+  }
 
   record OpenResult(UUID conversationId, boolean created) {}
 
@@ -161,7 +177,9 @@ public final class DirectMessagingService {
     Objects.requireNonNull(operation.conversationId());
     Objects.requireNonNull(operation.clientMessageId());
     Objects.requireNonNull(operation.originalBinding());
-    validateText(operation.text());
+    if (operation.attachments().isEmpty() || !"".equals(operation.text())) validateText(operation.text());
+    if (!operation.attachments().isEmpty() && !(rest instanceof PersistentDirectRestPolicy))
+      throw new Rejected(Failure.DENIED);
     for (int attempt = 0; attempt < MAX_SEND_ATTEMPTS; attempt++) {
       try {
         return committed(() -> sendInTransaction(caller, operation, rest));
@@ -231,8 +249,11 @@ public final class DirectMessagingService {
       throw new Rejected(Failure.DENIED);
     }
     Supplier<Message> insert = () -> {
+      List<MediaSettlement.Item> media = operation.attachments().isEmpty() ? List.of()
+          : store.lockMedia(sender,operation,requestedGrant.generation());
       long sequence = store.allocateSequence(operation.conversationId())
           .orElseThrow(() -> new Rejected(Failure.SEQUENCE_EXHAUSTED));
+      if (!media.isEmpty()) return store.insertMedia(sender,operation,sequence,media);
       return store.insertMessage(sender, operation, sequence);
     };
     Message message = persistent == null ? insert.get()

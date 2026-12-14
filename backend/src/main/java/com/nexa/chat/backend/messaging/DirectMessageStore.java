@@ -15,15 +15,16 @@ final class DirectMessageStore {
   private static final int AUTHORITY_LOCK = 0x4e584441;
   private static final int CLIENT_KEY_LOCK = 0x4e58444b;
   private static final String MESSAGE_COLUMNS =
-      "id, conversation_id, sender_id, client_message_id, payload, created_at, server_sequence";
-  private static final RowMapper<Message> MESSAGE = (rs, row) -> new Message(
+      "id, conversation_id, sender_id, client_message_id, payload, created_at, server_sequence, "
+      + "to_jsonb(m)->>'media_items' as items";
+  private static final RowMapper<Message> MESSAGE = (rs, row) -> Message.fromStorage(
       rs.getObject("id", UUID.class),
       rs.getObject("conversation_id", UUID.class),
       rs.getObject("sender_id", UUID.class),
       rs.getObject("client_message_id", UUID.class),
       rs.getString("payload"),
       rs.getObject("created_at", OffsetDateTime.class).toInstant(),
-      rs.getLong("server_sequence"));
+      rs.getLong("server_sequence"), rs.getString("items"));
 
   private final JdbcTemplate jdbc;
 
@@ -114,13 +115,15 @@ final class DirectMessageStore {
     boolean matches(Send operation) {
       return message.conversationId().equals(operation.conversationId())
           && authorityBinding.equals(operation.originalBinding())
-          && message.text().equals(operation.text());
+          && message.text().equals(operation.text())
+          && message.attachments().stream().map(MediaSettlement.Item::attachmentId).toList()
+              .equals(operation.attachments());
     }
   }
 
   Optional<StoredMessage> findMessage(UUID sender, UUID clientKey) {
     return jdbc.query("select " + MESSAGE_COLUMNS + """
-        , authority_binding from direct_text_messages where sender_id = ? and client_message_id = ?
+        , authority_binding from direct_text_messages m where sender_id = ? and client_message_id = ?
         """, (rs, row) -> new StoredMessage(MESSAGE.mapRow(rs, row),
         rs.getObject("authority_binding", UUID.class)), sender, clientKey).stream().findFirst();
   }
@@ -133,9 +136,27 @@ final class DirectMessageStore {
         """, (rs, row) -> rs.getLong(1), conversationId).stream().findFirst();
   }
 
+  List<MediaSettlement.Item> lockMedia(UUID sender, Send op, long generation) {
+    return MediaSettlement.lock(jdbc,sender,op,generation);
+  }
+
+  Message insertMedia(UUID sender, Send op, long sequence, List<MediaSettlement.Item> items) {
+    // V2 forbids a zero-byte payload. Only MEDIA rows use a one-byte framing prefix.
+    Message result = jdbc.queryForObject("""
+        insert into direct_text_messages as m
+          (id,conversation_id,sender_id,client_message_id,authority_binding,payload,server_sequence,
+           media_items,media_fingerprint)
+        values (?,?,?,?,?,?,?,?::jsonb,?) returning
+        """ + MESSAGE_COLUMNS,MESSAGE,UUID.randomUUID(),op.conversationId(),sender,op.clientMessageId(),
+        op.originalBinding(),"~"+op.text(),sequence,MediaSettlement.encode(items),
+        MediaSettlement.fingerprint(sender,op,items));
+    MediaSettlement.link(jdbc,result.id(),items);
+    return result;
+  }
+
   Message insertMessage(UUID sender, Send operation, long sequence) {
     return jdbc.queryForObject("""
-        insert into direct_text_messages
+        insert into direct_text_messages as m
           (id, conversation_id, sender_id, client_message_id, authority_binding, payload, server_sequence)
         values (?, ?, ?, ?, ?, ?, ?)
         returning
@@ -207,7 +228,7 @@ final class DirectMessageStore {
 
   List<Message> history(UUID conversationId, long after, long watermark, int limit) {
     return jdbc.query("select " + MESSAGE_COLUMNS + """
-         from direct_text_messages
+         from direct_text_messages m
          where conversation_id = ? and server_sequence > ? and server_sequence <= ?
          order by server_sequence
          limit ?

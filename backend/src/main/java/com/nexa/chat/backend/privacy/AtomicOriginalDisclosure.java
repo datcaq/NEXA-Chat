@@ -91,11 +91,12 @@ public final class AtomicOriginalDisclosure {
                AND m.xmin::text::bigint=mod(pg_current_xact_id()::text::numeric,4294967296)
             RETURNING message_id
           )
-          SELECT m.id,m.conversation_id,m.sender_id,m.client_message_id,m.payload,m.created_at,m.server_sequence
+          SELECT m.id,m.conversation_id,m.sender_id,m.client_message_id,m.payload,m.created_at,m.server_sequence,
+                 to_jsonb(m)->>'media_items'
             FROM saved JOIN public.direct_text_messages m ON m.id=saved.message_id
-          """, (row, index) -> new Message(row.getObject(1, UUID.class), row.getObject(2, UUID.class),
+          """, (row, index) -> Message.fromStorage(row.getObject(1, UUID.class), row.getObject(2, UUID.class),
               row.getObject(3, UUID.class), row.getObject(4, UUID.class), row.getString(5),
-              row.getObject(6, OffsetDateTime.class).toInstant(), row.getLong(7)),
+              row.getObject(6, OffsetDateTime.class).toInstant(), row.getLong(7),row.getString(8)),
           send.policyRevision(), inserted.id(), actor, conversation, clientKey,
           inserted.serverSequence(), grant.id(), grant.generation()).stream().findFirst().orElseThrow(Denied::new);
     });

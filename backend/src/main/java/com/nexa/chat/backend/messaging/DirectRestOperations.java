@@ -106,7 +106,7 @@ final class DirectRestOperations implements DirectMessagingController.Operations
   SendOutcome sendWithFinalAdmission(DirectVerifiedPrincipal actor, UUID conversationId,
                                      UUID originalAuthority, TextRequest request,
                                      java.util.function.Consumer<Message> onCreated) {
-    var operation = new Send(conversationId, request.clientMessageId(), originalAuthority, request.body());
+    var operation = new Send(conversationId, request.clientMessageId(), originalAuthority, request.body(),request.attachments());
     var outcome = storageCall(() -> responses.sendRest(actor, operation, onCreated));
     return new SendOutcome(new SendResult(text(outcome.message())), outcome.replay());
   }
@@ -295,6 +295,6 @@ final class DirectRestOperations implements DirectMessagingController.Operations
 
   private static TextMessage text(Message message) {
     return new TextMessage(message.id(), message.clientMessageId(), message.conversationId(),
-        message.senderId(), message.serverSequence(), message.createdAt(), message.text());
+        message.senderId(), message.serverSequence(), message.createdAt(), message.text(),message.attachments());
   }
 }

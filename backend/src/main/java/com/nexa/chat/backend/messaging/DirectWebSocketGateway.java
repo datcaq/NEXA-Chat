@@ -333,6 +333,9 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     }
   }
 
+  @org.springframework.context.event.EventListener
+  public void committedMedia(MediaSettlement.Committed event) { fanout(event.message()); }
+
   private void fanout(Message message) {
     for (Connection target : connections.values()) {
       if (target.actor.userId().equals(message.senderId())) continue;
@@ -340,10 +343,15 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       if (subscription == null) continue;
       var projection = new DirectRestContracts.TextMessage(message.id(), message.clientMessageId(),
           message.conversationId(), message.senderId(), message.serverSequence(), message.createdAt(), message.text());
+      var payload = new HashMap<String,Object>(Map.of("messageId", message.id(), "senderId",
+          message.senderId(), "serverSequence",projection.serverSequence(),
+          "createdAt",projection.createdAt(),"body",message.text()));
+      if (!message.attachments().isEmpty()) {
+        payload.put("type","MEDIA");
+        payload.put("attachments",message.attachments());
+      }
       Object frame = Map.of("type", "message.live", "schemaVersion", 1, "connectionGeneration", target.generation,
-          "subscriptionId", subscription, "conversationId", message.conversationId(), "payload",
-          Map.of("messageId", message.id(), "senderId", message.senderId(), "serverSequence",
-              projection.serverSequence(), "createdAt", projection.createdAt(), "body", message.text()));
+          "subscriptionId", subscription, "conversationId", message.conversationId(), "payload",payload);
       var ticket = new Output(frame, message, subscription, false);
       try {
         // Reserving capacity is the protected enqueue decision. Publish it only after the fence commits.

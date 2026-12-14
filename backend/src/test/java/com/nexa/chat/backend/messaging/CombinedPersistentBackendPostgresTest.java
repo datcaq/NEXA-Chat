@@ -166,6 +166,9 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     registry.add("nexa.user-api.enabled", () -> "true");
     registry.add("spring.servlet.multipart.enabled", () -> "true");
     registry.add("spring.servlet.multipart.max-file-size", () -> "3MB");
+    registry.add("nexa.media.direct-candidate.enabled", () -> "true");
+    registry.add("nexa.media.settlement-candidate.enabled", () -> "true");
+    registry.add("nexa.media.direct-candidate.staging-directory", () -> System.getProperty("java.io.tmpdir"));
     registry.add("spring.datasource.url", DB::getJdbcUrl);
     registry.add("spring.datasource.username", DB::getUsername);
     registry.add("spring.datasource.password", DB::getPassword);
@@ -187,6 +190,10 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   @BeforeAll
   void applyDisposableSchema() throws Exception {
     applyDisposableSchema(jdbc, manager);
+    jdbc.execute(new ClassPathResource("db/media-candidate/schema-candidate.sql")
+        .getContentAsString(StandardCharsets.UTF_8));
+    jdbc.execute(new ClassPathResource("media-settlement-candidate/V5__direct_media_projection.sql")
+        .getContentAsString(StandardCharsets.UTF_8));
     UUID existing = provision("+12025552211"), opted = provision("+12025552212");
     jdbc.update("insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable) values (?,true)", opted);
     var migrations = org.flywaydb.core.Flyway.configure().dataSource(jdbc.getDataSource())
@@ -2000,6 +2007,84 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       if (!waiting.isEmpty()) return waiting.getFirst();
     } while (System.nanoTime()<deadline);
     throw new AssertionError("Missing PostgreSQL lock wait");
+  }
+
+  private UUID mediaUpload(Actor a,Opened ab,String name) throws Exception {
+    byte[] bytes = ("%PDF-1.7\n" + name.repeat(50) + "\n%%EOF\n").getBytes(StandardCharsets.US_ASCII);
+    var h = headers(a);
+    h.setContentType(org.springframework.http.MediaType.APPLICATION_PDF);
+    h.set("Idempotency-Key", UUID.randomUUID().toString());
+    h.set("X-Direct-Authority-Id",ab.grant().id().toString());
+    h.set("X-File-Name",name+".pdf");
+    h.set("X-Content-SHA256",java.util.HexFormat.of().formatHex(
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes)));
+    var upload = http.postForEntity("/api/v1/conversations/"+ab.conversation()+"/attachments",
+        new HttpEntity<>(bytes,h),JsonNode.class);
+    assertEquals(201,upload.getStatusCode().value(),()->String.valueOf(upload.getBody()));
+    return UUID.fromString(upload.getBody().required("attachmentId").asText());
+  }
+
+  private ResponseEntity<JsonNode> sendMedia(Actor a, Opened ab, UUID key, UUID... ids) {
+    var h = headers(a);
+    h.set(DirectRestContracts.AUTHORITY_HEADER,ab.grant().id().toString());
+    var json = userMapper.createObjectNode().put("clientMessageId",key.toString()).put("type","MEDIA")
+        .put("body","").putNull("replyToMessageId");
+    json.set("attachmentIds",userMapper.valueToTree(ids));
+    return http.postForEntity(messagesPath(ab),new HttpEntity<>(json,h),JsonNode.class);
+  }
+
+  @Test void settlementReplayLiveAndHistory() throws Exception {
+    Actor a=login("+12025552301"),b=login("+12025552302");
+    var ab=wireOpen(a,b);
+    var ba=wireOpen(b,a);
+    allowHistory(b.user(),ab.conversation());
+    UUID one=mediaUpload(a,ab,"one"),two=mediaUpload(a,ab,"two"),key=UUID.randomUUID();
+    assertEquals(400,sendMedia(a,ab,key,one,one).getStatusCode().value());
+    assertEquals(404,sendMedia(b,ba,key,one).getStatusCode().value());
+    try(var peer=new Peer(b)) {
+      assertEquals(201,subscribe(b,peer.generation,ab).getStatusCode().value());
+      var response=sendMedia(a,ab,key,two,one);
+      assertEquals(201,response.getStatusCode().value(),()->String.valueOf(response.getBody()));
+      var data=response.getBody();
+      var items=data.at("/message/attachments");
+      assertEquals(2,items.size(), data::toString);
+      assertEquals(two.toString(),items.get(0).required("attachmentId").asText());
+      assertEquals("two.pdf",items.get(0).required("originalFileName").asText());
+      assertEquals(items,data.at("/acknowledgement/attachments"));
+      assertEquals(items,peer.next("message.live").at("/payload/attachments"));
+      assertEquals(items,ok(get(messagesPath(ab),b)).at("/items/0/attachments"));
+      assertEquals(data,ok(sendMedia(a,ab,key,two,one)));
+      assertEquals(409,sendMedia(a,ab,key,one,two).getStatusCode().value());
+      assertEquals(404,sendMedia(a,ab,UUID.randomUUID(),one).getStatusCode().value());
+      assertEquals(1,storage.watermark(ab.conversation()));
+      assertEquals(2,jdbc.queryForObject("select count(*) from media_candidate_uploads where message_id=?",
+          Integer.class,UUID.fromString(data.at("/message/messageId").asText())));
+    }
+  }
+
+  @Test void settlementRollbackAndConcurrentReuse() throws Exception {
+    Actor a=login("+12025552303"),b=login("+12025552304");
+    var ab=wireOpen(a,b);
+    UUID one=mediaUpload(a,ab,"first"),two=mediaUpload(a,ab,"second");
+    jdbc.update("update media_candidate_uploads set upload_expires_at=clock_timestamp() where id=?",two);
+    assertEquals(404,sendMedia(a,ab,UUID.randomUUID(),one,two).getStatusCode().value());
+    jdbc.execute("alter table media_candidate_uploads add constraint forced_link_failure check(id<>'"+one+"' or message_id is null)");
+    try { assertEquals(503,sendMedia(a,ab,UUID.randomUUID(),one).getStatusCode().value()); }
+    finally { jdbc.execute("alter table media_candidate_uploads drop constraint forced_link_failure"); }
+    assertEquals(0,storage.watermark(ab.conversation()));
+    assertEquals(0,messages(ab));
+    try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var gate=new java.util.concurrent.CyclicBarrier(2);
+      java.util.concurrent.Callable<Integer> send=()->{
+        gate.await(5,TimeUnit.SECONDS);
+        return sendMedia(a,ab,UUID.randomUUID(),one).getStatusCode().value();
+      };
+      var first=pool.submit(send);
+      var second=pool.submit(send);
+      assertEquals(java.util.Set.of(201,404),java.util.Set.of(first.get(),second.get()));
+    }
+    assertEquals(1,messages(ab));
+    assertEquals(1,storage.watermark(ab.conversation()));
   }
 
   private Actor login(String phone) {

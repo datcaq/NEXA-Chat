@@ -140,7 +140,8 @@ public final class DirectRealtimeRecipientAdmission {
         if (relationship != RelationshipAuthority.Verdict.ALLOWED) return Result.DENIED;
         var sender = pair.get().low().equals(recipient.userId()) ? pair.get().high() : pair.get().low();
         var delivery = jdbc.query("""
-            select m.sender_id, m.server_sequence, m.created_at, m.payload
+            select m.sender_id, m.server_sequence, m.created_at,
+              case when to_jsonb(m)->>'media_items' is null then m.payload else substring(m.payload from 2) end
               from direct_text_messages m
               join nexa_relationship_candidate.direct_operation_disclosures d
                 on d.message_id=m.id and d.grant_id=m.authority_binding

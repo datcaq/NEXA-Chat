@@ -125,7 +125,7 @@ final class PersistentDirectRestPolicy implements Policy {
       case REPLAYED -> PostgresDirectAdmission.Outcome.REPLAYED;
       case CONFLICT -> PostgresDirectAdmission.Outcome.CONFLICT;
     };
-    return finalAdmission.admitRest(verified(caller), outcome, proof.evidence(), operation.text());
+    return finalAdmission.admitRest(verified(caller), outcome, proof.evidence(), operation.text(),operation.attachments());
   }
 
   @Override

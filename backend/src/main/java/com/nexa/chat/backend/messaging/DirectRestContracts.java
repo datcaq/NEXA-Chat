@@ -40,9 +40,22 @@ final class DirectRestContracts {
     return canonicalUuid(string(object(content, OPEN_FIELDS), "peerUserId"), INVALID_REQUEST);
   }
 
-  static TextRequest text(byte[] content) {
+  static TextRequest text(byte[] content) { return text(content,false); }
+
+  static TextRequest text(byte[] content, boolean media) {
     JsonNode request = object(content, SEND_FIELDS);
     JsonNode attachments = request.get("attachmentIds");
+    if (media && "MEDIA".equals(string(request,"type"))) {
+      if (!attachments.isArray() || attachments.isEmpty() || attachments.size()>10
+          || !request.get("replyToMessageId").isNull()) throw INVALID_REQUEST.failure();
+      var ids = new java.util.LinkedHashSet<UUID>();
+      for (JsonNode item : attachments)
+        if (!ids.add(canonicalUuid(item.textValue(),INVALID_REQUEST))) throw INVALID_REQUEST.failure();
+      String body = string(request,"body");
+      if (body.getBytes(StandardCharsets.UTF_8).length >= 16000) throw INVALID_REQUEST.failure();
+      return new TextRequest(canonicalUuid(string(request,"clientMessageId"),INVALID_REQUEST),
+          body,List.copyOf(ids));
+    }
     if (!"TEXT".equals(string(request, "type")) || !attachments.isArray() || !attachments.isEmpty()
         || !request.get("replyToMessageId").isNull()) {
       throw INVALID_REQUEST.failure();
@@ -108,7 +121,9 @@ final class DirectRestContracts {
   }
 
   /** The operations adapter applies fresh-send semantics under its current authority boundary. */
-  record TextRequest(UUID clientMessageId, String body) {}
+  record TextRequest(UUID clientMessageId, String body, List<UUID> attachments) {
+    TextRequest(UUID id,String body) { this(id,body,List.of()); }
+  }
 
   record PageRequest(int limit, String cursor) {}
 
@@ -120,19 +135,24 @@ final class DirectRestContracts {
   }
 
   record TextMessage(UUID messageId, UUID clientMessageId, UUID conversationId, UUID senderId,
-                     @JsonIgnore long sequence, @JsonIgnore Instant created, String body) {
+                     @JsonIgnore long sequence, @JsonIgnore Instant created, String body,
+                     @JsonInclude(JsonInclude.Include.NON_EMPTY) List<MediaSettlement.Item> attachments) {
+    TextMessage(UUID id,UUID key,UUID conversation,UUID sender,long seq,Instant time,String text) {
+      this(id,key,conversation,sender,seq,time,text,List.of());
+    }
     TextMessage {
       if (sequence < 1) throw new IllegalArgumentException("Expected positive sequence");
       Objects.requireNonNull(created);
     }
 
-    @JsonProperty("type") String type() { return "TEXT"; }
+    @JsonProperty("type") String type() { return attachments.isEmpty() ? "TEXT" : "MEDIA"; }
     @JsonProperty("serverSequence") String serverSequence() { return Long.toString(sequence); }
     @JsonProperty("createdAt") String createdAt() { return UTC_MICROSECONDS.format(created); }
   }
 
   record Acknowledgement(UUID messageId, UUID clientMessageId, UUID conversationId, UUID senderId,
-                         String serverSequence, String createdAt) {
+                         String serverSequence, String createdAt,
+                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<MediaSettlement.Item> attachments) {
     @JsonProperty("persisted") boolean persisted() { return true; }
   }
 
@@ -143,7 +163,7 @@ final class DirectRestContracts {
 
     @JsonProperty("acknowledgement") Acknowledgement acknowledgement() {
       return new Acknowledgement(message.messageId(), message.clientMessageId(),
-          message.conversationId(), message.senderId(), message.serverSequence(), message.createdAt());
+          message.conversationId(), message.senderId(), message.serverSequence(), message.createdAt(),message.attachments());
     }
   }
 
