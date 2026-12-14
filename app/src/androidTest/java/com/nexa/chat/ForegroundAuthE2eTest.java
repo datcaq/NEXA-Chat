@@ -66,6 +66,37 @@ public final class ForegroundAuthE2eTest {
         }
     }
 
+    @Test public void profileDraftSurvivesSameEpochButNotLogoutOrAccountSwitch() throws Exception {
+        Assume.assumeTrue(fixtureOrigin());
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            SessionSnapshot first = login(scenario, fixture("authPhoneA"), fixture("authPasswordA"));
+            String draft = UUID.randomUUID().toString();
+            scenario.onActivity(activity -> {
+                activity.findViewById(R.id.home_tab_profile).performClick();
+                assertTrue(activity.findViewById(R.id.profile_edit).performClick());
+                ((EditText) activity.findViewById(R.id.profile_name)).setText(draft);
+            });
+            scenario.recreate();
+            assertSameScope(scenario, first);
+            scenario.onActivity(activity -> {
+                assertEquals(draft, ((EditText) activity.findViewById(R.id.profile_name)).getText().toString());
+                var root = (android.widget.LinearLayout) activity.findViewById(R.id.main_content).getParent();
+                root.getChildAt(0).performClick();
+                assertNull(activity.currentForegroundHome());
+                assertNull(activity.findViewById(R.id.profile_name));
+            });
+            SessionSnapshot next = login(scenario, fixture("authPhoneB"), fixture("authPasswordB"));
+            assertNotEquals(first.getCurrentUserId(), next.getCurrentUserId());
+            assertNotEquals(first.getSessionEpoch(), next.getSessionEpoch());
+            scenario.onActivity(activity -> {
+                activity.findViewById(R.id.home_tab_profile).performClick();
+                var name = (EditText) activity.findViewById(R.id.profile_name);
+                assertNotEquals(draft, name.getText().toString());
+                assertFalse(name.isEnabled());
+            });
+        }
+    }
+
     @Test public void productionHostReattachesSameChatAndClosesOnLogoutOrFinish() throws Exception {
         Assume.assumeTrue(BuildConfig.AUTH_BASE_URL.startsWith("http://127.0.0.1:"));
         var authField = MainActivity.class.getDeclaredField("auth");

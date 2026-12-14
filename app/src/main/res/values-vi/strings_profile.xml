@@ -23,4 +23,5 @@
     <string name="profile_image_loading">Đang mở ảnh…</string>
     <string name="profile_image_error">Không mở được ảnh. Hãy chọn ảnh khác hoặc ảnh nhỏ hơn.</string>
     <string name="profile_image_replacement_error">Không mở được ảnh mới. Bạn vẫn đang chọn ảnh trước đó.</string>
+    <string name="profile_incomplete_unavailable">Hồ sơ của bạn chưa hoàn tất. Hiện chưa thể lưu thay đổi.</string>
 </resources>

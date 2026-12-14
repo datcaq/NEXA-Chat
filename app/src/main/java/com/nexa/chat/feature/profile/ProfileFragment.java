@@ -17,15 +17,17 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.nexa.chat.R;
+import com.nexa.chat.feature.auth.session.ForegroundAuthSession.SelfProfile;
 
 public final class ProfileFragment extends Fragment {
     private final ViewModelProvider.Factory factory;
+    private final SelfProfile verified;
     private final String serverName;
     private final String serverBio;
     private androidx.lifecycle.ViewModelStore sessionStore;
 
     public static ProfileFragment forVerified(
-            com.nexa.chat.feature.auth.session.ForegroundAuthSession.SelfProfile profile,
+            SelfProfile profile,
             androidx.lifecycle.ViewModelStore store) {
         return forVerified(profile).useSessionStore(store);
     }
@@ -44,13 +46,22 @@ public final class ProfileFragment extends Fragment {
     }
 
     public static ProfileFragment forVerified(
-            com.nexa.chat.feature.auth.session.ForegroundAuthSession.SelfProfile profile) {
-        return new ProfileFragment(null, profile.displayName, profile.bio);
+            SelfProfile profile) {
+        return new ProfileFragment(java.util.Objects.requireNonNull(profile));
+    }
+
+    private ProfileFragment(SelfProfile profile) {
+        super(R.layout.fragment_profile);
+        verified = profile;
+        serverName = null;
+        serverBio = null;
+        factory = null;
     }
 
     ProfileFragment(@Nullable ViewModelProvider.Factory factory, @Nullable String serverName,
                     @Nullable String serverBio) {
         super(R.layout.fragment_profile);
+        verified = null;
         this.serverName = serverName;
         this.serverBio = serverBio;
         this.factory = factory;
@@ -62,12 +73,16 @@ public final class ProfileFragment extends Fragment {
         androidx.lifecycle.ViewModelStoreOwner owner = sessionStore == null ? this : () -> sessionStore;
         ProfileViewModel model = (factory == null ? new ViewModelProvider(owner)
                 : new ViewModelProvider(this, factory)).get(ProfileViewModel.class);
-        if (serverName == null) {
+        boolean mock = verified == null && serverName == null;
+        if (mock) {
             model.initialize(getString(R.string.profile_mock_name), "");
         } else {
-            model.initialize(serverName, serverBio);
+            if (verified != null) model.initializeVerified(verified);
+            else model.initialize(serverName, serverBio);
             bindAvatar(view, model);
-            ((TextView) view.findViewById(R.id.profile_notice)).setText(R.string.profile_update_unavailable);
+            ((TextView) view.findViewById(R.id.profile_notice)).setText(
+                    verified != null && !model.selfProfile().profileComplete
+                            ? R.string.profile_incomplete_unavailable : R.string.profile_update_unavailable);
             view.findViewById(R.id.profile_settings).setVisibility(View.VISIBLE);
             view.findViewById(R.id.profile_settings).setOnClickListener(v -> showLanguageSettings());
         }
@@ -103,7 +118,7 @@ public final class ProfileFragment extends Fragment {
         edit.setOnClickListener(v -> model.edit());
         cancel.setOnClickListener(v -> model.cancel());
         save.setOnClickListener(v -> {
-            if (serverName == null) model.save();
+            if (mock) model.save();
             else model.validateUnsavedDraft();
         });
 
@@ -130,7 +145,7 @@ public final class ProfileFragment extends Fragment {
             save.setVisibility(viewing ? View.GONE : View.VISIBLE);
             cancel.setEnabled(!saving);
             save.setEnabled(!saving);
-            if (serverName != null) ((TextView) save).setText(R.string.profile_check_draft);
+            if (!mock) ((TextView) save).setText(R.string.profile_check_draft);
             progress.setVisibility(saving ? View.VISIBLE : View.GONE);
             nameField.setError(phase == ProfileViewModel.Phase.INVALID_NAME
                     ? getText(R.string.profile_name_required) : null);

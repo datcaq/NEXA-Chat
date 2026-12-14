@@ -1,6 +1,7 @@
 package com.nexa.chat.feature.profile;
 
 import android.content.ContentResolver;
+import com.nexa.chat.feature.auth.session.ForegroundAuthSession.SelfProfile;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Handler;
@@ -93,6 +94,24 @@ public final class ProfileViewModel extends ViewModel {
         return action -> handler.postDelayed(action, 350);
     }
 
+    // MainActivity retains this store only for the same verified UUID and epoch.
+    private SelfProfile verified;
+
+    SelfProfile selfProfile() { return verified; }
+
+    void initializeVerified(SelfProfile profile) {
+        if (cleared) return;
+        if (verified == profile) return;
+        if (verified != null || name != null) {
+            discardPreview();
+            draftName = draftBio = null;
+        }
+        verified = profile;
+        name = profile.displayName == null ? "" : profile.displayName;
+        bio = profile.bio == null ? "" : profile.bio;
+        phase.setValue(Phase.VIEWING);
+    }
+
     void initialize(String mockName, String mockBio) {
         if (name == null) {
             name = mockName;
@@ -145,6 +164,7 @@ public final class ProfileViewModel extends ViewModel {
     }
 
     void save() {
+        if (cleared || verified != null) return;
         if (!hasDraft() || phase.getValue() == Phase.SAVING) {
             return;
         }
@@ -179,6 +199,8 @@ public final class ProfileViewModel extends ViewModel {
     @Override
     protected void onCleared() {
         cleared = true;
+        verified = null;
+        name = bio = null;
         discardPreview();
         decoder.shutdownNow();
         draftName = draftBio = null;

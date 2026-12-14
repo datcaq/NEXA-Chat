@@ -1,6 +1,11 @@
 package com.nexa.chat.feature.auth.session;
 
 import android.os.Handler;
+import androidx.annotation.Nullable;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
+import java.io.StringReader;
+import java.util.HashSet;
 import android.os.Looper;
 import com.nexa.chat.BuildConfig;
 import okhttp3.HttpUrl;
@@ -49,12 +54,70 @@ public final class ForegroundAuthSession implements AutoCloseable {
     }
 
     public static final class SelfProfile {
-        public final String displayName;
-        public final String bio;
+        public final UUID id;
+        @Nullable public final String displayName;
+        @Nullable public final String bio;
+        /** Opaque metadata only. Never dereference this value from the presentation layer. */
+        @Nullable public final String avatarUrl;
+        public final boolean profileComplete;
+        public final long version;
 
-        private SelfProfile(String displayName, String bio) {
-            this.displayName = displayName;
+        private SelfProfile(UUID id, String name, String bio, String avatarUrl,
+                            boolean complete, long version) {
+            this.id = id;
+            this.displayName = name;
             this.bio = bio;
+            this.avatarUrl = avatarUrl;
+            this.profileComplete = complete;
+            this.version = version;
+        }
+
+        private static String nullableText(JsonReader in) throws IOException {
+            if (in.peek() == JsonToken.NULL) {
+                in.nextNull();
+                return null;
+            }
+            if (in.peek() != JsonToken.STRING) throw new IOException("Invalid profile field");
+            return in.nextString();
+        }
+
+        // Read tokens before any JSONObject coercion or floating-point conversion.
+        static SelfProfile parse(String json, UUID account) throws IOException {
+            try (JsonReader in = new JsonReader(new StringReader(json))) {
+                var fields = new HashSet<String>();
+                String id = null, name = null, bio = null, avatar = null;
+                Boolean complete = null;
+                long version = -1;
+                in.beginObject();
+                while (in.hasNext()) {
+                    String key = in.nextName();
+                    if (!fields.add(key)) throw new IOException("Duplicate profile field");
+                    switch (key) {
+                        case "id": id = nullableText(in); break;
+                        case "displayName": name = nullableText(in); break;
+                        case "bio": bio = nullableText(in); break;
+                        case "avatarUrl": avatar = nullableText(in); break;
+                        case "profileComplete":
+                            if (in.peek() != JsonToken.BOOLEAN) throw new IOException("Invalid completion flag");
+                            complete = in.nextBoolean();
+                            break;
+                        case "version":
+                            if (in.peek() != JsonToken.NUMBER) throw new IOException("Invalid profile version");
+                            version = Long.parseLong(in.nextString());
+                            break;
+                        default: in.skipValue();
+                    }
+                }
+                in.endObject();
+                if (in.peek() != JsonToken.END_DOCUMENT || !account.toString().equals(id)
+                        || !fields.contains("displayName") || !fields.contains("bio")
+                        || !fields.contains("avatarUrl") || complete == null || version < 0) {
+                    throw new IOException("Invalid self profile");
+                }
+                return new SelfProfile(account, name, bio, avatar, complete, version);
+            } catch (IllegalStateException | NumberFormatException invalid) {
+                throw new IOException("Malformed profile");
+            }
         }
     }
 
@@ -176,8 +239,8 @@ public final class ForegroundAuthSession implements AutoCloseable {
     }
 
     private Verified loginOnServer(String phone, String password) throws Exception {
-        JSONObject login = request("/api/v1/auth/login",
-                new JSONObject().put("phoneE164", phone).put("password", password), null);
+        JSONObject login = new JSONObject(request("/api/v1/auth/login",
+                new JSONObject().put("phoneE164", phone).put("password", password), null));
         UUID account = uuid(login.getJSONObject("user").getString("id"));
         UUID session = uuid(login.getString("sessionId"));
         String refresh = login.getString("refreshToken");
@@ -186,7 +249,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
         Verified candidate = new Verified(account, refresh, bearer, expiry);
         try {
             if (bearer.trim().isEmpty() || refresh.trim().isEmpty()) throw new IOException("Missing credential");
-            JSONObject profile = request("/api/v1/users/me", null, bearer);
+            SelfProfile profile = SelfProfile.parse(request("/api/v1/users/me", null, bearer), account);
             // The server verified this exact bearer on /users/me. Read its claims only to
             // correlate the verified bearer with the login envelope, never as local authority.
             String[] parts = bearer.split("[.]", -1);
@@ -194,16 +257,13 @@ public final class ForegroundAuthSession implements AutoCloseable {
             JSONObject claims = new JSONObject(new String(
                     android.util.Base64.decode(parts[1], android.util.Base64.URL_SAFE),
                     StandardCharsets.UTF_8));
-            if (!account.equals(uuid(profile.getString("id")))
-                    || !account.equals(uuid(claims.getString("sub")))
+            if (!account.equals(uuid(claims.getString("sub")))
                     || !session.equals(uuid(claims.getString("sid")))
                     || !expiry.equals(Instant.ofEpochSecond(claims.getLong("exp")))
                     || !Instant.now().isBefore(expiry)) {
                 throw new IOException("Auth identity mismatch or expiry");
             }
-            return new Verified(account, refresh, bearer, expiry,
-                    new SelfProfile(profile.isNull("displayName") ? "" : profile.getString("displayName"),
-                            profile.isNull("bio") ? "" : profile.getString("bio")));
+            return new Verified(account, refresh, bearer, expiry, profile);
         } catch (Rejected denied) {
             revoke(candidate);
             throw new ProfileRejected();
@@ -213,7 +273,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
         }
     }
 
-    private JSONObject request(String path, JSONObject body, String bearer) throws Exception {
+    private String request(String path, JSONObject body, String bearer) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) base.resolve(path).toURL().openConnection();
         try {
             connection.setInstanceFollowRedirects(false);
@@ -233,7 +293,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
             }
             int status = connection.getResponseCode();
             if (status == 401) throw new Rejected();
-            if (status == 204) return new JSONObject();
+            if (status == 204 && bearer == null && body != null) return "";
             if (status != 200) throw new IOException("Auth service unavailable");
             try (InputStream stream = connection.getInputStream()) {
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -243,7 +303,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
                     if (bytes.size() + count > 65536) throw new IOException("Auth response too large");
                     bytes.write(chunk, 0, count);
                 }
-                return new JSONObject(bytes.toString(StandardCharsets.UTF_8.name()));
+                return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString();
             }
         } finally {
             connection.disconnect();
