@@ -33,7 +33,7 @@ public final class GroupCandidateOperations {
   public record Message(UUID messageId, UUID conversationId, UUID senderUserId,
       String serverSequence, Instant createdAt, String messageType, String body) {}
   public record Membership(UUID conversationId, UUID actorId, UUID periodId,
-      long visibilityRevision, Long firstVisibleSequence, long eligibilityEpoch, long liveAfter) {}
+      long visibilityRevision, Long firstVisibleSequence, long eligibilityEpoch, long liveAfter, String role) {}
   public record SendResult(Message message, boolean created, Membership membership) {}
   public record Page(List<Message> items, String nextCursor, Membership membership) {}
   private record Stored(Message message, UUID period) {}
@@ -144,7 +144,7 @@ public final class GroupCandidateOperations {
     return withDeliveryBoundary(caller, conversationId, null, membership -> {
       Membership admitted = new Membership(membership.conversationId(), membership.actorId(), membership.periodId(),
           membership.visibilityRevision(), membership.firstVisibleSequence(), membership.eligibilityEpoch(),
-          watermark(conversationId));
+          watermark(conversationId), membership.role());
       reserve.accept(admitted);
       return admitted;
     });
@@ -266,14 +266,16 @@ public final class GroupCandidateOperations {
     if (conversationId == null) throw concealed();
     fence.requireActive(caller, conversationId);
     List<Membership> periods = jdbc.query("""
-        select p.id,p.visibility_revision,p.first_visible_sequence,e.revision as eligibility_epoch
+        select cm.role,p.id,p.visibility_revision,p.first_visible_sequence,e.revision as eligibility_epoch
         from group_candidate_membership_periods p
+        join conversation_members cm on cm.conversation_id=p.conversation_id
+          and cm.user_id=p.user_id and cm.status='ACTIVE'
         join nexa_relationship_candidate.account_eligibility e on e.user_id=p.user_id and e.eligible
         where p.conversation_id=? and p.user_id=? and p.ended_at is null for share of p,e
         """, (row, index) -> {
           Long first = row.getObject("first_visible_sequence", Long.class);
           return new Membership(conversationId, caller.userId(), row.getObject("id", UUID.class),
-              row.getLong("visibility_revision"), first, row.getLong("eligibility_epoch"), 0);
+              row.getLong("visibility_revision"), first, row.getLong("eligibility_epoch"), 0, row.getString("role"));
         }, conversationId, caller.userId());
     if (periods.size() != 1) throw concealed();
     if (!caller.withinTokenLifetime()) throw new GroupProblem(401, "UNAUTHENTICATED", "Authentication required");

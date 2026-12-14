@@ -180,7 +180,8 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         var membership = groups.subscribe(actor.ownerCaller(), conversation, admitted -> {
           UUID subscriptionId = connection.subscribe(conversation);
           reserved.set(subscriptionId);
-          connection.bindGroup(conversation, subscriptionId, admitted);
+          connection.bindGroup(conversation, subscriptionId, admitted,
+              "1".equals(request.getHeader("X-Nexa-Retirement")));
           groupSubscriptionBarrier.reserved(conversation, actor.userId());
         });
         subscription = reserved.get();
@@ -424,7 +425,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         try {
           groups.revalidateSubscription(connection.actor.ownerCaller(), binding.getValue());
         } catch (GroupProblem denied) {
-          connection.unsubscribe(binding.getKey());
+          connection.retireGroup(binding.getKey());
         }
       }
     }
@@ -446,7 +447,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         target.publish(ticket);
       } catch (GroupProblem denied) {
         target.cancel(ticket);
-        target.unsubscribe(subscription);
+        target.retireGroup(subscription);
         if (denied.status == 503) target.close(CAPACITY);
         else if (denied.status == 401) target.close(CloseStatus.POLICY_VIOLATION);
       } catch (DirectRestErrors.Failure denied) {
@@ -524,14 +525,19 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         throw UNAVAILABLE.failure();
       }
       UUID id = UUID.randomUUID();
-      subscriptions.put(conversation, id);
+      UUID prior = subscriptions.put(conversation, id);
+      if (prior != null) observers.remove(prior);
       groupMemberships.remove(conversation);
       return id;
     }
 
-    synchronized void bindGroup(UUID conversation, UUID subscription, GroupCandidateOperations.Membership membership) {
+    private final Set<UUID> observers = new java.util.HashSet<>();
+
+    synchronized void bindGroup(UUID conversation, UUID subscription,
+        GroupCandidateOperations.Membership membership, boolean observe) {
       if (!isCurrent() || !subscription.equals(subscriptions.get(conversation))) throw NOT_FOUND.failure();
       groupMemberships.put(conversation, membership);
+      if (observe) observers.add(subscription);
     }
 
     synchronized GroupCandidateOperations.Membership groupMembership(UUID conversation, UUID subscription) {
@@ -557,7 +563,21 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       queue.removeIf(item -> id.equals(item.subscription()));
     }
 
+    synchronized void retireGroup(UUID id) {
+      var binding = groupBindings().get(id);
+      boolean notify = observers.contains(id);
+      if (binding == null || !unsubscribe(id)) return;
+      reserved.removeIf(item -> id.equals(item.subscription()));
+      queue.removeIf(item -> id.equals(item.subscription()));
+      if (notify) offer(new Output(Map.of("type","subscription.retired","schemaVersion",1,
+          "connectionGeneration",generation,"subscriptionId",id,
+          "conversationId",binding.conversationId(),"membershipPeriodId",binding.periodId(),
+          "visibilityRevision",Long.toString(binding.visibilityRevision()),"code","NOT_FOUND"),
+          null,null,false));
+    }
+
     synchronized boolean unsubscribe(UUID id) {
+      observers.remove(id);
       var removed = subscriptions.entrySet().stream().filter(entry -> entry.getValue().equals(id))
           .map(Map.Entry::getKey).findFirst();
       removed.ifPresent(conversation -> { subscriptions.remove(conversation); groupMemberships.remove(conversation); });
@@ -608,7 +628,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
               try {
                 groups.requireDelivery(actor.ownerCaller(), delivery.membership(), delivery.message().messageId());
               } catch (GroupProblem denied) {
-                if (item.subscription() != null) unsubscribe(item.subscription());
+                if (item.subscription() != null) retireGroup(item.subscription());
                 throw groupFailure(denied);
               }
               if (item.subscription() != null

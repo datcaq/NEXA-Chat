@@ -664,6 +664,11 @@ class GroupWssCandidatePostgresTest {
     assertEquals(member.id().toString(), before.getBody().required("accountId").asText());
     assertEquals(group.toString(), before.getBody().required("conversationId").asText());
     assertEquals(old.toString(), before.getBody().required("membershipPeriodId").asText());
+    assertEquals(old.toString(), before.getBody().required("membershipGeneration").asText());
+    assertEquals(member.caller().sessionId().toString(), before.getBody().required("sessionId").asText());
+    assertEquals("MEMBER",before.getBody().required("role").asText());
+    assertEquals("ACTIVE",before.getBody().required("status").asText());
+    assertTrue(before.getBody().required("historyAvailable").asBoolean());
     assertEquals(404, request(HttpMethod.GET, authority, actor(), null).getStatusCode().value());
     try (var sender = new Peer(owner); var recipient = new Peer(member)) {
       var originalBinding = subscribe(member, recipient.generation, group);
@@ -858,6 +863,28 @@ class GroupWssCandidatePostgresTest {
       finally { pending.remove(key, gate); }
     }
     void releaseAll() { pending.values().forEach(gate -> gate.release().countDown()); }
+  }
+
+  @Test void retirementObserverGetsOnlyTheRetiredGeneration() throws Exception {
+    Actor owner = actor(), member = actor();
+    UUID group = group(owner,member), period = period(group,member);
+    try (var peer = new Peer(member)) {
+      var headers = new HttpHeaders();
+      headers.setBearerAuth(member.bearer());
+      headers.set("X-Realtime-Connection",peer.generation);
+      headers.set("X-Nexa-Retirement","1");
+      var sub = http.exchange("/realtime/subscriptions",HttpMethod.POST,
+          new HttpEntity<>(Map.of("conversationId",group),headers),JsonNode.class);
+      assertEquals(201,sub.getStatusCode().value());
+      assertEquals(204,lifecycle(HttpMethod.DELETE,group,
+          "/members/"+member.id()+"/periods/"+period,owner,null));
+      var event = peer.next("subscription.retired");
+      assertEquals(sub.getBody().required("subscriptionId"),event.required("subscriptionId"));
+      assertEquals(peer.generation,event.required("connectionGeneration").asText());
+      assertEquals(period.toString(),event.required("membershipPeriodId").asText());
+      assertEquals("NOT_FOUND",event.required("code").asText());
+      assertEquals(404,subscribe(member,peer.generation,group).getStatusCode().value());
+    }
   }
 
   private ResponseEntity<JsonNode> subscribe(Actor actor, String generation, UUID group) {

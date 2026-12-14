@@ -31,7 +31,8 @@ class GroupHistoryCandidateController {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore())
         .body(new Authority(membership.conversationId(), membership.actorId(), membership.periodId(),
             Long.toString(membership.eligibilityEpoch()), Long.toString(membership.visibilityRevision()),
-            cutoff == null ? null : cutoff.toString()));
+            cutoff == null ? null : cutoff.toString(), caller.sessionId(), membership.periodId(),
+            "ACTIVE", membership.role(), cutoff != null));
   }
 
   @GetMapping("/api/v1/groups/{group}/messages")
@@ -57,5 +58,6 @@ class GroupHistoryCandidateController {
   record Authority(UUID conversationId, UUID accountId, UUID membershipPeriodId,
       String eligibilityEpoch, String visibilityRevision,
       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
-      String firstVisibleSequence) {}
+      String firstVisibleSequence, UUID sessionId, UUID membershipGeneration,
+      String status, String role, boolean historyAvailable) {}
 }
