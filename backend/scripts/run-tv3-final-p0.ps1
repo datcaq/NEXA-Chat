@@ -84,7 +84,7 @@ $selectors = @{
   UserBlock = 'CombinedPersistentBackendPostgresTest#userBlock*'
   UserPrivacy = 'CombinedPersistentBackendPostgresTest#userPrivacy*'
   UserRace = 'CombinedPersistentBackendPostgresTest#userRace*'
-  UserHttp = 'CombinedPersistentBackendPostgresTest#userHttp*'
+  UserHttp = 'CombinedPersistentBackendPostgresTest#userHttp*,Day7FullE2ePostgresTest#user*+mediaActualHttp*'
   UserWss = 'CombinedPersistentBackendPostgresTest#userWss*'
   Verify = ''
 }

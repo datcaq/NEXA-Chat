@@ -40,6 +40,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "server.address=127.0.0.1",
+    "nexa.user-api.enabled=true",
     "nexa.auth.postgres-candidate.enabled=true",
     "nexa.privacy.postgres-candidate.enabled=true",
     "nexa.contacts.candidate.enabled=true",
@@ -113,6 +114,9 @@ class Day7FullE2ePostgresTest {
       throws Exception {
     assertTrue(jdbc.queryForObject("show server_version", String.class).startsWith("16.16"));
     CombinedPersistentBackendPostgresTest.applyDisposableSchema(jdbc, manager);
+    for (String file : List.of("V3__private_avatar.sql","V4__privacy_versions.sql"))
+      jdbc.execute(new org.springframework.core.io.ClassPathResource("user-api-candidate/" + file)
+          .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     var mediaSchema = new org.springframework.core.io.ClassPathResource(
         "db/media-candidate/schema-candidate.sql").getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
     var groupSchema = new org.springframework.core.io.ClassPathResource(
@@ -399,6 +403,63 @@ class Day7FullE2ePostgresTest {
         if (outage) jdbc.execute("alter table nexa_relationship_candidate.media_transfer_outage rename to direct_history_intervals");
       }
     }
+  }
+
+  @Test void userMediaBlockWhileStaging() throws Exception {
+    var f = recipientFixture("+12025552201","+12025552202","+12025552203");
+    var verified = new JwtAuthenticationToken(decoder.decode(f.a().bearer()),List.of());
+    byte[] data = ("%PDF-1.7\n" + "a".repeat(8000) + "\n%%EOF\n")
+        .getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    UUID key = UUID.randomUUID();
+    var request = new DirectMediaR1.Upload(f.conversation(),f.binding(),key,"application/pdf","safe.pdf",
+        mediaHeaders(f.a(),f.binding(),data).getFirst("X-Content-SHA256"));
+    var staging = new java.util.concurrent.CountDownLatch(1);
+    var resume = new java.util.concurrent.CountDownLatch(1);
+    var input = new java.io.ByteArrayInputStream(data) {
+      @Override public synchronized int read(byte[] b,int off,int len) {
+        staging.countDown();
+        try { assertTrue(resume.await(8,TimeUnit.SECONDS)); }
+        catch (InterruptedException e) { throw new AssertionError(e); }
+        return super.read(b,off,len);
+      }
+    };
+    try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      var result = pool.submit(() -> media.upload(DirectVerifiedPrincipal.from(verified),request,input));
+      try {
+        assertTrue(staging.await(8,TimeUnit.SECONDS));
+        var response = http.exchange("/api/v1/users/me/blocks/" + f.a().id(),org.springframework.http.HttpMethod.PUT,
+            new HttpEntity<>(headers(f.b())),Void.class);
+        assertEquals(204,response.getStatusCode().value());
+      } finally { resume.countDown(); }
+      var failure = assertThrows(java.util.concurrent.ExecutionException.class, () -> result.get(8,TimeUnit.SECONDS));
+      assertEquals(DirectRestErrors.NOT_FOUND,((DirectRestErrors.Failure) failure.getCause()).error());
+      assertEquals(0,jdbc.queryForObject("select count(*) from media_candidate_uploads where operation_id=?",
+          Integer.class,key));
+    }
+  }
+
+  @Test void userDirectoryOptOut() throws Exception {
+    var f = recipientFixture("+12025552204","+12025552205","+12025552206");
+    var lookup = Map.of("phoneE164", f.b().phone());
+    String directory = GROUPS + "/people";
+    body(200,post(directory+"/search",f.a(),lookup));
+    var patch = java.net.http.HttpRequest.newBuilder(java.net.URI.create(http.getRootUri()+"/api/v1/users/me/privacy"))
+        .header("Authorization","Bearer "+f.b().bearer()).header("Content-Type","application/json")
+        .method("PATCH",java.net.http.HttpRequest.BodyPublishers.ofString("{\"expectedVersion\":0,\"discoverable\":false}")).build();
+    try (var client = java.net.http.HttpClient.newHttpClient()) {
+      assertEquals(200,client.send(patch,java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode());
+    }
+    body(404,search(f.a(),f.b()));
+    body(404,post(directory+"/search",f.a(),lookup));
+    var page = body(200,get(directory+"/friends",f.a()));
+    assertTrue(page.required("items").isEmpty());
+    assertFalse(page.required("hasNext").asBoolean());
+    assertFalse(page.has("total"));
+    assertTrue(jdbc.queryForObject("""
+        SELECT active FROM nexa_relationship_candidate.friendships f
+        JOIN nexa_relationship_candidate.relationship_pairs p ON p.id=f.pair_id
+        WHERE p.account_low=? AND p.account_high=?
+        """,Boolean.class,f.pair().low(),f.pair().high()));
   }
 
   private HttpHeaders mediaHeaders(Actor actor, UUID binding, byte[] bytes) throws Exception {

@@ -187,10 +187,21 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
   @BeforeAll
   void applyDisposableSchema() throws Exception {
     applyDisposableSchema(jdbc, manager);
-    jdbc.execute(new ClassPathResource("user-api-candidate/V4__privacy_versions.sql")
-        .getContentAsString(StandardCharsets.UTF_8));
-    jdbc.execute(new ClassPathResource("user-api-candidate/V3__private_avatar.sql")
-        .getContentAsString(StandardCharsets.UTF_8));
+    UUID existing = provision("+12025552211"), opted = provision("+12025552212");
+    jdbc.update("insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable) values (?,true)", opted);
+    var migrations = org.flywaydb.core.Flyway.configure().dataSource(jdbc.getDataSource())
+        .locations("classpath:user-api-candidate").table("user_api_candidate_history")
+        .baselineVersion("2").baselineOnMigrate(true).load();
+    assertEquals(2, migrations.migrate().migrationsExecuted);
+    assertEquals(0, migrations.migrate().migrationsExecuted);
+    assertEquals(false,jdbc.queryForObject("""
+        select discoverable from nexa_relationship_candidate.user_discovery_settings
+        where user_id=? and version=0
+        """,Boolean.class,existing));
+    assertEquals(true,jdbc.queryForObject("""
+        select discoverable from nexa_relationship_candidate.user_discovery_settings
+        where user_id=? and version=0
+        """,Boolean.class,opted));
   }
 
   static void applyDisposableSchema(JdbcTemplate jdbc, PlatformTransactionManager manager) throws Exception {
@@ -1645,13 +1656,15 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
         .timeout(java.time.Duration.ofSeconds(20));
     if (actor != null) builder.header("Authorization", "Bearer " + actor.bearer());
     if (type != null) builder.header("Content-Type", type);
-    var response = java.net.http.HttpClient.newHttpClient().send(builder.method(method,
+    try (var client = java.net.http.HttpClient.newHttpClient()) {
+      var response = client.send(builder.method(method,
         bytes == null ? java.net.http.HttpRequest.BodyPublishers.noBody()
             : java.net.http.HttpRequest.BodyPublishers.ofInputStream(() -> new java.io.ByteArrayInputStream(bytes)))
         .build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray());
     if (status > 0) assertEquals(status, response.statusCode());
     assertTrue(response.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
     return response;
+    }
   }
 
   private JsonNode api(Actor actor, String method, String path, Object body, int status) throws Exception {
@@ -1665,8 +1678,8 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     api(a, "PATCH", "", Map.of("bio","x"), 400);
     for (var bad : List.of(Map.of("userId",1),Map.of("displayName"," "),Map.of("bio",true),
         Map.of("bio","a".repeat(501)),Map.of("displayName","a".repeat(81))))
-      api(a, "PATCH", "", userMapper.valueToTree(bad).deepCopy() instanceof com.fasterxml.jackson.databind.node.ObjectNode n
-          ? n.put("expectedVersion",0) : null, 400);
+      api(a, "PATCH", "", userMapper.createObjectNode().put("expectedVersion",0)
+          .setAll((com.fasterxml.jackson.databind.node.ObjectNode) userMapper.valueToTree(bad)), 400);
     String name = Character.toString(0x1f642).repeat(80);
     var first = api(a,"PATCH","",Map.of("expectedVersion",0,"displayName",name,"bio","abc"),200);
     assertEquals(name, first.required("displayName").asText());
@@ -1722,6 +1735,34 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     try { upload(a,2,"image/png",image("png",9),503); }
     finally { jdbc.execute("alter table nexa_auth_candidate.private_avatars drop constraint fail_write"); }
     assertEquals(second,api(a,"GET","",null,200));
+    verifyAvatarRestart(a, second);
+  }
+
+  private void verifyAvatarRestart(Actor a,JsonNode expected) throws Exception {
+    byte[] cursor = new byte[32];
+    new java.security.SecureRandom().nextBytes(cursor);
+    try (var fresh = new org.springframework.boot.builder.SpringApplicationBuilder(
+        com.nexa.chat.backend.NexaBackend.class, ConflictHooks.class)
+        .profiles("direct-disposable-test")
+        .run("--server.address=127.0.0.1","--server.port=0",
+            "--spring.datasource.url="+DB.getJdbcUrl(),
+            "--spring.datasource.username="+DB.getUsername(),
+            "--spring.datasource.password="+DB.getPassword(),
+            "--NEXA_AUTH_ISSUER="+ISSUER,"--NEXA_AUTH_SIGNING_KID="+KEY_ID,
+            "--NEXA_AUTH_PRIVATE_KEY_FILE="+privateKey,"--NEXA_AUTH_PUBLIC_KEY_FILE="+publicKey,
+            "--NEXA_AUTH_JWK_SET_URI=https://127.0.0.1:"+jwks.getAddress().getPort()+"/jwks",
+            "--nexa.auth.postgres-candidate.enabled=true","--nexa.user-api.enabled=true",
+            "--nexa.privacy.postgres-candidate.enabled=true","--nexa.messaging.direct-rest.enabled=true",
+            "--nexa.messaging.direct-rest.cursor-key="+java.util.Base64.getEncoder().encodeToString(cursor),
+            "--nexa.messaging.direct-rest.cursor-key-id=37",
+            "--spring.flyway.locations=classpath:db/migration,classpath:db/direct-candidate")) {
+      var connector = fresh.getBean(org.apache.catalina.connector.Connector.class);
+      String url = "https://127.0.0.1:"+connector.getLocalPort()+"/api/v1/users/me";
+      assertEquals(expected,ok(get(url,a)));
+      var image = http.exchange(url+"/avatar",HttpMethod.GET,new HttpEntity<>(headers(a)),byte[].class);
+      assertEquals(200,image.getStatusCode().value());
+      assertEquals(8,javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(image.getBody())).getWidth());
+    }
   }
 
   private void patchRace(Actor actor,String path,String field,Object value) throws Exception {
