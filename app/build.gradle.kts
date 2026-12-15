@@ -2,6 +2,23 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// Explicit -P opt-in only. User/global gradle.properties cannot activate staging.
+val stagingPrefix = "nexaStage"
+val stagingGates = mapOf(
+    "Group" to "GROUP",
+    "DirectRetirement" to "DIRECT_RETIREMENT",
+    "Media" to "MEDIA"
+)
+val stagingArguments = gradle.startParameter.projectProperties.filterKeys {
+    it.startsWith(stagingPrefix, ignoreCase = true)
+}
+require(stagingArguments.keys.all { it in stagingGates.keys.map { key -> stagingPrefix + key } }) {
+    "Unknown nexaStage flag"
+}
+require(stagingArguments.values.all { it == "true" || it == "false" }) {
+    "Staging flags require exactly true or false"
+}
+
 android {
     namespace = "com.nexa.chat"
     compileSdk {
@@ -32,6 +49,9 @@ android {
 
     buildTypes {
         debug {
+            stagingGates.forEach { (key, field) ->
+                buildConfigField("boolean", "STAGE_$field", stagingArguments[stagingPrefix + key] ?: "false")
+            }
             if (providers.gradleProperty("nexaDeviceB").orNull == "true") {
                 applicationIdSuffix = ".deviceb"
             }
@@ -45,6 +65,9 @@ android {
             buildConfigField("String", "AUTH_BASE_URL", "\"${authUrl}\"")
         }
         release {
+            stagingGates.values.forEach { field ->
+                buildConfigField("boolean", "STAGE_$field", "false")
+            }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
