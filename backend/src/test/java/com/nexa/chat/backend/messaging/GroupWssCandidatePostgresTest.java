@@ -892,6 +892,12 @@ class GroupWssCandidatePostgresTest {
     UUID group=group(owner,member), old=period(group,member);
     String path="/api/v1/groups/"+group;
     CombinedPersistentBackendPostgresTest.withRemoteNode(true,(base,child)->{
+      // One current connection per session. Interrupt the old generation first.
+      String stale;
+      try(var interrupted=new Peer(member)) {
+        stale=interrupted.generation;
+        assertEquals(201,subscribe(member,stale,group).getStatusCode().value());
+      }
       try(var observer=new Peer(member)) {
         var headers=new HttpHeaders();
         headers.setBearerAuth(member.bearer());
@@ -900,11 +906,7 @@ class GroupWssCandidatePostgresTest {
         var sub=http.exchange("/realtime/subscriptions",HttpMethod.POST,
             new HttpEntity<>(Map.of("conversationId",group),headers),JsonNode.class);
         assertEquals(201,sub.getStatusCode().value());
-        String stale;
-        try(var interrupted=new Peer(member)) {
-          stale=interrupted.generation;
-          assertEquals(201,subscribe(member,stale,group).getStatusCode().value());
-        }
+        assertNotEquals(stale,observer.generation);
         var admin=new HttpHeaders();
         admin.setBearerAuth(owner.bearer());
         String deletion=base+path+"/members/"+member.id()+"/periods/"+old;
