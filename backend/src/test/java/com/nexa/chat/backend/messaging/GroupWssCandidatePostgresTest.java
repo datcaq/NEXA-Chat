@@ -887,6 +887,56 @@ class GroupWssCandidatePostgresTest {
     }
   }
 
+  @Test void remoteIdleRetirementAndDisconnectedRecovery() throws Exception {
+    Actor owner=actor(), member=actor();
+    UUID group=group(owner,member), old=period(group,member);
+    String path="/api/v1/groups/"+group;
+    CombinedPersistentBackendPostgresTest.withRemoteNode(true,(base,child)->{
+      try(var observer=new Peer(member)) {
+        var headers=new HttpHeaders();
+        headers.setBearerAuth(member.bearer());
+        headers.set("X-Realtime-Connection",observer.generation);
+        headers.set("X-Nexa-Retirement","1");
+        var sub=http.exchange("/realtime/subscriptions",HttpMethod.POST,
+            new HttpEntity<>(Map.of("conversationId",group),headers),JsonNode.class);
+        assertEquals(201,sub.getStatusCode().value());
+        String stale;
+        try(var interrupted=new Peer(member)) {
+          stale=interrupted.generation;
+          assertEquals(201,subscribe(member,stale,group).getStatusCode().value());
+        }
+        var admin=new HttpHeaders();
+        admin.setBearerAuth(owner.bearer());
+        String deletion=base+path+"/members/"+member.id()+"/periods/"+old;
+        long start=System.nanoTime();
+        assertEquals(204,http.exchange(deletion,HttpMethod.DELETE,new HttpEntity<>(admin),Void.class)
+            .getStatusCode().value());
+        long acknowledged=System.nanoTime();
+        var retired=observer.next("subscription.retired");
+        long observed=System.nanoTime();
+        assertEquals(sub.getBody().required("subscriptionId"),retired.required("subscriptionId"));
+        assertEquals(observer.generation,retired.required("connectionGeneration").asText());
+        assertEquals(old.toString(),retired.required("membershipPeriodId").asText());
+        assertEquals("NOT_FOUND",retired.required("code").asText());
+        assertTrue(observed-start < TimeUnit.SECONDS.toNanos(8),"H06 disposable observation budget");
+        System.out.printf("H06 GROUP writer=%d observer=%d interval-ms=2000 request-to-observation-ms=%d after-204-ms=%d%n",
+            child.pid(),ProcessHandle.current().pid(),TimeUnit.NANOSECONDS.toMillis(observed-start),
+            TimeUnit.NANOSECONDS.toMillis(observed-acknowledged));
+        assertEquals(204,http.exchange(deletion,HttpMethod.DELETE,new HttpEntity<>(admin),Void.class)
+            .getStatusCode().value());
+        var refresh=request(HttpMethod.GET,path+"/membership-authority",member,null);
+        assertEquals(404,refresh.getStatusCode().value());
+        assertEquals("NOT_FOUND",refresh.getBody().required("code").asText());
+        try(var reconnect=new Peer(member)) {
+          assertNotEquals(stale,reconnect.generation);
+          assertEquals(404,subscribe(member,stale,group).getStatusCode().value());
+          assertEquals(404,subscribe(member,reconnect.generation,group).getStatusCode().value());
+        }
+        assertNoFrame(observer);
+      }
+    });
+  }
+
   private ResponseEntity<JsonNode> subscribe(Actor actor, String generation, UUID group) {
     var headers = new HttpHeaders(); headers.setBearerAuth(actor.bearer()); headers.set("X-Realtime-Connection", generation);
     return http.exchange("/realtime/subscriptions", HttpMethod.POST,

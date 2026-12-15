@@ -2127,22 +2127,7 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     UUID upload=mediaUpload(a,ab,"restart"),key=UUID.randomUUID();
     var created=sendMedia(a,ab,key,upload);
     assertEquals(201,created.getStatusCode().value());
-    Path file=Files.createTempFile("node",".args"),port=Files.createTempFile("node",".port");
-    Files.writeString(file,"-cp\n\""+System.getProperty("java.class.path").replace('\\','/')+"\"\n");
-    var builder=new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin","java").toString(),
-        "@"+file,RemoteNode.class.getName(),port.toString()).redirectErrorStream(true)
-        .redirectOutput(ProcessBuilder.Redirect.INHERIT);
-    builder.environment().putAll(Map.of("SPRING_DATASOURCE_URL",DB.getJdbcUrl(),
-        "SPRING_DATASOURCE_USERNAME",DB.getUsername(),"SPRING_DATASOURCE_PASSWORD",DB.getPassword(),
-        "NEXA_AUTH_ISSUER",ISSUER,"NEXA_AUTH_SIGNING_KID",KEY_ID,"NEXA_AUTH_PRIVATE_KEY_FILE",privateKey.toString(),
-        "NEXA_AUTH_PUBLIC_KEY_FILE",publicKey.toString(),"NEXA_AUTH_JWK_SET_URI","https://127.0.0.1:"+jwks.getAddress().getPort()+"/jwks"));
-    Process child=builder.start();
-    try {
-      long deadline=System.nanoTime()+java.time.Duration.ofSeconds(75).toNanos();
-      while(child.isAlive() && Files.size(port)==0 && System.nanoTime()<deadline)
-        child.waitFor(100,java.util.concurrent.TimeUnit.MILLISECONDS);
-      assertTrue(child.isAlive() && Files.size(port)>0,"remote TLS host startup");
-      String base="https://127.0.0.1:"+Files.readString(port);
+    withRemoteNode(false,(base,child) -> {
       var stored=ok(get(base+messagesPath(ab),b)).at("/items/0");
       assertEquals(created.getBody().required("message"),stored);
       var replay=headers(a);
@@ -2160,15 +2145,47 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
         var sub=http.exchange("/realtime/subscriptions",HttpMethod.POST,
             new HttpEntity<>(Map.of("conversationId",ab.conversation()),h),JsonNode.class);
         assertEquals(201,sub.getStatusCode().value());
+        long start=System.nanoTime();
         for(var method:List.of(HttpMethod.PUT,HttpMethod.PUT,HttpMethod.DELETE))
           assertEquals(204,http.exchange(url,method,new HttpEntity<>(headers(b)),Void.class).getStatusCode().value());
         var frame=peer.next("subscription.retired");
+        System.out.printf("H06 DIRECT request-to-observation-ms=%d%n",TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start));
         assertEquals(sub.getBody().required("subscriptionId"),frame.required("subscriptionId"));
         assertEquals("NOT_FOUND",frame.required("code").asText());
         assertEquals(1L,jdbc.queryForObject("select epoch from public.direct_retirements where conversation_id=?",Long.class,ab.conversation()));
         assertEquals(201,subscribe(b,peer.generation,bc).getStatusCode().value());
         System.out.printf("Remote block writer PID=%d observer PID=%d epoch=1%n",child.pid(),ProcessHandle.current().pid());
       }
+    });
+  }
+
+  @FunctionalInterface
+  interface RemoteCheck { void run(String base,Process child) throws Exception; }
+
+  static void withRemoteNode(boolean groups,RemoteCheck check) throws Exception {
+    Path file=Files.createTempFile("node",".args"),port=Files.createTempFile("node",".port");
+    Files.writeString(file,"-cp\n\""+System.getProperty("java.class.path").replace('\\','/')+"\"\n");
+    var builder=new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin","java").toString(),
+        "@"+file,RemoteNode.class.getName(),port.toString()).redirectErrorStream(true)
+        .redirectOutput(ProcessBuilder.Redirect.INHERIT);
+    builder.environment().putAll(Map.of("SPRING_DATASOURCE_URL",DB.getJdbcUrl(),
+        "SPRING_DATASOURCE_USERNAME",DB.getUsername(),"SPRING_DATASOURCE_PASSWORD",DB.getPassword(),
+        "NEXA_AUTH_ISSUER",ISSUER,"NEXA_AUTH_SIGNING_KID",KEY_ID,"NEXA_AUTH_PRIVATE_KEY_FILE",privateKey.toString(),
+        "NEXA_AUTH_PUBLIC_KEY_FILE",publicKey.toString(),"NEXA_AUTH_JWK_SET_URI","https://127.0.0.1:"+jwks.getAddress().getPort()+"/jwks"));
+    if(groups) {
+      builder.environment().putAll(Map.of(
+          "NEXA_GROUPS_LIFECYCLE_CANDIDATE_ENABLED","true",
+          "NEXA_GROUPS_MEMBERSHIP_PERIOD_CANDIDATE_ENABLED","true",
+          "NEXA_GROUPS_POSTGRES_DIRECTORY_CANDIDATE_ENABLED","true"));
+    }
+    Process child=builder.start();
+    try {
+      long deadline=System.nanoTime()+java.time.Duration.ofSeconds(75).toNanos();
+      while(child.isAlive() && Files.size(port)==0 && System.nanoTime()<deadline)
+        child.waitFor(100,java.util.concurrent.TimeUnit.MILLISECONDS);
+      assertTrue(child.isAlive() && Files.size(port)>0,"remote TLS host startup");
+      String base="https://127.0.0.1:"+Files.readString(port);
+      check.run(base,child);
     } finally {
       child.getOutputStream().close();
       if(!child.waitFor(10,java.util.concurrent.TimeUnit.SECONDS)) child.destroyForcibly().waitFor();
