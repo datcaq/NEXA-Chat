@@ -37,7 +37,26 @@ final class ProfileHttp implements ProfileMutation {
     @Override public Runnable submit(JsonObject edit, Completion done) {
         var request = new Request.Builder().url(endpoint);
         if (edit != null) request.patch(RequestBody.create(edit.toString(), MediaType.get("application/json")));
-        Call call = client.newCall(request.build());
+        return dispatch(request.build(), edit != null, done);
+    }
+
+    // Deliberately not attached to the picker. Upload requires a separate user action.
+    Runnable upload(SelfProfile base, AvatarUpload image, Completion done) {
+        if (!current(base.id) || !endpoint.isHttps()) throw new IllegalStateException();
+        Request request = new Request.Builder().url(endpoint.newBuilder().addPathSegment("avatar").build())
+                .post(image.multipart(base.version)).build();
+        return dispatch(request, true, (result, profile) -> {
+            if (result == Result.OK && (profile.version != base.version + 1
+                    || !"/api/v1/users/me/avatar".equals(profile.avatarUrl))) {
+                done.finish(Result.UNAVAILABLE, null);
+            } else {
+                done.finish(result, profile);
+            }
+        });
+    }
+
+    private Runnable dispatch(Request request, boolean mutation, Completion done) {
+        Call call = client.newCall(request);
         call.enqueue(new Callback() {
             private void deliver(Result result, SelfProfile profile) {
                 main.execute(() -> {
@@ -51,7 +70,7 @@ final class ProfileHttp implements ProfileMutation {
                 try (response) {
                     if (response.code() == 200 && response.body() != null) {
                         deliver(Result.OK, SelfProfile.parse(response.body().string(), user));
-                    } else if (response.code() == 409 && edit != null) {
+                    } else if (response.code() == 409 && mutation) {
                         deliver(Result.CONFLICT, null);
                     } else if (response.code() == 400) {
                         deliver(Result.INVALID, null);
