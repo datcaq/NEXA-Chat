@@ -91,6 +91,11 @@ final class DirectChatScope implements AutoCloseable {
 
         boolean accepts() { return active == this && current(); }
 
+        boolean matches(DirectChatScope owner, UUID sender, UUID thread, UUID authority) {
+            return owner == DirectChatScope.this && accepts() && user.equals(sender)
+                    && thread.equals(conversation) && authority.equals(grant);
+        }
+
         boolean permits(DirectRealtimeClient.Operation operation) {
             return accepts() && operation != null && operation.equals(pending.operation())
                     && grant.equals(operation.directAuthorityId());

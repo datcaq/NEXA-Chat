@@ -9,6 +9,28 @@ import org.junit.After;
 import org.junit.Test;
 
 public class GroupHostAdapterTest {
+    @Test public void workerDispatchRechecksAfterRefreshAndCancellation() throws Exception {
+        var queue = new java.util.concurrent.ConcurrentLinkedQueue<Runnable>();
+        var cancelled = new java.util.concurrent.atomic.AtomicInteger();
+        adapter.open(results::add);
+        var first = requests.get(0);
+        first.onCancel(cancelled::incrementAndGet);
+        Thread worker = new Thread(() -> first.dispatch(queue::add, request -> fail("obsolete")));
+        worker.start();
+        worker.join();
+        adapter.foreground(results::add);
+        assertEquals(1, cancelled.get());
+        queue.remove().run();
+        requests.get(1).dispatch(queue::add, GroupHostAdapter.Request::deny);
+        queue.remove().run();
+        assertEquals(1, results.size());
+        adapter.reconnect(results::add);
+        requests.get(2).onCancel(cancelled::incrementAndGet);
+        requests.get(2).dispatch(queue::add, request -> fail("closed"));
+        adapter.invalidate();
+        queue.remove().run();
+        assertEquals(2, cancelled.get());
+    }
     private final UUID group = UUID.randomUUID(), client = UUID.randomUUID();
     private final Queue<Runnable> ui = new ConcurrentLinkedQueue<>();
     private final AtomicReference<UUID> user = new AtomicReference<>(UUID.randomUUID());

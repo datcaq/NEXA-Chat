@@ -8,6 +8,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.Test;
 
 public class GroupConversationTest {
+    @Test public void firstDeliveryRequiresBothVisibilityAndSubscriptionWatermark() throws Exception {
+        var old = subscribe(link, 7);
+        assertFalse(link.live(old, message(8)));
+        assertTrue(link.live(old, message(9)));
+        var next = subscribe(link, 12);
+        assertFalse(link.live(old, message(13)));
+        assertFalse(link.live(next, message(12)));
+        assertTrue(link.live(next, message(13)));
+        assertFalse(link.revoked(old));
+        assertTrue(link.revoked(next));
+        assertTrue(view.sequences.isEmpty());
+        assertFalse(link.live(next, message(14)));
+    }
     private final UUID group = UUID.randomUUID(), client = UUID.randomUUID();
     private final AtomicBoolean session = new AtomicBoolean(true);
     private final GroupConversation owner = scope(9);

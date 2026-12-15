@@ -74,9 +74,11 @@ public final class GroupHostAdapter {
             result.accept(Optional.empty());
             return;
         }
-        if (pending != null) pending.callback = null;
+        Request previous = pending;
         Request next = new Request(result);
         pending = next;
+        if (previous != null) previous.cancel();
+        if (pending != next) return;
         // Even during a refresh no previously authorized rows or SEND remain usable.
         retirePresentation();
         if (pending != next) return; // clear() may have torn down the host
@@ -100,8 +102,9 @@ public final class GroupHostAdapter {
         if (account == null) return;
         account = null;
         resolver = null;
-        if (pending != null) pending.callback = null;
+        Request previous = pending;
         pending = null;
+        if (previous != null) previous.cancel();
         closed.close();
         access.close();
         closed = access = null;
@@ -111,6 +114,34 @@ public final class GroupHostAdapter {
     /** One-shot response capability. Never exposed to host callers. */
     final class Request {
         private Consumer<Optional<GroupPresentation>> callback;
+        private Runnable cancellation;
+
+        void onCancel(Runnable action) {
+            checkThread();
+            if (pending != this) action.run();
+            else if (cancellation != null) throw new IllegalStateException("Already bound");
+            else cancellation = Objects.requireNonNull(action);
+        }
+
+        private void cancel() {
+            callback = null;
+            Runnable action = cancellation;
+            cancellation = null;
+            if (action != null) {
+                try { action.run(); }
+                catch (RuntimeException ignored) { /* Physical cancellation is best effort. */ }
+            }
+        }
+
+        // Worker completions must cross the UI queue before inspecting host state.
+        void dispatch(java.util.concurrent.Executor uiQueue, Consumer<Request> completion) {
+            uiQueue.execute(() -> {
+                checkThread();
+                if (pending != this) return;
+                if (!active()) invalidate();
+                else completion.accept(this);
+            });
+        }
 
         private Request(Consumer<Optional<GroupPresentation>> callback) {
             this.callback = callback;
@@ -148,6 +179,7 @@ public final class GroupHostAdapter {
 
         private void finish(GroupConversation value) {
             Consumer<Optional<GroupPresentation>> result = callback;
+            cancellation = null;
             callback = null;
             pending = null;
             result.accept(Optional.ofNullable(value));

@@ -81,7 +81,7 @@ public final class GroupChatWire {
         public final UUID messageId, clientMessageId;
         public final String serverSequence;
 
-        private Ack(JsonObject payload) {
+        Ack(JsonObject payload) {
             messageId = uuid(payload, "messageId");
             clientMessageId = uuid(payload, "clientMessageId");
             serverSequence = sequence(payload);
@@ -220,21 +220,25 @@ public final class GroupChatWire {
     }
 
     private static HttpUrl.Builder messages(HttpUrl origin, UUID conversation) {
+        return groupPath(origin, conversation).addPathSegment("messages");
+    }
+
+    static HttpUrl.Builder groupPath(HttpUrl origin, UUID conversation) {
         if (!origin.isHttps() || !origin.username().isEmpty() || !origin.password().isEmpty()
                 || origin.fragment() != null || origin.query() != null) {
             throw new IllegalArgumentException("Trusted HTTPS origin required");
         }
         return origin.newBuilder().encodedPath("/api/v1/groups")
-                .addPathSegment(conversation.toString()).addPathSegment("messages");
+                .addPathSegment(conversation.toString());
     }
 
-    private static String string(JsonObject json, String key) {
+    static String string(JsonObject json, String key) {
         var value = json.getAsJsonPrimitive(key);
         if (!value.isString()) throw new IllegalArgumentException("Expected string");
         return value.getAsString();
     }
 
-    private static UUID uuid(JsonObject json, String key) {
+    static UUID uuid(JsonObject json, String key) {
         String value = string(json, key);
         UUID id = UUID.fromString(value);
         if (!id.toString().equals(value)) throw new IllegalArgumentException("Noncanonical UUID");
