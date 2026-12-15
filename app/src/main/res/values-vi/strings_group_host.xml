@@ -12,4 +12,9 @@
     <string name="group_host_failed">Không thể gửi. Hãy kiểm tra quyền truy cập.</string>
     <string name="group_host_unconfirmed">Quyền truy cập bị gián đoạn. Chưa xác nhận gửi tin.</string>
     <string name="group_host_read_only">Bạn không có quyền gửi tin.</string>
+    <string name="group_send_waiting">Đã chuyển tin. Đang chờ máy chủ xác nhận.</string>
+    <string name="group_send_saved">Máy chủ đã lưu tin nhắn.</string>
+    <string name="group_send_rejected">Máy chủ từ chối tin nhắn.</string>
+    <string name="group_send_unknown">Chưa rõ kết quả. Kiểm tra lịch sử trước khi gửi lại.</string>
+    <string name="group_send_retired">Phiên kết thúc hoặc thao tác bị hủy. Chưa xác nhận gửi tin.</string>
 </resources>

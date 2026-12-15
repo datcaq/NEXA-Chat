@@ -86,6 +86,22 @@ public class ComposerTransportFixture {
         reply(200,object("items",items,"nextCursor",cursor));
     }
     public void reconcile() { history(JsonNull.INSTANCE); reply(200, authority()); }
+    public void membership(UUID verifiedPeriod) { period = verifiedPeriod; }
+
+    public void ack() {
+        UUID key = UUID.fromString(JsonParser.parseString(writes.get(0)).getAsJsonObject()
+                .getAsJsonObject("payload").get("clientMessageId").getAsString());
+        JsonObject ack = envelope("group.message.ack");
+        ack.add("payload", object("messageId", UUID.randomUUID(), "clientMessageId", key,
+                "persisted", true, "serverSequence", "7"));
+        frame(ack);
+    }
+
+    public void disconnect() {
+        sockets.get(sockets.size() - 1).accept(null);
+        flush();
+    }
+
     public void retire() {
         var event = envelope("subscription.retired");
         event.addProperty("membershipPeriodId", period.toString());

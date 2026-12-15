@@ -34,13 +34,27 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
     private Window window;
     private boolean closed;
     // Only unsent text can cross GroupsActivity recreation within this navigator.
-    private UUID draftGroup;
-    private String quarantine;
+    private Draft quarantine;
 
-    private void forget() {
-        draftGroup = null;
-        quarantine = null;
+    static final class Draft {
+        final UUID user, epoch, group, period;
+        final String text;
+
+        Draft(GroupsAccountScope scope, UUID group, UUID period, String text) {
+            this.user = scope.userId();
+            this.epoch = scope.epoch();
+            this.group = group;
+            this.period = period;
+            this.text = text;
+        }
+
+        boolean matches(GroupsAccountScope scope, UUID target, UUID verifiedPeriod) {
+            return scope.hasAccess() && user.equals(scope.userId()) && epoch.equals(scope.epoch())
+                    && group.equals(target) && period != null && period.equals(verifiedPeriod);
+        }
     }
+
+    private void forget() { quarantine = null; }
 
     GroupHostNavigator(GroupsAccountScope scope, Function<UUID, GroupHostAdapter> adapters) {
         this.scope = scope;
@@ -111,7 +125,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
         final Button send, restore;
         final GroupComposer composer = new GroupComposer();
         boolean suspending;
-        String suspendedDraft;
+        Draft suspendedDraft;
+        final TextView feedback;
         final GroupHostSession session;
         GroupsAccountScope.Registration closure;
         GroupsAccountScope.Registration access;
@@ -132,6 +147,11 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             body.setOrientation(LinearLayout.VERTICAL);
             body.setSaveFromParentEnabled(false);
             body.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
+            feedback = new TextView(activity);
+            feedback.setSaveEnabled(false);
+            feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            feedback.setPadding(padding, 0, padding, 0);
+            body.addView(feedback);
             controls = new LinearLayout(activity);
             controls.setOrientation(LinearLayout.VERTICAL);
             controls.setPadding(padding, 0, padding, 0);
@@ -145,8 +165,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             restore.setText(R.string.group_host_restore);
             restore.setOnClickListener(v -> {
                 if (!current() || !composer.visible() || composer.busy()
-                        || !group.equals(draftGroup) || input.length() != 0) return;
-                input.setText(quarantine);
+                        || !canRestore() || input.length() != 0) return;
+                input.setText(quarantine.text);
                 forget();
                 restore.setVisibility(View.GONE);
             });
@@ -165,8 +185,24 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             session = new GroupHostSession(scope, group, this::current, this, adapters);
         }
 
+        boolean canRestore() {
+            return quarantine != null && quarantine.matches(scope, group, session.period().orElse(null));
+        }
+
+        void status(GroupHostAdapter.SendStatus state) {
+            switch (state) {
+                case DISPATCHED_UNCONFIRMED: feedback.setText(R.string.group_send_waiting); break;
+                case PERSISTED_ACK: feedback.setText(R.string.group_send_saved); break;
+                case SERVER_REJECTED: feedback.setText(R.string.group_send_rejected); break;
+                case OUTCOME_UNKNOWN: feedback.setText(R.string.group_send_unknown); break;
+                case RETIRED_OR_CANCELLED: feedback.setText(R.string.group_send_retired); break;
+                case LOCAL_REJECTED: feedback.setText(R.string.group_host_failed); break;
+            }
+            renderControls();
+        }
+
         void submit() {
-            if (!current() || !composer.visible() || composer.busy()) return;
+            if (!current() || !composer.visible() || composer.busy() || session.sending()) return;
             if (!sendScope.getAsBoolean()) {
                 dismiss();
                 return;
@@ -176,7 +212,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 input.setError(activity.getString(R.string.group_host_invalid));
                 return;
             }
-            boolean dispatched = composer.submit(text, session::send);
+            feedback.setText(null);
+            boolean dispatched = composer.submit(text, value -> session.send(value, this::status));
             if (!current()) return;
             if (dispatched) {
                 input.getText().clear();
@@ -189,9 +226,10 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
 
         void renderControls() {
             controls.setVisibility(composer.visible() ? View.VISIBLE : View.GONE);
-            input.setEnabled(!composer.busy());
-            send.setEnabled(!composer.busy());
-            restore.setVisibility(group.equals(draftGroup) ? View.VISIBLE : View.GONE);
+            boolean idle = !composer.busy() && !session.sending();
+            input.setEnabled(idle);
+            send.setEnabled(idle);
+            restore.setVisibility(composer.visible() && idle && canRestore() ? View.VISIBLE : View.GONE);
         }
 
         boolean current() {
@@ -220,7 +258,6 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 case ON_RESUME:
                     if (!current()) { dismiss(); return; }
                     if (suspendedDraft != null) {
-                        draftGroup = group;
                         quarantine = suspendedDraft;
                         suspendedDraft = null;
                     }
@@ -228,8 +265,10 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                     opened = true;
                     break;
                 case ON_PAUSE:
-                    suspendedDraft = composer.visible() && !composer.busy() && input.length() > 0
-                            ? input.getText().toString() : null;
+                    UUID period = session.period().orElse(null);
+                    suspendedDraft = composer.visible() && !composer.busy() && !session.sending()
+                            && period != null && input.length() > 0
+                            ? new Draft(scope, group, period, input.getText().toString()) : null;
                     suspending = true;
                     try { session.suspend(); } finally { suspending = false; }
                     break;
@@ -244,7 +283,6 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             if (window != this) return;
             boolean rotating = activity.isChangingConfigurations() && installed();
             if (rotating && suspendedDraft != null) {
-                draftGroup = group;
                 quarantine = suspendedDraft;
             } else if (!rotating) forget();
             suspendedDraft = null;
@@ -260,7 +298,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
 
         @Override public void checking() { content.setText(R.string.group_host_checking); }
         @Override public void denied() {
-            if (group.equals(draftGroup)) forget();
+            forget();
             clear();
         }
 
@@ -268,6 +306,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             boolean interrupted = composer.busy();
             if (composer.visible() && !suspending && window == this) forget();
             composer.clear();
+            feedback.setText(null);
             input.setError(null);
             input.getText().clear();
             renderControls();
@@ -283,11 +322,12 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             else for (var row : rows) text.append(row.body).append('\n');
             if (pendingCount > 0) text.append('\n').append(
                     activity.getString(R.string.group_host_pending, pendingCount));
-            composer.update(historyAvailable, messagingAllowed, pendingCount);
+            if (!canRestore()) forget();
+            composer.update(historyAvailable, messagingAllowed && session.period().isPresent(), pendingCount);
             if (!composer.visible()) {
                 forget();
                 input.getText().clear();
-                text.append('\n').append(activity.getString(R.string.group_host_read_only));
+                if (!messagingAllowed) text.append('\n').append(activity.getString(R.string.group_host_read_only));
             }
             renderControls();
             content.setText(text.toString());

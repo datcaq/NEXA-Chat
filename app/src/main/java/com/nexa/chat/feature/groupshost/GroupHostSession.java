@@ -24,6 +24,7 @@ final class GroupHostSession implements AutoCloseable {
     private GroupHostAdapter adapter;
     private GroupPresentation.Binding binding;
     private long generation;
+    private final GroupSendTracker sends = new GroupSendTracker();
 
     static UUID parseId(String id) {
         if (id == null || id.length() != 36) return null;
@@ -95,10 +96,29 @@ final class GroupHostSession implements AutoCloseable {
         };
     }
 
-    // True means dispatched, never persisted. The adapter rechecks the active ticket.
-    boolean send(String text) {
+    // During attach() the first replace arrives before the Binding is returned.
+    Optional<UUID> period() {
+        var owner = adapter;
+        return owner == null ? Optional.empty() : owner.verifiedMembershipPeriod();
+    }
+
+    boolean sending() { return sends.busy(); }
+
+    boolean send(String text, Consumer<GroupHostAdapter.SendStatus> render) {
         if (!active() || binding == null || adapter == null) return false;
-        return adapter.sendText(text);
+        var owner = adapter;
+        long ticket = generation;
+        var lineage = period();
+        if (!lineage.isPresent() || adapter != owner) return false;
+        return sends.submit(owner::observeSends, () -> owner.sendText(text), status -> {
+            if (ticket != generation || adapter != owner || !active()) return;
+            // TV2 clears its link before reporting failure/retirement. Only a live
+            // period may publish a positive status into this presentation.
+            if ((status == GroupHostAdapter.SendStatus.PERSISTED_ACK
+                    || status == GroupHostAdapter.SendStatus.DISPATCHED_UNCONFIRMED)
+                    && !lineage.equals(period())) return;
+            render.accept(status);
+        });
     }
 
     void redraw() {
@@ -108,6 +128,7 @@ final class GroupHostSession implements AutoCloseable {
 
     void suspend() {
         generation++;
+        sends.close();
         var old = binding;
         binding = null;
         var previous = adapter;

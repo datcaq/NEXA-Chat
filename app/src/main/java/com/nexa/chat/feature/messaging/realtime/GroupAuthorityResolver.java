@@ -1,6 +1,10 @@
 package com.nexa.chat.feature.messaging.realtime;
 
 import com.google.gson.JsonObject;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
+import java.io.IOException;
+import java.io.StringReader;
 import com.nexa.chat.feature.groups.GroupsAccountScope;
 import java.util.UUID;
 import java.util.concurrent.Executor;
@@ -39,7 +43,8 @@ final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
                                 result = new Reply(response.code(), json.getAsJsonObject());
                             }
                         } else if (!response.isSuccessful()) {
-                            result = new Reply(response.code(), null);
+                            result = Reply.error(response.code(), response.cacheControl().noStore()
+                                    ? errorCode(response.body()) : null);
                         }
                     } catch (java.io.IOException | RuntimeException malformed) {
                         result = null;
@@ -51,12 +56,61 @@ final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
         };
     }
 
+    // Error envelopes are never forwarded to the host. Reject duplicate codes and trailing JSON.
+    private static String errorCode(okhttp3.ResponseBody body) throws IOException {
+        if (body == null || body.source().request(8193)) return null;
+        try (var reader = new JsonReader(new StringReader(body.source().readUtf8()))) {
+            reader.beginObject();
+            String code = null;
+            while (reader.hasNext()) {
+                if (!"code".equals(reader.nextName())) {
+                    reader.skipValue();
+                } else {
+                    if (code != null || reader.peek() != JsonToken.STRING) return null;
+                    code = reader.nextString();
+                }
+            }
+            reader.endObject();
+            return reader.peek() == JsonToken.END_DOCUMENT ? code : null;
+        } catch (IOException | IllegalStateException invalid) {
+            return null;
+        }
+    }
+
+    enum HistoryFailure {
+        INVALID_CURSOR, HISTORY_UNAVAILABLE, NOT_FOUND, AUTHORITY_UNAVAILABLE, TRANSPORT, UNKNOWN;
+
+        static HistoryFailure classify(int status, String code) {
+            if (status == 400 && "INVALID_CURSOR".equals(code)) return INVALID_CURSOR;
+            if (status == 409 && "HISTORY_UNAVAILABLE".equals(code)) return HISTORY_UNAVAILABLE;
+            if (status == 404 && "NOT_FOUND".equals(code)) return NOT_FOUND;
+            if (status == 503 && "AUTHORITY_UNAVAILABLE".equals(code)) return AUTHORITY_UNAVAILABLE;
+            return UNKNOWN;
+        }
+    }
+
     static final class Reply {
         final int status;
         final JsonObject body;
+        final HistoryFailure failure;
+        final boolean sendRejected;
+
         Reply(int status, JsonObject body) {
+            this(status, body, body != null && body.has("code") && body.get("code").isJsonPrimitive()
+                    && body.getAsJsonPrimitive("code").isString() ? body.get("code").getAsString() : null);
+        }
+
+        private Reply(int status, JsonObject body, String code) {
             this.status = status;
-            this.body = body;
+            this.body = status >= 200 && status < 300 ? body : null;
+            this.failure = HistoryFailure.classify(status, code);
+            // Delivery authorization can fail after commit. Only pre-write errors prove rejection.
+            sendRejected = (status == 400 && "INVALID_REQUEST".equals(code))
+                    || (status == 409 && "IDEMPOTENCY_CONFLICT".equals(code));
+        }
+
+        static Reply error(int status, String code) {
+            return new Reply(status, null, code);
         }
     }
 
