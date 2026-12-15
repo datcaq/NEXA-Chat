@@ -123,6 +123,24 @@ public final class MediaTransferClient implements Closeable {
         @Override public void close() { release(bytes); }
     }
 
+    public interface Source {
+        Upload prepare(MediaTransferClient client) throws IOException;
+    }
+
+    // Snapshot only the grant already bound by the owning DIRECT admission.
+    Upload prepareBound(AttachmentMetadata.Kind kind, String mime, String name, InputStream input) throws IOException {
+        UUID thread, authority;
+        synchronized (this) {
+            thread = directConversation;
+            authority = directAuthority;
+        }
+        if (thread == null || authority == null) {
+            closeQuietly(input);
+            throw new IOException("DIRECT admission required");
+        }
+        return prepareDirect(thread, authority, kind, mime, name, input);
+    }
+
     /** Takes ownership of the open content provider stream, including on failure. */
     public Upload prepareDirect(UUID conversation, UUID authority, AttachmentMetadata.Kind kind,
             String mime, String filename, InputStream source) throws IOException {

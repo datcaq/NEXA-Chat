@@ -46,6 +46,33 @@ public final class LocalAttachmentPanel extends LinearLayout
     private CancellationSignal cancellation;
     private Future<?> task;
     private boolean closed;
+    private boolean frozen;
+
+    /** Capture the selected URI on UI. Open the provider stream only on the transfer worker. */
+    public MediaTransferClient.Source freezeSelection() {
+        var result = selection.selected();
+        if (closed || frozen || picking != null || result == null) return null;
+        var resolver = host.getContentResolver();
+        frozen = true;
+        render();
+        return client -> {
+            var file = result.metadata;
+            var input = resolver.openInputStream(result.uri);
+            if (input == null) throw new IOException("Attachment unavailable");
+            return client.prepareBound(AttachmentMetadata.Kind.valueOf(file.kind.name()),
+                    file.mime, file.name, input);
+        };
+    }
+
+    public void releaseSelection(boolean discard) {
+        if (closed) return;
+        frozen = false;
+        if (discard) {
+            cancelPreparation();
+            selection.cancel();
+        }
+        render();
+    }
 
     public LocalAttachmentPanel(AppCompatActivity host, BooleanSupplier currentScope) {
         super(host);
@@ -169,7 +196,8 @@ public final class LocalAttachmentPanel extends LinearLayout
     }
 
     private void render() {
-        add.setEnabled(selection.active() && picking == null
+        remove.setEnabled(!frozen);
+        add.setEnabled(!frozen && selection.active() && picking == null
                 && selection.status() != LocalAttachmentSelection.Status.PREPARING);
         var result = selection.selected();
         Bitmap bitmap = result == null ? null : result.thumbnail;

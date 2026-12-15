@@ -257,6 +257,19 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         } catch (RuntimeException invalid) { close(); }
     }
 
+    DirectMediaComposer composer(java.nio.file.Path cache, java.util.concurrent.Executor worker) {
+        if (!MessagingFeatures.MEDIA || admission == null || !admission.accepts()
+                || state != DirectRealtimeClient.State.READY) return null;
+        var client = admission.mediaClient();
+        if (client == null) {
+            client = MediaTransferClient.bind(auth, template, base, cache, user, epoch,
+                    java.util.concurrent.ForkJoinPool.commonPool());
+            try { bindMedia(client, java.util.concurrent.ForkJoinPool.commonPool()); }
+            catch (RuntimeException invalid) { client.close(); return null; }
+        }
+        return new DirectMediaComposer(admission, client, worker, owner::post, this::uploadMedia, this::submitMedia);
+    }
+
     boolean uploadMedia(MediaTransferClient client, List<MediaTransferClient.Upload> uploads,
                         java.util.concurrent.Executor worker, java.util.function.Consumer<DirectMediaRest> ready,
                         java.util.function.Consumer<IOException> failure) {

@@ -14,4 +14,9 @@
     <string name="messaging_media_unnamed">Unnamed attachment</string>
     <string name="messaging_media_unknown_size">Size unknown</string>
     <string name="messaging_media_unknown_type">Type unknown</string>
+    <string name="messaging_attachment_send">Send attachment</string>
+    <string name="messaging_attachment_sending">Sending attachment…</string>
+    <string name="messaging_attachment_save">Save %1$s</string>
+    <string name="messaging_attachment_saved">Attachment saved</string>
+    <string name="messaging_attachment_browse">Save an attachment</string>
 </resources>

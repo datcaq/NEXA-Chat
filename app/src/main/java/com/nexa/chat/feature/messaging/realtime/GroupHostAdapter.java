@@ -146,6 +146,7 @@ public final class GroupHostAdapter {
         }
 
         private void cancel() {
+            discard();
             callback = null;
             Runnable action = cancellation;
             cancellation = null;
@@ -173,6 +174,7 @@ public final class GroupHostAdapter {
             checkThread();
             if (pending != this) return;
             if (!active()) { invalidate(); return; }
+            discard();
             finish(null);
         }
 
@@ -180,6 +182,14 @@ public final class GroupHostAdapter {
         GroupConversation.Link verified(GroupMembership.HistoryState history,
                                         GroupMembership.Messaging messaging,
                                         Long firstVisible, Long deliveryFloor) {
+            var link = stage(history, messaging, firstVisible, deliveryFloor);
+            return link != null && publish() ? link : null;
+        }
+
+        private GroupConversation staged;
+
+        GroupConversation.Link stage(GroupMembership.HistoryState history, GroupMembership.Messaging messaging,
+                                     Long firstVisible, Long deliveryFloor) {
             checkThread();
             if (pending != this) return null;
             if (!active()) {
@@ -194,9 +204,24 @@ public final class GroupHostAdapter {
                 if (pending == this) invalidate();
                 return null;
             }
-            current = owner;
-            finish(owner);
-            return current == owner ? link : null;
+            staged = owner;
+            return link;
+        }
+
+        boolean publish() {
+            checkThread();
+            if (pending != this || staged == null || !active()) return false;
+            GroupConversation candidate = staged;
+            staged = null;
+            current = candidate;
+            finish(candidate);
+            return current == candidate;
+        }
+
+        private void discard() {
+            GroupConversation candidate = staged;
+            staged = null;
+            if (candidate != null) candidate.invalidate();
         }
 
         private void finish(GroupConversation value) {

@@ -41,14 +41,16 @@ public final class DirectChatDialog {
         content.addView(input);
         content.addView(send);
         content.addView(retry);
-        var attachments = new LocalAttachmentPanel(host, model::current);
-        content.addView(attachments);
+        var attachments = MessagingFeatures.MEDIA ? null : new LocalAttachmentPanel(host, model::current);
+        var media = MessagingFeatures.MEDIA ? new DirectMediaPanel(host, model) : null;
+        content.addView(media == null ? attachments : media);
         var dialog = new MaterialAlertDialogBuilder(host)
                 .setTitle(R.string.messaging_realtime_title)
                 .setView(content)
                 .setNegativeButton(android.R.string.cancel, null)
                 .create();
         Observer<DirectChatViewModel.Snapshot> observer = snapshot -> {
+            if (media != null) media.update(snapshot);
             if (snapshot.state == DirectRealtimeClient.State.CLOSED) {
                 timeline.setText("");
                 input.setText("");
@@ -92,7 +94,7 @@ public final class DirectChatDialog {
 
             @Override public void run() {
                 model.releasePresentation(this);
-                attachments.close();
+                if (media != null) media.close(); else attachments.close();
                 host.getLifecycle().removeObserver(this);
                 model.changes().removeObserver(observer);
                 dialog.setOnDismissListener(null);
@@ -113,7 +115,7 @@ public final class DirectChatDialog {
         }
         var binding = new Binding();
         if (!model.attachPresentation(binding)) {
-            attachments.close();
+            if (media != null) media.close(); else attachments.close();
             return;
         }
         input.setText(model.draft());

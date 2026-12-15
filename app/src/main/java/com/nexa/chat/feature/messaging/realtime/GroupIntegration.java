@@ -147,7 +147,12 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (!active()) return;
             if (snapshot == null || snapshot.firstVisible == null) { end(); return; }
             authority = snapshot;
-            socket = dial.open(text -> ui.execute(() -> receive(text)));
+            try {
+                Socket opened = dial.open(text -> ui.execute(() -> receive(text)));
+                if (opened == null) end();
+                else if (!active()) opened.close();
+                else socket = opened;
+            } catch (RuntimeException failed) { end(); }
         }
 
         void receive(String text) {
@@ -229,7 +234,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                     || authority.eligibility != fresh.eligibility || !authority.firstVisible.equals(fresh.firstVisible)
                     || !binding.matches(authority, generation, id)) { end(); return; }
             if (cursor == null) {
-                link = request.verified(authority.history, GroupMembership.Messaging.ALLOWED, authority.firstVisible, null);
+                link = request.stage(authority.history, GroupMembership.Messaging.ALLOWED, authority.firstVisible, null);
                 if (link == null || !active()) { end(); return; }
                 cursor = link.first(50, null);
             }
@@ -241,6 +246,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (ticket == null) { end(); return; }
             loading = false;
             while (active() && !buffered.isEmpty()) receive(dequeue());
+            if (active() && !request.publish()) end();
         }
     }
 }

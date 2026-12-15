@@ -215,6 +215,61 @@ public class GroupIntegrationTest implements GroupPresentation.View {
         assertFalse(allowed); assertTrue(rows.isEmpty());
     }
 
+    @Test public void socketOpenFailureDeniesWithoutLeavingPendingHost() {
+        var results = new ArrayList<Optional<GroupPresentation>>();
+        var failed = new GroupIntegration(account, session, HttpUrl.get("https://example.invalid/"),
+                (request, callback) -> { requests.add(request); callbacks.add(callback); return () -> cancelled++; },
+                ui::add, receive -> { throw new IllegalStateException("unavailable"); });
+        var other = new GroupHostAdapter(account, group, failed);
+        try {
+            other.open(results::add);
+            reply(200,authority());
+            assertEquals(Collections.singletonList(Optional.empty()),results);
+            assertEquals(1,cancelled);
+        } finally { other.invalidate(); }
+    }
+
+    @Test public void zeroRevisionCannotStartSocketButEligibilityZeroIsValid() {
+        host.open(render);
+        var invalid = authority();
+        invalid.addProperty("visibilityRevision","0");
+        reply(200,invalid);
+        assertTrue(sockets.isEmpty());
+        host.foreground(render);
+        var eligible = authority();
+        eligible.addProperty("eligibilityEpoch","0");
+        reply(200,eligible);
+        assertEquals(1,sockets.size());
+    }
+
+    @Test public void noPresentationBeforeFinalCursorAndBufferedLiveValidation() {
+        var results = new ArrayList<Optional<GroupPresentation>>();
+        host.open(results::add);
+        ready(); subscribed(); history(new JsonPrimitive("page2")); reply(200,authority());
+        assertTrue(results.isEmpty());
+        frame(live(3));
+        reply(200,object("items",new JsonArray(),"nextCursor",JsonNull.INSTANCE));
+        reply(200,authority());
+        assertEquals(Collections.singletonList(Optional.empty()),results);
+        assertFalse(host.sendText("stale"));
+    }
+
+    @Test public void lateRetirementDuringPaginationStopsOutstandingRead() {
+        var results = new ArrayList<Optional<GroupPresentation>>();
+        host.open(results::add);
+        ready(); subscribed(); history(new JsonPrimitive("page2")); reply(200,authority());
+        var event = envelope("subscription.retired");
+        event.addProperty("code","NOT_FOUND");
+        event.addProperty("membershipPeriodId",period.toString());
+        event.addProperty("visibilityRevision","3");
+        frame(event);
+        assertTrue(cancelled >= 2);
+        assertEquals(Collections.singletonList(Optional.empty()),results);
+        history(JsonNull.INSTANCE);
+        assertTrue(requests.isEmpty());
+        assertFalse(allowed);
+    }
+
     @Test public void accountLossCancelsQueuedPage() {
         host.open(render); ready(); subscribed();
         current = false; history(JsonNull.INSTANCE);

@@ -120,6 +120,70 @@ public class DirectMediaRestTest {
         }
     }
 
+    private DirectMediaComposer composer(Executor worker, Executor ui) {
+        return new DirectMediaComposer(admission, admission.mediaClient(), worker, ui,
+                (bound, files, pool, ready, failure) -> DirectMediaRest.upload(admission, bound, files,
+                        pool, ui, ready, failure),
+                (op, bound, pool, result) -> op.submit(admission, bound, pool, ui, result, messages::add));
+    }
+
+    private MediaTransferClient.Upload selected(MediaTransferClient bound) throws IOException {
+        return bound.prepareDirect(thread, grant, AttachmentMetadata.Kind.IMAGE, "image/png", "one.png",
+                new ByteArrayInputStream(new byte[]{97,98,99}));
+    }
+
+    @Test public void composerUsesAuthenticatedAdmissionAndReplaysOnlyTheFrozenMessage() throws Exception {
+        var composer = composer(Runnable::run, Runnable::run);
+        server.enqueue(new MockResponse().setResponseCode(201).setBody(metadata("one.png").toString()));
+        server.enqueue(new MockResponse().setResponseCode(503));
+        assertTrue(composer.submit(this::selected, outcomes::add));
+        assertTrue(composer.canRetry());
+        assertFalse(composer.submit(this::selected, outcomes::add));
+        assertEquals(grant.toString(), server.takeRequest(2,TimeUnit.SECONDS).getHeader("X-Direct-Authority-Id"));
+        var original = server.takeRequest(2,TimeUnit.SECONDS);
+        assertEquals(grant.toString(), original.getHeader("X-Direct-Authority"));
+        server.enqueue(new MockResponse().setResponseCode(409));
+        assertTrue(composer.submit(null, outcomes::add));
+        assertEquals(original.getBody().readUtf8(), server.takeRequest(2,TimeUnit.SECONDS).getBody().readUtf8());
+        assertFalse(composer.canRetry());
+        assertEquals(Arrays.asList(DirectMediaRest.Outcome.UNCERTAIN, DirectMediaRest.Outcome.CONFLICT), outcomes);
+        assertFalse(composer.submit(null, outcomes::add));
+        assertEquals(3,server.getRequestCount());
+    }
+
+    @Test public void closingBeforeWorkerStartDoesNotReopenTheProvider() {
+        var work = new ArrayDeque<Runnable>();
+        var composer = composer(work::add, Runnable::run);
+        assertTrue(composer.submit(bound -> { throw new AssertionError("stale URI"); }, outcomes::add));
+        composer.close();
+        work.remove().run();
+        assertTrue(outcomes.isEmpty());
+    }
+
+    @Test public void dismissedComposerCannotDispatchPreparedFileOnAnotherScreen() {
+        var ui = new ArrayDeque<Runnable>();
+        var composer = composer(Runnable::run, ui::add);
+        assertTrue(composer.submit(this::selected, outcomes::add));
+        assertFalse(composer.submit(this::selected, outcomes::add));
+        composer.close();
+        ui.remove().run();
+        assertTrue(outcomes.isEmpty());
+        assertEquals(0,server.getRequestCount());
+    }
+
+    @Test public void retiredComposerCannotUseReconnectedAdmission() {
+        var ui = new ArrayDeque<Runnable>();
+        var composer = composer(Runnable::run, ui::add);
+        assertTrue(composer.submit(this::selected, outcomes::add));
+        owner.disconnect();
+        assertNotNull(owner.admit(thread,grant));
+        assertNull(admission.mediaClient());
+        ui.remove().run();
+        assertTrue(outcomes.isEmpty());
+        assertFalse(composer.submit(this::selected, outcomes::add));
+        assertEquals(0,server.getRequestCount());
+    }
+
     @Test public void conflictIsTerminalWithoutNewMessageOrRetry() throws Exception {
         var op = upload();
         server.enqueue(new MockResponse().setResponseCode(409).setBody("{\"code\":\"IDEMPOTENCY_CONFLICT\"}"));

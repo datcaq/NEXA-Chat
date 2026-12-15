@@ -35,6 +35,7 @@ final class GroupCandidateWire {
                 || !"ACTIVE".equals(string(json, "status"))
                 || !role.matches("OWNER|ADMIN|MEMBER")) throw new IllegalArgumentException();
         revision = decimal(json, "visibilityRevision");
+        if (revision == 0) throw new IllegalArgumentException("Invalid visibility revision");
         eligibility = decimal(json, "eligibilityEpoch");
         firstVisible = json.get("firstVisibleSequence").isJsonNull() ? null : decimal(json, "firstVisibleSequence");
         var available = json.getAsJsonPrimitive("historyAvailable");
