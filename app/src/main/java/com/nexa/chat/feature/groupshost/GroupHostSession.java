@@ -19,6 +19,7 @@ final class GroupHostSession implements AutoCloseable {
     private final GroupsAccountScope scope;
     private final UUID group;
     private final BooleanSupplier current;
+    private final java.util.function.Function<UUID, GroupHostAdapter> adapters;
     private Screen screen;
     private GroupHostAdapter adapter;
     private GroupPresentation.Binding binding;
@@ -35,6 +36,12 @@ final class GroupHostSession implements AutoCloseable {
     }
 
     GroupHostSession(GroupsAccountScope scope, UUID group, BooleanSupplier current, Screen screen) {
+        this(scope, group, current, screen, id -> GroupHostAdapter.create(scope, id));
+    }
+
+    GroupHostSession(GroupsAccountScope scope, UUID group, BooleanSupplier current, Screen screen,
+                     java.util.function.Function<UUID, GroupHostAdapter> adapters) {
+        this.adapters = adapters;
         this.scope = scope;
         this.group = group;
         this.current = current;
@@ -48,7 +55,12 @@ final class GroupHostSession implements AutoCloseable {
         suspend();
         if (!active()) return;
         screen.checking();
-        adapter = GroupHostAdapter.create(scope, group);
+        if (!active()) return;
+        adapter = adapters.apply(group);
+        if (adapter == null) {
+            screen.denied();
+            return;
+        }
         var result = callback();
         switch (event) {
             case OPEN: adapter.open(result); break;

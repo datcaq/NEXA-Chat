@@ -379,4 +379,83 @@ public class PrivacyModelTest {
         assertEquals(java.util.List.of(PrivacyModel.Kind.BLOCK_CONFIRMED,
                 PrivacyModel.Kind.BLOCK_READ_UNKNOWN), notices);
     }
+
+    @Test public void retainedGuardClosesOnlyMatchingPeerOnceAndUnblockRequiresFreshOpen() throws Exception {
+        int[] retired = {0};
+        var guard = new DirectPrivacyGuard(model, user, epoch, peer, () -> retired[0]++);
+        assertTrue(guard.current(model, user, epoch));
+        assertFalse(guard.current(model, user, UUID.randomUUID()));
+        assertFalse(guard.current(model, UUID.randomUUID(), epoch));
+        var other = model.friend(UUID.randomUUID(), "other");
+        respond("{\"blocked\":true}");
+        other.reload();
+        finish();
+        respond("{\"discoverable\":true,\"version\":1}");
+        model.discovery.reload();
+        finish();
+        respond("{\"discoverable\":false,\"version\":2}");
+        model.discovery.change(false);
+        finish();
+        assertEquals(0, retired[0]);
+        var setting = model.friend(peer, "peer");
+        respond("{\"blocked\":false}");
+        setting.reload();
+        finish();
+        code(204);
+        setting.change(true);
+        assertEquals(0, retired[0]);
+        finish();
+        assertEquals(1, retired[0]);
+        assertFalse(model.permitsOpenAttempt(user, epoch, peer));
+        code(204);
+        setting.change(false);
+        finish();
+        assertTrue(model.permitsOpenAttempt(user, epoch, peer));
+        assertFalse(guard.current(model, user, epoch));
+        assertEquals(1, retired[0]);
+    }
+
+    @Test public void ambiguousPutRetiresBeforeReadAndCannotRestoreOldChat() throws Exception {
+        var setting = model.friend(peer, "peer");
+        respond("{\"blocked\":false}");
+        setting.reload();
+        finish();
+        int[] retired = {0};
+        var guard = new DirectPrivacyGuard(model, user, epoch, peer, () -> retired[0]++);
+        code(503);
+        respond("{\"blocked\":false}");
+        setting.change(true);
+        finish();
+        assertEquals(1, retired[0]);
+        finish();
+        assertFalse(guard.current(model, user, epoch));
+        assertFalse(model.permitsOpenAttempt(user, epoch, peer));
+        assertEquals(1, retired[0]);
+    }
+
+    private static final class Window implements androidx.lifecycle.LifecycleOwner {
+        final androidx.lifecycle.LifecycleRegistry life = new androidx.lifecycle.LifecycleRegistry(this);
+        @Override public androidx.lifecycle.Lifecycle getLifecycle() { return life; }
+        Window() { life.setCurrentState(androidx.lifecycle.Lifecycle.State.STARTED); }
+    }
+
+    @Test public void noLateReattachAfterRotationAndUnknownReadClosesChat() throws Exception {
+        int[] retired = {0}, shown = {0};
+        var guard = new DirectPrivacyGuard(model, user, epoch, peer, () -> retired[0]++);
+        var old = new Window();
+        respond("{\"blocked\":false}");
+        guard.recheck(old, () -> fail("old Activity"));
+        old.life.setCurrentState(androidx.lifecycle.Lifecycle.State.DESTROYED);
+        finish();
+        var host = new Window();
+        respond("{\"blocked\":false}");
+        guard.recheck(host, () -> shown[0]++);
+        finish();
+        assertEquals(1, shown[0]);
+        code(404);
+        guard.recheck(host, () -> fail("concealed"));
+        finish();
+        assertEquals(1, retired[0]);
+        assertFalse(guard.current(model, user, epoch));
+    }
 }

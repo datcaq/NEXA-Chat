@@ -31,8 +31,36 @@ public final class MediaTransferClient implements Closeable {
     private final Set<Closeable> resources = new HashSet<>();
     private SessionRepository.Subscription subscription;
     private boolean closed;
+    private UUID directConversation, directAuthority;
+    private final UUID account, sessionEpoch;
+
+    /** Restrict a dedicated client before any worker uses it. */
+    public synchronized void bindDirect(UUID user, UUID epoch, UUID conversation, UUID authority) {
+        if (account == null || !account.equals(user) || sessionEpoch == null || !sessionEpoch.equals(epoch)
+                || !scope.getAsBoolean()) throw new IllegalStateException("DIRECT media session mismatch");
+        if (closed || directConversation != null || !calls.isEmpty() || !resources.isEmpty()) {
+            throw new IllegalStateException("DIRECT client already in use");
+        }
+        directAuthority = java.util.Objects.requireNonNull(authority);
+        directConversation = java.util.Objects.requireNonNull(conversation);
+    }
+
+    private synchronized void checkConversation(UUID id, UUID grant) throws IOException {
+        requireCurrent();
+        if (directConversation != null && (!directConversation.equals(id)
+                || grant != null && !directAuthority.equals(grant))) {
+            throw new IOException("Attachment outside DIRECT scope");
+        }
+    }
 
     MediaTransferClient(HttpUrl origin, Call.Factory http, Path privateCache, BooleanSupplier scope) {
+        this(origin, http, privateCache, scope, null, null);
+    }
+
+    MediaTransferClient(HttpUrl origin, Call.Factory http, Path privateCache, BooleanSupplier scope,
+                        UUID account, UUID sessionEpoch) {
+        this.account = account;
+        this.sessionEpoch = sessionEpoch;
         this.origin = origin;
         this.http = http;
         this.privateCache = privateCache;
@@ -50,7 +78,7 @@ public final class MediaTransferClient implements Closeable {
             throw new IllegalArgumentException("Trusted HTTPS origin required");
         }
         var client = new MediaTransferClient(origin, auth.scopedHttpClient(template, user, epoch),
-                privateCache, () -> auth.isCurrentScope(user, epoch));
+                privateCache, () -> auth.isCurrentScope(user, epoch), user, epoch);
         var observed = auth.sessions().observe(cleanupExecutor, ignored -> {
             if (!client.scope.getAsBoolean()) client.close();
         });
@@ -95,12 +123,31 @@ public final class MediaTransferClient implements Closeable {
         @Override public void close() { release(bytes); }
     }
 
+    public interface Source {
+        Upload prepare(MediaTransferClient client) throws IOException;
+    }
+
+    // Snapshot only the grant already bound by the owning DIRECT admission.
+    Upload prepareBound(AttachmentMetadata.Kind kind, String mime, String name, InputStream input) throws IOException {
+        UUID thread, authority;
+        synchronized (this) {
+            thread = directConversation;
+            authority = directAuthority;
+        }
+        if (thread == null || authority == null) {
+            closeQuietly(input);
+            throw new IOException("DIRECT admission required");
+        }
+        return prepareDirect(thread, authority, kind, mime, name, input);
+    }
+
     /** Takes ownership of the open content provider stream, including on failure. */
     public Upload prepareDirect(UUID conversation, UUID authority, AttachmentMetadata.Kind kind,
             String mime, String filename, InputStream source) throws IOException {
         try {
             java.util.Objects.requireNonNull(conversation);
             java.util.Objects.requireNonNull(authority);
+            checkConversation(conversation, authority);
             if (!kind.accepts(mime)) throw new IOException("Unsupported attachment MIME");
             String encoded = AttachmentMetadata.encodeFilename(filename);
             retain(source);
@@ -156,8 +203,33 @@ public final class MediaTransferClient implements Closeable {
         }
     }
 
+    public static final class Receipt {
+        public final int status;
+        public final String body;
+        private Receipt(int status, String body) { this.status = status; this.body = body; }
+    }
+
+    /** Worker only. Shares the upload/download cancellation and exact active grant. */
+    public Receipt settleDirect(UUID thread, UUID grant, String json) throws IOException {
+        synchronized (this) {
+            if (directAuthority == null || grant == null) throw new IOException("DIRECT binding required");
+            checkConversation(thread, grant);
+        }
+        var request = new Request.Builder().url(conversation(thread).addPathSegment("messages").build())
+                .header("X-Direct-Authority", grant.toString())
+                .post(RequestBody.create(json, MediaType.get("application/json"))).build();
+        var call = start(request);
+        try (var response = call.execute()) {
+            if (response.code() != 200 && response.code() != 201) throw new HttpFailure(response.code());
+            var body = response.peekBody(262145);
+            if (body.contentLength() > 262144) throw new IOException("Receipt too large");
+            checkConversation(thread, grant);
+            return new Receipt(response.code(), body.string());
+        } finally { finish(call); }
+    }
+
     Request downloadRequest(AttachmentMetadata metadata) throws IOException {
-        requireCurrent();
+        checkConversation(metadata.conversationId, null);
         if (metadata.uploadState != AttachmentMetadata.State.LINKED) {
             throw new IOException("Linked attachment required");
         }
@@ -236,7 +308,10 @@ public final class MediaTransferClient implements Closeable {
         closeQuietly(resource);
     }
 
-    @Override public void close() {
+    @Override public void close() { retire(Runnable::run); }
+
+    /** Reject use synchronously, then close potentially blocking provider streams on a worker. */
+    public void retire(Executor cleanup) {
         Set<Call> cancelled;
         Set<Closeable> released;
         SessionRepository.Subscription observed;
@@ -252,7 +327,14 @@ public final class MediaTransferClient implements Closeable {
         }
         if (observed != null) observed.close();
         for (Call call : cancelled) call.cancel();
-        for (Closeable resource : released) closeQuietly(resource);
+        Runnable releaseAll = () -> {
+            for (Closeable resource : released) closeQuietly(resource);
+        };
+        try {
+            cleanup.execute(releaseAll);
+        } catch (java.util.concurrent.RejectedExecutionException unavailable) {
+            releaseAll.run();
+        }
     }
 
     private static void closeQuietly(Closeable resource) {

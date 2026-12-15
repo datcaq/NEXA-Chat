@@ -173,6 +173,15 @@ final class GroupConversation implements GroupPresentation {
             return membership.subscribe(token, id, liveAfter);
         }
 
+        GroupMembership.Subscription serverBinding(UUID id) {
+            if (!current()) return null;
+            var result = membership.serverBinding(token, id);
+            refresh();
+            return result;
+        }
+
+        void suspend() { if (current()) invalidate(); }
+
         boolean live(GroupMembership.Subscription binding, GroupChatWire.Message row) {
             if (!current() || !membership.live(binding, row)) return false;
             refresh();

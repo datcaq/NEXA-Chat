@@ -1,6 +1,12 @@
 package com.nexa.chat.feature.groupshost;
 
 import android.app.Activity;
+import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
+import com.nexa.chat.feature.messaging.realtime.GroupHostAdapter;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.Lifecycle;
@@ -19,12 +25,29 @@ import java.util.UUID;
 /** Account-scoped entry point. The dialog belongs to the foreground GroupsActivity. */
 public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator, AutoCloseable {
     private final GroupsAccountScope scope;
+    private final Function<UUID, GroupHostAdapter> adapters;
     private Window window;
     private boolean closed;
 
     public GroupHostNavigator(GroupsAccountScope scope) {
         this.scope = scope;
+        adapters = id -> GroupHostAdapter.create(scope, id);
     }
+
+    public GroupHostNavigator(GroupsAccountScope scope, ForegroundAuthSession auth,
+                              OkHttpClient template, HttpUrl origin, BooleanSupplier exclusive) {
+        this.scope = scope;
+        var ui = new android.os.Handler(android.os.Looper.getMainLooper());
+        adapters = id -> {
+            if (!installed() || !exclusive.getAsBoolean() || !origin.isHttps()) return null;
+            // Re-read on each foreground/reconnect. Never use the local epoch as server identity.
+            return auth.serverSessionId(scope.userId(), scope.epoch())
+                    .map(sid -> GroupHostAdapter.scoped(scope, id, sid, auth, template, origin, ui::post))
+                    .orElse(null);
+        };
+    }
+
+    public boolean hasWindow() { return window != null; }
 
     private boolean installed() {
         var dependencies = GroupsIntegration.get();
@@ -81,7 +104,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                     .setView(scroll)
                     .setPositiveButton(android.R.string.ok, (d, which) -> dismiss())
                     .create();
-            session = new GroupHostSession(scope, group, this::current, this);
+            session = new GroupHostSession(scope, group, this::current, this, adapters);
         }
 
         boolean current() {

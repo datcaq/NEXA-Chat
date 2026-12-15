@@ -31,6 +31,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     public enum Settlement { PENDING, AMBIGUOUS, SENT }
 
     public interface Observer {
+        default void onRetired() {}
         void onState(State state);
         void onMessage(JSONObject message);
         void onSettlement(UUID clientMessageId, Settlement state);
@@ -69,6 +70,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         OkHttpClient forScope(UUID user, UUID epoch);
     }
 
+    private final DirectChatScope.Admission admission;
     private final ScopedClient clients;
     private OkHttpClient http;
     private final HttpUrl base;
@@ -87,6 +89,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private Call request;
     private UUID generation;
     private UUID subscription;
+    private DirectRetirementBinding retirement;
     private Operation pending;
     private boolean inFlight;
     private long attempt;
@@ -94,6 +97,14 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
     public DirectRealtimeClient(ScopedClient clients, HttpUrl base, SessionRepository sessions,
             Executor serial, Observer observer, UUID conversation) {
+        this(clients, base, sessions, serial, observer, conversation, null, null);
+    }
+
+    DirectRealtimeClient(ScopedClient clients, HttpUrl base, SessionRepository sessions,
+            Executor serial, Observer observer, UUID conversation,
+            DirectChatScope.Admission admission, Operation unresolved) {
+        this.admission = admission;
+        pending = unresolved;
         this.clients = Objects.requireNonNull(clients);
         this.base = Objects.requireNonNull(base);
         if (!base.isHttps() || base.query() != null || base.fragment() != null
@@ -135,10 +146,13 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
     public boolean send(Operation operation) {
         if (state != State.READY || !currentScope() || inFlight
+                || admission != null && !admission.permits(operation)
                 || pending != null && !pending.equals(operation)) return false;
         pending = Objects.requireNonNull(operation);
         inFlight = true;
+        long current = attempt;
         observer.onSettlement(operation.clientMessageId(), Settlement.PENDING);
+        if (!active(current) || !inFlight) return false;
         var payload = object("directAuthorityId", operation.directAuthorityId().toString(),
                 "clientMessageId", operation.clientMessageId().toString(), "body", operation.body());
         if (!socket.send(object("type", "message.send", "schemaVersion", 1,
@@ -196,7 +210,10 @@ public final class DirectRealtimeClient implements AutoCloseable {
             }
             generation = id(frame, "connectionGeneration");
             change(State.RECOVERING);
-            subscribe(current);
+            if (active(current)) subscribe(current);
+        } else if ("subscription.retired".equals(type) && MessagingFeatures.DIRECT_RETIREMENT && admission != null) {
+            var event = com.google.gson.JsonParser.parseString(frame.toString()).getAsJsonObject();
+            if (retirement != null) retirement.receive(event);
         } else if ("message.live".equals(type)) {
             if (!conversation.equals(id(frame, "conversationId"))
                     || !Objects.equals(generation, id(frame, "connectionGeneration"))) return;
@@ -245,10 +262,16 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
     private void subscribe(long current) {
         var body = RequestBody.create(object("conversationId", conversation.toString()).toString(), JSON);
-        execute(current, request(url("realtime", "subscriptions"))
-                .header("X-Realtime-Connection", generation.toString()).post(body).build(), response -> {
+        var subscribe = request(url("realtime", "subscriptions"))
+                .header("X-Realtime-Connection", generation.toString());
+        if (MessagingFeatures.DIRECT_RETIREMENT && admission != null) {
+            retirement = new DirectRetirementBinding(admission, generation, conversation, observer::onRetired);
+            subscribe.header("X-Nexa-Retirement", "1");
+        }
+        execute(current, subscribe.post(body).build(), response -> {
             if (!generation.equals(id(response, "connectionGeneration"))) throw new JSONException("Stale subscribe");
             subscription = id(response, "subscriptionId");
+            if (retirement != null && !retirement.bind(subscription)) return;
             page(current, null, 0);
         });
     }
@@ -286,8 +309,10 @@ public final class DirectRealtimeClient implements AutoCloseable {
                     }
                 }
                 history.clear();
-                while (!buffered.isEmpty() && state == State.RECOVERING) deliverLive(buffered.removeFirst());
-                if (state == State.RECOVERING) change(State.READY);
+                while (!buffered.isEmpty() && active(current) && state == State.RECOVERING) {
+                    deliverLive(buffered.removeFirst());
+                }
+                if (active(current) && state == State.RECOVERING) change(State.READY);
             } else {
                 page(current, response.getString("nextCursor"), pages + 1);
             }
@@ -325,7 +350,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
             @Override public void onResponse(Call call, Response response) {
                 try (response) {
-                    if (!response.isSuccessful() || response.body() == null) {
+                    if (!response.isSuccessful() || (httpRequest.method().equals("POST") && response.code() != 201)
+                            || response.body() == null) {
                         onFailure(call, new IOException("Realtime request rejected"));
                         return;
                     }
@@ -357,7 +383,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
     private boolean currentScope() {
         var current = sessions.currentSnapshot();
-        return current.isAuthenticatedIn(epoch) && user.equals(current.getCurrentUserId());
+        return (admission == null || admission.accepts()) && current.isAuthenticatedIn(epoch)
+                && user.equals(current.getCurrentUserId());
     }
 
     private boolean active(long current) {
@@ -382,6 +409,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         generation = null;
         acknowledged.clear();
         subscription = null;
+        retirement = null;
         buffered.clear();
         history.clear();
         if (inFlight && pending != null) observer.onSettlement(pending.clientMessageId(), Settlement.AMBIGUOUS);
@@ -389,6 +417,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     }
 
     private void change(State state) {
+        if (this.state == State.CLOSED) return;
         this.state = state;
         observer.onState(state);
     }

@@ -1,5 +1,7 @@
 package com.nexa.chat.feature.messaging.realtime;
 
+import com.nexa.chat.feature.messaging.media.AttachmentMetadata;
+import com.nexa.chat.feature.messaging.media.MediaTransferClient;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.lifecycle.LiveData;
@@ -32,7 +34,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     private final UUID user;
     private final UUID epoch;
     private final UUID peer;
-    private final UUID expectedConversation;
+    private final DirectChatScope chat;
     private final HttpUrl base;
     private final OkHttpClient template = new OkHttpClient.Builder()
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
@@ -43,9 +45,9 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     private final Runnable reconnect = this::connect;
     private Call opening;
     private DirectRealtimeClient transport;
-    private UUID grant;
-    private final DirectChatPresentationState presentation = new DirectChatPresentationState(this::current);
-    private final PendingDirectSend pending = new PendingDirectSend();
+    private DirectChatScope.Admission admission;
+    private final DirectChatPresentationState presentation;
+    private final PendingDirectSend pending;
     private DirectRealtimeClient.State state = DirectRealtimeClient.State.CONNECTING;
     private boolean closed;
     private int attempts;
@@ -54,7 +56,9 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         public final UUID id;
         public final boolean own;
         public final String text;
-        Row(UUID id, boolean own, String text) {
+        public final List<AttachmentMetadata> attachments;
+        Row(UUID id, boolean own, String text, List<AttachmentMetadata> attachments) {
+            this.attachments = attachments;
             this.id = id;
             this.own = own;
             this.text = text;
@@ -82,7 +86,9 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     public DirectChatViewModel(ForegroundAuthSession auth, String origin, UUID user, UUID epoch,
             UUID peer, UUID expectedConversation) {
         this.auth = auth;
-        this.expectedConversation = expectedConversation;
+        chat = new DirectChatScope(user, epoch, expectedConversation, () -> auth.isCurrentScope(user, epoch));
+        presentation = chat.presentation;
+        pending = chat.pending;
         this.user = user;
         this.epoch = epoch;
         this.peer = peer;
@@ -122,19 +128,20 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
 
     public void connect() {
         owner.removeCallbacks(reconnect);
-        if (!current()) return;
-        if (transport != null) {
-            transport.connect();
-            return;
-        }
-        if (opening != null) return;
+        if (!current() || opening != null) return;
+        chat.disconnect();
+        transport = null;
+        admission = null;
+        rows.clear();
         state = DirectRealtimeClient.State.CONNECTING;
-        publish();
         var url = base.newBuilder().addPathSegments("api/v1/conversations/direct").build();
         var request = new Request.Builder().url(url).post(RequestBody.create(
                 "{\"peerUserId\":\"" + peer + "\"}", JSON)).build();
         opening = auth.scopedHttpClient(template, user, epoch).newCall(request);
-        opening.enqueue(new Callback() {
+        var requestCall = opening;
+        publish();
+        if (!current() || opening != requestCall) return;
+        requestCall.enqueue(new Callback() {
             @Override public void onFailure(Call call, IOException error) {
                 owner.post(() -> finishOpen(call, null));
             }
@@ -161,36 +168,46 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         try {
             var opened = new JSONObject(body);
             UUID conversation = UUID.fromString(opened.getString("id"));
-            if (expectedConversation != null && !expectedConversation.equals(conversation)) {
-                throw new JSONException("Unexpected DIRECT conversation");
+            UUID authority = UUID.fromString(opened.getString("directAuthorityId"));
+            var accepted = chat.admit(conversation, authority);
+            if (accepted == null) {
+                close();
+                return;
             }
-            grant = UUID.fromString(opened.getString("directAuthorityId"));
+            admission = accepted;
             transport = new DirectRealtimeClient(
                     (account, scopeId) -> auth.scopedHttpClient(template, account, scopeId),
                     base, auth.sessions(), owner::post, new DirectRealtimeClient.Observer() {
+                @Override public void onRetired() {
+                    // observeRetirement already revoked this exact admission and its media.
+                    if (admission == accepted) close();
+                }
+
                 @Override public void onState(DirectRealtimeClient.State updated) {
-                    if (!current()) return;
+                    if (!accepted.accepts()) return;
                     state = updated;
                     if (updated == DirectRealtimeClient.State.CONNECTING) rows.clear();
                     if (updated == DirectRealtimeClient.State.READY) attempts = 0;
-                    if (updated == DirectRealtimeClient.State.RECOVERY_REQUIRED && attempts < 3) {
-                        owner.postDelayed(reconnect, 1000L << attempts++);
+                    if (updated == DirectRealtimeClient.State.RECOVERY_REQUIRED) {
+                        rows.clear();
+                        chat.disconnect();
+                        transport = null;
+                        admission = null;
+                        if (attempts < 3) owner.postDelayed(reconnect, 1000L << attempts++);
                     }
                     publish();
                 }
 
                 @Override public void onMessage(JSONObject message) {
-                    if (!current()) return;
-                    long sequence = Long.parseLong(message.optString("serverSequence"));
-                    rows.put(sequence, new Row(UUID.fromString(message.optString("messageId")),
-                            user.toString().equals(message.optString("senderId")), message.optString("body")));
-                    publish();
+                    accepted.deliver(() -> project(com.google.gson.JsonParser.parseString(
+                            message.toString()).getAsJsonObject()));
                 }
 
                 @Override public void onSettlement(UUID key, DirectRealtimeClient.Settlement updated) {
-                    if (current() && pending.settle(key, updated)) publish();
+                    if (accepted.settle(key, updated)) publish();
                 }
-            }, conversation);
+            }, conversation, accepted, pending.operation());
+            accepted.own(transport::close);
             transport.connect();
         } catch (JSONException | IllegalArgumentException malformed) {
             state = DirectRealtimeClient.State.RECOVERY_REQUIRED;
@@ -199,11 +216,13 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     }
 
     public boolean send(String body) {
-        if (!current() || transport == null || pending.operation() != null || state != DirectRealtimeClient.State.READY
-                || body.trim().isEmpty() || body.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 16000) {
+        if (admission == null || !admission.accepts() || transport == null || pending.operation() != null
+                || state != DirectRealtimeClient.State.READY || body.trim().isEmpty()
+                || body.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 16000) {
             return false;
         }
-        var operation = pending.begin(grant, body);
+        var operation = admission.begin(body);
+        if (operation == null) return false;
         if (!transport.send(operation)) {
             pending.settle(operation.clientMessageId(), DirectRealtimeClient.Settlement.AMBIGUOUS);
             publish();
@@ -216,14 +235,80 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         if (state == DirectRealtimeClient.State.RECOVERY_REQUIRED) {
             attempts = 0;
             connect();
-        } else if (pending.operation() != null
-                && pending.settlement() == DirectRealtimeClient.Settlement.AMBIGUOUS) {
-            transport.send(pending.operation());
+        } else if (state == DirectRealtimeClient.State.READY && admission != null) {
+            var operation = admission.retry();
+            if (operation != null) transport.send(operation);
         }
     }
 
+    private void project(com.google.gson.JsonObject message) {
+        try {
+            long sequence = Long.parseLong(GroupChatWire.string(message, "serverSequence"));
+            UUID id = GroupChatWire.uuid(message, "messageId");
+            var previous = rows.get(sequence);
+            if (previous != null && !previous.id.equals(id)) { close(); return; }
+            boolean media = "MEDIA".equals(message.has("type") ? GroupChatWire.string(message, "type") : "");
+            if (media && !MessagingFeatures.MEDIA) return;
+            var files = media ? DirectMediaRest.projection(GroupChatWire.uuid(message, "conversationId"), message)
+                    : java.util.Collections.<AttachmentMetadata>emptyList();
+            rows.put(sequence, new Row(id, user.equals(GroupChatWire.uuid(message, "senderId")),
+                    GroupChatWire.string(message, "body"), files));
+            publish();
+        } catch (RuntimeException invalid) { close(); }
+    }
+
+    DirectMediaComposer composer(java.nio.file.Path cache, java.util.concurrent.Executor worker) {
+        if (!MessagingFeatures.MEDIA || admission == null || !admission.accepts()
+                || state != DirectRealtimeClient.State.READY) return null;
+        var client = admission.mediaClient();
+        if (client == null) {
+            client = MediaTransferClient.bind(auth, template, base, cache, user, epoch,
+                    java.util.concurrent.ForkJoinPool.commonPool());
+            try { bindMedia(client, java.util.concurrent.ForkJoinPool.commonPool()); }
+            catch (RuntimeException invalid) { client.close(); return null; }
+        }
+        return new DirectMediaComposer(admission, client, worker, owner::post, this::uploadMedia, this::submitMedia);
+    }
+
+    boolean uploadMedia(MediaTransferClient client, List<MediaTransferClient.Upload> uploads,
+                        java.util.concurrent.Executor worker, java.util.function.Consumer<DirectMediaRest> ready,
+                        java.util.function.Consumer<IOException> failure) {
+        return MessagingFeatures.MEDIA && state == DirectRealtimeClient.State.READY && admission != null
+                && DirectMediaRest.upload(admission, client, uploads, worker, owner::post, ready, failure);
+    }
+
+    boolean downloadMedia(MediaTransferClient client, AttachmentMetadata file, java.util.concurrent.Executor worker,
+                          java.util.function.Consumer<MediaTransferClient.Download> ready,
+                          java.util.function.Consumer<IOException> failure) {
+        return MessagingFeatures.MEDIA && state == DirectRealtimeClient.State.READY && admission != null
+                && rows.values().stream().anyMatch(row -> row.attachments.contains(file))
+                && DirectMediaRest.download(admission, client, file, worker, owner::post, ready, failure);
+    }
+
+    boolean submitMedia(DirectMediaRest operation, MediaTransferClient client, java.util.concurrent.Executor worker,
+                        java.util.function.Consumer<DirectMediaRest.Outcome> result) {
+        return MessagingFeatures.MEDIA && state == DirectRealtimeClient.State.READY && admission != null
+                && operation.submit(admission, client, worker, owner::post, result, this::project);
+    }
+
+    /** Dedicated client for this admission only. */
+    void bindMedia(com.nexa.chat.feature.messaging.media.MediaTransferClient client,
+            java.util.concurrent.Executor cleanup) {
+        if (admission == null || state != DirectRealtimeClient.State.READY) {
+            throw new IllegalStateException("DIRECT admission required");
+        }
+        admission.bindMedia(client, cleanup);
+    }
+
     boolean current() {
-        return !closed && auth.isCurrentScope(user, epoch);
+        return !closed && chat.current();
+    }
+
+    /** Main thread. Only for authoritative retirement of this specific DIRECT grant. */
+    public boolean retireAuthority(UUID account, UUID session, UUID conversation, UUID authority) {
+        if (!chat.retire(account, session, conversation, authority)) return false;
+        close();
+        return true;
     }
 
     private void publish() {
@@ -237,10 +322,11 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         scope.close();
         owner.removeCallbacks(reconnect);
         if (opening != null) opening.cancel();
-        if (transport != null) transport.close();
+        chat.close();
+        admission = null;
+        transport = null;
+        opening = null;
         rows.clear();
-        presentation.clear();
-        pending.clear();
         changes.setValue(new Snapshot(java.util.Collections.emptyList(),
                 DirectRealtimeClient.State.CLOSED, null, null));
         template.dispatcher().cancelAll();

@@ -14,4 +14,9 @@
     <string name="messaging_media_unnamed">Tệp đính kèm không có tên</string>
     <string name="messaging_media_unknown_size">Không rõ kích thước</string>
     <string name="messaging_media_unknown_type">Không rõ loại tệp</string>
+    <string name="messaging_attachment_send">Gửi tệp đính kèm</string>
+    <string name="messaging_attachment_sending">Đang gửi tệp đính kèm…</string>
+    <string name="messaging_attachment_save">Lưu %1$s</string>
+    <string name="messaging_attachment_saved">Đã lưu tệp đính kèm</string>
+    <string name="messaging_attachment_browse">Lưu tệp đính kèm</string>
 </resources>

@@ -15,11 +15,32 @@ public final class GroupHostAdapter {
 
     // Only TV2 can install a resolver. The public factory has no approved backend yet.
     interface Resolver {
+        default void stop() {}
         void resolve(GroupsAccountScope account, UUID group, Reason reason, Request request);
     }
 
     public static GroupHostAdapter create(GroupsAccountScope account, UUID group) {
         return new GroupHostAdapter(account, group, (scope, id, reason, request) -> request.deny());
+    }
+
+    /** TV1 bridge. Requires exclusive ownership of this session's socket. */
+    public static GroupHostAdapter scoped(GroupsAccountScope account, UUID group, UUID verifiedSession,
+            com.nexa.chat.feature.auth.session.ForegroundAuthSession auth, okhttp3.OkHttpClient client,
+            okhttp3.HttpUrl origin, java.util.concurrent.Executor ui) {
+        if (!MessagingFeatures.GROUP || verifiedSession == null || !account.hasAccess()
+                || !auth.isCurrentScope(account.userId(), account.epoch())) return create(account, group);
+        return new GroupHostAdapter(account, group,
+                GroupIntegration.scoped(account, verifiedSession, auth, client, origin, ui));
+    }
+
+    public boolean sendText(String text) {
+        checkThread();
+        return active() && resolver instanceof GroupIntegration && ((GroupIntegration) resolver).send(text);
+    }
+
+    public boolean sendTextRest(String text) {
+        checkThread();
+        return active() && resolver instanceof GroupIntegration && ((GroupIntegration) resolver).sendRest(text);
     }
 
     private final Thread ui = Thread.currentThread();
@@ -74,9 +95,11 @@ public final class GroupHostAdapter {
             result.accept(Optional.empty());
             return;
         }
-        if (pending != null) pending.callback = null;
+        Request previous = pending;
         Request next = new Request(result);
         pending = next;
+        if (previous != null) previous.cancel();
+        if (pending != next) return;
         // Even during a refresh no previously authorized rows or SEND remain usable.
         retirePresentation();
         if (pending != next) return; // clear() may have torn down the host
@@ -99,9 +122,11 @@ public final class GroupHostAdapter {
         checkThread();
         if (account == null) return;
         account = null;
-        resolver = null;
-        if (pending != null) pending.callback = null;
+        Request previous = pending;
         pending = null;
+        if (previous != null) previous.cancel();
+        resolver.stop();
+        resolver = null;
         closed.close();
         access.close();
         closed = access = null;
@@ -111,6 +136,35 @@ public final class GroupHostAdapter {
     /** One-shot response capability. Never exposed to host callers. */
     final class Request {
         private Consumer<Optional<GroupPresentation>> callback;
+        private Runnable cancellation;
+
+        void onCancel(Runnable action) {
+            checkThread();
+            if (pending != this) action.run();
+            else if (cancellation != null) throw new IllegalStateException("Already bound");
+            else cancellation = Objects.requireNonNull(action);
+        }
+
+        private void cancel() {
+            discard();
+            callback = null;
+            Runnable action = cancellation;
+            cancellation = null;
+            if (action != null) {
+                try { action.run(); }
+                catch (RuntimeException ignored) { /* Physical cancellation is best effort. */ }
+            }
+        }
+
+        // Worker completions must cross the UI queue before inspecting host state.
+        void dispatch(java.util.concurrent.Executor uiQueue, Consumer<Request> completion) {
+            uiQueue.execute(() -> {
+                checkThread();
+                if (pending != this) return;
+                if (!active()) invalidate();
+                else completion.accept(this);
+            });
+        }
 
         private Request(Consumer<Optional<GroupPresentation>> callback) {
             this.callback = callback;
@@ -119,14 +173,23 @@ public final class GroupHostAdapter {
         void deny() {
             checkThread();
             if (pending != this) return;
+            if (!active()) { invalidate(); return; }
+            discard();
             finish(null);
         }
 
-        // A future TV2 resolver must verify the exact period and revision before
-        // admission. Only test sources provide a successful resolver today.
+        // Call only after verifying the current authority and subscription.
         GroupConversation.Link verified(GroupMembership.HistoryState history,
                                         GroupMembership.Messaging messaging,
                                         Long firstVisible, Long deliveryFloor) {
+            var link = stage(history, messaging, firstVisible, deliveryFloor);
+            return link != null && publish() ? link : null;
+        }
+
+        private GroupConversation staged;
+
+        GroupConversation.Link stage(GroupMembership.HistoryState history, GroupMembership.Messaging messaging,
+                                     Long firstVisible, Long deliveryFloor) {
             checkThread();
             if (pending != this) return null;
             if (!active()) {
@@ -141,13 +204,29 @@ public final class GroupHostAdapter {
                 if (pending == this) invalidate();
                 return null;
             }
-            current = owner;
-            finish(owner);
-            return current == owner ? link : null;
+            staged = owner;
+            return link;
+        }
+
+        boolean publish() {
+            checkThread();
+            if (pending != this || staged == null || !active()) return false;
+            GroupConversation candidate = staged;
+            staged = null;
+            current = candidate;
+            finish(candidate);
+            return current == candidate;
+        }
+
+        private void discard() {
+            GroupConversation candidate = staged;
+            staged = null;
+            if (candidate != null) candidate.invalidate();
         }
 
         private void finish(GroupConversation value) {
             Consumer<Optional<GroupPresentation>> result = callback;
+            cancellation = null;
             callback = null;
             pending = null;
             result.accept(Optional.ofNullable(value));

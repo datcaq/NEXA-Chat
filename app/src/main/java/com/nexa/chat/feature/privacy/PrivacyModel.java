@@ -194,6 +194,23 @@ public final class PrivacyModel extends ViewModel {
         return peers.computeIfAbsent(peer, id -> new Setting(id, label));
     }
 
+    // Unlisted peers must not create a recovery shortcut with an invented display label.
+    Setting recheck(UUID peer) {
+        Setting setting = peers.get(peer);
+        if (setting == null) setting = new Setting(peer, null);
+        setting.reload();
+        return setting;
+    }
+
+    /** Local veto only. A peer never inspected here still needs a server-authorized OPEN. */
+    public boolean permitsOpenAttempt(UUID account, UUID localEpoch, UUID peer) {
+        if (!active() || !user.equals(account) || !epoch.equals(localEpoch)
+                || peer == null || peer.equals(user)) return false;
+        Setting setting = peers.get(peer);
+        return setting == null || (!setting.busy() && !setting.uncertain && setting.intent == null
+                && Boolean.FALSE.equals(setting.value()));
+    }
+
     public List<Setting> outgoing() {
         var entries = new ArrayList<Setting>();
         if (active()) for (Setting s : peers.values()) {

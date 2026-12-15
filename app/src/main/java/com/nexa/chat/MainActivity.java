@@ -1,6 +1,8 @@
 package com.nexa.chat;
 
 import android.os.Bundle;
+import com.nexa.chat.feature.privacy.DirectPrivacyGuard;
+import com.nexa.chat.feature.privacy.PrivacyModel;
 import androidx.lifecycle.ViewModelStore;
 import android.view.View;
 import android.widget.Button;
@@ -42,9 +44,11 @@ public class MainActivity extends AppCompatActivity {
         final String tab;
         final DirectChatViewModel chat;
         final ViewModelStore profileStore;
+        final DirectPrivacyGuard guard;
 
         RetainedSession(ForegroundAuthSession auth, SessionSnapshot scope, String tab,
-                        DirectChatViewModel chat, ViewModelStore profileStore) {
+                        DirectChatViewModel chat, ViewModelStore profileStore, DirectPrivacyGuard guard) {
+            this.guard = guard;
             this.auth = auth;
             this.scope = scope;
             this.tab = tab;
@@ -65,6 +69,8 @@ public class MainActivity extends AppCompatActivity {
     private GroupsIntegration.Dependencies groups;
     private GroupHostNavigator groupHost;
     private DirectChatViewModel chat;
+    private PrivacyModel privacy;
+    private DirectPrivacyGuard guard;
     private DirectConversationListView messages;
     private final OkHttpClient messagingHttp = new OkHttpClient();
 
@@ -175,7 +181,7 @@ public class MainActivity extends AppCompatActivity {
                     && admitted.getCurrentUserId().equals(previousBinding.scope.getCurrentUserId());
             if (previousBinding != null && !sameScope) previousBinding.profileStore.clear();
             profileStore = sameScope ? previousBinding.profileStore : new ViewModelStore();
-            var privacy = com.nexa.chat.feature.privacy.PrivacyModel.bind(profileStore, auth,
+            privacy = PrivacyModel.bind(profileStore, auth,
                     admitted.getCurrentUserId(), admitted.getSessionEpoch(), BuildConfig.AUTH_BASE_URL);
             if (remoteContacts) contacts.bindPrivacy(privacy);
             var profile = auth.selfProfile(admitted.getCurrentUserId(), admitted.getSessionEpoch())
@@ -210,7 +216,30 @@ public class MainActivity extends AppCompatActivity {
                         .replace(R.id.main_content, home).commitNow();
                 if (previousBinding != null) {
                     retained = null;
-                    reattachMessaging(admitted, previousBinding.chat);
+                    var previousGuard = previousBinding.guard;
+                    var model = previousBinding.chat;
+                    if (previousGuard == null) {
+                        reattachMessaging(admitted, model);
+                    } else if (model == null || !previousGuard.current(privacy,
+                            admitted.getCurrentUserId(), admitted.getSessionEpoch())) {
+                        previousGuard.close();
+                        if (model != null) model.close();
+                    } else {
+                        // Preserve ownership through a second rotation while rechecking.
+                        chat = model;
+                        guard = previousGuard;
+                        previousGuard.recheck(this, () -> {
+                            if (bindingClosed || handedOff || chat != model || guard != previousGuard) return;
+                            chat = null;
+                            guard = null;
+                            try {
+                                reattachMessaging(admitted, model);
+                            } finally {
+                                if (chat == model) guard = previousGuard;
+                                else previousGuard.close();
+                            }
+                        });
+                    }
                 }
                 if (messages != null) messages.refresh();
             } finally {
@@ -222,9 +251,15 @@ public class MainActivity extends AppCompatActivity {
     private void openDirectChat(SessionSnapshot scope, UUID peer, UUID conversation) {
         if (bindingClosed || mountedScope != scope || peer.equals(scope.getCurrentUserId())
                 || !auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch())) return;
+        if (privacy == null || !privacy.permitsOpenAttempt(scope.getCurrentUserId(),
+                scope.getSessionEpoch(), peer) || (groupHost != null && groupHost.hasWindow())) return;
         var opened = new DirectChatViewModel(auth, BuildConfig.AUTH_BASE_URL,
                 scope.getCurrentUserId(), scope.getSessionEpoch(), peer, conversation);
         reattachMessaging(scope, opened);
+        if (chat == opened) {
+            guard = new DirectPrivacyGuard(privacy, scope.getCurrentUserId(),
+                    scope.getSessionEpoch(), peer, opened::close);
+        }
     }
 
     private DirectChatViewModel detachMessagingForRecreation(SessionSnapshot admitted) {
@@ -253,6 +288,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             DirectChatDialog.show(this, candidate, () -> {
                 if (chat != candidate) return;
+                releaseGuard();
                 chat = null;
                 if (messages != null) messages.refresh();
             });
@@ -265,11 +301,18 @@ public class MainActivity extends AppCompatActivity {
     private void discardRetainedChat() {
         var abandoned = retained;
         retained = null;
+        if (abandoned != null && abandoned.guard != null) abandoned.guard.close();
         if (abandoned != null) abandoned.profileStore.clear();
         if (abandoned != null && abandoned.chat != null) abandoned.chat.close();
     }
 
+    private void releaseGuard() {
+        if (guard != null) guard.close();
+        guard = null;
+    }
+
     private void closeChat() {
+        releaseGuard();
         var old = chat;
         chat = null;
         if (old != null) old.close();
@@ -293,7 +336,8 @@ public class MainActivity extends AppCompatActivity {
         var retrofit = new Retrofit.Builder().baseUrl(origin)
                 .client(auth.scopedHttpClient(messagingHttp, user, epoch))
                 .addConverterFactory(GsonConverterFactory.create()).build();
-        groupHost = new GroupHostNavigator(scope);
+        groupHost = new GroupHostNavigator(scope, auth, messagingHttp, origin,
+                () -> !bindingClosed && !handedOff && (chat == null || !chat.canReattach(auth, admitted)));
         groups = new GroupsIntegration.Dependencies(
                 new RemoteGroupRepository(retrofit.create(GroupApi.class)),
                 new GroupPeopleDirectory(retrofit, scope), groupHost, scope);
@@ -336,10 +380,14 @@ public class MainActivity extends AppCompatActivity {
         if (!(fragment instanceof HomeFragment)) return null;
         var candidate = detachMessagingForRecreation(scope);
         handedOff = true;
-        return new RetainedSession(auth, scope, ((HomeFragment) fragment).selectedTab(), candidate, profileStore);
+        var transferred = guard;
+        guard = null;
+        return new RetainedSession(auth, scope, ((HomeFragment) fragment).selectedTab(),
+                candidate, profileStore, transferred);
     }
 
     private void clearProfile() {
+        privacy = null;
         if (profileStore != null) profileStore.clear();
         profileStore = null;
     }

@@ -129,4 +129,26 @@ public class GroupHostSessionTest {
         assertTrue(account.hasAccess());
         assertTrue(account.runIfCurrent(() -> {}));
     }
+
+    @Test public void exclusiveOwnerIsCheckedAgainOnResumeAndReconnect() {
+        int[] calls = {0};
+        boolean[] occupied = {true};
+        try (var scoped = new GroupHostSession(account, id, () -> current, view, requested -> {
+            assertEquals(id, requested);
+            calls[0]++;
+            if (occupied[0]) return null;
+            return com.nexa.chat.feature.messaging.realtime.GroupHostAdapter.create(account, requested);
+        })) {
+            scoped.request(GroupHostSession.Event.OPEN);
+            occupied[0] = false;
+            scoped.request(GroupHostSession.Event.FOREGROUND);
+            scoped.request(GroupHostSession.Event.RECONNECT);
+            assertEquals(3, calls[0]);
+            assertEquals(3, view.denied);
+            assertEquals(0, view.paints);
+            current = false;
+            scoped.request(GroupHostSession.Event.RECONNECT);
+            assertEquals(3, calls[0]);
+        }
+    }
 }
