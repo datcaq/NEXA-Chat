@@ -49,6 +49,13 @@
             android:text="@string/profile_choose_avatar"
             android:visibility="gone" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/profile_upload_avatar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/profile_upload"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/profile_avatar_status"
             android:layout_width="match_parent"

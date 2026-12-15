@@ -16,11 +16,15 @@ final class AvatarPreview {
     private static final int EDGE = 512;
 
     static byte[] read(InputStream input) throws IOException {
+        return read(input, MAX_BYTES);
+    }
+
+    private static byte[] read(InputStream input, int limit) throws IOException {
         if (input == null) throw new IOException();
         var bytes = new ByteArrayOutputStream();
         byte[] chunk = new byte[16384];
         for (int n; (n = input.read(chunk)) != -1;) {
-            if (n == 0 || n > MAX_BYTES - bytes.size() || Thread.currentThread().isInterrupted())
+            if (n == 0 || n > limit - bytes.size() || Thread.currentThread().isInterrupted())
                 throw new IOException();
             bytes.write(chunk, 0, n);
         }
@@ -29,11 +33,20 @@ final class AvatarPreview {
     }
 
     static Bitmap decode(InputStream input) throws IOException {
-        byte[] data = read(input);
+        return decode(read(input), null);
+    }
+
+    static Bitmap fromServer(InputStream input, String mime) throws IOException {
+        if (!"image/png".equals(mime) && !"image/jpeg".equals(mime)) throw new IOException();
+        return decode(read(input, 2097152), mime);
+    }
+
+    private static Bitmap decode(byte[] data, String mime) throws IOException {
         var options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(data, 0, data.length, options);
         int edge = Math.max(options.outWidth, options.outHeight);
+        if (mime != null && (edge > 4096 || !mime.equals(options.outMimeType))) throw new IOException();
         if (options.outWidth <= 0 || options.outHeight <= 0 || edge > 16384
                 || (long) options.outWidth * options.outHeight > 64000000L) throw new IOException();
         options.inJustDecodeBounds = false;

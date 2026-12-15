@@ -11,7 +11,7 @@ import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import okhttp3.*;
 
-final class ProfileHttp implements ProfileMutation {
+final class ProfileHttp implements AvatarRemote {
     private final UUID user;
     private final BooleanSupplier live;
     private final OkHttpClient client;
@@ -41,13 +41,46 @@ final class ProfileHttp implements ProfileMutation {
     }
 
     // Deliberately not attached to the picker. Upload requires a separate user action.
-    Runnable upload(SelfProfile base, AvatarUpload image, Completion done) {
-        if (!current(base.id) || !endpoint.isHttps()) throw new IllegalStateException();
+    @Override public Runnable retrieve(SelfProfile owner, ImageResult done) {
+        if (!current(owner.id) || !endpoint.isHttps() || !PATH.equals(owner.avatarUrl)) {
+            done.finish(false, null);
+            return () -> {};
+        }
+        Call call = client.newCall(new Request.Builder().url(endpoint.resolve(PATH)).build());
+        call.enqueue(new Callback() {
+            private void deliver(boolean available, android.graphics.Bitmap image) {
+                main.execute(() -> {
+                    if (!call.isCanceled() && current(user)) done.finish(available, image);
+                });
+            }
+
+            @Override public void onFailure(Call ignored, IOException failure) { deliver(false, null); }
+            @Override public void onResponse(Call ignored, Response response) {
+                try (response) {
+                    ResponseBody body = response.body();
+                    if (response.code() == 404) deliver(true, null);
+                    else if (response.code() == 200 && body != null && body.contentType() != null
+                            && body.contentLength() <= 2097152 && current(user)) {
+                        deliver(true, AvatarPreview.fromServer(body.byteStream(), body.contentType().toString()));
+                    } else deliver(false, null);
+                } catch (IOException | RuntimeException invalid) {
+                    deliver(false, null);
+                }
+            }
+        });
+        return call::cancel;
+    }
+
+    @Override public Runnable upload(SelfProfile base, AvatarUpload image, Completion done) {
+        if (!current(base.id) || !endpoint.isHttps()) {
+            done.finish(Result.UNAVAILABLE, null);
+            return () -> {};
+        }
         Request request = new Request.Builder().url(endpoint.newBuilder().addPathSegment("avatar").build())
                 .post(image.multipart(base.version)).build();
         return dispatch(request, true, (result, profile) -> {
             if (result == Result.OK && (profile.version != base.version + 1
-                    || !"/api/v1/users/me/avatar".equals(profile.avatarUrl))) {
+                    || !PATH.equals(profile.avatarUrl))) {
                 done.finish(Result.UNAVAILABLE, null);
             } else {
                 done.finish(result, profile);
@@ -72,7 +105,7 @@ final class ProfileHttp implements ProfileMutation {
                         deliver(Result.OK, SelfProfile.parse(response.body().string(), user));
                     } else if (response.code() == 409 && mutation) {
                         deliver(Result.CONFLICT, null);
-                    } else if (response.code() == 400) {
+                    } else if (response.code() == 400 || response.code() == 413 || response.code() == 422) {
                         deliver(Result.INVALID, null);
                     } else deliver(Result.UNAVAILABLE, null);
                 } catch (IOException | RuntimeException invalid) {

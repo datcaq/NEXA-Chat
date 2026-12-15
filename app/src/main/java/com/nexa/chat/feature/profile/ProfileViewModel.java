@@ -15,7 +15,7 @@ import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 
 public final class ProfileViewModel extends ViewModel {
-    enum Phase { VIEWING, EDITING, INVALID_NAME, UNSAVED, SAVING, SAVE_ERROR, SAVED, INVALID_BIO, CONFLICT, NETWORK, REVIEW, INVALID_EDIT, UNCHANGED }
+    enum Phase { VIEWING, EDITING, INVALID_NAME, UNSAVED, SAVING, SAVE_ERROR, SAVED, INVALID_BIO, CONFLICT, NETWORK, REVIEW, INVALID_EDIT, UNCHANGED, TEXT_SAVED, UPLOADED, UPLOAD_ERROR }
 
     private final MutableLiveData<Phase> phase = new MutableLiveData<>(Phase.VIEWING);
     private final Executor mockScheduler;
@@ -33,12 +33,99 @@ public final class ProfileViewModel extends ViewModel {
     final String pickerKey = "avatar-" + java.util.UUID.randomUUID();
     private int generation;
     private Bitmap preview;
+    private Bitmap stored;
+    private Runnable cancelRead;
+    private int readGeneration;
+    private boolean readFailed;
+
+    Bitmap storedAvatar() { return stored; }
+    boolean avatarReadFailed() { return readFailed; }
+
+    private void clearStored() {
+        readGeneration++;
+        if (cancelRead != null) cancelRead.run();
+        cancelRead = null;
+        stored = null;
+        readFailed = false;
+    }
+
+    private void refreshAvatar() {
+        clearStored();
+        avatarState.setValue(avatarState.getValue());
+        if (!(remote instanceof AvatarRemote) || verified == null
+                || !AvatarRemote.PATH.equals(verified.avatarUrl) || !remote.current(verified.id)) return;
+        int ticket = readGeneration;
+        cancelRead = ((AvatarRemote) remote).retrieve(verified, (available, image) -> {
+            if (cleared || ticket != readGeneration || !remote.current(verified.id)) return;
+            stored = available ? image : null;
+            readFailed = !available;
+            avatarState.setValue(avatarState.getValue());
+        });
+    }
+
+    boolean canUpload() {
+        return !cleared && remote instanceof AvatarRemote && verified != null && remote.current(verified.id)
+                && preview != null && !refreshRequired && hasDraft() && phase.getValue() != Phase.SAVING
+                && avatarState.getValue() != AvatarState.LOADING;
+    }
+
+    void uploadAvatar() {
+        if (!canUpload()) return;
+        int ticket = ++requestId;
+        Bitmap selected = preview;
+        SelfProfile base = verified;
+        Handler main = new Handler(Looper.getMainLooper());
+        phase.setValue(Phase.SAVING);
+        if (!pending(ticket, base)) return;
+        var encoding = decoder.submit(() -> {
+            try {
+                AvatarUpload image = AvatarUpload.encode(selected);
+                main.post(() -> {
+                    if (!pending(ticket, base)) return;
+                    Runnable cancel = ((AvatarRemote) remote).upload(base, image, (result, updated) -> {
+                        if (!pending(ticket, base)) return;
+                        requestId++;
+                        cancelRequest = null;
+                        if (result == ProfileMutation.Result.INVALID) {
+                            phase.setValue(Phase.UPLOAD_ERROR);
+                        } else if (result != ProfileMutation.Result.OK || updated == null
+                                || !base.id.equals(updated.id) || updated.version != base.version + 1
+                                || !AvatarRemote.PATH.equals(updated.avatarUrl)) {
+                            refreshRequired = true;
+                            phase.setValue(result == ProfileMutation.Result.CONFLICT ? Phase.CONFLICT : Phase.NETWORK);
+                        } else {
+                            verified = updated;
+                            name = updated.displayName == null ? "" : updated.displayName;
+                            bio = updated.bio == null ? "" : updated.bio;
+                            refreshAvatar();
+                            discardPreview();
+                            phase.setValue(Phase.UPLOADED);
+                        }
+                    });
+                    if (ticket == requestId) cancelRequest = cancel;
+                    else cancel.run();
+                });
+            } catch (java.io.IOException | RuntimeException invalid) {
+                main.post(() -> {
+                    if (pending(ticket, base)) {
+                        cancelRequest = null;
+                        phase.setValue(Phase.UPLOAD_ERROR);
+                    }
+                });
+            }
+        });
+        cancelRequest = () -> encoding.cancel(true);
+    }
+
+    private boolean pending(int ticket, SelfProfile base) {
+        return !cleared && ticket == requestId && verified == base && remote.current(base.id);
+    }
 
     LiveData<AvatarState> avatarState() { return avatarState; }
     Bitmap preview() { return preview; }
 
     void selectAvatar(ContentResolver resolver, Uri uri) {
-        if (!hasDraft() || cleared || uri == null) return;
+        if (!hasDraft() || cleared || uri == null || phase.getValue() == Phase.SAVING) return;
         int ticket = beginPreview();
         if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
             finishPreview(ticket, null);
@@ -110,9 +197,11 @@ public final class ProfileViewModel extends ViewModel {
         retireRequest();
         remote = transport;
         initializeVerified(profile);
+        refreshAvatar();
     }
 
     private void retireRequest() {
+        clearStored();
         requestId++;
         if (cancelRequest != null) cancelRequest.run();
         cancelRequest = null;
@@ -163,9 +252,14 @@ public final class ProfileViewModel extends ViewModel {
                 name = updated.displayName == null ? "" : updated.displayName;
                 bio = updated.bio == null ? "" : updated.bio;
                 if (refresh) {
+                    refreshAvatar();
                     if (!delta.has("displayName")) draftName = name;
                     if (!delta.has("bio")) draftBio = bio;
                     phase.setValue(Phase.REVIEW);
+                } else if (preview != null || avatarState.getValue() == AvatarState.LOADING) {
+                    draftName = name;
+                    draftBio = bio;
+                    phase.setValue(Phase.TEXT_SAVED);
                 } else {
                     draftName = draftBio = null;
                     phase.setValue(Phase.SAVED);
@@ -224,7 +318,7 @@ public final class ProfileViewModel extends ViewModel {
         }
         draftName = nameInput;
         draftBio = bioInput;
-        if (phase.getValue() == Phase.INVALID_BIO || phase.getValue() == Phase.INVALID_EDIT
+        if (phase.getValue() == Phase.TEXT_SAVED || phase.getValue() == Phase.UPLOADED || phase.getValue() == Phase.INVALID_BIO || phase.getValue() == Phase.INVALID_EDIT
                 || phase.getValue() == Phase.UNCHANGED || phase.getValue() == Phase.UNSAVED || phase.getValue() == Phase.SAVE_ERROR
                 || (phase.getValue() == Phase.INVALID_NAME && hasDisplayName(nameInput))) {
             phase.setValue(Phase.EDITING);

@@ -24,7 +24,6 @@
     <string name="profile_image_error">Không mở được ảnh. Hãy chọn ảnh khác hoặc ảnh nhỏ hơn.</string>
     <string name="profile_image_replacement_error">Không mở được ảnh mới. Bạn vẫn đang chọn ảnh trước đó.</string>
     <string name="profile_incomplete_unavailable">Hồ sơ của bạn chưa hoàn tất. Hiện chưa thể lưu thay đổi.</string>
-    <string name="profile_remote_notice">Chỉ lưu tên và tiểu sử. Ảnh chỉ được xem trước trên máy.</string>
     <string name="profile_apply">Lưu</string>
     <string name="profile_reload">Tải lại</string>
     <string name="profile_bad_name">Nhập 1–80 ký tự, không dùng ký tự điều khiển.</string>
@@ -36,4 +35,10 @@
     <string name="profile_invalid">Kiểm tra lại thông tin đã sửa.</string>
     <string name="profile_unchanged">Tên và tiểu sử chưa thay đổi.</string>
     <string name="profile_review">Đã tải hồ sơ mới nhất. Kiểm tra bản nháp trước khi lưu hoặc hủy để xem dữ liệu máy chủ.</string>
+    <string name="profile_remote_notice">Lưu thông tin và tải ảnh lên bằng hai thao tác riêng.</string>
+    <string name="profile_upload">Tải ảnh lên</string>
+    <string name="profile_uploaded">Đã lưu ảnh. Hãy lưu riêng các thay đổi về tên và tiểu sử.</string>
+    <string name="profile_upload_error">Không thể tải ảnh lên. Hãy chọn ảnh khác tối đa 2 MiB.</string>
+    <string name="profile_stored_avatar">Ảnh đại diện của bạn</string>
+    <string name="profile_read_failed">Không thể tải ảnh đại diện.</string>
 </resources>

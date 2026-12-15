@@ -168,10 +168,14 @@ public final class ProfileFragment extends Fragment {
                     ? getText(transport == null ? R.string.profile_name_required : R.string.profile_bad_name) : null);
 
             int message = 0;
-            if (phase == ProfileViewModel.Phase.SAVED) {
+            if (phase == ProfileViewModel.Phase.SAVED || phase == ProfileViewModel.Phase.TEXT_SAVED) {
                 message = mock ? R.string.profile_saved_mock : R.string.profile_applied;
             } else if (phase == ProfileViewModel.Phase.SAVE_ERROR) {
                 message = R.string.profile_save_error;
+            } else if (phase == ProfileViewModel.Phase.UPLOADED) {
+                message = R.string.profile_uploaded;
+            } else if (phase == ProfileViewModel.Phase.UPLOAD_ERROR) {
+                message = R.string.profile_upload_error;
             } else if (phase == ProfileViewModel.Phase.UNSAVED) {
                 message = R.string.profile_update_unavailable;
             } else if (saving) {
@@ -211,20 +215,36 @@ public final class ProfileFragment extends Fragment {
                 model.finishPreview(model.beginPreview(), null);
             }
         });
-        model.phase().observe(getViewLifecycleOwner(), phase -> choose.setVisibility(
-                phase == ProfileViewModel.Phase.VIEWING ? View.GONE : View.VISIBLE));
+        View upload = root.findViewById(R.id.profile_upload_avatar);
+        upload.setOnClickListener(v -> model.uploadAvatar());
+        Runnable updateActions = () -> {
+            var phase = model.phase().getValue();
+            choose.setVisibility(phase == ProfileViewModel.Phase.VIEWING ? View.GONE : View.VISIBLE);
+            choose.setEnabled(phase != ProfileViewModel.Phase.SAVING
+                    && model.avatarState().getValue() != ProfileViewModel.AvatarState.LOADING);
+            upload.setVisibility(transport instanceof AvatarRemote && model.preview() != null
+                    && phase != ProfileViewModel.Phase.SAVED ? View.VISIBLE : View.GONE);
+            upload.setEnabled(model.canUpload());
+        };
+        model.phase().observe(getViewLifecycleOwner(), phase -> updateActions.run());
         var tint = image.getImageTintList();
         int padding = image.getPaddingLeft();
         model.avatarState().observe(getViewLifecycleOwner(), state -> {
             boolean ready = model.preview() != null;
-            int inset = ready ? 0 : padding;
+            var bitmap = ready ? model.preview() : model.storedAvatar();
+            int inset = bitmap != null ? 0 : padding;
             image.setPadding(inset, inset, inset, inset);
-            image.setImageTintList(ready ? null : tint);
-            if (ready) image.setImageBitmap(model.preview());
+            image.setImageTintList(bitmap != null ? null : tint);
+            if (bitmap != null) image.setImageBitmap(bitmap);
             else image.setImageResource(R.drawable.ic_home_profile);
             image.setContentDescription(getText(ready ? R.string.profile_local_avatar
-                    : R.string.profile_avatar_preview));
-            choose.setEnabled(state != ProfileViewModel.AvatarState.LOADING);
+                    : bitmap != null ? R.string.profile_stored_avatar : R.string.profile_avatar_preview));
+            updateActions.run();
+            if (state == ProfileViewModel.AvatarState.EMPTY && model.avatarReadFailed()) {
+                status.setVisibility(View.VISIBLE);
+                status.setText(R.string.profile_read_failed);
+                return;
+            }
             status.setVisibility(state == ProfileViewModel.AvatarState.EMPTY ? View.GONE : View.VISIBLE);
             if (state == ProfileViewModel.AvatarState.ERROR) status.setText(ready
                     ? R.string.profile_image_replacement_error : R.string.profile_image_error);
