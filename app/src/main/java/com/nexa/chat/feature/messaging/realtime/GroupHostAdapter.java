@@ -33,11 +33,13 @@ public final class GroupHostAdapter {
                 GroupIntegration.scoped(account, verifiedSession, auth, client, origin, ui));
     }
 
+    /** UI thread. True means queued, not persisted. Observe replace() for pending count. */
     public boolean sendText(String text) {
         checkThread();
         return active() && resolver instanceof GroupIntegration && ((GroupIntegration) resolver).send(text);
     }
 
+    /** Alternative transport for a new operation. Never fall back after an ambiguous WSS send. */
     public boolean sendTextRest(String text) {
         checkThread();
         return active() && resolver instanceof GroupIntegration && ((GroupIntegration) resolver).sendRest(text);
@@ -216,6 +218,15 @@ public final class GroupHostAdapter {
             current = candidate;
             finish(candidate);
             return current == candidate;
+        }
+
+        // Keep the original host callback and replace only the obsolete admission.
+        boolean restart(Runnable cancel) {
+            checkThread();
+            if (pending != this || !active()) return false;
+            discard();
+            cancellation = Objects.requireNonNull(cancel);
+            return true;
         }
 
         private void discard() {

@@ -1,5 +1,6 @@
 package com.nexa.chat.feature.messaging.realtime;
 
+import com.nexa.chat.feature.messaging.realtime.GroupAuthorityResolver.HistoryFailure;
 import static com.nexa.chat.feature.messaging.realtime.GroupChatWire.*;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -60,42 +61,52 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                                   GroupHostAdapter.Request request) {
         stop();
         if (scope != owner || !owner.hasAccess()) { request.deny(); return; }
-        var run = new Run(group, request);
+        var run = new Run(group, request, null, null);
         current = run;
         request.onCancel(run::end);
-        run.cancel = resolver.read(group, run::open);
+        run.begin();
     }
 
     @Override public void stop() { if (current != null) current.end(); }
 
     boolean send(String text) {
         Run run = current;
-        if (run == null || !run.active() || run.ticket == null || run.loading) return false;
+        if (run == null || !run.canSend(text)) return false;
         UUID key = UUID.randomUUID();
         var frame = run.authority.v2(key, text, run.generation, run.id);
         var op = run.link.beginSend(key);
         if (op == null || !run.active()) return false;
         run.pending.put(key, op);
-        if (run.socket.send(frame.toString())) return true;
+        try {
+            if (run.socket.send(frame.toString())) return true;
+        } catch (RuntimeException unavailable) {
+            // Dispatch failed after beginSend. Drop this admission and its pending indicator.
+        }
         run.end();
         return false;
     }
 
     boolean sendRest(String text) {
         Run run = current;
-        if (run == null || !run.active() || run.ticket == null || run.loading) return false;
+        if (run == null || !run.canSend(text)) return false;
         UUID key = UUID.randomUUID();
         var request = run.authority.rest(origin, key, text);
         var operation = run.link.beginSend(key);
         if (operation == null || !run.active()) return false;
         run.rest.put(key, () -> {});
-        var cancel = http.execute(request, reply -> ui.execute(() -> {
-            if (!run.active() || run.rest.remove(key) == null) return;
-            if (reply == null || (reply.status != 200 && reply.status != 201)) { run.end(); return; }
-            try {
-                if (!run.link.ack(operation, run.authority.receipt(key, reply.body))) run.end();
-            } catch (RuntimeException invalid) { run.end(); }
-        }));
+        Runnable cancel;
+        try {
+            cancel = http.execute(request, reply -> ui.execute(() -> {
+                if (!run.active() || run.rest.remove(key) == null) return;
+                if (reply == null || (reply.status != 200 && reply.status != 201)) { run.end(); return; }
+                try {
+                    if (!run.link.ack(operation, run.authority.receipt(key, reply.body))) run.end();
+                } catch (RuntimeException invalid) { run.end(); }
+            }));
+        } catch (RuntimeException unavailable) {
+            run.end();
+            return false;
+        }
         if (run.rest.containsKey(key)) run.rest.put(key, cancel);
         return true;
     }
@@ -117,10 +128,27 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
         boolean loading = true;
         int bufferedBytes;
 
-        Run(UUID group, GroupHostAdapter.Request request) {
+        // Non-null only on the single fresh attempt after a rejected continuation.
+        final UUID previousGeneration, previousSubscription;
+        private Object pageToken;
+
+        Run(UUID group, GroupHostAdapter.Request request, UUID previousGeneration, UUID previousSubscription) {
+            this.previousGeneration = previousGeneration;
+            this.previousSubscription = previousSubscription;
             this.group = group;
             this.request = request;
             delivery = new Delivery(group, this::active);
+        }
+
+        void begin() {
+            try { cancel = resolver.read(group, this::open); }
+            catch (RuntimeException unavailable) { end(); }
+        }
+
+        boolean canSend(String text) {
+            return active() && !loading && ticket != null && binding.matches(authority, generation, id)
+                    && text != null && text.indexOf('\0') < 0
+                    && !text.codePoints().allMatch(Character::isWhitespace);
         }
 
         boolean active() {
@@ -131,7 +159,13 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
 
         void end() {
             if (current != this) return;
+            release();
+            request.deny();
+        }
+
+        private void release() {
             current = null;
+            pageToken = null;
             pending.clear();
             for (var abort : rest.values()) abort.run();
             rest.clear();
@@ -140,7 +174,6 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (socket != null) socket.close();
             if (cancel != null) cancel.run();
             if (link != null) link.suspend();
-            request.deny();
         }
 
         void open(GroupCandidateWire snapshot) {
@@ -171,6 +204,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                         end(); return;
                     }
                     generation = uuid(frame,"connectionGeneration");
+                    if (generation.equals(previousGeneration)) { end(); return; }
                     delivery.bindGeneration(generation);
                     var cycle = new GroupSubscriptionCycle(authority, generation, this::active, this::end);
                     var attempt = cycle.start(origin);
@@ -180,7 +214,10 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                         binding = attempt.complete(reply.status, reply.body);
                         if (binding == null) return;
                         id = uuid(reply.body,"subscriptionId");
-                        delivery.bindSubscription(generation, id);
+                        if (id.equals(previousSubscription) || !delivery.bindSubscription(generation, id)) {
+                            end();
+                            return;
+                        }
                         int count = buffered.size();
                         while (active() && count-- > 0) receive(dequeue());
                         if (active()) page(null);
@@ -218,14 +255,59 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
 
         void page(GroupMembership.Page cursor) {
             var get = historyRequest(origin, group, cursor == null ? null : cursor.cursor, 50);
-            cancel = http.execute(get, reply -> ui.execute(() -> {
-                if (!active()) return;
-                if (reply == null || reply.status != 200) { end(); return; }
-                try {
-                    var history = History.parse(group, reply.body.toString());
-                    cancel = resolver.read(group, fresh -> reconcile(cursor, history, fresh));
-                } catch (IOException | RuntimeException malformed) { end(); }
-            }));
+            Object expected = new Object();
+            pageToken = expected;
+            try {
+                cancel = http.execute(get, reply -> ui.execute(() -> pageResult(cursor, expected, reply)));
+            } catch (RuntimeException unavailable) {
+                if (active() && pageToken == expected) historyFailed(cursor, HistoryFailure.TRANSPORT);
+            }
+        }
+
+        void pageResult(GroupMembership.Page cursor, Object expected, GroupAuthorityResolver.Reply reply) {
+            if (!active() || pageToken != expected) return;
+            pageToken = null;
+            if (!binding.matches(authority, generation, id)) { end(); return; }
+            if (reply == null || reply.status != 200) {
+                historyFailed(cursor, reply == null ? HistoryFailure.TRANSPORT : reply.failure);
+                return;
+            }
+            try {
+                var history = History.parse(group, reply.body.toString());
+                cancel = resolver.read(group, fresh -> reconcile(cursor, history, fresh));
+            } catch (IOException | RuntimeException malformed) { end(); }
+        }
+
+        void historyFailed(GroupMembership.Page cursor, HistoryFailure failure) {
+            switch (failure) {
+                case INVALID_CURSOR:
+                    if (cursor != null && cursor.cursor != null && previousGeneration == null
+                            && link.failed(cursor, GroupMembership.Failure.INVALID_CURSOR)) {
+                        // Fence old callbacks before cancellation. Retain only the host request.
+                        release();
+                        var retry = new Run(group, request, generation, id);
+                        if (!request.restart(retry::end)) { request.deny(); return; }
+                        current = retry;
+                        retry.begin();
+                        return;
+                    }
+                    break;
+                case NOT_FOUND:
+                    // Concealed denial retires local access, without inferring why.
+                    if (link != null) link.failed(cursor, GroupMembership.Failure.CONCEALED);
+                    break;
+                case HISTORY_UNAVAILABLE:
+                    if (link != null) link.failed(cursor, GroupMembership.Failure.LEGACY_HISTORY);
+                    // No approved live-only admission. Discard even previously staged pages.
+                    break;
+                case AUTHORITY_UNAVAILABLE:
+                case TRANSPORT:
+                case UNKNOWN:
+                    // Suspend the local attempt. Never record membership loss or retry in a loop.
+                    if (link != null) link.disconnected();
+                    break;
+            }
+            end();
         }
 
         void reconcile(GroupMembership.Page cursor, History history, GroupCandidateWire fresh) {

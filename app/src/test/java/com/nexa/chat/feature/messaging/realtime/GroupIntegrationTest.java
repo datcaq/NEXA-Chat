@@ -11,9 +11,9 @@ import org.junit.*;
 public class GroupIntegrationTest implements GroupPresentation.View {
     final UUID user = UUID.randomUUID(), session = UUID.randomUUID(), group = UUID.randomUUID();
     UUID period = UUID.randomUUID(), generation = UUID.randomUUID(), sub = UUID.randomUUID();
-    boolean current = true, allowed;
+    boolean current = true, allowed, rejectDispatch;
     int pending, cancelled;
-    final Queue<Runnable> ui = new ArrayDeque<>();
+    final Queue<Runnable> ui = new java.util.concurrent.ConcurrentLinkedQueue<>();
     final Queue<Request> requests = new ArrayDeque<>();
     final Queue<Consumer<GroupAuthorityResolver.Reply>> callbacks = new ArrayDeque<>();
     final List<Consumer<String>> sockets = new ArrayList<>();
@@ -22,11 +22,19 @@ public class GroupIntegrationTest implements GroupPresentation.View {
     final GroupsAccountScope account = new GroupsAccountScope(user, UUID.randomUUID(),
             () -> current ? GroupsAccountScope.Access.ACTIVE : GroupsAccountScope.Access.EXPIRED, ui::add);
     final GroupIntegration integration = new GroupIntegration(account, session, HttpUrl.get("https://example.invalid/"),
-            (request, callback) -> { requests.add(request); callbacks.add(callback); return () -> cancelled++; },
+            (request, callback) -> {
+                if (rejectDispatch) throw new java.util.concurrent.RejectedExecutionException();
+                requests.add(request);
+                callbacks.add(callback);
+                return () -> cancelled++;
+            },
             ui::add, receive -> {
                 sockets.add(receive);
                 return new GroupIntegration.Socket() {
-                    public boolean send(String text) { return writes.add(text); }
+                    public boolean send(String text) {
+                        if (rejectDispatch) throw new IllegalStateException("Socket closed");
+                        return writes.add(text);
+                    }
                     public void close() { cancelled++; }
                 };
             });
@@ -131,7 +139,7 @@ public class GroupIntegrationTest implements GroupPresentation.View {
         assertEquals("opaque",requests.element().url().queryParameter("cursor"));
         reply(400,object("code","INVALID_CURSOR"));
         assertTrue(rows.isEmpty()); assertFalse(allowed);
-        host.reconnect(render); ready(); subscribed(); history(JsonNull.INSTANCE);
+        freshBinding(); history(JsonNull.INSTANCE);
         var changed = authority(); changed.addProperty("visibilityRevision","4"); reply(200,changed);
         assertTrue(rows.isEmpty()); assertFalse(host.sendText("no"));
     }
@@ -274,5 +282,221 @@ public class GroupIntegrationTest implements GroupPresentation.View {
         host.open(render); ready(); subscribed();
         current = false; history(JsonNull.INSTANCE);
         assertTrue(rows.isEmpty()); assertFalse(allowed); assertTrue(cancelled > 0);
+    }
+
+    private void continuation() {
+        host.open(render);
+        ready();
+        subscribed();
+        history(new JsonPrimitive("old-page"));
+        reply(200, authority());
+        assertEquals("old-page", requests.element().url().queryParameter("cursor"));
+        assertTrue(rows.isEmpty());
+    }
+
+    private void freshBinding() {
+        generation = UUID.randomUUID();
+        sub = UUID.randomUUID();
+        ready();
+        subscribed();
+        assertNull(requests.element().url().queryParameter("cursor"));
+    }
+
+    @Test public void invalidCursorReacquiresAndDropsBothOldPageAndQueuedLive() {
+        continuation();
+        frame(live(6));
+        var late = callbacks.element();
+        var staleFrame = live(7);
+        reply(400, object("code","INVALID_CURSOR"));
+        assertFalse(host.sendTextRest("early"));
+        assertTrue(cancelled >= 2);
+        period = UUID.randomUUID();
+        freshBinding();
+        late.accept(new GroupAuthorityResolver.Reply(200,
+                object("items",new JsonArray(),"nextCursor",JsonNull.INSTANCE)));
+        sockets.get(0).accept(staleFrame.toString());
+        flush();
+        assertTrue(rows.isEmpty());
+        assertFalse(host.sendText("early"));
+        frame(live(9));
+        var items = new JsonArray();
+        items.add(row(8));
+        reply(200,object("items",items,"nextCursor",JsonNull.INSTANCE));
+        assertFalse(allowed);
+        reply(200,authority());
+        assertEquals(Arrays.asList("8","9"),rows);
+        assertTrue(allowed);
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test public void retryBudgetIsOnePerHostRequest() {
+        continuation();
+        reply(400,object("code","INVALID_CURSOR"));
+        freshBinding();
+        history(new JsonPrimitive("new-page"));
+        reply(200,authority());
+        assertEquals("new-page",requests.element().url().queryParameter("cursor"));
+        reply(400,object("code","INVALID_CURSOR"));
+        assertTrue(requests.isEmpty());
+        assertEquals(2,sockets.size());
+        assertFalse(allowed);
+        assertTrue(rows.isEmpty());
+        assertFalse(host.sendTextRest("denied"));
+    }
+
+    @Test public void invalidCursorOnFirstPageNeverRetries() {
+        host.open(render); ready(); subscribed();
+        reply(400,object("code","INVALID_CURSOR"));
+        assertTrue(requests.isEmpty());
+        assertFalse(allowed);
+    }
+
+    @Test public void retryRejectsReusedGeneration() {
+        continuation();
+        reply(400,object("code","INVALID_CURSOR"));
+        reply(200,authority());
+        frame(object("type","connection.ready","schemaVersion",1,
+                "connectionGeneration",generation,"authenticatedUserId",user));
+        assertTrue(requests.isEmpty());
+        assertFalse(allowed);
+    }
+
+    @Test public void retryRejectsReusedSubscriptionId() {
+        continuation();
+        reply(400,object("code","INVALID_CURSOR"));
+        generation = UUID.randomUUID();
+        ready();
+        reply(201,object("connectionGeneration",generation,"subscriptionId",sub));
+        assertTrue(requests.isEmpty());
+        assertFalse(allowed);
+    }
+
+    @Test public void closureDuringRetryCancelsNewAuthorityRead() {
+        continuation();
+        reply(400,object("code","INVALID_CURSOR"));
+        int before = cancelled;
+        host.invalidate();
+        assertEquals(before + 1,cancelled);
+        reply(200,authority());
+        assertEquals(1,sockets.size());
+        assertFalse(allowed);
+    }
+
+    @Test public void unavailableHistoryCannotPublishPartialHistoryOrLiveOnly() {
+        continuation();
+        frame(live(8));
+        reply(409,object("code","HISTORY_UNAVAILABLE"));
+        frame(live(9));
+        assertTrue(rows.isEmpty());
+        assertTrue(requests.isEmpty());
+        assertFalse(host.sendText("denied"));
+        assertFalse(host.sendTextRest("denied"));
+    }
+
+    @Test public void concealedHistoryRetiresAccessAndPendingOperations() {
+        start();
+        assertTrue(host.sendText("pending"));
+        assertEquals(1,pending);
+        host.foreground(render);
+        freshBinding();
+        reply(404,object("code","NOT_FOUND"));
+        frame(live(6));
+        assertTrue(rows.isEmpty());
+        assertEquals(0,pending);
+        assertFalse(host.sendText("denied"));
+        assertFalse(host.sendTextRest("denied"));
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test public void authorityAndTransportFailuresSuspendUntilExplicitRefresh() {
+        continuation();
+        reply(503,object("code","AUTHORITY_UNAVAILABLE"));
+        assertFalse(allowed);
+        assertTrue(rows.isEmpty());
+        assertTrue(requests.isEmpty());
+        host.foreground(render);
+        freshBinding();
+        requests.remove();
+        callbacks.remove().accept(null);
+        flush();
+        assertFalse(host.sendText("offline"));
+        assertTrue(requests.isEmpty());
+        host.reconnect(render);
+        freshBinding();
+        history(JsonNull.INSTANCE); reply(200,authority());
+        assertTrue(allowed);
+        assertTrue(host.sendText("restored"));
+    }
+
+    @Test public void composerDeniesInvalidInputAndClearsOnUnpersistedAck() {
+        assertFalse(host.sendText("before open"));
+        start();
+        assertFalse(host.sendText("  "));
+        assertFalse(host.sendTextRest(null));
+        assertFalse(host.sendTextRest("a\0b"));
+        assertTrue(writes.isEmpty());
+        assertTrue(requests.isEmpty());
+        assertEquals(0,pending);
+        assertTrue(host.sendText("hello"));
+        var sent = JsonParser.parseString(writes.get(0)).getAsJsonObject();
+        var ack = object("clientMessageId",UUID.randomUUID(),"messageId",UUID.randomUUID(),
+                "serverSequence","8","persisted",true);
+        frame(object("type","group.message.ack","schemaVersion",1,"conversationId",group,"payload",ack));
+        assertEquals(1,pending);
+        ack.add("clientMessageId",sent.getAsJsonObject("payload").get("clientMessageId"));
+        ack.addProperty("persisted",false);
+        frame(object("type","group.message.ack","schemaVersion",1,"conversationId",group,"payload",ack));
+        assertFalse(allowed);
+        assertEquals(0,pending);
+        assertFalse(host.sendTextRest("late"));
+    }
+
+    @Test public void rejectedDispatchDoesNotLeavePhantomPendingSends() {
+        start();
+        rejectDispatch = true;
+        assertFalse(host.sendText("closed"));
+        assertFalse(allowed);
+        assertEquals(0,pending);
+        rejectDispatch = false;
+        host.reconnect(render);
+        freshBinding(); history(JsonNull.INSTANCE); reply(200,authority());
+        rejectDispatch = true;
+        assertFalse(host.sendTextRest("rejected"));
+        assertFalse(allowed);
+        assertEquals(0,pending);
+    }
+
+    @Test public void rejectedHistoryDispatchSuspendsBeforeAdmission() {
+        host.open(render);
+        ready();
+        rejectDispatch = true;
+        reply(201,object("connectionGeneration",generation,"subscriptionId",sub));
+        assertTrue(requests.isEmpty());
+        assertFalse(allowed);
+        assertTrue(cancelled > 0);
+        assertFalse(host.sendText("no"));
+    }
+
+    @Test public void wrongStatusForCursorCodeNeverTriggersRecovery() {
+        continuation();
+        reply(409,object("code","INVALID_CURSOR"));
+        assertTrue(requests.isEmpty());
+        assertTrue(rows.isEmpty());
+        assertFalse(allowed);
+    }
+
+    @Test public void logoutClearsComposerAndRejectsBothTransports() throws Exception {
+        start();
+        assertTrue(host.sendTextRest("pending"));
+        assertEquals(1,pending);
+        account.close();
+        assertFalse(host.sendText("before UI cleanup"));
+        assertFalse(host.sendTextRest("before UI cleanup"));
+        assertTrue(account.awaitCleanup(5, java.util.concurrent.TimeUnit.SECONDS));
+        flush();
+        assertTrue(rows.isEmpty());
+        assertEquals(0,pending);
+        assertFalse(host.sendTextRest("late"));
+        assertFalse(host.sendText("late"));
     }
 }

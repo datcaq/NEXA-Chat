@@ -7,6 +7,41 @@ import okhttp3.HttpUrl;
 import org.junit.Test;
 
 public class GroupCandidateWireTest {
+    private GroupAuthorityResolver.Reply historyError(int status, String body) throws Exception {
+        var http = new okhttp3.OkHttpClient.Builder().addInterceptor(chain ->
+                new okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                        .code(status).message("test").header("Cache-Control","no-store")
+                        .body(okhttp3.ResponseBody.create(body,okhttp3.MediaType.get("application/json"))).build()
+        ).build();
+        try {
+            var result = new java.util.concurrent.CompletableFuture<GroupAuthorityResolver.Reply>();
+            GroupAuthorityResolver.scoped(http).execute(GroupChatWire.historyRequest(origin,group,"page",50),
+                    result::complete);
+            var reply = result.get(5,java.util.concurrent.TimeUnit.SECONDS);
+            assertNotNull(reply);
+            assertNull(reply.body);
+            return reply;
+        } finally { http.dispatcher().executorService().shutdownNow(); }
+    }
+
+    @Test public void boundedHistoryErrorReaderKeepsOnlyExactClassifications() throws Exception {
+        for (var pair : java.util.Map.of(400,"INVALID_CURSOR",409,"HISTORY_UNAVAILABLE",
+                404,"NOT_FOUND",503,"AUTHORITY_UNAVAILABLE").entrySet()) {
+            String raw = "{\"message\":\"private\",\"code\":\"" + pair.getValue()
+                    + "\",\"details\":{\"debug\":true}}";
+            assertEquals(pair.getValue(),historyError(pair.getKey(),raw).failure.name());
+            assertEquals(GroupAuthorityResolver.HistoryFailure.UNKNOWN,historyError(500,raw).failure);
+        }
+    }
+
+    @Test public void malformedOversizedOrAmbiguousErrorsCannotTriggerRetry() throws Exception {
+        for (String raw : new String[]{"{}", "{\"code\":123}", "{\"code\":\"INVALID_CURSOR\"} false",
+                "{\"code\":\"INVALID_CURSOR\",\"code\":\"INVALID_CURSOR\"}", "{code:'INVALID_CURSOR'}",
+                "{\"code\":\"INVALID_CURSOR\",\"message\":\"" + "x".repeat(8192) + "\"}"}) {
+            assertEquals(GroupAuthorityResolver.HistoryFailure.UNKNOWN,historyError(400,raw).failure);
+        }
+    }
+
     @Test public void scopedReaderRejectsCacheableOversizedAndMalformedBodies() throws Exception {
         for (String raw : new String[]{json.toString(), "{}", "x".repeat(16385), "[", "redirect"}) {
             var http = new okhttp3.OkHttpClient.Builder().addInterceptor(chain -> {
