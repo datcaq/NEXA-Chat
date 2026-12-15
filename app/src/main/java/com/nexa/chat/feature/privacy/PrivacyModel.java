@@ -14,6 +14,36 @@ import okhttp3.*;
 public final class PrivacyModel extends ViewModel {
     public enum State { LOADING, SAVING, READY, CONFIRMED, REVIEW, ERROR, HIDDEN, RETIRED }
 
+    /** Signals for invalidation only. No event (including unblock) authorizes DIRECT or GROUP. */
+    public enum Kind { BLOCK_CONFIRMED, BLOCK_UNCERTAIN, BLOCK_READ_UNKNOWN, UNBLOCK_CONFIRMED, DISCOVERY_CHANGED }
+
+    public static final class Notice {
+        public final UUID account, epoch;
+        @androidx.annotation.Nullable public final UUID peer;
+        public final Kind kind;
+
+        private Notice(UUID account, UUID epoch, UUID peer, Kind kind) {
+            this.account = account;
+            this.epoch = epoch;
+            this.peer = peer;
+            this.kind = kind;
+        }
+    }
+
+    /** One main-thread consumer per verified store. No replay on Activity reattachment. */
+    @androidx.annotation.MainThread
+    public AutoCloseable listen(java.util.function.Consumer<Notice> consumer) {
+        if (!active()) throw new IllegalStateException("Retired privacy scope");
+        Objects.requireNonNull(consumer);
+        java.util.function.Consumer<Notice> registration = consumer::accept;
+        listener = registration;
+        return () -> { if (listener == registration) listener = null; };
+    }
+
+    private void notifyOwner(UUID peer, Kind kind) {
+        if (listener != null && active()) listener.accept(new Notice(user, epoch, peer, kind));
+    }
+
     public final class Setting {
         public final UUID peer;
         public final String label;
@@ -21,6 +51,9 @@ public final class PrivacyModel extends ViewModel {
         private PrivacyHttp confirmed;
         // Navigation only. Never use this hint as permission or current block state.
         private boolean keepBlockShortcut;
+        // Deduplicate observations, even across an unsuccessful read. Never consulted for admission.
+        private Boolean lastObserved;
+        private boolean uncertain;
         private Boolean intent;
         private Call pending;
 
@@ -75,15 +108,28 @@ public final class PrivacyModel extends ViewModel {
                         PrivacyHttp previous = confirmed;
                         confirmed = result;
                         if (result == null) {
+                            if (peer != null && !uncertain) {
+                                uncertain = true;
+                                notifyOwner(peer, desired == null ? Kind.BLOCK_READ_UNKNOWN : Kind.BLOCK_UNCERTAIN);
+                                if (!active()) return;
+                            }
                             // No automatic replay, including on ambiguous PUT/PATCH.
                             if (desired != null && (code == 0 || code >= 500 || code == 409)) reload();
                             else events.setValue(code == 404 ? State.HIDDEN : State.ERROR);
                             return;
                         }
                         boolean recoveredUnblock = keepBlockShortcut && !result.value;
+                        boolean transitioned = lastObserved != null && lastObserved != result.value;
+                        boolean newlyBlocked = peer != null && result.value && !Boolean.TRUE.equals(lastObserved);
+                        lastObserved = result.value;
+                        uncertain = false;
                         keepBlockShortcut = peer != null && result.value;
                         boolean attempted = intent != null;
                         if (Boolean.valueOf(result.value).equals(intent)) intent = null;
+                        if (newlyBlocked) notifyOwner(peer, Kind.BLOCK_CONFIRMED);
+                        else if (peer != null && transitioned) notifyOwner(peer, Kind.UNBLOCK_CONFIRMED);
+                        else if (peer == null && transitioned) notifyOwner(null, Kind.DISCOVERY_CHANGED);
+                        if (!active()) return;
                         events.setValue(intent != null ? State.REVIEW
                                 : attempted ? State.CONFIRMED : State.READY);
                         if (attempted || recoveredUnblock || previous != null && previous.value != result.value)
@@ -98,13 +144,15 @@ public final class PrivacyModel extends ViewModel {
             if (pending != null) pending.cancel();
             pending = null;
             keepBlockShortcut = false;
+            lastObserved = null;
             confirmed = null;
             intent = null;
             events.setValue(State.RETIRED);
         }
     }
 
-    private final UUID user;
+    private final UUID user, epoch;
+    private java.util.function.Consumer<Notice> listener;
     private final BooleanSupplier current;
     private final OkHttpClient client;
     private final HttpUrl origin;
@@ -115,8 +163,9 @@ public final class PrivacyModel extends ViewModel {
     private int revision;
     public final Setting discovery = new Setting(null, null);
 
-    PrivacyModel(UUID user, BooleanSupplier current, OkHttpClient client, HttpUrl origin, Executor main) {
-        this.user = user;
+    PrivacyModel(UUID user, UUID epoch, BooleanSupplier current, OkHttpClient client, HttpUrl origin, Executor main) {
+        this.user = Objects.requireNonNull(user);
+        this.epoch = Objects.requireNonNull(epoch);
         this.current = current;
         this.client = client;
         this.origin = origin;
@@ -130,7 +179,7 @@ public final class PrivacyModel extends ViewModel {
         ViewModelStoreOwner owner = () -> store;
         return new ViewModelProvider(owner, new ViewModelProvider.Factory() {
             @Override public <T extends ViewModel> T create(Class<T> type) {
-                return type.cast(new PrivacyModel(user, () -> auth.isCurrentScope(user, epoch),
+                return type.cast(new PrivacyModel(user, epoch, () -> auth.isCurrentScope(user, epoch),
                         auth.scopedHttpClient(new OkHttpClient(), user, epoch), url,
                         new Handler(Looper.getMainLooper())::post));
             }
@@ -155,6 +204,7 @@ public final class PrivacyModel extends ViewModel {
 
     @Override protected void onCleared() {
         closed = true;
+        listener = null;
         discovery.retire();
         for (Setting setting : peers.values()) setting.retire();
         peers.clear();

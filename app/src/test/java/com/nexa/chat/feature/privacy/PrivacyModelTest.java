@@ -13,13 +13,13 @@ public class PrivacyModelTest {
     @Rule public final InstantTaskExecutorRule main = new InstantTaskExecutorRule();
     private final MockWebServer server = new MockWebServer();
     private final BlockingQueue<Runnable> queue = new LinkedBlockingQueue<>();
-    private final UUID user = UUID.randomUUID(), peer = UUID.randomUUID();
+    private final UUID epoch = UUID.randomUUID(), user = UUID.randomUUID(), peer = UUID.randomUUID();
     private boolean current = true;
     private PrivacyModel model;
 
     @Before public void setup() throws Exception {
         server.start();
-        model = new PrivacyModel(user, () -> current, new OkHttpClient.Builder()
+        model = new PrivacyModel(user, epoch, () -> current, new OkHttpClient.Builder()
                 .readTimeout(1, TimeUnit.SECONDS).retryOnConnectionFailure(false).build(), server.url("/"), queue::add);
     }
 
@@ -154,7 +154,7 @@ public class PrivacyModelTest {
         finish();
         assertNull(model.discovery.value());
         model.onCleared();
-        var replacement = new PrivacyModel(UUID.randomUUID(), () -> true, new OkHttpClient(),
+        var replacement = new PrivacyModel(UUID.randomUUID(), UUID.randomUUID(), () -> true, new OkHttpClient(),
                 server.url("/"), queue::add);
         assertNull(replacement.discovery.value());
         assertTrue(replacement.outgoing().isEmpty());
@@ -246,7 +246,7 @@ public class PrivacyModelTest {
         assertNotNull(late);
         current = false;
         model.onCleared();
-        var fresh = new PrivacyModel(user, () -> true, new OkHttpClient(), server.url("/"), queue::add);
+        var fresh = new PrivacyModel(user, UUID.randomUUID(), () -> true, new OkHttpClient(), server.url("/"), queue::add);
         var next = fresh.friend(peer, "Friend");
         late.run();
         assertNull(s.value());
@@ -275,5 +275,108 @@ public class PrivacyModelTest {
             if (target == null || !target) assertNull(req.body());
             else assertEquals(0, req.body().contentLength());
         }
+    }
+
+    @Test public void ownerReceivesScopedTransitionsOnlyAfterConfirmation() throws Exception {
+        var notices = new java.util.ArrayList<PrivacyModel.Notice>();
+        var old = model.listen(notices::add);
+        var binding = model.listen(notices::add);
+        old.close();
+        var s = model.friend(peer, "friend");
+        respond("{\"blocked\":false}");
+        s.reload();
+        finish();
+        code(204);
+        s.change(true);
+        s.change(true);
+        assertTrue(notices.isEmpty());
+        finish();
+        respond("{\"blocked\":true}");
+        s.reload();
+        finish();
+        assertEquals(1, notices.size());
+        var block = notices.get(0);
+        assertEquals(PrivacyModel.Kind.BLOCK_CONFIRMED, block.kind);
+        assertEquals(user, block.account);
+        assertEquals(epoch, block.epoch);
+        assertEquals(peer, block.peer);
+        code(204);
+        s.change(false);
+        finish();
+        assertEquals(PrivacyModel.Kind.UNBLOCK_CONFIRMED, notices.get(1).kind);
+        binding.close();
+        code(204);
+        s.change(true);
+        finish();
+        assertEquals(2, notices.size());
+    }
+
+    @Test public void ambiguousWriteAndFailedReadDoNotInventConfirmation() throws Exception {
+        var notices = new java.util.ArrayList<PrivacyModel.Kind>();
+        model.listen(n -> notices.add(n.kind));
+        var s = model.friend(peer, "friend");
+        respond("{\"blocked\":false}");
+        s.reload();
+        finish();
+        code(503);
+        code(503);
+        s.change(true);
+        finish();
+        finish();
+        assertNull(s.value());
+        assertEquals(java.util.List.of(PrivacyModel.Kind.BLOCK_UNCERTAIN), notices);
+        respond("{\"blocked\":true}");
+        s.reload();
+        finish();
+        assertEquals(java.util.List.of(PrivacyModel.Kind.BLOCK_UNCERTAIN,
+                PrivacyModel.Kind.BLOCK_CONFIRMED), notices);
+    }
+
+    @Test public void discoveryOptOutHasNoPeerAndDoesNotSignalBlock() throws Exception {
+        var notices = new java.util.ArrayList<PrivacyModel.Notice>();
+        model.listen(notices::add);
+        respond("{\"discoverable\":true,\"version\":1}");
+        model.discovery.reload();
+        finish();
+        respond("{\"discoverable\":false,\"version\":2}");
+        model.discovery.change(false);
+        finish();
+        assertEquals(1, notices.size());
+        assertNull(notices.get(0).peer);
+        assertEquals(PrivacyModel.Kind.DISCOVERY_CHANGED, notices.get(0).kind);
+    }
+
+    @Test public void lateMutationCannotNotifyRetiredEpoch() throws Exception {
+        var s = model.friend(peer, "friend");
+        model.listen(n -> fail("retired notification"));
+        respond("{\"blocked\":false}");
+        s.reload();
+        finish();
+        code(204);
+        s.change(true);
+        current = false;
+        finish();
+        model.onCleared();
+        assertFalse(model.active());
+        assertTrue(model.outgoing().isEmpty());
+    }
+
+    @Test public void failedReadAndRepeatedConfirmationDoNotDuplicateRetirement() throws Exception {
+        var notices = new java.util.ArrayList<PrivacyModel.Kind>();
+        model.listen(n -> notices.add(n.kind));
+        var s = model.friend(peer, "friend");
+        respond("{\"blocked\":true}");
+        s.reload();
+        finish();
+        code(503);
+        s.reload();
+        finish();
+        assertNull(s.value());
+        assertTrue(model.outgoing().contains(s));
+        respond("{\"blocked\":true}");
+        s.reload();
+        finish();
+        assertEquals(java.util.List.of(PrivacyModel.Kind.BLOCK_CONFIRMED,
+                PrivacyModel.Kind.BLOCK_READ_UNKNOWN), notices);
     }
 }

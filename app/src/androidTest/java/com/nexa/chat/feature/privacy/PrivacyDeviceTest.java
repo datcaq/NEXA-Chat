@@ -40,7 +40,7 @@ public class PrivacyDeviceTest {
                     .code(read && failReads ? 503 : discovery || read ? 200 : 204).message("test")
                     .body(ResponseBody.create(json, MediaType.get("application/json"))).build();
         }).build();
-        model = new PrivacyModel(account, () -> true, client, HttpUrl.get("https://example.invalid"), responses::add);
+        model = new PrivacyModel(account, UUID.randomUUID(), () -> true, client, HttpUrl.get("https://example.invalid"), responses::add);
     }
 
     @After public void retire() {
