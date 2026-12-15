@@ -30,19 +30,44 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public final class ForegroundAuthE2eTest {
+    private static com.nexa.chat.feature.auth.session.ForegroundAuthSession owner(
+            ActivityScenario<MainActivity> scenario) throws Exception {
+        var field = MainActivity.class.getDeclaredField("auth");
+        field.setAccessible(true);
+        var result = new AtomicReference<com.nexa.chat.feature.auth.session.ForegroundAuthSession>();
+        scenario.onActivity(activity -> {
+            try {
+                result.set((com.nexa.chat.feature.auth.session.ForegroundAuthSession) field.get(activity));
+            } catch (IllegalAccessException e) {
+                throw new AssertionError(e);
+            }
+        });
+        return result.get();
+    }
+
     @Test public void accountSwitchAndRecreationUseServerVerifiedScopes() throws Exception {
         // The fixture accepts loopback or an explicitly selected disposable HTTPS origin.
         Assume.assumeTrue(fixtureOrigin());
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             SessionSnapshot accountA = login(scenario, fixture("authPhoneA"), fixture("authPasswordA"));
+            var auth = owner(scenario);
+            var id = accountA.getCurrentUserId();
+            var epoch = accountA.getSessionEpoch();
+            var sid = auth.serverSessionId(id, epoch).orElseThrow();
+            assertFalse(sid.equals(epoch));
+            assertFalse(auth.serverSessionId(id, UUID.randomUUID()).isPresent());
+            assertFalse(auth.serverSessionId(UUID.randomUUID(), epoch).isPresent());
             onView(withId(R.id.home_tab_profile)).perform(click());
             for (int rotation = 0; rotation < 2; rotation++) {
                 scenario.recreate();
                 assertSameScope(scenario, accountA);
+                assertSame(auth, owner(scenario));
+                assertTrue(auth.serverSessionId(id, epoch).filter(sid::equals).isPresent());
                 scenario.onActivity(activity ->
                         assertEquals(View.VISIBLE, activity.findViewById(R.id.home_panel_profile).getVisibility()));
             }
             onView(withText(R.string.auth_logout)).perform(click());
+            assertFalse(auth.serverSessionId(id, epoch).isPresent());
             scenario.onActivity(activity -> {
                 assertNull(activity.currentForegroundHome());
                 assertNull(activity.findViewById(R.id.home_navigation));
@@ -58,6 +83,9 @@ public final class ForegroundAuthE2eTest {
             SessionSnapshot accountB = login(scenario, fixture("authPhoneB"), fixture("authPasswordB"));
             assertNotEquals(accountA.getCurrentUserId(), accountB.getCurrentUserId());
             assertNotEquals(accountA.getSessionEpoch(), accountB.getSessionEpoch());
+            assertFalse(owner(scenario).serverSessionId(id, epoch).isPresent());
+            assertTrue(owner(scenario).serverSessionId(accountB.getCurrentUserId(),
+                    accountB.getSessionEpoch()).filter(value -> !sid.equals(value)).isPresent());
 
             scenario.recreate();
             assertSameScope(scenario, accountB);
@@ -244,7 +272,9 @@ public final class ForegroundAuthE2eTest {
             SessionSnapshot scope = login(scenario, fixture("authShortExpiryPhone"), fixture("authPasswordA"));
             scenario.recreate();
             assertSameScope(scenario, scope);
+            var auth = owner(scenario);
             awaitSignedOut(scenario, () -> {});
+            assertFalse(auth.serverSessionId(scope.getCurrentUserId(), scope.getSessionEpoch()).isPresent());
             scenario.recreate();
             scenario.onActivity(activity -> assertNull(activity.currentForegroundHome()));
         }

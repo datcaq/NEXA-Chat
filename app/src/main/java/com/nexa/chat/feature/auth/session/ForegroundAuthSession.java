@@ -53,6 +53,13 @@ public final class ForegroundAuthSession implements AutoCloseable {
         return currentVerified(user, epoch) != null;
     }
 
+    /** Server sid for correlation only. Recheck the local scope at callback admission. */
+    public java.util.Optional<UUID> serverSessionId(UUID user, UUID epoch) {
+        if (user == null || epoch == null) return java.util.Optional.empty();
+        Verified verified = currentVerified(user, epoch);
+        return verified == null ? java.util.Optional.empty() : java.util.Optional.of(verified.serverSessionId);
+    }
+
     public static final class SelfProfile {
         public final UUID id;
         @Nullable public final String displayName;
@@ -218,7 +225,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
         pending = false;
         repository.logout(repository.currentSnapshot().getSessionEpoch());
         if (previous != null && !closed) {
-            network.execute(() -> revoke(previous));
+            network.execute(() -> revoke(previous.refresh));
         }
     }
 
@@ -230,23 +237,22 @@ public final class ForegroundAuthSession implements AutoCloseable {
         network.shutdown();
     }
 
-    private void revoke(Verified verified) {
+    private void revoke(String refresh) {
         try {
-            request("/api/v1/auth/logout", new JSONObject().put("refreshToken", verified.refresh), null);
+            request("/api/v1/auth/logout", new JSONObject().put("refreshToken", refresh), null);
         } catch (Exception unavailable) {
             // Local scope was already retired. Do not replay the request.
         }
     }
 
     private Verified loginOnServer(String phone, String password) throws Exception {
-        JSONObject login = new JSONObject(request("/api/v1/auth/login",
-                new JSONObject().put("phoneE164", phone).put("password", password), null));
+        String envelope = request("/api/v1/auth/login",
+                new JSONObject().put("phoneE164", phone).put("password", password), null);
+        JSONObject login = new JSONObject(envelope);
         UUID account = uuid(login.getJSONObject("user").getString("id"));
-        UUID session = uuid(login.getString("sessionId"));
         String refresh = login.getString("refreshToken");
         Instant expiry = Instant.parse(login.getString("accessExpiresAt"));
         String bearer = login.getString("accessToken");
-        Verified candidate = new Verified(account, refresh, bearer, expiry);
         try {
             if (bearer.trim().isEmpty() || refresh.trim().isEmpty()) throw new IOException("Missing credential");
             SelfProfile profile = SelfProfile.parse(request("/api/v1/users/me", null, bearer), account);
@@ -254,21 +260,22 @@ public final class ForegroundAuthSession implements AutoCloseable {
             // correlate the verified bearer with the login envelope, never as local authority.
             String[] parts = bearer.split("[.]", -1);
             if (parts.length != 3) throw new IOException("Invalid access token");
-            JSONObject claims = new JSONObject(new String(
+            String payload = new String(
                     android.util.Base64.decode(parts[1], android.util.Base64.URL_SAFE),
-                    StandardCharsets.UTF_8));
+                    StandardCharsets.UTF_8);
+            UUID session = correlatedSessionId(envelope, payload);
+            JSONObject claims = new JSONObject(payload);
             if (!account.equals(uuid(claims.getString("sub")))
-                    || !session.equals(uuid(claims.getString("sid")))
                     || !expiry.equals(Instant.ofEpochSecond(claims.getLong("exp")))
                     || !Instant.now().isBefore(expiry)) {
                 throw new IOException("Auth identity mismatch or expiry");
             }
-            return new Verified(account, refresh, bearer, expiry, profile);
+            return new Verified(account, session, refresh, bearer, expiry, profile);
         } catch (Rejected denied) {
-            revoke(candidate);
+            revoke(refresh);
             throw new ProfileRejected();
         } catch (Exception failure) {
-            revoke(candidate);
+            revoke(refresh);
             throw failure;
         }
     }
@@ -310,6 +317,33 @@ public final class ForegroundAuthSession implements AutoCloseable {
         }
     }
 
+    // Only called after /users/me has verified the same bearer. No credential decoding for authority.
+    static UUID correlatedSessionId(String envelope, String claims) throws IOException {
+        UUID session = readSessionId(envelope, "sessionId");
+        if (!session.equals(readSessionId(claims, "sid"))) throw new IOException("Session mismatch");
+        return session;
+    }
+
+    private static UUID readSessionId(String json, String field) throws IOException {
+        try (JsonReader in = new JsonReader(new StringReader(json))) {
+            UUID result = null;
+            in.beginObject();
+            while (in.hasNext()) {
+                if (!field.equals(in.nextName())) {
+                    in.skipValue();
+                    continue;
+                }
+                if (result != null || in.peek() != JsonToken.STRING) throw new IOException("Invalid session");
+                result = uuid(in.nextString());
+            }
+            in.endObject();
+            if (result == null || in.peek() != JsonToken.END_DOCUMENT) throw new IOException("Invalid session");
+            return result;
+        } catch (IllegalArgumentException | IllegalStateException invalid) {
+            throw new IOException("Invalid session");
+        }
+    }
+
     private static UUID uuid(String text) throws IOException {
         UUID parsed = UUID.fromString(text);
         if (!parsed.toString().equals(text)) throw new IOException("Invalid account identifier");
@@ -326,10 +360,11 @@ public final class ForegroundAuthSession implements AutoCloseable {
         final Instant expiry;
         final SelfProfile profile;
         volatile boolean rejected;
-        Verified(UUID userId, String refresh, String bearer, Instant expiry) {
-            this(userId, refresh, bearer, expiry, null);
-        }
-        Verified(UUID userId, String refresh, String bearer, Instant expiry, SelfProfile profile) {
+        final UUID serverSessionId;
+
+        Verified(UUID userId, UUID serverSessionId, String refresh, String bearer, Instant expiry,
+                 SelfProfile profile) {
+            this.serverSessionId = serverSessionId;
             this.userId = userId;
             this.refresh = refresh;
             this.bearer = bearer;
