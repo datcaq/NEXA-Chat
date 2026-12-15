@@ -3,6 +3,7 @@ package com.nexa.chat.feature.groupshost;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.junit.Assert.*;
 
@@ -33,14 +34,14 @@ public class GroupHostDeviceTest {
         try (var host = ActivityScenario.launch(GroupsActivity.class)) {
             onView(withText(R.string.groups_detail)).perform(click());
             onView(withText(R.string.groups_chat)).perform(click());
-            onView(withText(R.string.group_host_denied)).check(matches(isDisplayed()));
+            onView(withText(R.string.group_host_denied)).inRoot(isDialog()).check(matches(isDisplayed()));
             host.recreate();
             onView(withId(R.id.groups_root)).check(matches(isDisplayed()));
             host.onActivity(a -> {
                 assertTrue(scope.hasAccess());
                 nav.open(a, data.id);
             });
-            onView(withText(R.string.group_host_denied)).check(matches(isDisplayed()));
+            onView(withText(R.string.group_host_denied)).inRoot(isDialog()).check(matches(isDisplayed()));
             host.onActivity(a -> {
                 nav.close();
                 nav.close();
