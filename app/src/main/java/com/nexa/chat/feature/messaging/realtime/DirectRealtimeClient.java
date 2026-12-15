@@ -31,6 +31,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     public enum Settlement { PENDING, AMBIGUOUS, SENT }
 
     public interface Observer {
+        default void onRetired() {}
         void onState(State state);
         void onMessage(JSONObject message);
         void onSettlement(UUID clientMessageId, Settlement state);
@@ -88,6 +89,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private Call request;
     private UUID generation;
     private UUID subscription;
+    private DirectRetirementBinding retirement;
     private Operation pending;
     private boolean inFlight;
     private long attempt;
@@ -209,6 +211,9 @@ public final class DirectRealtimeClient implements AutoCloseable {
             generation = id(frame, "connectionGeneration");
             change(State.RECOVERING);
             if (active(current)) subscribe(current);
+        } else if ("subscription.retired".equals(type) && MessagingFeatures.DIRECT_RETIREMENT && admission != null) {
+            var event = com.google.gson.JsonParser.parseString(frame.toString()).getAsJsonObject();
+            if (retirement != null) retirement.receive(event);
         } else if ("message.live".equals(type)) {
             if (!conversation.equals(id(frame, "conversationId"))
                     || !Objects.equals(generation, id(frame, "connectionGeneration"))) return;
@@ -257,10 +262,16 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
     private void subscribe(long current) {
         var body = RequestBody.create(object("conversationId", conversation.toString()).toString(), JSON);
-        execute(current, request(url("realtime", "subscriptions"))
-                .header("X-Realtime-Connection", generation.toString()).post(body).build(), response -> {
+        var subscribe = request(url("realtime", "subscriptions"))
+                .header("X-Realtime-Connection", generation.toString());
+        if (MessagingFeatures.DIRECT_RETIREMENT && admission != null) {
+            retirement = new DirectRetirementBinding(admission, generation, conversation, observer::onRetired);
+            subscribe.header("X-Nexa-Retirement", "1");
+        }
+        execute(current, subscribe.post(body).build(), response -> {
             if (!generation.equals(id(response, "connectionGeneration"))) throw new JSONException("Stale subscribe");
             subscription = id(response, "subscriptionId");
+            if (retirement != null && !retirement.bind(subscription)) return;
             page(current, null, 0);
         });
     }
@@ -339,7 +350,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
             @Override public void onResponse(Call call, Response response) {
                 try (response) {
-                    if (!response.isSuccessful() || response.body() == null) {
+                    if (!response.isSuccessful() || (httpRequest.method().equals("POST") && response.code() != 201)
+                            || response.body() == null) {
                         onFailure(call, new IOException("Realtime request rejected"));
                         return;
                     }
@@ -397,6 +409,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         generation = null;
         acknowledged.clear();
         subscription = null;
+        retirement = null;
         buffered.clear();
         history.clear();
         if (inFlight && pending != null) observer.onSettlement(pending.clientMessageId(), Settlement.AMBIGUOUS);

@@ -185,6 +185,31 @@ public final class MediaTransferClient implements Closeable {
         }
     }
 
+    public static final class Receipt {
+        public final int status;
+        public final String body;
+        private Receipt(int status, String body) { this.status = status; this.body = body; }
+    }
+
+    /** Worker only. Shares the upload/download cancellation and exact active grant. */
+    public Receipt settleDirect(UUID thread, UUID grant, String json) throws IOException {
+        synchronized (this) {
+            if (directAuthority == null || grant == null) throw new IOException("DIRECT binding required");
+            checkConversation(thread, grant);
+        }
+        var request = new Request.Builder().url(conversation(thread).addPathSegment("messages").build())
+                .header("X-Direct-Authority", grant.toString())
+                .post(RequestBody.create(json, MediaType.get("application/json"))).build();
+        var call = start(request);
+        try (var response = call.execute()) {
+            if (response.code() != 200 && response.code() != 201) throw new HttpFailure(response.code());
+            var body = response.peekBody(262145);
+            if (body.contentLength() > 262144) throw new IOException("Receipt too large");
+            checkConversation(thread, grant);
+            return new Receipt(response.code(), body.string());
+        } finally { finish(call); }
+    }
+
     Request downloadRequest(AttachmentMetadata metadata) throws IOException {
         checkConversation(metadata.conversationId, null);
         if (metadata.uploadState != AttachmentMetadata.State.LINKED) {

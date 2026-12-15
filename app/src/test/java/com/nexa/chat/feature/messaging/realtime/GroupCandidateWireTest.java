@@ -19,7 +19,7 @@ public class GroupCandidateWireTest {
             }).build();
             var result = new java.util.concurrent.CompletableFuture<GroupAuthorityResolver.Reply>();
             try {
-                GroupAuthorityResolver.scoped(http).get(new okhttp3.Request.Builder().url(origin).build(),
+                GroupAuthorityResolver.scoped(http).execute(new okhttp3.Request.Builder().url(origin).build(),
                         result::complete);
                 var reply = result.get(5, java.util.concurrent.TimeUnit.SECONDS);
                 if (raw.equals(json.toString())) assertEquals(json, reply.body);

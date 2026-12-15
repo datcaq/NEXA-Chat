@@ -12,15 +12,16 @@ import okhttp3.Request;
 final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
     interface Transport {
         // The transport owns bearer injection, redirects disabled and bounded JSON decoding.
-        Runnable get(Request request, Consumer<Reply> complete);
+        Runnable execute(Request request, Consumer<Reply> complete);
     }
 
-    // No production installation. The supplied client must already be bound to the
+    // Installed only behind the GROUP approval gate. The supplied client must already be bound to the
     // verified account/epoch by Auth. This adapter never receives a raw bearer.
     static Transport scoped(okhttp3.OkHttpClient authenticated) {
         var client = authenticated.newBuilder().followRedirects(false).followSslRedirects(false)
                 .retryOnConnectionFailure(false).cache(null).build();
         return (request, complete) -> {
+            int limit = request.url().encodedPath().endsWith("/messages") ? 2097152 : 16384;
             var call = client.newCall(request);
             call.enqueue(new okhttp3.Callback() {
                 @Override public void onFailure(okhttp3.Call ignored, java.io.IOException failure) {
@@ -30,14 +31,14 @@ final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
                 @Override public void onResponse(okhttp3.Call ignored, okhttp3.Response response) {
                     Reply result = null;
                     try (okhttp3.Response closed = response) {
-                        if (response.code() == 200 && response.cacheControl().noStore()
+                        if ((response.code() == 200 || response.code() == 201) && response.cacheControl().noStore()
                                 && response.body() != null) {
                             var source = response.body().source();
-                            if (!source.request(16385)) {
+                            if (!source.request(limit + 1L)) {
                                 var json = com.google.gson.JsonParser.parseString(source.readUtf8());
-                                result = new Reply(200, json.getAsJsonObject());
+                                result = new Reply(response.code(), json.getAsJsonObject());
                             }
-                        } else if (response.code() != 200) {
+                        } else if (!response.isSuccessful()) {
                             result = new Reply(response.code(), null);
                         }
                     } catch (java.io.IOException | RuntimeException malformed) {
@@ -57,6 +58,20 @@ final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
             this.status = status;
             this.body = body;
         }
+    }
+
+    Runnable read(UUID group, Consumer<GroupCandidateWire> complete) {
+        var request = new Request.Builder().url(GroupChatWire.groupPath(origin, group)
+                .addPathSegment("membership-authority").build()).header("Cache-Control", "no-store").build();
+        return transport.execute(request, reply -> {
+            GroupCandidateWire snapshot = null;
+            if (reply != null && reply.status == 200) {
+                try { snapshot = new GroupCandidateWire(group, owner.userId(), serverSession, reply.body); }
+                catch (RuntimeException invalid) { /* deny */ }
+            }
+            GroupCandidateWire result = snapshot;
+            ui.execute(() -> complete.accept(result));
+        });
     }
 
     private final GroupsAccountScope owner;
@@ -82,27 +97,13 @@ final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
             request.deny();
             return;
         }
-        var get = new Request.Builder().url(GroupChatWire.groupPath(origin, group)
-                .addPathSegment("membership-authority").build()).header("Cache-Control", "no-store").build();
-        Runnable cancel = transport.get(get, response -> {
-            GroupCandidateWire parsed = null;
-            if (response != null && response.status == 200) {
-                try {
-                    parsed = new GroupCandidateWire(group, account.userId(), serverSession, response.body);
-                } catch (RuntimeException malformed) {
-                    // A missing or inconsistent authority cannot admit any access.
-                }
+        request.onCancel(read(group, result -> request.dispatch(Runnable::run, current -> {
+            try {
+                if (result != null) inspected.accept(result);
+            } finally {
+                // Inspection alone cannot authorize a conversation.
+                current.deny();
             }
-            GroupCandidateWire result = parsed;
-            request.dispatch(ui, current -> {
-                try {
-                    if (result != null) inspected.accept(result);
-                } finally {
-                    // No approved independent messaging grant or first-delivery contract.
-                    current.deny();
-                }
-            });
-        });
-        request.onCancel(cancel);
+        })));
     }
 }

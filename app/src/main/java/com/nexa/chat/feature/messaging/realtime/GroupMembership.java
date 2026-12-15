@@ -24,8 +24,8 @@ final class GroupMembership {
 
     static final class Subscription {
         final UUID id;
-        private final long watermark;
-        private Subscription(UUID id, long watermark) { this.id = id; this.watermark = watermark; }
+        private final Long watermark;
+        private Subscription(UUID id, Long watermark) { this.id = id; this.watermark = watermark; }
     }
 
     static final class Pending {
@@ -44,6 +44,7 @@ final class GroupMembership {
     private boolean owner;
     private Object generation;
     private Subscription subscription;
+    private boolean serverFiltered;
     private final Map<UUID, Pending> sends = new HashMap<>();
     private final TreeMap<Long, Message> rows = new TreeMap<>();
     private final Map<UUID, Long> positions = new HashMap<>();
@@ -80,6 +81,7 @@ final class GroupMembership {
 
     synchronized void disconnect(Object expected) {
         if (expected != generation) return;
+        serverFiltered = false;
         generation = null;
         subscription = null;
         sends.clear();
@@ -113,7 +115,7 @@ final class GroupMembership {
 
     synchronized boolean canMessage(Object expected) {
         return current(expected) && messaging == Messaging.ALLOWED
-                && deliveryFloor != null && deliveryFloor > 0;
+                && (serverFiltered || deliveryFloor != null && deliveryFloor > 0);
     }
 
     synchronized boolean canRead(Object expected) {
@@ -152,11 +154,20 @@ final class GroupMembership {
     synchronized boolean close(Subscription expected) {
         if (!active() || expected == null || subscription != expected) return false;
         subscription = null;
+        serverFiltered = false;
         return true;
     }
 
+    // G14 samples liveAfter under the server lock. A verified binding carries no client watermark.
+    synchronized Subscription serverBinding(Object token, UUID id) {
+        if (!current(token) || id == null || messaging != Messaging.ALLOWED || !canRead(token)
+                || deliveryFloor != null || subscription != null) return null;
+        serverFiltered = true;
+        return subscription = new Subscription(id, null);
+    }
+
     private boolean visible(long sequence) {
-        return deliveryFloor != null && sequence >= deliveryFloor
+        return (serverFiltered || deliveryFloor != null && sequence >= deliveryFloor)
                 && (firstVisible == null || sequence >= firstVisible);
     }
 
@@ -164,7 +175,7 @@ final class GroupMembership {
     synchronized boolean live(Subscription expected, Message message) {
         if (!active() || expected == null || expected != subscription) return false;
         long seq = Long.parseLong(message.serverSequence);
-        if (!visible(seq) || seq <= expected.watermark || !compatible(message, seq, rows, positions))
+        if (!visible(seq) || (expected.watermark != null && seq <= expected.watermark) || !compatible(message, seq, rows, positions))
             return false;
         rows.put(seq, message);
         positions.put(message.messageId, seq);

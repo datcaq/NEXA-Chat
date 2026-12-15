@@ -22,6 +22,33 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 public class DirectMediaRetirementTest {
+    @Test public void earlyDirectRetirementFencesQueuedLiveAndNeverTouchesGroup() {
+        var generation = UUID.randomUUID();
+        var subscription = UUID.randomUUID();
+        var clears = new java.util.concurrent.atomic.AtomicInteger();
+        var binding = new DirectRetirementBinding(admission, generation, conversation, clears::incrementAndGet);
+        var event = new com.google.gson.JsonObject();
+        event.addProperty("type","subscription.retired");
+        event.addProperty("schemaVersion",1);
+        event.addProperty("connectionGeneration",generation.toString());
+        event.addProperty("subscriptionId",subscription.toString());
+        event.addProperty("conversationId",conversation.toString());
+        event.addProperty("code","NOT_FOUND");
+        var group = new GroupConversation(UUID.randomUUID(), () -> true, GroupMembership.HistoryState.AVAILABLE,
+                GroupMembership.Messaging.ALLOWED, 1L, 1L);
+        var link = group.admitted();
+        Runnable live = () -> admission.deliver(() -> fail("queued LIVE"));
+        assertNotNull(admission.begin("before"));
+        assertFalse(binding.receive(event));
+        assertFalse(binding.bind(subscription));
+        live.run();
+        assertNull(admission.begin("after"));
+        assertNull(chat.pending.operation());
+        assertFalse(binding.receive(event));
+        assertEquals(1,clears.get());
+        assertNotNull(link.beginSend(UUID.randomUUID()));
+        group.invalidate();
+    }
     @Test public void mediaCannotCrossAccountOrEpoch() throws Exception {
         try (var server = new MockWebServer()) {
             for (boolean wrongUser : new boolean[]{true,false}) {

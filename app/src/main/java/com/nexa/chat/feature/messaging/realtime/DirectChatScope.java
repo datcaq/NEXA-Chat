@@ -89,6 +89,13 @@ final class DirectChatScope implements AutoCloseable {
             media = client;
         }
 
+        boolean owns(MediaTransferClient client) { return client != null && accepts() && media == client; }
+
+        DirectMediaRest mediaOperation(java.util.List<com.nexa.chat.feature.messaging.media.AttachmentMetadata> uploads) {
+            if (!owns(media)) throw new IllegalStateException("No media admission");
+            return new DirectMediaRest(DirectChatScope.this, user, conversation, grant, uploads);
+        }
+
         boolean accepts() { return active == this && current(); }
 
         private java.util.function.Predicate<com.google.gson.JsonObject> retirement;

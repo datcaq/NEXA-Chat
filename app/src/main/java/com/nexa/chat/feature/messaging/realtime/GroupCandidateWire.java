@@ -13,6 +13,7 @@ import okhttp3.MediaType;
 final class GroupCandidateWire {
     final UUID group, account, session, period;
     final long revision, eligibility;
+    final String role;
     final Long firstVisible;
     final GroupMembership.HistoryState history;
 
@@ -27,11 +28,12 @@ final class GroupCandidateWire {
         this.group = group;
         this.account = account;
         this.session = session;
+        role = string(json, "role");
         period = uuid(json, "membershipPeriodId");
         if (!group.equals(uuid(json, "conversationId")) || !account.equals(uuid(json, "accountId"))
                 || !session.equals(uuid(json, "sessionId")) || !period.equals(uuid(json, "membershipGeneration"))
                 || !"ACTIVE".equals(string(json, "status"))
-                || !string(json, "role").matches("OWNER|ADMIN|MEMBER")) throw new IllegalArgumentException();
+                || !role.matches("OWNER|ADMIN|MEMBER")) throw new IllegalArgumentException();
         revision = decimal(json, "visibilityRevision");
         eligibility = decimal(json, "eligibilityEpoch");
         firstVisible = json.get("firstVisibleSequence").isJsonNull() ? null : decimal(json, "firstVisibleSequence");

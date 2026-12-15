@@ -15,11 +15,32 @@ public final class GroupHostAdapter {
 
     // Only TV2 can install a resolver. The public factory has no approved backend yet.
     interface Resolver {
+        default void stop() {}
         void resolve(GroupsAccountScope account, UUID group, Reason reason, Request request);
     }
 
     public static GroupHostAdapter create(GroupsAccountScope account, UUID group) {
         return new GroupHostAdapter(account, group, (scope, id, reason, request) -> request.deny());
+    }
+
+    /** TV1 bridge. Requires exclusive ownership of this session's socket. */
+    public static GroupHostAdapter scoped(GroupsAccountScope account, UUID group, UUID verifiedSession,
+            com.nexa.chat.feature.auth.session.ForegroundAuthSession auth, okhttp3.OkHttpClient client,
+            okhttp3.HttpUrl origin, java.util.concurrent.Executor ui) {
+        if (!MessagingFeatures.GROUP || verifiedSession == null || !account.hasAccess()
+                || !auth.isCurrentScope(account.userId(), account.epoch())) return create(account, group);
+        return new GroupHostAdapter(account, group,
+                GroupIntegration.scoped(account, verifiedSession, auth, client, origin, ui));
+    }
+
+    public boolean sendText(String text) {
+        checkThread();
+        return active() && resolver instanceof GroupIntegration && ((GroupIntegration) resolver).send(text);
+    }
+
+    public boolean sendTextRest(String text) {
+        checkThread();
+        return active() && resolver instanceof GroupIntegration && ((GroupIntegration) resolver).sendRest(text);
     }
 
     private final Thread ui = Thread.currentThread();
@@ -101,10 +122,11 @@ public final class GroupHostAdapter {
         checkThread();
         if (account == null) return;
         account = null;
-        resolver = null;
         Request previous = pending;
         pending = null;
         if (previous != null) previous.cancel();
+        resolver.stop();
+        resolver = null;
         closed.close();
         access.close();
         closed = access = null;
@@ -150,11 +172,11 @@ public final class GroupHostAdapter {
         void deny() {
             checkThread();
             if (pending != this) return;
+            if (!active()) { invalidate(); return; }
             finish(null);
         }
 
-        // A future TV2 resolver must verify the exact period and revision before
-        // admission. Only test sources provide a successful resolver today.
+        // Call only after verifying the current authority and subscription.
         GroupConversation.Link verified(GroupMembership.HistoryState history,
                                         GroupMembership.Messaging messaging,
                                         Long firstVisible, Long deliveryFloor) {
