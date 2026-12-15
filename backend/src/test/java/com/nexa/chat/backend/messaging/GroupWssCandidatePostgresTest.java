@@ -510,7 +510,16 @@ class GroupWssCandidatePostgresTest {
     checkRetirement(DirectWebSocketGateway.Stage.BEFORE_DELIVERY);
   }
 
+  @Test
+  void voluntaryLeaveBeforeDispatchDropsAlreadyQueuedLive() throws Exception {
+    checkRetirement(DirectWebSocketGateway.Stage.BEFORE_DELIVERY,true);
+  }
+
   private void checkRetirement(DirectWebSocketGateway.Stage stage) throws Exception {
+    checkRetirement(stage,false);
+  }
+
+  private void checkRetirement(DirectWebSocketGateway.Stage stage,boolean leave) throws Exception {
     Actor a = actor(), b = actor(); UUID group = group(a, b);
     UUID period = period(group, b);
     try (var left = new Peer(a); var right = new Peer(b)) {
@@ -519,10 +528,16 @@ class GroupWssCandidatePostgresTest {
       try {
         left.send(group, UUID.randomUUID(), "Must remain concealed after retirement");
         left.next("group.message.ack"); assertTrue(gate.reached().await(8, TimeUnit.SECONDS));
-        assertEquals(204, lifecycle(HttpMethod.DELETE, group, "/members/" + b.id() + "/periods/" + period,
-            a, null));
-        assertEquals("REMOVED", jdbc.queryForObject(
-            "select end_reason from group_candidate_membership_periods where id=?", String.class, period));
+        if (leave) {
+          assertEquals(204,lifecycle(HttpMethod.POST,group,"/membership-periods/"+period+"/leave",b,null));
+          assertEquals("LEFT",jdbc.queryForObject(
+              "select end_reason from group_candidate_membership_periods where id=?",String.class,period));
+        } else {
+          assertEquals(204, lifecycle(HttpMethod.DELETE, group, "/members/" + b.id() + "/periods/" + period,
+              a, null));
+          assertEquals("REMOVED", jdbc.queryForObject(
+              "select end_reason from group_candidate_membership_periods where id=?", String.class, period));
+        }
         gate.release().countDown();
         assertTrue(gate.finished().await(8, TimeUnit.SECONDS)); assertNoFrame(right);
         assertEquals(404, subscribe(b, right.generation, group).getStatusCode().value());
