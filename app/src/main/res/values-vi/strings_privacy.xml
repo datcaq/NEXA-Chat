@@ -1,0 +1,18 @@
+<resources>
+    <string name="privacy_visible">Người khác có thể tìm bạn bằng số điện thoại.</string>
+    <string name="privacy_hidden">Người khác không thể tìm bạn bằng số điện thoại.</string>
+    <string name="privacy_disable">Ẩn tôi khỏi tìm kiếm theo số điện thoại</string>
+    <string name="privacy_enable">Cho phép tìm tôi bằng số điện thoại</string>
+    <string name="privacy_confirmed">Máy chủ đã xác nhận.</string>
+    <string name="privacy_review">Cài đặt trên máy chủ khác với lựa chọn của bạn. Hãy kiểm tra trước khi thử lại.</string>
+    <string name="privacy_unavailable">Thông tin hiện không khả dụng.</string>
+    <string name="privacy_wait">Đang kiểm tra với máy chủ…</string>
+    <string name="privacy_retry">Tải lại</string>
+    <string name="block_action">Chặn</string>
+    <string name="unblock_action">Bỏ chặn</string>
+    <string name="block_confirm">Chặn người này? Thao tác này ngăn tương tác trực tiếp và giữ lại lịch sử tin nhắn.</string>
+    <string name="unblock_confirm">Bỏ chặn người này? Thao tác này không tự mở lại cuộc trò chuyện.</string>
+    <string name="block_active">Bạn đã chặn người này.</string>
+    <string name="block_inactive">Bạn không chặn người này.</string>
+    <string name="block_manage">Quản lý chặn đối với %1$s</string>
+</resources>

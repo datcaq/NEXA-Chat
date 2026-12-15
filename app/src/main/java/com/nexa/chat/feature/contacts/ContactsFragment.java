@@ -53,6 +53,11 @@ public final class ContactsFragment extends Fragment {
     private ContactsWorkflow workflow;
     private FriendshipWorkflow friendship;
     private FriendshipViews friendshipViews;
+    private com.nexa.chat.feature.privacy.PrivacyModel privacy;
+
+    public void bindPrivacy(com.nexa.chat.feature.privacy.PrivacyModel model) {
+        if (!demo) privacy = model;
+    }
 
     public ContactsFragment() {
         this(null, null, () -> false, false);
@@ -116,6 +121,15 @@ public final class ContactsFragment extends Fragment {
             friendship = model.friends;
             friendshipViews = new FriendshipViews(view, friendship, messageFriend);
             model.friendshipUpdates.observe(getViewLifecycleOwner(), state -> showFriendships());
+            if (privacy != null) {
+                friendshipViews.bindPrivacy(privacy, getViewLifecycleOwner());
+                privacy.changes().observe(getViewLifecycleOwner(), revision -> {
+                    if (!privacy.active()) return;
+                    workflow.invalidateSearch();
+                    friendship.refreshAfterPolicyChange();
+                    showFriendships();
+                });
+            }
             model.startFriendships();
             model.updates.observe(getViewLifecycleOwner(), this::renderWorkflow);
             view.findViewById(R.id.contacts_send_invitation).setOnClickListener(v -> workflow.invite());

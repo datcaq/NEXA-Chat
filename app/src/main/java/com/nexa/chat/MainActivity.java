@@ -175,9 +175,13 @@ public class MainActivity extends AppCompatActivity {
                     && admitted.getCurrentUserId().equals(previousBinding.scope.getCurrentUserId());
             if (previousBinding != null && !sameScope) previousBinding.profileStore.clear();
             profileStore = sameScope ? previousBinding.profileStore : new ViewModelStore();
+            var privacy = com.nexa.chat.feature.privacy.PrivacyModel.bind(profileStore, auth,
+                    admitted.getCurrentUserId(), admitted.getSessionEpoch(), BuildConfig.AUTH_BASE_URL);
+            if (remoteContacts) contacts.bindPrivacy(privacy);
             var profile = auth.selfProfile(admitted.getCurrentUserId(), admitted.getSessionEpoch())
                     .map(info -> com.nexa.chat.feature.profile.ProfileFragment.forVerified(
                             info, profileStore, auth, admitted.getSessionEpoch(), BuildConfig.AUTH_BASE_URL)).orElse(null);
+            if (profile != null) profile.bindPrivacy(privacy);
             if (BuildConfig.AUTH_BASE_URL.startsWith("https://")) {
                 UUID user = admitted.getCurrentUserId();
                 UUID epoch = admitted.getSessionEpoch();

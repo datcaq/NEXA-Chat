@@ -1,0 +1,163 @@
+package com.nexa.chat.feature.privacy;
+
+import static org.junit.Assert.*;
+import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
+import java.io.IOException;
+import java.util.UUID;
+import java.util.concurrent.*;
+import okhttp3.OkHttpClient;
+import okhttp3.mockwebserver.*;
+import org.junit.*;
+
+public class PrivacyModelTest {
+    @Rule public final InstantTaskExecutorRule main = new InstantTaskExecutorRule();
+    private final MockWebServer server = new MockWebServer();
+    private final BlockingQueue<Runnable> queue = new LinkedBlockingQueue<>();
+    private final UUID user = UUID.randomUUID(), peer = UUID.randomUUID();
+    private boolean current = true;
+    private PrivacyModel model;
+
+    @Before public void setup() throws Exception {
+        server.start();
+        model = new PrivacyModel(user, () -> current, new OkHttpClient.Builder()
+                .retryOnConnectionFailure(false).build(), server.url("/"), queue::add);
+    }
+
+    @After public void close() throws Exception {
+        model.onCleared();
+        server.shutdown();
+    }
+
+    private void finish() throws Exception {
+        var delivery = queue.poll(5, TimeUnit.SECONDS);
+        assertNotNull(delivery);
+        delivery.run();
+    }
+
+    private RecordedRequest expect(String method, String path) throws Exception {
+        var request = server.takeRequest(5, TimeUnit.SECONDS);
+        assertNotNull(request);
+        assertEquals(method, request.getMethod());
+        assertEquals("/api/v1/users/me/" + path, request.getPath());
+        return request;
+    }
+
+    private void respond(String json) { server.enqueue(new MockResponse().setBody(json)); }
+    private void code(int status) { server.enqueue(new MockResponse().setResponseCode(status)); }
+
+    @Test public void strictWireNoInventedDefaults() throws Exception {
+        assertEquals(Long.MAX_VALUE, PrivacyHttp.parse(
+                "{\"discoverable\":false,\"version\":9223372036854775807}", true).version);
+        for (String version : new String[]{"-1","1.0","1e2","null","\"1\"","9223372036854775808"}) {
+            assertThrows(IOException.class, () -> PrivacyHttp.parse(
+                    "{\"discoverable\":true,\"version\":" + version + "}", true));
+        }
+        for (String body : new String[]{"{}","{\"version\":0}","{\"discoverable\":\"false\",\"version\":0}",
+                "{\"discoverable\":false,\"version\":0,\"version\":1}"})
+            assertThrows(IOException.class, () -> PrivacyHttp.parse(body, true));
+        assertThrows(IOException.class, () -> PrivacyHttp.parse("{\"blocked\":1}", false));
+        assertNull(model.friend(user, "self"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PrivacyHttp.request(server.url("/"), user, user, true, -1));
+    }
+
+    @Test public void outgoingOnlyEmptyBodyIdempotentNoDirectOrHistoryCall() throws Exception {
+        String path = "blocks/" + peer;
+        var s = model.friend(peer, "friend");
+        respond("{\"blocked\":false}");
+        s.reload();
+        finish();
+        expect("GET", path);
+        for (boolean target : new boolean[]{true, false}) {
+            code(204);
+            s.change(target);
+            s.change(target);
+            assertEquals(!target, s.value().booleanValue());
+            finish();
+            assertEquals(0, expect(target ? "PUT" : "DELETE", path).getBodySize());
+            s.change(target);
+            assertEquals(target, s.value().booleanValue());
+            assertEquals(target ? 1 : 0, model.outgoing().size());
+        }
+        assertEquals(3, server.getRequestCount());
+    }
+
+    @Test public void concealedNotFoundRevealsNoReverseState() throws Exception {
+        var s = model.friend(peer, "friend");
+        respond("{\"blocked\":false}");
+        s.reload();
+        finish();
+        code(404);
+        s.change(true);
+        finish();
+        assertNull(s.value());
+        assertEquals(PrivacyModel.State.HIDDEN, s.events().getValue());
+        s.change(true);
+        assertEquals(2, server.getRequestCount());
+    }
+
+    @Test public void lostPutResponseReconcilesOnlyByRead() throws Exception {
+        var s = model.friend(peer, "friend");
+        respond("{\"blocked\":false}");
+        s.reload();
+        finish();
+        server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST));
+        respond("{\"blocked\":true}");
+        s.change(true);
+        finish();
+        finish();
+        assertEquals(Boolean.TRUE, s.value());
+        for (String method : new String[]{"GET","PUT","GET"}) expect(method, "blocks/" + peer);
+        assertEquals(3, server.getRequestCount());
+    }
+
+    @Test public void conflictPreservesIntentRequiresExplicitNewWrite() throws Exception {
+        var s = model.discovery;
+        respond("{\"discoverable\":false,\"version\":8}");
+        s.reload();
+        finish();
+        expect("GET","privacy");
+        code(409);
+        respond("{\"discoverable\":false,\"version\":10}");
+        s.change(true);
+        s.change(true);
+        finish();
+        finish();
+        assertEquals("{\"expectedVersion\":8,\"discoverable\":true}", expect("PATCH","privacy").getBody().readUtf8());
+        expect("GET","privacy");
+        assertEquals(Boolean.TRUE, s.intent());
+        assertEquals(PrivacyModel.State.REVIEW, s.events().getValue());
+        assertEquals(3, server.getRequestCount());
+        respond("{\"discoverable\":true,\"version\":11}");
+        s.change(true);
+        finish();
+        assertEquals("{\"expectedVersion\":10,\"discoverable\":true}", expect("PATCH","privacy").getBody().readUtf8());
+        assertEquals(Boolean.TRUE, s.value());
+        assertNull(s.intent());
+    }
+
+    @Test public void failureDoesNotPublishFalseZero() throws Exception {
+        code(503);
+        var s = model.discovery;
+        s.reload();
+        finish();
+        s.change(true);
+        assertNull(s.value());
+        assertEquals(PrivacyModel.State.ERROR, s.events().getValue());
+        assertEquals(1, server.getRequestCount());
+    }
+
+    @Test public void retiredCallbackAndAccountReplacement() throws Exception {
+        respond("{\"discoverable\":true,\"version\":2}");
+        model.discovery.reload();
+        current = false;
+        finish();
+        assertNull(model.discovery.value());
+        model.onCleared();
+        var replacement = new PrivacyModel(UUID.randomUUID(), () -> true, new OkHttpClient(),
+                server.url("/"), queue::add);
+        assertNull(replacement.discovery.value());
+        assertTrue(replacement.outgoing().isEmpty());
+        assertEquals(PrivacyModel.State.RETIRED, model.discovery.events().getValue());
+    }
+}

@@ -41,6 +41,16 @@ final class ContactsWorkflow {
     Invite inviteState() { return invite; }
     ContactRepository.PublicContact result() { return result; }
 
+    void invalidateSearch() {
+        if (closed || rejectedSession) return;
+        generation++;
+        search = Search.INITIAL;
+        invite = Invite.READY;
+        result = null;
+        // Preserve operation keys for any invitation whose response is now stale.
+        changed.run();
+    }
+
     void search(String canonicalPhone) {
         if (rejectedSession) return;
         if (closed || !currentScope.getAsBoolean() || repository == null) {

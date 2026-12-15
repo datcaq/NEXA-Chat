@@ -45,6 +45,15 @@ final class FriendshipWorkflow {
                 && friends.stream().anyMatch(friend -> friend.id.equals(peer));
     }
 
+    void refreshAfterPolicyChange() {
+        if (state == State.LOADING && pending == null) {
+            // Supersede an in-flight snapshot taken under the previous policy.
+            revision++;
+            state = State.READY;
+        }
+        refresh();
+    }
+
     void refresh() {
         if (!checkScope() || repository == null || pending != null
                 || state == State.LOADING || state == State.SAVING) return;

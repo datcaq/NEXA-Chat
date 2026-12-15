@@ -1,6 +1,9 @@
 package com.nexa.chat.feature.contacts;
 
 import android.view.View;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.Observer;
+import com.nexa.chat.feature.privacy.PrivacyModel;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -15,6 +18,14 @@ final class FriendshipViews {
     private final FriendshipWorkflow workflow;
     private final Consumer<UUID> messageFriend;
     private boolean closed;
+    private PrivacyModel privacy;
+    private LifecycleOwner owner;
+    private androidx.appcompat.app.AlertDialog confirmation;
+
+    void bindPrivacy(PrivacyModel model, LifecycleOwner owner) {
+        this.privacy = model;
+        this.owner = owner;
+    }
 
     FriendshipViews(View root, FriendshipWorkflow workflow, Consumer<UUID> messageFriend) {
         this.root = root;
@@ -58,6 +69,22 @@ final class FriendshipViews {
         refresh.setText(retry ? R.string.contacts_friend_retry : R.string.contacts_friend_refresh);
         refresh.setVisibility(ready || retry ? View.VISIBLE : View.GONE);
 
+        LinearLayout managed = root.findViewById(R.id.contacts_outgoing_blocks);
+        managed.removeAllViews();
+        if (privacy != null) for (var setting : privacy.outgoing()) {
+            MaterialButton manage = new MaterialButton(root.getContext());
+            manage.setText(root.getResources().getString(R.string.block_manage, setting.label));
+            manage.setOnClickListener(v -> {
+                if (closed || !privacy.active()) return;
+                closeProfile();
+                profile = new MaterialAlertDialogBuilder(root.getContext()).setTitle(setting.label)
+                        .setMessage(R.string.privacy_wait)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setNeutralButton(R.string.privacy_retry, null).show();
+                bindBlock(setting, false);
+            });
+            managed.addView(manage);
+        }
         if (!ready) return;
         for (var friend : workflow.friends()) {
             LinearLayout row = personRow(friends, friend.displayName);
@@ -106,19 +133,76 @@ final class FriendshipViews {
     private void showProfile(FriendshipRepository.Person friend) {
         if (closed || !workflow.canMessage(friend.id)) return;
         closeProfile();
+        var setting = privacy == null ? null : privacy.friend(friend.id, friend.displayName);
+        if (privacy != null && setting == null) return;
         var builder = new MaterialAlertDialogBuilder(root.getContext())
                 .setTitle(friend.displayName)
                 .setIcon(R.drawable.ic_home_profile)
                 .setPositiveButton(R.string.contacts_direct_message, (dialog, which) -> {
                     if (closed || profile != dialog || messageFriend == null
-                            || !workflow.canMessage(friend.id)) return;
+                            || !workflow.canMessage(friend.id)
+                            || setting != null && (!privacy.active() || setting.busy()
+                            || !Boolean.FALSE.equals(setting.value()) || setting.intent() != null)) return;
                     closeProfile();
                     messageFriend.accept(friend.id);
                 })
                 .setNegativeButton(android.R.string.cancel, null);
         if (messageFriend == null) builder.setMessage(R.string.contacts_direct_unavailable);
+        if (setting != null) builder.setMessage(R.string.privacy_wait)
+                .setNeutralButton(R.string.privacy_retry, null);
         profile = builder.show();
         profile.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setEnabled(messageFriend != null);
+        if (setting != null) bindBlock(setting, true);
+    }
+
+    private void bindBlock(PrivacyModel.Setting setting, boolean fromFriend) {
+        var dialog = profile;
+        var action = dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL);
+        var direct = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
+        Observer<PrivacyModel.State> render = state -> {
+            if (profile != dialog || closed) return;
+            if (!privacy.active()) {
+                closeProfile();
+                return;
+            }
+            Boolean blocked = setting.value();
+            if (fromFriend) direct.setEnabled(messageFriend != null && !setting.busy()
+                    && Boolean.FALSE.equals(blocked) && setting.intent() == null
+                    && workflow.canMessage(setting.peer));
+            String message = root.getResources().getString(setting.busy() ? R.string.privacy_wait
+                    : blocked == null ? R.string.privacy_unavailable
+                    : blocked ? R.string.block_active : R.string.block_inactive);
+            if (state == PrivacyModel.State.REVIEW) message += " " + root.getResources().getString(R.string.privacy_review);
+            dialog.setMessage(message);
+            action.setEnabled(!setting.busy() && (blocked == null || blocked
+                    || fromFriend && workflow.canMessage(setting.peer)));
+            action.setText(blocked == null ? R.string.privacy_retry
+                    : blocked ? R.string.unblock_action : R.string.block_action);
+            action.setOnClickListener(v -> {
+                if (closed || profile != dialog || setting.busy() || !privacy.active()) return;
+                if (blocked == null) {
+                    setting.reload();
+                    return;
+                }
+                if (confirmation != null && confirmation.isShowing()) return;
+                confirmation = new MaterialAlertDialogBuilder(root.getContext())
+                        .setTitle(setting.label)
+                        .setMessage(blocked ? R.string.unblock_confirm : R.string.block_confirm)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(blocked ? R.string.unblock_action : R.string.block_action,
+                                (confirm, which) -> {
+                                    if (!closed && profile == dialog && dialog.isShowing()
+                                            && (blocked || fromFriend && workflow.canMessage(setting.peer)))
+                                        setting.change(!blocked);
+                                }).show();
+            });
+        };
+        dialog.setOnDismissListener(ignored -> {
+            setting.events().removeObserver(render);
+            if (profile == dialog) profile = null;
+        });
+        setting.reload();
+        setting.events().observe(owner, render);
     }
 
     void close() {
@@ -127,6 +211,8 @@ final class FriendshipViews {
     }
 
     void closeProfile() {
+        if (confirmation != null) confirmation.dismiss();
+        confirmation = null;
         if (profile != null) {
             profile.dismiss();
             profile = null;

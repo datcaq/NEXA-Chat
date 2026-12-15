@@ -1,0 +1,18 @@
+<resources>
+    <string name="privacy_visible">People can find you by phone number.</string>
+    <string name="privacy_hidden">Phone number search is off for your account.</string>
+    <string name="privacy_disable">Hide me from phone search</string>
+    <string name="privacy_enable">Allow phone search</string>
+    <string name="privacy_confirmed">Confirmed by server.</string>
+    <string name="privacy_review">Server settings differ from your choice. Review before trying again.</string>
+    <string name="privacy_unavailable">Information unavailable.</string>
+    <string name="privacy_wait">Checking with server…</string>
+    <string name="privacy_retry">Reload</string>
+    <string name="block_action">Block</string>
+    <string name="unblock_action">Unblock</string>
+    <string name="block_confirm">Block this person? This stops direct interaction. Message history is retained.</string>
+    <string name="unblock_confirm">Unblock this person? This does not reopen chats.</string>
+    <string name="block_active">You have blocked this person.</string>
+    <string name="block_inactive">You are not blocking this person.</string>
+    <string name="block_manage">Manage block for %1$s</string>
+</resources>

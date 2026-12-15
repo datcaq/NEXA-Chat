@@ -1,6 +1,7 @@
 package com.nexa.chat.feature.contacts;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -49,7 +50,7 @@ public class FriendshipContactsTest {
             await(() -> count(fragment, R.id.contacts_friend_rows) == 2);
             scenario.onActivity(activity -> row(fragment, R.id.contacts_friend_rows, 1)
                     .getChildAt(2).performClick());
-            onView(withId(android.R.id.button1)).check(matches(not(isEnabled())));
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(not(isEnabled())));
             scenario.recreate();
             scenario.onActivity(activity -> {
                 LinearLayout friends = activity.findViewById(R.id.contacts_friend_rows);
@@ -90,14 +91,14 @@ public class FriendshipContactsTest {
                 assertEquals(5, row(fragment, R.id.contacts_inbox_rows, 0).getChildCount());
                 row(fragment, R.id.contacts_friend_rows, 0).getChildAt(2).performClick();
             });
-            onView(withId(android.R.id.button1)).check(matches(isEnabled()))
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isEnabled()))
                     .perform(androidx.test.espresso.action.ViewActions.click());
             scenario.onActivity(activity -> {
                 assertEquals(java.util.List.of(friend), messages);
                 row(fragment, R.id.contacts_friend_rows, 0).getChildAt(2).performClick();
                 current.set(false);
             });
-            onView(withId(android.R.id.button1)).perform(androidx.test.espresso.action.ViewActions.click());
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(androidx.test.espresso.action.ViewActions.click());
             scenario.recreate();
             scenario.onActivity(activity -> assertEquals(java.util.List.of(friend), messages));
         }

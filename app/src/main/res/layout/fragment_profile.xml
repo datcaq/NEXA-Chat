@@ -135,6 +135,21 @@
             android:layout_height="wrap_content"
             android:text="@string/profile_cancel"
             android:visibility="gone" />
+        <TextView
+            android:id="@+id/privacy_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/privacy_action"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/profile_settings"
             android:layout_width="match_parent"

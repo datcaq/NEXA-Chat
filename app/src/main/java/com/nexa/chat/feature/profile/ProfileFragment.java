@@ -1,6 +1,7 @@
 package com.nexa.chat.feature.profile;
 
 import android.os.Bundle;
+import com.nexa.chat.feature.privacy.PrivacyModel;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
@@ -23,6 +24,38 @@ public final class ProfileFragment extends Fragment {
     private final ViewModelProvider.Factory factory;
     private final SelfProfile verified;
     private ProfileMutation transport;
+    private PrivacyModel privacy;
+
+    public void bindPrivacy(PrivacyModel model) { privacy = model; }
+
+    private void showPrivacy(View root) {
+        if (privacy == null || !privacy.active()) return;
+        var setting = privacy.discovery;
+        TextView status = root.findViewById(R.id.privacy_state);
+        TextView button = root.findViewById(R.id.privacy_action);
+        status.setVisibility(View.VISIBLE);
+        button.setVisibility(View.VISIBLE);
+        setting.events().observe(getViewLifecycleOwner(), state -> {
+            Boolean enabled = setting.value();
+            String text = getString(R.string.privacy_unavailable);
+            if (state == PrivacyModel.State.RETIRED) text = "";
+            else if (setting.busy()) text = getString(R.string.privacy_wait);
+            else if (enabled != null) {
+                text = getString(enabled ? R.string.privacy_visible : R.string.privacy_hidden);
+                if (state == PrivacyModel.State.REVIEW) text += " " + getString(R.string.privacy_review);
+                if (state == PrivacyModel.State.CONFIRMED) text += " " + getString(R.string.privacy_confirmed);
+            }
+            status.setText(text);
+            button.setEnabled(privacy.active() && !setting.busy());
+            button.setText(enabled == null ? R.string.privacy_retry
+                    : enabled ? R.string.privacy_disable : R.string.privacy_enable);
+            button.setOnClickListener(v -> {
+                if (enabled == null) setting.reload();
+                else setting.change(!enabled);
+            });
+        });
+        if (setting.events().getValue() == null) setting.reload();
+    }
 
     public static ProfileFragment forVerified(SelfProfile profile, androidx.lifecycle.ViewModelStore store,
             com.nexa.chat.feature.auth.session.ForegroundAuthSession auth, java.util.UUID epoch, String origin) {
@@ -94,6 +127,7 @@ public final class ProfileFragment extends Fragment {
             else if (verified != null) model.initializeVerified(verified);
             else model.initialize(serverName, serverBio);
             bindAvatar(view, model);
+            showPrivacy(view);
             ((TextView) view.findViewById(R.id.profile_notice)).setText(
                     transport != null ? R.string.profile_remote_notice
                             : verified != null && !model.selfProfile().profileComplete
