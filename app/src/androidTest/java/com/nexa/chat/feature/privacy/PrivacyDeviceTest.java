@@ -26,6 +26,7 @@ public class PrivacyDeviceTest {
     private final BlockingQueue<Runnable> responses = new LinkedBlockingQueue<>();
     private final AtomicInteger writes = new AtomicInteger();
     private PrivacyModel model;
+    private volatile boolean failReads;
 
     @Before public void setup() {
         var client = new OkHttpClient.Builder().addInterceptor(chain -> {
@@ -36,7 +37,7 @@ public class PrivacyDeviceTest {
             String json = discovery ? read ? "{\"discoverable\":false,\"version\":4}"
                     : "{\"discoverable\":true,\"version\":5}" : read ? "{\"blocked\":false}" : "";
             return new Response.Builder().request(r).protocol(Protocol.HTTP_1_1)
-                    .code(discovery || read ? 200 : 204).message("test")
+                    .code(read && failReads ? 503 : discovery || read ? 200 : 204).message("test")
                     .body(ResponseBody.create(json, MediaType.get("application/json"))).build();
         }).build();
         model = new PrivacyModel(account, () -> true, client, HttpUrl.get("https://example.invalid"), responses::add);
@@ -85,6 +86,14 @@ public class PrivacyDeviceTest {
     }
 
     @Test public void confirmedFriendBlockSurvivesRotationWithoutOpeningDirect() throws Exception {
+        exerciseFriend(false);
+    }
+
+    @Test public void unknownBlockStateDisablesDirectUntilFreshGet() throws Exception {
+        exerciseFriend(true);
+    }
+
+    private void exerciseFriend(boolean checkReadFailure) throws Exception {
         var loaded = new CountDownLatch(1);
         var repo = new FriendshipRepository() {
             public Snapshot loadFriendships() {
@@ -110,6 +119,22 @@ public class PrivacyDeviceTest {
                 ((LinearLayout) rows.getChildAt(0)).getChildAt(2).performClick();
             });
             deliver();
+            if (checkReadFailure) {
+                failReads = true;
+                host.onActivity(a -> model.friend(peer, "Friend").reload());
+                deliver();
+                onView(withId(android.R.id.button1)).inRoot(isDialog()).check(
+                        androidx.test.espresso.assertion.ViewAssertions.matches(
+                                org.hamcrest.Matchers.not(androidx.test.espresso.matcher.ViewMatchers.isEnabled())));
+                failReads = false;
+                onView(withId(android.R.id.button3)).inRoot(isDialog()).perform(click());
+                deliver();
+                onView(withId(android.R.id.button1)).inRoot(isDialog()).check(
+                        androidx.test.espresso.assertion.ViewAssertions.matches(
+                                androidx.test.espresso.matcher.ViewMatchers.isEnabled()));
+                assertEquals(0, writes.get());
+                return;
+            }
             onView(withId(android.R.id.button3)).inRoot(isDialog()).perform(click());
             assertEquals(0, writes.get());
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());

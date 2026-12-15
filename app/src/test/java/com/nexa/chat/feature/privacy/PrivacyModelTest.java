@@ -20,7 +20,7 @@ public class PrivacyModelTest {
     @Before public void setup() throws Exception {
         server.start();
         model = new PrivacyModel(user, () -> current, new OkHttpClient.Builder()
-                .retryOnConnectionFailure(false).build(), server.url("/"), queue::add);
+                .readTimeout(1, TimeUnit.SECONDS).retryOnConnectionFailure(false).build(), server.url("/"), queue::add);
     }
 
     @After public void close() throws Exception {
@@ -159,5 +159,121 @@ public class PrivacyModelTest {
         assertNull(replacement.discovery.value());
         assertTrue(replacement.outgoing().isEmpty());
         assertEquals(PrivacyModel.State.RETIRED, model.discovery.events().getValue());
+    }
+
+    private void timeout() {
+        server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE));
+    }
+
+    private PrivacyModel.Setting confirmed(boolean blocked) throws Exception {
+        var s = model.friend(peer, "Friend");
+        respond("{\"blocked\":" + blocked + "}");
+        s.reload();
+        finish();
+        assertEquals(Boolean.valueOf(blocked), s.value());
+        return s;
+    }
+
+    @Test public void confirmedBlockReadFailureKeepsRecoveryWithoutClaimingCurrentState() throws Exception {
+        var s = confirmed(true);
+        code(503);
+        s.reload();
+        finish();
+        assertNull(s.value());
+        assertEquals(PrivacyModel.State.ERROR, s.events().getValue());
+        assertTrue("Owner must still have a reload path when friend is filtered", model.outgoing().contains(s));
+        respond("{\"blocked\":false}");
+        s.reload();
+        finish();
+        assertEquals(Boolean.FALSE, s.value());
+        assertTrue(model.outgoing().isEmpty());
+    }
+
+    @Test public void unblockedThenReadTimeoutDoesNotKeepPermission() throws Exception {
+        var s = confirmed(false);
+        timeout();
+        s.reload();
+        finish();
+        assertNull(s.value());
+        s.change(true);
+        assertEquals(2, server.getRequestCount());
+        respond("{\"blocked\":true}");
+        s.reload();
+        finish();
+        assertEquals(Boolean.TRUE, s.value());
+    }
+
+    @Test public void putTimeoutThenGetFailureKeepsIntentAndNoReplay() throws Exception {
+        var s = confirmed(false);
+        timeout();
+        code(503);
+        s.change(true);
+        finish();
+        assertTrue(s.busy());
+        assertNull(s.value());
+        finish();
+        assertNull(s.value());
+        assertTrue(s.intent());
+        assertTrue(model.outgoing().contains(s));
+        s.change(true);
+        assertEquals(3, server.getRequestCount());
+        respond("{\"blocked\":false}");
+        s.reload();
+        finish();
+        assertEquals(PrivacyModel.State.REVIEW, s.events().getValue());
+        assertEquals(Boolean.TRUE, s.intent());
+        assertEquals(4, server.getRequestCount());
+    }
+
+    @Test public void putTimeoutThenGetSuccessDoesNotWriteTwice() throws Exception {
+        var s = confirmed(false);
+        timeout();
+        respond("{\"blocked\":true}");
+        s.change(true);
+        finish();
+        finish();
+        assertTrue(s.value());
+        assertNull(s.intent());
+        for (String verb : new String[]{"GET","PUT","GET"}) expect(verb,"blocks/" + peer);
+        assertEquals(3, server.getRequestCount());
+    }
+
+    @Test public void reauthenticationRequiresFreshReadAndRejectsOldEpochDelivery() throws Exception {
+        var s = confirmed(false);
+        code(204);
+        s.change(true);
+        var late = queue.poll(5, TimeUnit.SECONDS);
+        assertNotNull(late);
+        current = false;
+        model.onCleared();
+        var fresh = new PrivacyModel(user, () -> true, new OkHttpClient(), server.url("/"), queue::add);
+        var next = fresh.friend(peer, "Friend");
+        late.run();
+        assertNull(s.value());
+        assertNull(next.value());
+        next.change(true);
+        assertEquals(2, server.getRequestCount());
+        respond("{\"blocked\":false}");
+        next.reload();
+        finish();
+        assertEquals(Boolean.FALSE, next.value());
+        fresh.onCleared();
+    }
+
+    @Test public void requestShapesAndNullSentinels() throws Exception {
+        var origin = server.url("/?ignored=true");
+        assertThrows(NullPointerException.class, () -> PrivacyHttp.request(null, user, peer, null, -1));
+        assertThrows(NullPointerException.class, () -> PrivacyHttp.request(origin, null, peer, null, -1));
+        assertNull(model.friend(null, "Invalid"));
+        assertThrows(IllegalArgumentException.class, () -> PrivacyHttp.request(origin, user, null, true, -1));
+        assertEquals("/api/v1/users/me/privacy", PrivacyHttp.request(origin,user,null,null,-1).url().encodedPath());
+        for (Boolean target : new Boolean[]{null, true, false}) {
+            var req = PrivacyHttp.request(origin,user,peer,target,-1);
+            assertEquals("/api/v1/users/me/blocks/" + peer, req.url().encodedPath());
+            assertNull(req.url().query());
+            assertEquals(target == null ? "GET" : target ? "PUT" : "DELETE", req.method());
+            if (target == null || !target) assertNull(req.body());
+            else assertEquals(0, req.body().contentLength());
+        }
     }
 }

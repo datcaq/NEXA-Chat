@@ -19,6 +19,8 @@ public final class PrivacyModel extends ViewModel {
         public final String label;
         private final MutableLiveData<State> events = new MutableLiveData<>();
         private PrivacyHttp confirmed;
+        // Navigation only. Never use this hint as permission or current block state.
+        private boolean keepBlockShortcut;
         private Boolean intent;
         private Call pending;
 
@@ -78,11 +80,13 @@ public final class PrivacyModel extends ViewModel {
                             else events.setValue(code == 404 ? State.HIDDEN : State.ERROR);
                             return;
                         }
+                        boolean recoveredUnblock = keepBlockShortcut && !result.value;
+                        keepBlockShortcut = peer != null && result.value;
                         boolean attempted = intent != null;
                         if (Boolean.valueOf(result.value).equals(intent)) intent = null;
                         events.setValue(intent != null ? State.REVIEW
                                 : attempted ? State.CONFIRMED : State.READY);
-                        if (attempted || previous != null && previous.value != result.value)
+                        if (attempted || recoveredUnblock || previous != null && previous.value != result.value)
                             changes.setValue(++revision);
                     });
                 }
@@ -93,6 +97,7 @@ public final class PrivacyModel extends ViewModel {
         private void retire() {
             if (pending != null) pending.cancel();
             pending = null;
+            keepBlockShortcut = false;
             confirmed = null;
             intent = null;
             events.setValue(State.RETIRED);
@@ -143,7 +148,7 @@ public final class PrivacyModel extends ViewModel {
     public List<Setting> outgoing() {
         var entries = new ArrayList<Setting>();
         if (active()) for (Setting s : peers.values()) {
-            if (Boolean.TRUE.equals(s.value()) || s.intent != null) entries.add(s);
+            if (s.keepBlockShortcut || s.intent != null) entries.add(s);
         }
         return entries;
     }
