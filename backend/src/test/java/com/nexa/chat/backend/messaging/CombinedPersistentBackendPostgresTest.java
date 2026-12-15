@@ -193,10 +193,6 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     applyDisposableSchema(jdbc, manager);
     jdbc.execute(new ClassPathResource("db/media-candidate/schema-candidate.sql")
         .getContentAsString(StandardCharsets.UTF_8));
-    jdbc.execute(new ClassPathResource("media-settlement-candidate/V5__direct_media_projection.sql")
-        .getContentAsString(StandardCharsets.UTF_8));
-    jdbc.execute(new ClassPathResource("revocation-candidate/V6__direct_epoch.sql")
-        .getContentAsString(StandardCharsets.UTF_8));
     UUID existing = provision("+12025552211"), opted = provision("+12025552212");
     jdbc.update("insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable) values (?,true)", opted);
     var migrations = org.flywaydb.core.Flyway.configure().dataSource(jdbc.getDataSource())
@@ -204,6 +200,12 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
         .baselineVersion("2").baselineOnMigrate(true).load();
     assertEquals(2, migrations.migrate().migrationsExecuted);
     assertEquals(0, migrations.migrate().migrationsExecuted);
+    var upgrade = org.flywaydb.core.Flyway.configure().dataSource(jdbc.getDataSource())
+        .locations("classpath:user-api-candidate","classpath:media-settlement-candidate","classpath:revocation-candidate")
+        .table("user_api_candidate_history").load();
+    assertEquals(2,upgrade.migrate().migrationsExecuted);
+    upgrade.validate();
+    assertEquals(0,upgrade.migrate().migrationsExecuted);
     assertEquals(false,jdbc.queryForObject("""
         select discoverable from nexa_relationship_candidate.user_discovery_settings
         where user_id=? and version=0
@@ -2024,6 +2026,13 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     var upload = http.postForEntity("/api/v1/conversations/"+ab.conversation()+"/attachments",
         new HttpEntity<>(bytes,h),JsonNode.class);
     assertEquals(201,upload.getStatusCode().value(),()->String.valueOf(upload.getBody()));
+    if (name.equals("restart")) {
+      bytes[16] ^= 1;
+      h.set("X-Content-SHA256",java.util.HexFormat.of().formatHex(
+          java.security.MessageDigest.getInstance("SHA-256").digest(bytes)));
+      assertEquals(409,http.postForEntity("/api/v1/conversations/"+ab.conversation()+"/attachments",
+          new HttpEntity<>(bytes,h),JsonNode.class).getStatusCode().value());
+    }
     return UUID.fromString(upload.getBody().required("attachmentId").asText());
   }
 
@@ -2097,6 +2106,8 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       try(var host=new org.springframework.boot.builder.SpringApplicationBuilder(
           com.nexa.chat.backend.NexaBackend.class,ConflictHooks.class).profiles("direct-disposable-test")
           .run("--server.address=127.0.0.1","--server.port=0","--spring.flyway.enabled=false",
+            "--nexa.media.direct-candidate.staging-directory="+System.getProperty("java.io.tmpdir"),
+            "--nexa.media.direct-candidate.enabled=true","--nexa.media.settlement-candidate.enabled=true",
             "--nexa.auth.postgres-candidate.enabled=true","--nexa.user-api.enabled=true",
             "--nexa.privacy.postgres-candidate.enabled=true","--nexa.messaging.direct-rest.enabled=true",
             "--nexa.messaging.direct-rest.cursor-key="+java.util.Base64.getEncoder().encodeToString(key),
@@ -2112,6 +2123,10 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     var ab=wireOpen(a,b);
     wireOpen(b,a);
     var bc=wireOpen(b,c);
+    allowHistory(b.user(),ab.conversation());
+    UUID upload=mediaUpload(a,ab,"restart"),key=UUID.randomUUID();
+    var created=sendMedia(a,ab,key,upload);
+    assertEquals(201,created.getStatusCode().value());
     Path file=Files.createTempFile("node",".args"),port=Files.createTempFile("node",".port");
     Files.writeString(file,"-cp\n\""+System.getProperty("java.class.path").replace('\\','/')+"\"\n");
     var builder=new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin","java").toString(),
@@ -2127,7 +2142,17 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       while(child.isAlive() && Files.size(port)==0 && System.nanoTime()<deadline)
         child.waitFor(100,java.util.concurrent.TimeUnit.MILLISECONDS);
       assertTrue(child.isAlive() && Files.size(port)>0,"remote TLS host startup");
-      String url="https://127.0.0.1:"+Files.readString(port)+"/api/v1/users/me/blocks/"+a.user();
+      String base="https://127.0.0.1:"+Files.readString(port);
+      var stored=ok(get(base+messagesPath(ab),b)).at("/items/0");
+      assertEquals(created.getBody().required("message"),stored);
+      var replay=headers(a);
+      replay.set(DirectRestContracts.AUTHORITY_HEADER,ab.grant().id().toString());
+      var body=userMapper.createObjectNode().put("clientMessageId",key.toString()).put("type","MEDIA")
+          .put("body","").putNull("replyToMessageId");
+      body.putArray("attachmentIds").add(upload.toString());
+      assertEquals(created.getBody(),ok(http.postForEntity(base+messagesPath(ab),new HttpEntity<>(body,replay),JsonNode.class)));
+      assertEquals(1,messages(ab));
+      String url=base+"/api/v1/users/me/blocks/"+a.user();
       try(var peer=new Peer(b)) {
         var h=headers(b);
         h.set("X-Realtime-Connection",peer.generation);

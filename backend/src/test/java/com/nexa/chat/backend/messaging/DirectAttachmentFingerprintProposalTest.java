@@ -26,7 +26,13 @@ class DirectAttachmentFingerprintProposalTest {
   private static String fingerprint(String body, List<List<String>> attachments) throws Exception {
     byte[] encoded = JSON.writeValueAsBytes(List.of("nexa-direct-media-r1",
         id(1), id(2), id(3), id(4), "MEDIA", body, attachments));
-    return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(encoded));
+    var items=attachments.stream().map(pair->new MediaSettlement.Item(java.util.UUID.fromString(pair.getFirst()),
+        "example.pdf","application/pdf",1,pair.getLast(),"DOCUMENT")).toList();
+    var operation=new DirectMessagingService.Send(java.util.UUID.fromString(id(2)),java.util.UUID.fromString(id(4)),
+        java.util.UUID.fromString(id(3)),body,items.stream().map(MediaSettlement.Item::attachmentId).toList());
+    String actual=MediaSettlement.fingerprint(java.util.UUID.fromString(id(1)),operation,items);
+    assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(encoded)),actual);
+    return actual;
   }
 
   private static String id(int finalDigit) {
