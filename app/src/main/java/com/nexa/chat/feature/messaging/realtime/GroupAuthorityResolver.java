@@ -93,6 +93,7 @@ final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
         final int status;
         final JsonObject body;
         final HistoryFailure failure;
+        final boolean sendRejected;
 
         Reply(int status, JsonObject body) {
             this(status, body, body != null && body.has("code") && body.get("code").isJsonPrimitive()
@@ -103,6 +104,9 @@ final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
             this.status = status;
             this.body = status >= 200 && status < 300 ? body : null;
             this.failure = HistoryFailure.classify(status, code);
+            // Delivery authorization can fail after commit. Only pre-write errors prove rejection.
+            sendRejected = (status == 400 && "INVALID_REQUEST".equals(code))
+                    || (status == 409 && "IDEMPOTENCY_CONFLICT".equals(code));
         }
 
         static Reply error(int status, String code) {

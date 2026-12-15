@@ -2,6 +2,8 @@ package com.nexa.chat.feature.messaging.realtime;
 
 import com.nexa.chat.feature.messaging.realtime.GroupAuthorityResolver.HistoryFailure;
 import static com.nexa.chat.feature.messaging.realtime.GroupChatWire.*;
+import static com.nexa.chat.feature.messaging.realtime.GroupHostAdapter.SendStatus.*;
+import com.nexa.chat.feature.messaging.realtime.GroupHostAdapter.SendStatus;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
@@ -69,45 +71,47 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
 
     @Override public void stop() { if (current != null) current.end(); }
 
-    boolean send(String text) {
+    UUID period() {
         Run run = current;
-        if (run == null || !run.canSend(text)) return false;
-        UUID key = UUID.randomUUID();
-        var frame = run.authority.v2(key, text, run.generation, run.id);
-        var op = run.link.beginSend(key);
-        if (op == null || !run.active()) return false;
-        run.pending.put(key, op);
-        try {
-            if (run.socket.send(frame.toString())) return true;
-        } catch (RuntimeException unavailable) {
-            // Dispatch failed after beginSend. Drop this admission and its pending indicator.
-        }
-        run.end();
-        return false;
+        return run != null && run.admitted() ? run.authority.period : null;
     }
 
-    boolean sendRest(String text) {
+    boolean send(String text, UUID key, boolean rest, Consumer<SendStatus> notify) {
         Run run = current;
         if (run == null || !run.canSend(text)) return false;
-        UUID key = UUID.randomUUID();
-        var request = run.authority.rest(origin, key, text);
         var operation = run.link.beginSend(key);
-        if (operation == null || !run.active()) return false;
-        run.rest.put(key, () -> {});
-        Runnable cancel;
+        if (operation == null || !run.admitted()) return false;
+        run.outcomes.put(key, notify);
         try {
-            cancel = http.execute(request, reply -> ui.execute(() -> {
-                if (!run.active() || run.rest.remove(key) == null) return;
-                if (reply == null || (reply.status != 200 && reply.status != 201)) { run.end(); return; }
-                try {
-                    if (!run.link.ack(operation, run.authority.receipt(key, reply.body))) run.end();
-                } catch (RuntimeException invalid) { run.end(); }
-            }));
+            if (rest) {
+                var request = run.authority.rest(origin, key, text);
+                run.rest.put(key, () -> {});
+                Runnable cancel = http.execute(request, reply -> ui.execute(() -> {
+                    if (!run.admitted() || run.rest.remove(key) == null) return;
+                    if (reply == null || (reply.status != 200 && reply.status != 201)) {
+                        run.fail(key, reply != null && reply.sendRejected ? SERVER_REJECTED : OUTCOME_UNKNOWN);
+                        return;
+                    }
+                    try {
+                        run.settle(key, operation, run.authority.receipt(key, reply.body));
+                    } catch (RuntimeException invalid) { run.fail(key, OUTCOME_UNKNOWN); }
+                }));
+                if (run.rest.containsKey(key)) run.rest.put(key, cancel);
+            } else {
+                var frame = run.authority.v2(key, text, run.generation, run.id);
+                run.pending.put(key, operation);
+                if (!run.socket.send(frame.toString())) {
+                    run.outcomes.remove(key);
+                    run.end();
+                    return false;
+                }
+            }
         } catch (RuntimeException unavailable) {
+            run.outcomes.remove(key);
             run.end();
             return false;
         }
-        if (run.rest.containsKey(key)) run.rest.put(key, cancel);
+        if (run.admitted() && run.outcomes.containsKey(key)) notify.accept(DISPATCHED_UNCONFIRMED);
         return true;
     }
 
@@ -116,6 +120,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
         final GroupHostAdapter.Request request;
         final Delivery delivery;
         final Map<UUID,GroupMembership.Pending> pending = new HashMap<>();
+        final Map<UUID,Consumer<SendStatus>> outcomes = new HashMap<>();
         final Map<UUID,Runnable> rest = new HashMap<>();
         final Queue<String> buffered = new ArrayDeque<>();
         GroupCandidateWire authority;
@@ -145,9 +150,28 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             catch (RuntimeException unavailable) { end(); }
         }
 
-        boolean canSend(String text) {
+        boolean admitted() {
             return active() && !loading && ticket != null && binding.matches(authority, generation, id)
-                    && text != null && text.indexOf('\0') < 0
+                    && link.current();
+        }
+
+        void settle(UUID key, GroupMembership.Pending operation, Ack ack) {
+            if (!admitted()) return;
+            if (!link.ack(operation, ack)) { fail(key, OUTCOME_UNKNOWN); return; }
+            if (!admitted()) return;
+            pending.remove(key);
+            var listener = outcomes.remove(key);
+            if (listener != null) listener.accept(PERSISTED_ACK);
+        }
+
+        void fail(UUID key, SendStatus status) {
+            if (current != this) return;
+            release(RETIRED_OR_CANCELLED, key, status);
+            request.deny();
+        }
+
+        boolean canSend(String text) {
+            return admitted() && text != null && text.indexOf('\0') < 0
                     && !text.codePoints().allMatch(Character::isWhitespace);
         }
 
@@ -159,11 +183,15 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
 
         void end() {
             if (current != this) return;
-            release();
+            release(RETIRED_OR_CANCELLED);
             request.deny();
         }
 
-        private void release() {
+        private void release() { release(RETIRED_OR_CANCELLED); }
+
+        private void release(SendStatus status) { release(status, null, null); }
+
+        private void release(SendStatus status, UUID failed, SendStatus failure) {
             current = null;
             pageToken = null;
             pending.clear();
@@ -174,6 +202,11 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (socket != null) socket.close();
             if (cancel != null) cancel.run();
             if (link != null) link.suspend();
+            for (var entry : outcomes.entrySet()) {
+                if (current != null || !owner.hasAccess()) break;
+                entry.getValue().accept(entry.getKey().equals(failed) ? failure : status);
+            }
+            outcomes.clear();
         }
 
         void open(GroupCandidateWire snapshot) {
@@ -188,9 +221,14 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             } catch (RuntimeException failed) { end(); }
         }
 
+        void interrupted() {
+            release(OUTCOME_UNKNOWN);
+            request.deny();
+        }
+
         void receive(String text) {
             if (!active()) return;
-            if (text == null || text.length() > 65536) { end(); return; }
+            if (text == null || text.length() > 65536) { interrupted(); return; }
             try {
                 var frame = JsonParser.parseString(text).getAsJsonObject();
                 String type = string(frame, "type");
@@ -223,11 +261,15 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                         if (active()) page(null);
                     }));
                 } else if ("sync.error".equals(type)) {
-                    end();
+                    // sync.error has no operation ID.
+                    interrupted();
                 } else if ("group.message.ack".equals(type)) {
                     UUID key = uuid(frame.getAsJsonObject("payload"), "clientMessageId");
                     var op = pending.get(key);
-                    if (op != null && link.ack(op, delivery.ack(generation, text, key))) pending.remove(key);
+                    if (op == null || !admitted() || !group.equals(uuid(frame, "conversationId"))
+                            || (frame.has("connectionGeneration") && !generation.equals(uuid(frame, "connectionGeneration")))
+                            || (frame.has("subscriptionId") && !id.equals(uuid(frame, "subscriptionId")))) return;
+                    settle(key, op, delivery.ack(generation, text, key));
                 } else if ("subscription.retired".equals(type) || "group.message.live".equals(type)) {
                     if (generation == null || !generation.equals(uuid(frame,"connectionGeneration"))
                             || !group.equals(uuid(frame,"conversationId"))) return;
@@ -238,7 +280,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                     var row = delivery.live(generation, text);
                     if (row != null && !link.live(ticket, row)) end();
                 }
-            } catch (IOException | RuntimeException malformed) { end(); }
+            } catch (IOException | RuntimeException malformed) { if (current == this) interrupted(); }
         }
 
         void queue(String text) {

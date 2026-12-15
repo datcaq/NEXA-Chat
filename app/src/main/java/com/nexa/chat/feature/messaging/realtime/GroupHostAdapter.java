@@ -33,16 +33,61 @@ public final class GroupHostAdapter {
                 GroupIntegration.scoped(account, verifiedSession, auth, client, origin, ui));
     }
 
-    /** UI thread. True means queued, not persisted. Observe replace() for pending count. */
-    public boolean sendText(String text) {
-        checkThread();
-        return active() && resolver instanceof GroupIntegration && ((GroupIntegration) resolver).send(text);
+    public enum SendStatus {
+        LOCAL_REJECTED, DISPATCHED_UNCONFIRMED, PERSISTED_ACK, SERVER_REJECTED,
+        OUTCOME_UNKNOWN, RETIRED_OR_CANCELLED
     }
 
-    /** Alternative transport for a new operation. Never fall back after an ambiguous WSS send. */
-    public boolean sendTextRest(String text) {
+    public interface SendObserver {
+        void changed(UUID clientMessageId, SendStatus status);
+    }
+
+    private SendObserver observer;
+    private Object registration;
+
+    /** UI thread. Replaces the observer for future submissions. Run the returned detach on UI. */
+    public Runnable observeSends(SendObserver listener) {
         checkThread();
-        return active() && resolver instanceof GroupIntegration && ((GroupIntegration) resolver).sendRest(text);
+        if (!active()) return () -> {};
+        observer = Objects.requireNonNull(listener);
+        Object token = registration = new Object();
+        return () -> {
+            checkThread();
+            if (registration == token) {
+                registration = null;
+                observer = null;
+            }
+        };
+    }
+
+    /** Snapshot for manual draft comparison within this account and group only. */
+    public Optional<UUID> verifiedMembershipPeriod() {
+        checkThread();
+        if (!active() || current == null || !(resolver instanceof GroupIntegration)) return Optional.empty();
+        return Optional.ofNullable(((GroupIntegration) resolver).period());
+    }
+
+    /** True means dispatched only. Observer notifications can occur before return. */
+    public boolean sendText(String text) { return submit(text, false); }
+
+    /** Explicit alternative for a new operation. Never fall back after ambiguous dispatch. */
+    public boolean sendTextRest(String text) { return submit(text, true); }
+
+    private boolean submit(String text, boolean rest) {
+        checkThread();
+        if (!active()) return false;
+        UUID key = UUID.randomUUID();
+        Object token = registration;
+        Consumer<SendStatus> notify = status -> {
+            checkThread();
+            if (token == null || registration != token || !active()) return;
+            try { observer.changed(key, status); }
+            catch (RuntimeException ignored) { /* A UI listener cannot change transport settlement. */ }
+        };
+        if (current != null && resolver instanceof GroupIntegration
+                && ((GroupIntegration) resolver).send(text, key, rest, notify)) return true;
+        notify.accept(SendStatus.LOCAL_REJECTED);
+        return false;
     }
 
     private final Thread ui = Thread.currentThread();
@@ -123,6 +168,8 @@ public final class GroupHostAdapter {
     public void invalidate() {
         checkThread();
         if (account == null) return;
+        registration = null;
+        observer = null;
         account = null;
         Request previous = pending;
         pending = null;

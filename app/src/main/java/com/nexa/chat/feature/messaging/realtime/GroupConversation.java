@@ -111,7 +111,7 @@ final class GroupConversation implements GroupPresentation {
         private final Object token;
         private Link(Object token) { this.token = token; }
 
-        private boolean current() { return active() && connection == token; }
+        boolean current() { return active() && connection == token; }
 
         void disconnected() {
             if (!current()) return;

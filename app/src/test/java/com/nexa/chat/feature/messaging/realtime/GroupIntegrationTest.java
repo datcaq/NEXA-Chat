@@ -1,6 +1,7 @@
 package com.nexa.chat.feature.messaging.realtime;
 
 import static org.junit.Assert.*;
+import static com.nexa.chat.feature.messaging.realtime.GroupHostAdapter.SendStatus.*;
 import com.google.gson.*;
 import com.nexa.chat.feature.groups.GroupsAccountScope;
 import java.util.*;
@@ -498,5 +499,146 @@ public class GroupIntegrationTest implements GroupPresentation.View {
         assertEquals(0,pending);
         assertFalse(host.sendTextRest("late"));
         assertFalse(host.sendText("late"));
+    }
+
+    final List<UUID> ids = new ArrayList<>();
+    final List<GroupHostAdapter.SendStatus> states = new ArrayList<>();
+
+    Runnable observe() {
+        Thread owner = Thread.currentThread();
+        return host.observeSends((key, status) -> {
+            assertSame(owner, Thread.currentThread());
+            ids.add(key);
+            states.add(status);
+        });
+    }
+
+    JsonObject receipt(UUID key) {
+        return object("messageId",UUID.randomUUID(),"clientMessageId",key,"persisted",true,"serverSequence","7");
+    }
+
+    JsonObject ack(UUID key) {
+        var event = envelope("group.message.ack");
+        event.add("payload",receipt(key));
+        return event;
+    }
+
+    @Test public void onlyCorrelatedPersistedSocketAckSettlesOnce() {
+        observe();
+        assertFalse(host.sendText("early"));
+        start();
+        assertTrue(host.sendText("a"));
+        UUID key = ids.get(1);
+        assertEquals(key.toString(),JsonParser.parseString(writes.get(0)).getAsJsonObject()
+                .getAsJsonObject("payload").get("clientMessageId").getAsString());
+        var stale = ack(key);
+        stale.addProperty("subscriptionId",UUID.randomUUID().toString());
+        frame(stale);
+        frame(ack(UUID.randomUUID()));
+        assertEquals(Arrays.asList(LOCAL_REJECTED, DISPATCHED_UNCONFIRMED),states);
+        frame(ack(key));
+        frame(ack(key));
+        assertEquals(Arrays.asList(LOCAL_REJECTED, DISPATCHED_UNCONFIRMED, PERSISTED_ACK),states);
+        assertEquals(key,ids.get(2));
+    }
+
+    @Test public void concurrentRestAndSocketAreIndependent() throws Exception {
+        start(); observe();
+        assertTrue(host.sendText("one"));
+        assertTrue(host.sendTextRest("two"));
+        assertNotEquals(ids.get(0),ids.get(1));
+        var bytes = new okio.Buffer();
+        requests.element().body().writeTo(bytes);
+        assertEquals(ids.get(1).toString(),JsonParser.parseString(bytes.readUtf8()).getAsJsonObject()
+                .get("clientMessageId").getAsString());
+        reply(201,receipt(ids.get(1)));
+        assertEquals(ids.get(1),ids.get(2));
+        assertEquals(PERSISTED_ACK,states.get(2));
+        assertEquals(1,pending);
+        sockets.get(0).accept(null); flush();
+        assertEquals(OUTCOME_UNKNOWN,states.get(3));
+        assertEquals(ids.get(0),ids.get(3));
+        assertEquals(1,writes.size());
+        assertFalse(host.verifiedMembershipPeriod().isPresent());
+    }
+
+    @Test public void explicitRestRejectionVersusPostCommitAmbiguity() {
+        start(); observe();
+        host.sendTextRest("a");
+        reply(400,object("code","INVALID_REQUEST"));
+        assertEquals(SERVER_REJECTED,states.get(1));
+        start(); host.sendTextRest("b");
+        reply(404,object("code","NOT_FOUND"));
+        assertEquals(OUTCOME_UNKNOWN,states.get(3));
+        start(); host.sendTextRest("c");
+        requests.remove(); callbacks.remove().accept(null); flush();
+        assertEquals(OUTCOME_UNKNOWN,states.get(5));
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test public void invalidPersistenceProofNeverSettles() {
+        start(); observe();
+        host.sendText("x");
+        var event = ack(ids.get(0));
+        event.getAsJsonObject("payload").addProperty("persisted",false);
+        frame(event);
+        assertEquals(Arrays.asList(DISPATCHED_UNCONFIRMED,OUTCOME_UNKNOWN),states);
+        start(); host.sendTextRest("x");
+        reply(200,receipt(UUID.randomUUID()));
+        assertEquals(OUTCOME_UNKNOWN,states.get(3));
+    }
+
+    @Test public void retirementClearsLineageAndFencesOldAckAfterRejoin() {
+        observe();
+        host.open(render); ready(); subscribed(); history(JsonNull.INSTANCE);
+        assertFalse(host.verifiedMembershipPeriod().isPresent());
+        reply(200,authority());
+        assertEquals(period,host.verifiedMembershipPeriod().get());
+        host.sendText("draft");
+        var late = ack(ids.get(0));
+        var event = envelope("subscription.retired");
+        event.addProperty("membershipPeriodId",period.toString());
+        event.addProperty("visibilityRevision","3");
+        event.addProperty("code","NOT_FOUND");
+        frame(event);
+        assertEquals(RETIRED_OR_CANCELLED,states.get(1));
+        assertFalse(host.verifiedMembershipPeriod().isPresent());
+        period = UUID.randomUUID(); generation = UUID.randomUUID(); sub = UUID.randomUUID();
+        start();
+        sockets.get(0).accept(late.toString()); flush();
+        frame(late);
+        assertEquals(2,states.size());
+        assertEquals(period,host.verifiedMembershipPeriod().get());
+    }
+
+    @Test public void replacingOrDetachingObserverDoesNotTransferPendingOperations() {
+        start();
+        Runnable old = observe();
+        host.sendText("a");
+        Runnable detach = observe();
+        old.run();
+        frame(ack(ids.get(0)));
+        host.sendText("b");
+        detach.run();
+        frame(ack(ids.get(1)));
+        assertEquals(Arrays.asList(DISPATCHED_UNCONFIRMED,DISPATCHED_UNCONFIRMED),states);
+        assertEquals(0,pending);
+    }
+
+    @Test public void accountSwitchSuppressesQueuedAckAndPeriod() {
+        start(); observe(); host.sendText("a");
+        sockets.get(0).accept(ack(ids.get(0)).toString());
+        current = false;
+        assertFalse(host.verifiedMembershipPeriod().isPresent());
+        flush();
+        assertEquals(Collections.singletonList(DISPATCHED_UNCONFIRMED),states);
+    }
+
+    @Test public void logoutSuppressesQueuedSettlement() {
+        start(); observe(); host.sendTextRest("a");
+        callbacks.remove().accept(new GroupAuthorityResolver.Reply(200,receipt(ids.get(0))));
+        account.close(); flush();
+        assertFalse(host.verifiedMembershipPeriod().isPresent());
+        assertEquals(Collections.singletonList(DISPATCHED_UNCONFIRMED),states);
     }
 }
