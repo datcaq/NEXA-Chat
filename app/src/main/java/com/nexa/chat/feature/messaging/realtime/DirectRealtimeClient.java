@@ -69,6 +69,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         OkHttpClient forScope(UUID user, UUID epoch);
     }
 
+    private final DirectChatScope.Admission admission;
     private final ScopedClient clients;
     private OkHttpClient http;
     private final HttpUrl base;
@@ -94,6 +95,14 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
     public DirectRealtimeClient(ScopedClient clients, HttpUrl base, SessionRepository sessions,
             Executor serial, Observer observer, UUID conversation) {
+        this(clients, base, sessions, serial, observer, conversation, null, null);
+    }
+
+    DirectRealtimeClient(ScopedClient clients, HttpUrl base, SessionRepository sessions,
+            Executor serial, Observer observer, UUID conversation,
+            DirectChatScope.Admission admission, Operation unresolved) {
+        this.admission = admission;
+        pending = unresolved;
         this.clients = Objects.requireNonNull(clients);
         this.base = Objects.requireNonNull(base);
         if (!base.isHttps() || base.query() != null || base.fragment() != null
@@ -135,10 +144,13 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
     public boolean send(Operation operation) {
         if (state != State.READY || !currentScope() || inFlight
+                || admission != null && !admission.permits(operation)
                 || pending != null && !pending.equals(operation)) return false;
         pending = Objects.requireNonNull(operation);
         inFlight = true;
+        long current = attempt;
         observer.onSettlement(operation.clientMessageId(), Settlement.PENDING);
+        if (!active(current) || !inFlight) return false;
         var payload = object("directAuthorityId", operation.directAuthorityId().toString(),
                 "clientMessageId", operation.clientMessageId().toString(), "body", operation.body());
         if (!socket.send(object("type", "message.send", "schemaVersion", 1,
@@ -196,7 +208,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
             }
             generation = id(frame, "connectionGeneration");
             change(State.RECOVERING);
-            subscribe(current);
+            if (active(current)) subscribe(current);
         } else if ("message.live".equals(type)) {
             if (!conversation.equals(id(frame, "conversationId"))
                     || !Objects.equals(generation, id(frame, "connectionGeneration"))) return;
@@ -286,8 +298,10 @@ public final class DirectRealtimeClient implements AutoCloseable {
                     }
                 }
                 history.clear();
-                while (!buffered.isEmpty() && state == State.RECOVERING) deliverLive(buffered.removeFirst());
-                if (state == State.RECOVERING) change(State.READY);
+                while (!buffered.isEmpty() && active(current) && state == State.RECOVERING) {
+                    deliverLive(buffered.removeFirst());
+                }
+                if (active(current) && state == State.RECOVERING) change(State.READY);
             } else {
                 page(current, response.getString("nextCursor"), pages + 1);
             }
@@ -357,7 +371,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
     private boolean currentScope() {
         var current = sessions.currentSnapshot();
-        return current.isAuthenticatedIn(epoch) && user.equals(current.getCurrentUserId());
+        return (admission == null || admission.accepts()) && current.isAuthenticatedIn(epoch)
+                && user.equals(current.getCurrentUserId());
     }
 
     private boolean active(long current) {
@@ -389,6 +404,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     }
 
     private void change(State state) {
+        if (this.state == State.CLOSED) return;
         this.state = state;
         observer.onState(state);
     }

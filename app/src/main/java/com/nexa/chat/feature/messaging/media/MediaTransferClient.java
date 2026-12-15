@@ -31,6 +31,24 @@ public final class MediaTransferClient implements Closeable {
     private final Set<Closeable> resources = new HashSet<>();
     private SessionRepository.Subscription subscription;
     private boolean closed;
+    private UUID directConversation, directAuthority;
+
+    /** Restrict a dedicated client before any worker uses it. */
+    public synchronized void bindDirect(UUID conversation, UUID authority) {
+        if (closed || directConversation != null || !calls.isEmpty() || !resources.isEmpty()) {
+            throw new IllegalStateException("DIRECT client already in use");
+        }
+        directAuthority = java.util.Objects.requireNonNull(authority);
+        directConversation = java.util.Objects.requireNonNull(conversation);
+    }
+
+    private synchronized void checkConversation(UUID id, UUID grant) throws IOException {
+        requireCurrent();
+        if (directConversation != null && (!directConversation.equals(id)
+                || grant != null && !directAuthority.equals(grant))) {
+            throw new IOException("Attachment outside DIRECT scope");
+        }
+    }
 
     MediaTransferClient(HttpUrl origin, Call.Factory http, Path privateCache, BooleanSupplier scope) {
         this.origin = origin;
@@ -101,6 +119,7 @@ public final class MediaTransferClient implements Closeable {
         try {
             java.util.Objects.requireNonNull(conversation);
             java.util.Objects.requireNonNull(authority);
+            checkConversation(conversation, authority);
             if (!kind.accepts(mime)) throw new IOException("Unsupported attachment MIME");
             String encoded = AttachmentMetadata.encodeFilename(filename);
             retain(source);
@@ -157,7 +176,7 @@ public final class MediaTransferClient implements Closeable {
     }
 
     Request downloadRequest(AttachmentMetadata metadata) throws IOException {
-        requireCurrent();
+        checkConversation(metadata.conversationId, null);
         if (metadata.uploadState != AttachmentMetadata.State.LINKED) {
             throw new IOException("Linked attachment required");
         }
@@ -236,7 +255,10 @@ public final class MediaTransferClient implements Closeable {
         closeQuietly(resource);
     }
 
-    @Override public void close() {
+    @Override public void close() { retire(Runnable::run); }
+
+    /** Reject use synchronously, then close potentially blocking provider streams on a worker. */
+    public void retire(Executor cleanup) {
         Set<Call> cancelled;
         Set<Closeable> released;
         SessionRepository.Subscription observed;
@@ -252,7 +274,14 @@ public final class MediaTransferClient implements Closeable {
         }
         if (observed != null) observed.close();
         for (Call call : cancelled) call.cancel();
-        for (Closeable resource : released) closeQuietly(resource);
+        Runnable releaseAll = () -> {
+            for (Closeable resource : released) closeQuietly(resource);
+        };
+        try {
+            cleanup.execute(releaseAll);
+        } catch (java.util.concurrent.RejectedExecutionException unavailable) {
+            releaseAll.run();
+        }
     }
 
     private static void closeQuietly(Closeable resource) {
