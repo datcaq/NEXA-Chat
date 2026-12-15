@@ -32,9 +32,12 @@ public final class MediaTransferClient implements Closeable {
     private SessionRepository.Subscription subscription;
     private boolean closed;
     private UUID directConversation, directAuthority;
+    private final UUID account, sessionEpoch;
 
     /** Restrict a dedicated client before any worker uses it. */
-    public synchronized void bindDirect(UUID conversation, UUID authority) {
+    public synchronized void bindDirect(UUID user, UUID epoch, UUID conversation, UUID authority) {
+        if (account == null || !account.equals(user) || sessionEpoch == null || !sessionEpoch.equals(epoch)
+                || !scope.getAsBoolean()) throw new IllegalStateException("DIRECT media session mismatch");
         if (closed || directConversation != null || !calls.isEmpty() || !resources.isEmpty()) {
             throw new IllegalStateException("DIRECT client already in use");
         }
@@ -51,6 +54,13 @@ public final class MediaTransferClient implements Closeable {
     }
 
     MediaTransferClient(HttpUrl origin, Call.Factory http, Path privateCache, BooleanSupplier scope) {
+        this(origin, http, privateCache, scope, null, null);
+    }
+
+    MediaTransferClient(HttpUrl origin, Call.Factory http, Path privateCache, BooleanSupplier scope,
+                        UUID account, UUID sessionEpoch) {
+        this.account = account;
+        this.sessionEpoch = sessionEpoch;
         this.origin = origin;
         this.http = http;
         this.privateCache = privateCache;
@@ -68,7 +78,7 @@ public final class MediaTransferClient implements Closeable {
             throw new IllegalArgumentException("Trusted HTTPS origin required");
         }
         var client = new MediaTransferClient(origin, auth.scopedHttpClient(template, user, epoch),
-                privateCache, () -> auth.isCurrentScope(user, epoch));
+                privateCache, () -> auth.isCurrentScope(user, epoch), user, epoch);
         var observed = auth.sessions().observe(cleanupExecutor, ignored -> {
             if (!client.scope.getAsBoolean()) client.close();
         });

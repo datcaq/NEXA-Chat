@@ -7,6 +7,125 @@ import okhttp3.HttpUrl;
 import org.junit.Test;
 
 public class GroupCandidateWireTest {
+    @Test public void scopedReaderRejectsCacheableOversizedAndMalformedBodies() throws Exception {
+        for (String raw : new String[]{json.toString(), "{}", "x".repeat(16385), "[", "redirect"}) {
+            var http = new okhttp3.OkHttpClient.Builder().addInterceptor(chain -> {
+                assertFalse(chain.call().isCanceled());
+                return new okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                        .code(raw.equals("redirect") ? 302 : 200).message("fixture")
+                        .header("Cache-Control", raw.equals("{}") ? "public" : "no-store")
+                        .header("Location", "https://other.invalid/")
+                        .body(okhttp3.ResponseBody.create(raw, okhttp3.MediaType.get("application/json"))).build();
+            }).build();
+            var result = new java.util.concurrent.CompletableFuture<GroupAuthorityResolver.Reply>();
+            try {
+                GroupAuthorityResolver.scoped(http).get(new okhttp3.Request.Builder().url(origin).build(),
+                        result::complete);
+                var reply = result.get(5, java.util.concurrent.TimeUnit.SECONDS);
+                if (raw.equals(json.toString())) assertEquals(json, reply.body);
+                else if (raw.equals("redirect")) assertEquals(302, reply.status);
+                else assertNull(reply);
+            } finally {
+                http.dispatcher().executorService().shutdownNow();
+            }
+        }
+    }
+
+    @Test public void lostScopeCannotBeResurrectedByLateSubscribe() {
+        var current = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var clears = new java.util.concurrent.atomic.AtomicInteger();
+        var cycle = new GroupSubscriptionCycle(parse(), connection, current::get, clears::incrementAndGet);
+        var attempt = cycle.start(origin);
+        current.set(false);
+        assertNull(attempt.complete(201, null));
+        current.set(true);
+        assertNull(cycle.start(origin));
+        assertEquals(1, clears.get());
+    }
+    @Test public void foregroundAndReconnectRequeryWithoutGrantingMembership() {
+        var ui = new java.util.ArrayDeque<Runnable>();
+        var callbacks = new java.util.ArrayList<java.util.function.Consumer<GroupAuthorityResolver.Reply>>();
+        var cancellations = new java.util.concurrent.atomic.AtomicInteger();
+        var inspected = new java.util.ArrayList<GroupCandidateWire>();
+        var owner = new com.nexa.chat.feature.groups.GroupsAccountScope(account, UUID.randomUUID(),
+                () -> com.nexa.chat.feature.groups.GroupsAccountScope.Access.ACTIVE, ui::add);
+        var resolver = new GroupAuthorityResolver(owner, session, origin, (request, callback) -> {
+            assertEquals("GET", request.method());
+            assertEquals("/api/v1/groups/" + group + "/membership-authority", request.url().encodedPath());
+            assertEquals("no-store", request.header("Cache-Control"));
+            callbacks.add(callback);
+            return cancellations::incrementAndGet;
+        }, ui::add, inspected::add);
+        var host = new GroupHostAdapter(owner, group, resolver);
+        var results = new java.util.ArrayList<java.util.Optional<GroupPresentation>>();
+        try {
+            host.open(results::add);
+            callbacks.get(0).accept(new GroupAuthorityResolver.Reply(200, json));
+            host.foreground(results::add);
+            ui.remove().run();
+            assertTrue(inspected.isEmpty());
+            assertEquals(1, cancellations.get());
+            callbacks.get(1).accept(new GroupAuthorityResolver.Reply(200, json));
+            ui.remove().run();
+            assertEquals(period, inspected.get(0).period);
+            host.reconnect(results::add);
+            json.addProperty("sessionId", owner.epoch().toString());
+            callbacks.get(2).accept(new GroupAuthorityResolver.Reply(200, json));
+            ui.remove().run();
+            host.foreground(results::add);
+            callbacks.get(3).accept(new GroupAuthorityResolver.Reply(404, null));
+            ui.remove().run();
+            assertEquals(1, inspected.size());
+            assertEquals(3, results.size());
+            assertTrue(results.stream().noneMatch(java.util.Optional::isPresent));
+        } finally {
+            host.invalidate();
+            owner.close();
+        }
+    }
+
+    @Test public void onlyCurrentCreatedSubscriptionCanBeRetired() {
+        var snapshot = parse();
+        var cleared = new java.util.concurrent.atomic.AtomicInteger();
+        var cycle = new GroupSubscriptionCycle(snapshot, connection, () -> true, cleared::incrementAndGet);
+        var stale = cycle.start(origin);
+        var attempt = cycle.start(origin);
+        assertEquals("/realtime/subscriptions", attempt.request.url().encodedPath());
+        assertEquals(connection.toString(), attempt.request.header("X-Realtime-Connection"));
+        assertEquals("1", attempt.request.header("X-Nexa-Retirement"));
+        var event = new JsonObject();
+        event.addProperty("connectionGeneration", connection.toString());
+        event.addProperty("subscriptionId", key.toString());
+        assertNull(stale.complete(201, event));
+        var binding = attempt.complete(201, event);
+        assertTrue(binding.matches(snapshot, connection, key));
+        assertFalse(binding.matches(parse(), connection, key));
+        var fresh = cycle.start(origin).complete(201, event);
+        event.addProperty("type", "subscription.retired");
+        event.addProperty("schemaVersion", 1);
+        event.addProperty("code", "NOT_FOUND");
+        event.addProperty("conversationId", group.toString());
+        event.addProperty("membershipPeriodId", period.toString());
+        event.addProperty("visibilityRevision", "2");
+        assertFalse(binding.retired(event));
+        assertTrue(fresh.retired(event));
+        assertFalse(fresh.retired(event));
+        assertNull(cycle.start(origin));
+        assertEquals(1, cleared.get());
+    }
+
+    @Test public void deniedOrWrongGenerationEndsSubscriptionCycle() {
+        for (int status : new int[]{201,404,200}) {
+            var cleared = new java.util.concurrent.atomic.AtomicBoolean();
+            var cycle = new GroupSubscriptionCycle(parse(), connection, () -> true, () -> cleared.set(true));
+            var response = new JsonObject();
+            response.addProperty("connectionGeneration", (status == 201 ? key : connection).toString());
+            response.addProperty("subscriptionId", session.toString());
+            assertNull(cycle.start(origin).complete(status, response));
+            assertTrue(cleared.get());
+            assertNull(cycle.start(origin));
+        }
+    }
     private final UUID group = UUID.randomUUID(), account = UUID.randomUUID(), session = UUID.randomUUID(),
             period = UUID.randomUUID(), key = UUID.randomUUID(), connection = UUID.randomUUID();
     private final HttpUrl origin = HttpUrl.get("https://example.invalid/");

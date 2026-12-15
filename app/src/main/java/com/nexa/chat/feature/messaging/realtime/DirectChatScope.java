@@ -85,11 +85,34 @@ final class DirectChatScope implements AutoCloseable {
         void bindMedia(MediaTransferClient client, Executor worker) {
             if (media != null || !accepts()) throw new IllegalStateException("Inactive DIRECT admission");
             cleanup = Objects.requireNonNull(worker);
-            client.bindDirect(conversation, grant);
+            client.bindDirect(user, epoch, conversation, grant);
             media = client;
         }
 
         boolean accepts() { return active == this && current(); }
+
+        private java.util.function.Predicate<com.google.gson.JsonObject> retirement;
+
+        // Dormant until the owner approves the opt-in subscription extension.
+        java.util.function.Predicate<com.google.gson.JsonObject> observeRetirement(UUID generation, UUID id) {
+            if (!accepts()) throw new IllegalStateException("Inactive DIRECT admission");
+            Objects.requireNonNull(generation);
+            Objects.requireNonNull(id);
+            return retirement = new java.util.function.Predicate<com.google.gson.JsonObject>() {
+                @Override public boolean test(com.google.gson.JsonObject event) {
+                    if (retirement != this || !accepts() || event == null || event.size() != 6) return false;
+                    try {
+                        if (!"subscription.retired".equals(GroupChatWire.string(event, "type"))
+                                || !"1".equals(event.get("schemaVersion").toString())
+                                || !"NOT_FOUND".equals(GroupChatWire.string(event, "code"))
+                                || !conversation.equals(GroupChatWire.uuid(event, "conversationId"))
+                                || !generation.equals(GroupChatWire.uuid(event, "connectionGeneration"))
+                                || !id.equals(GroupChatWire.uuid(event, "subscriptionId"))) return false;
+                    } catch (RuntimeException malformed) { return false; }
+                    return retire(user, epoch, conversation, grant);
+                }
+            };
+        }
 
         boolean matches(DirectChatScope owner, UUID sender, UUID thread, UUID authority) {
             return owner == DirectChatScope.this && accepts() && user.equals(sender)

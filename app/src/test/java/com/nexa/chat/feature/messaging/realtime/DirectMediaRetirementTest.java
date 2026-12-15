@@ -22,6 +22,42 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 public class DirectMediaRetirementTest {
+    @Test public void mediaCannotCrossAccountOrEpoch() throws Exception {
+        try (var server = new MockWebServer()) {
+            for (boolean wrongUser : new boolean[]{true,false}) {
+                var fixture = new DirectMediaFixture(server.url("/"), cache.getRoot().toPath(), chat::current,
+                        wrongUser ? UUID.randomUUID() : user, wrongUser ? epoch : UUID.randomUUID());
+                try (var client = fixture.client) {
+                    assertThrows(IllegalStateException.class, () -> admission.bindMedia(client, Runnable::run));
+                }
+            }
+            assertEquals(0, server.getRequestCount());
+        }
+    }
+
+    @Test public void onlyCurrentDirectSubscriptionCanRetireGrant() {
+        UUID connection = UUID.randomUUID(), subscription = UUID.randomUUID();
+        var old = admission.observeRetirement(connection, subscription);
+        var current = admission.observeRetirement(connection, subscription);
+        var event = new com.google.gson.JsonObject();
+        event.addProperty("type", "subscription.retired");
+        event.addProperty("schemaVersion", 1);
+        event.addProperty("code", "NOT_FOUND");
+        event.addProperty("subscriptionId", subscription.toString());
+        event.addProperty("conversationId", conversation.toString());
+        event.addProperty("connectionGeneration", UUID.randomUUID().toString());
+        assertFalse(current.test(event));
+        event.addProperty("connectionGeneration", connection.toString());
+        event.addProperty("membershipPeriodId", grant.toString());
+        assertFalse(current.test(event));
+        event.remove("membershipPeriodId");
+        assertFalse(old.test(event));
+        assertNotNull(admission.begin("pending"));
+        assertTrue(current.test(event));
+        assertNull(chat.pending.operation());
+        assertFalse(current.test(event));
+        assertFalse(chat.current());
+    }
     @Rule public TemporaryFolder cache = new TemporaryFolder();
     private final UUID user = UUID.randomUUID(), epoch = UUID.randomUUID();
     private final UUID conversation = UUID.randomUUID(), grant = UUID.randomUUID();
@@ -32,7 +68,7 @@ public class DirectMediaRetirementTest {
         var worker = Executors.newSingleThreadExecutor();
         var cleanup = new ArrayDeque<Runnable>();
         try (var server = new MockWebServer()) {
-            var fixture = new DirectMediaFixture(server.url("/"), cache.getRoot().toPath(), chat::current);
+            var fixture = new DirectMediaFixture(server.url("/"), cache.getRoot().toPath(), chat::current, user, epoch);
             try (var client = fixture.client) {
                 admission.bindMedia(client, cleanup::add);
                 assertTrue(chat.presentation.attach(fixture::detach));
@@ -60,7 +96,7 @@ public class DirectMediaRetirementTest {
 
     @Test public void cachedDownloadBecomesUnreadableAndGeneric404DoesNotRetireGrant() throws Exception {
         try (var server = new MockWebServer()) {
-            var fixture = new DirectMediaFixture(server.url("/"), cache.getRoot().toPath(), chat::current);
+            var fixture = new DirectMediaFixture(server.url("/"), cache.getRoot().toPath(), chat::current, user, epoch);
             try (var client = fixture.client) {
                 admission.bindMedia(client, Runnable::run);
                 assertThrows(IOException.class, () -> client.prepareDirect(UUID.randomUUID(), grant,

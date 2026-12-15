@@ -17,7 +17,7 @@ final class MediaCandidateSend {
     private final Map<UUID, String> files;
     final String fingerprint;
     private JsonObject committed;
-    private boolean attempted;
+    private DirectChatScope.Admission attempted;
 
     MediaCandidateSend(DirectChatScope owner, UUID sender, UUID thread, UUID grant, UUID key,
                        LinkedHashMap<UUID, String> ordered, Instant expires) {
@@ -57,7 +57,7 @@ final class MediaCandidateSend {
         files.keySet().forEach(id -> ids.add(id.toString()));
         json.add("attachmentIds", ids);
         json.add("replyToMessageId", JsonNull.INSTANCE);
-        attempted = true;
+        attempted = scope;
         return json;
     }
 
@@ -80,7 +80,8 @@ final class MediaCandidateSend {
     }
 
     boolean settle(DirectChatScope.Admission scope, int status, JsonObject response) {
-        if (!attempted || !scope.matches(owner, sender, thread, grant) || (status != 200 && status != 201)) return false;
+        if (scope == null || attempted != scope || !scope.matches(owner, sender, thread, grant)
+                || (status != 200 && status != 201)) return false;
         try {
             var row = response.getAsJsonObject("message");
             var ack = response.getAsJsonObject("acknowledgement");

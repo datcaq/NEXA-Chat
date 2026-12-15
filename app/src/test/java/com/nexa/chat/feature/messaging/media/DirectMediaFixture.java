@@ -10,8 +10,8 @@ public final class DirectMediaFixture {
     public final MediaTransferClient client;
     private final LocalAttachmentSelection<String> selection;
 
-    public DirectMediaFixture(HttpUrl url, Path cache, BooleanSupplier current) {
-        client = new MediaTransferClient(url, new OkHttpClient(), cache, () -> true);
+    public DirectMediaFixture(HttpUrl url, Path cache, BooleanSupplier current, java.util.UUID user, java.util.UUID epoch) {
+        client = new MediaTransferClient(url, new OkHttpClient(), cache, () -> true, user, epoch);
         selection = new LocalAttachmentSelection<>(current);
     }
 

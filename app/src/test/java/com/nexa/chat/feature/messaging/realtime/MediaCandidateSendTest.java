@@ -7,6 +7,15 @@ import java.util.*;
 import org.junit.Test;
 
 public class MediaCandidateSendTest {
+    @Test public void reconnectRequiresExplicitReplayBeforeSettlement() {
+        var response = result();
+        scope.disconnect();
+        var replacement = scope.admit(id(2), id(3));
+        assertFalse(send.settle(replacement, 200, response));
+        assertNotNull(send.attempt(replacement, now));
+        assertFalse(send.settle(admission, 201, response));
+        assertTrue(send.settle(replacement, 200, response));
+    }
     private static UUID id(int n) { return UUID.fromString("00000000-0000-4000-8000-00000000000" + n); }
     private final DirectChatScope scope = new DirectChatScope(id(1), id(9), id(2), () -> true);
     private final DirectChatScope.Admission admission = scope.admit(id(2), id(3));
