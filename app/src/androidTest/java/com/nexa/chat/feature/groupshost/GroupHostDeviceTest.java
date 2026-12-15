@@ -55,7 +55,7 @@ public class GroupHostDeviceTest {
     }
 
     // Only group list/detail navigation is supplied. Admission uses TV2's public factory.
-    private static final class Directory implements GroupRepository, PeopleDirectory {
+    static final class Directory implements GroupRepository, PeopleDirectory {
         final String id = UUID.randomUUID().toString();
         final String user;
         Directory(String user) { this.user = user; }

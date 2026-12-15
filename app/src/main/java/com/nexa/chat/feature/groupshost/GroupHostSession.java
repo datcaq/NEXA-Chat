@@ -95,6 +95,12 @@ final class GroupHostSession implements AutoCloseable {
         };
     }
 
+    // True means dispatched, never persisted. The adapter rechecks the active ticket.
+    boolean send(String text) {
+        if (!active() || binding == null || adapter == null) return false;
+        return adapter.sendText(text);
+    }
+
     void redraw() {
         if (!active()) suspend();
         else if (binding != null) binding.redraw();

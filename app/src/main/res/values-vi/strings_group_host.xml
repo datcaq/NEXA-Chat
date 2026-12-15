@@ -5,6 +5,11 @@
     <string name="group_host_no_history">Không thể xem lịch sử.</string>
     <string name="group_host_empty">Chưa có tin nhắn.</string>
     <string name="group_host_pending">Tin đang chờ: %1$d</string>
-    <string name="group_host_no_transport">Chưa kết nối chức năng gửi tin.</string>
+    <string name="group_host_input">Tin nhắn nhóm</string>
+    <string name="group_host_send">Gửi</string>
+    <string name="group_host_restore">Khôi phục bản nháp trước</string>
+    <string name="group_host_invalid">Hãy nhập tin nhắn hợp lệ.</string>
+    <string name="group_host_failed">Không thể gửi. Hãy kiểm tra quyền truy cập.</string>
+    <string name="group_host_unconfirmed">Quyền truy cập bị gián đoạn. Chưa xác nhận gửi tin.</string>
     <string name="group_host_read_only">Bạn không có quyền gửi tin.</string>
 </resources>
