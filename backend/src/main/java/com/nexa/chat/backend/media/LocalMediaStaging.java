@@ -1,5 +1,7 @@
 package com.nexa.chat.backend.media;
 
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
@@ -18,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.zip.CRC32;
 import java.time.Duration;
 import java.time.Instant;
 import javax.imageio.ImageIO;
@@ -266,8 +269,7 @@ public final class LocalMediaStaging {
   private static boolean matches(Path path, String type) throws IOException {
     try (var file = new RandomAccessFile(path.toFile(), "r")) {
       return switch (type) {
-        case "image/png" -> file.length() >= 20 && file.readLong() == 0x89504e470d0a1a0aL
-            && tail(file, new byte[]{0, 0, 0, 0, 'I', 'E', 'N', 'D', (byte) 0xae, 0x42, 0x60, (byte) 0x82})
+        case "image/png" -> validPngChunks(path, file.length())
             && imageDimensions(path, "png");
         case "image/jpeg" -> file.length() >= 4 && file.readUnsignedShort() == 0xffd8
             && tail(file, new byte[]{(byte) 0xff, (byte) 0xd9}) && imageDimensions(path, "JPEG");
@@ -275,6 +277,40 @@ public final class LocalMediaStaging {
         case "video/mp4" -> mp4(file);
         default -> false;
       };
+    }
+  }
+
+  // The upload digest covers the submitted bytes, including any pre-existing corruption.
+  private static boolean validPngChunks(Path path, long length) throws IOException {
+    try (var in = new DataInputStream(new BufferedInputStream(
+        Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)))) {
+      if (length < 8 || in.readLong() != 0x89504e470d0a1a0aL) return false;
+      long remaining = length - 8;
+      boolean hasData = false;
+      var crc = new CRC32();
+      byte[] buffer = new byte[8192];
+      while (remaining >= 12) {
+        int size = in.readInt();
+        if (size < 0 || size > remaining - 12) return false;
+        in.readFully(buffer, 0, 4);
+        String type = new String(buffer, 0, 4, StandardCharsets.US_ASCII);
+        if (remaining == length - 8) {
+          if (!type.equals("IHDR") || size != 13) return false;
+        } else if (type.equals("IHDR")) return false;
+        crc.reset();
+        crc.update(buffer, 0, 4);
+        for (int left = size; left > 0; ) {
+          int count = Math.min(left, buffer.length);
+          in.readFully(buffer, 0, count);
+          crc.update(buffer, 0, count);
+          left -= count;
+        }
+        if (in.readInt() != (int) crc.getValue()) return false;
+        remaining -= 12L + size;
+        if (type.equals("IDAT") && size > 0) hasData = true;
+        if (type.equals("IEND")) return size == 0 && remaining == 0 && hasData;
+      }
+      return false;
     }
   }
 

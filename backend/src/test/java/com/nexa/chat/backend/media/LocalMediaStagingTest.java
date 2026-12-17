@@ -25,6 +25,37 @@ class LocalMediaStagingTest {
   @TempDir Path directory;
 
   @Test
+  void rejectsPngWithoutImageDataEvenWithValidUploadDigest() throws Exception {
+    byte[] png = smallPng();
+    var truncated = new ByteArrayOutputStream();
+    truncated.write(png, 0, 33); // Signature and complete IHDR.
+    truncated.write(png, png.length - 12, 12); // IEND.
+    rejectPng(truncated.toByteArray());
+  }
+
+  @Test
+  void rejectsPngWithDamagedChunkCrcEvenWithValidUploadDigest() throws Exception {
+    byte[] png = smallPng();
+    png[png.length - 13] ^= 1; // CRC immediately preceding IEND.
+    rejectPng(png);
+  }
+
+  private byte[] smallPng() throws IOException {
+    var output = new ByteArrayOutputStream();
+    assertTrue(ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", output));
+    return output.toByteArray();
+  }
+
+  private void rejectPng(byte[] png) throws Exception {
+    String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(png));
+    assertEquals(LocalMediaStaging.Failure.INVALID_MEDIA,
+        assertThrows(LocalMediaStaging.Rejected.class, () -> {
+          try (var ignored = staging().stageVerified("image/png", digest, input(png))) {}
+        }).failure());
+    assertEmpty();
+  }
+
+  @Test
   void stagesPngAndJpegWithVerifiedFactsAndDeletesOnClose() throws Exception {
     var staging = staging();
     for (String format : List.of("png", "jpeg")) {
