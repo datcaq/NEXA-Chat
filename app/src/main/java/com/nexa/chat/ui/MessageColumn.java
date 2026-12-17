@@ -15,6 +15,54 @@ import java.time.format.FormatStyle;
 /** Only renders owner projections. Never retain a timeline in Android saved state. */
 public final class MessageColumn extends LinearLayout {
     private LocalDate lastDay;
+    private android.widget.PopupMenu menu;
+
+    private void dismissMenu() {
+        if (menu != null) menu.dismiss();
+        menu = null;
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        dismissMenu();
+        super.onDetachedFromWindow();
+    }
+
+    private boolean permitted(View anchor, java.util.function.BooleanSupplier allowed) {
+        return anchor.getParent() == this && anchor.isAttachedToWindow() && anchor.isShown()
+                && hasWindowFocus() && allowed.getAsBoolean();
+    }
+
+    private void copyMenu(TextView bubble, String raw, java.util.function.BooleanSupplier allowed) {
+        bubble.setOnLongClickListener(anchor -> {
+            if (!permitted(anchor, allowed)) return false;
+            dismissMenu();
+            var popup = new android.widget.PopupMenu(getContext(), anchor);
+            popup.getMenu().add(android.R.string.copy);
+            popup.setOnDismissListener(ignored -> {
+                anchor.setAlpha(1f);
+                if (menu == popup) menu = null;
+            });
+            popup.setOnMenuItemClickListener(item -> {
+                // A focusable popup owns window focus. Recheck the original projection instead.
+                if (menu != popup || anchor.getParent() != this || !anchor.isAttachedToWindow()
+                        || !anchor.isShown() || !allowed.getAsBoolean()) return true;
+                var clip = android.content.ClipData.newPlainText("", raw);
+                var extras = new android.os.PersistableBundle();
+                extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
+                clip.getDescription().setExtras(extras);
+                getContext().getSystemService(android.content.ClipboardManager.class).setPrimaryClip(clip);
+                if (android.os.Build.VERSION.SDK_INT < 33) {
+                    android.widget.Toast.makeText(getContext(), R.string.inbox_copied,
+                            android.widget.Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            });
+            menu = popup;
+            bubble.setAlpha(.84f);
+            popup.show();
+            return true;
+        });
+    }
     public MessageColumn(Context context) {
         super(context);
         setOrientation(VERTICAL);
@@ -24,6 +72,7 @@ public final class MessageColumn extends LinearLayout {
     }
 
     public void reset() {
+        dismissMenu();
         removeAllViews();
         lastDay = null;
     }
@@ -45,6 +94,11 @@ public final class MessageColumn extends LinearLayout {
     }
 
     public void message(CharSequence body, boolean mine, Instant timestamp) {
+        message(body, mine, timestamp, null, null);
+    }
+
+    public void message(CharSequence body, boolean mine, Instant timestamp, String raw,
+                        java.util.function.BooleanSupplier allowed) {
         if (body == null || body.length() == 0) return;
         var locale = getResources().getConfiguration().getLocales().get(0);
         java.time.ZonedDateTime local = null;
@@ -66,6 +120,7 @@ public final class MessageColumn extends LinearLayout {
         text.setMaxWidth(Math.round(getResources().getConfiguration().screenWidthDp
                 * getResources().getDisplayMetrics().density * .78f));
         text.setText(body);
+        if (raw != null && !raw.isEmpty() && allowed != null) copyMenu(text, raw, allowed);
         text.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         LayoutParams row = new LayoutParams(-2, -2);
         row.gravity = mine ? Gravity.END : Gravity.START;

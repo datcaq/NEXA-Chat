@@ -180,8 +180,17 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             send.setText(R.string.group_host_send);
             send.setOnClickListener(v -> submit());
             controls.addView(restore);
-            controls.addView(input);
-            controls.addView(send);
+            var composeRow = new LinearLayout(activity);
+            composeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            var metrics = activity.getResources().getConfiguration();
+            boolean stacked = metrics.screenWidthDp < 360 || metrics.fontScale > 1.2f;
+            composeRow.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            composeRow.addView(input, stacked ? new LinearLayout.LayoutParams(-1, -2)
+                    : new LinearLayout.LayoutParams(0, -2, 1));
+            var sendLayout = new LinearLayout.LayoutParams(stacked ? -1 : -2, -2);
+            if (!stacked) sendLayout.setMarginStart(padding / 3);
+            composeRow.addView(send, sendLayout);
+            controls.addView(composeRow);
             body.addView(controls);
             dialog = new MaterialAlertDialogBuilder(activity)
                     .setTitle(R.string.group_host_title)
@@ -251,6 +260,9 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 dialog.setOnDismissListener(d -> dismiss());
                 dialog.setOnCancelListener(d -> dismiss());
                 dialog.show();
+                if (dialog.getWindow() != null) {
+                    dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                }
                 // Registering a resumed owner emits ON_RESUME synchronously.
                 activity.getLifecycle().addObserver(this);
             } catch (java.util.concurrent.RejectedExecutionException | android.view.WindowManager.BadTokenException e) {
@@ -327,7 +339,9 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             if (!historyAvailable) text.append(activity.getString(R.string.group_host_no_history));
             else if (rows.isEmpty()) text.append(activity.getString(R.string.group_host_empty));
             else for (var row : rows) {
-                content.message(row.body, scope.userId().equals(row.senderUserId), row.createdAt);
+                UUID period = session.period().orElse(null);
+                content.message(row.body, scope.userId().equals(row.senderUserId), row.createdAt, row.body,
+                        () -> current() && period != null && period.equals(session.period().orElse(null)));
             }
             if (pendingCount > 0) text.append('\n').append(
                     activity.getString(R.string.group_host_pending, pendingCount));

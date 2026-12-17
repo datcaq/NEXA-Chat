@@ -45,6 +45,9 @@ public final class DirectChatDialog {
         content.addView(status);
         content.addView(scroll, new LinearLayout.LayoutParams(-1, Math.min(pad * 14, host.getResources().getDisplayMetrics().heightPixels / 3), 1));
         input.setMaxLines(4);
+        input.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                | android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         input.setMinHeight(3 * pad);
         input.setSaveEnabled(false);
         input.setBackgroundResource(R.drawable.nx_entry);
@@ -80,7 +83,9 @@ public final class DirectChatDialog {
             for (var row : snapshot.messages) {
                 if (row.text != null && !row.text.isEmpty()) {
                     timeline.message(host.getString(row.own ? R.string.messaging_realtime_you
-                            : R.string.messaging_realtime_friend, row.text), row.own, row.displayedAt);
+                            : R.string.messaging_realtime_friend, row.text), row.own, row.displayedAt, row.text,
+                            () -> model.current() && dialog.isShowing()
+                                    && host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED));
                 }
             }
             if (snapshot.pending != null) timeline.note(snapshot.pending);

@@ -89,6 +89,7 @@ public final class LocalAttachmentPanel extends LinearLayout
                 this::picked);
 
         add = new Button(host);
+        com.nexa.chat.ui.ChatStyle.action(add, R.drawable.nx_plus, false);
         add.setText(R.string.messaging_media_add);
         add.setOnClickListener(ignored -> choose());
         summary = new TextView(host);
@@ -114,10 +115,16 @@ public final class LocalAttachmentPanel extends LinearLayout
 
     private void choose() {
         if (!selection.active() || picking != null) return;
-        var choices = new CharSequence[]{host.getText(R.string.messaging_media_image),
-                host.getText(R.string.messaging_media_file), host.getText(R.string.messaging_media_video)};
-        chooser = new MaterialAlertDialogBuilder(host).setTitle(R.string.messaging_media_add)
-                .setItems(choices, (dialog, index) -> launch(LocalAttachment.Kind.values()[index]))
+        if (chooser != null || frozen) return;
+        var ime = host.getSystemService(android.view.inputmethod.InputMethodManager.class);
+        if (ime != null) ime.hideSoftInputFromWindow(add.getWindowToken(), 0);
+        var panel = com.nexa.chat.ui.AttachmentChoices.panel(host, index -> {
+            if (chooser == null || !chooser.isShowing() || frozen || closed) return;
+            chooser.dismiss();
+            launch(LocalAttachment.Kind.values()[index]);
+        });
+        chooser = new MaterialAlertDialogBuilder(host).setTitle(R.string.inbox_choose)
+                .setView(panel)
                 .setNegativeButton(android.R.string.cancel, null)
                 .create();
         chooser.setOnDismissListener(ignored -> chooser = null);

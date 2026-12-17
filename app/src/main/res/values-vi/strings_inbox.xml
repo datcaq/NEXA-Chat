@@ -1,0 +1,10 @@
+<resources>
+    <string name="inbox_search">Tìm hội thoại</string>
+    <string name="inbox_none">Không có hội thoại phù hợp</string>
+    <string name="inbox_yesterday">Hôm qua</string>
+    <string name="inbox_copied">Đã sao chép</string>
+    <string name="inbox_photo">Ảnh</string>
+    <string name="inbox_pdf">PDF</string>
+    <string name="inbox_video">Video</string>
+    <string name="inbox_choose">Chọn tệp đính kèm</string>
+</resources>

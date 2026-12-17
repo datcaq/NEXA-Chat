@@ -269,7 +269,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                 };
             }
-            var home = new HomeFragment(contacts, profile, messages, openGroups);
+            var home = new HomeFragment(contacts, profile, messages == null ? null : messages.withSearch(), openGroups);
             if (sameScope) {
                 home.selectInitialTab(previousBinding.tab);
             }

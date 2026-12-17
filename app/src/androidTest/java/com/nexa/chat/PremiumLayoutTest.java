@@ -130,6 +130,7 @@ public class PremiumLayoutTest {
                 primary.setEnabled(false);
                 checkContrast(primary);
                 draw(panel, 412, dark, "media_disabled");
+                proposal(ctx, dark, pad);
                 var state = new MessageColumn(ctx);
                 state.note(ctx.getString(R.string.group_host_denied));
                 state.note(ctx.getString(R.string.group_host_no_history));
@@ -140,9 +141,74 @@ public class PremiumLayoutTest {
                 var view = ref.get();
                 assertEquals(4, ((LinearLayout) view.getChildAt(0)).getChildCount());
                 draw(view, 412, dark, "list");
+                var wrapper = view.withSearch();
+                draw(wrapper, 412, dark, "inbox");
+                var search = (android.widget.EditText) ((LinearLayout) wrapper).getChildAt(0);
+                search.setText("nguyen");
+                var rows = (LinearLayout) view.getChildAt(0);
+                assertEquals(View.GONE, rows.getChildAt(0).getVisibility());
+                assertEquals(View.VISIBLE, rows.getChildAt(2).getVisibility());
+                draw(wrapper, 412, dark, "search");
+                search.setText("absent");
+                assertEquals(View.VISIBLE, ((LinearLayout) wrapper).getChildAt(1).getVisibility());
+                search.setText("");
+                assertEquals(View.VISIBLE, rows.getChildAt(0).getVisibility());
+                var picked = new java.util.ArrayList<Integer>();
+                var choices = com.nexa.chat.ui.AttachmentChoices.panel(view.getContext(), picked::add);
+                draw(choices, 412, dark, "panel");
+                for (int i = 0; i < 3; i++) {
+                    assertTrue(choices.getChildAt(i).getHeight() >=
+                            48 * view.getResources().getDisplayMetrics().density - 2);
+                    choices.getChildAt(i).performClick();
+                }
+                assertEquals(java.util.Arrays.asList(0, 1, 2), picked);
+                search.setText("private");
+                view.close();
+                assertEquals("", search.getText().toString());
+                assertEquals(0, rows.getChildCount());
                 view.close();
             });
         }
+    }
+
+    /** Isolated design review only. No event producer, receiver, API, or runtime model. */
+    private void proposal(Context context, boolean vi, int pad) {
+        var column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(pad, pad, pad, pad);
+        String[] examples = vi ? new String[]{
+                "UI LAB   /   CHỈ MINH HỌA",
+                "Tất cả      Chưa đọc      Nhóm",
+                "●   Minh Anh                                      2\n      Đã gửi một ảnh",
+                "     NEXA Studio\n     Bạn: Hẹn gặp cả nhóm nhé!",
+                "Trả lời Minh Anh                           ×\nHẹn lúc mấy giờ?",
+                "❤️    😆    😮    😢    😡    👍",
+                "Trả lời      Sao chép      Dịch",
+                "⌖   Vị trí tĩnh   ·   Xem trên bản đồ",
+                "▷    ▏▎▍▎▏▍▎▍▏▎▍▍▎▏     0:12"
+        } : new String[]{
+                "UI LAB   /   TEST ONLY",
+                "All          Unread          Groups",
+                "●   Minh Anh                                      2\n      Sent a photo",
+                "     NEXA Studio\n     You: See everyone there!",
+                "Reply to Minh Anh                       ×\nWhat time?",
+                "❤️    😆    😮    😢    😡    👍",
+                "Reply      Copy      Translate",
+                "⌖   Static location   ·   View on map",
+                "▷    ▏▎▍▎▏▍▎▍▏▎▍▍▎▏     0:12"
+        };
+        for (int i = 0; i < examples.length; i++) {
+            TextView item = new TextView(context);
+            item.setTextAppearance(R.style.NexaBody);
+            if (i == 2) item.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            item.setBackgroundResource(i == 4 || i == 1 ? R.drawable.nx_soft : R.drawable.nx_tile);
+            item.setPadding(pad, pad, pad, pad);
+            item.setText(examples[i]);
+            var params = new LinearLayout.LayoutParams(-1, -2);
+            params.bottomMargin = pad / 2;
+            column.addView(item, params);
+        }
+        draw(column, 412, vi, "proposal");
     }
 
     private void checkContrast(Button button) {
