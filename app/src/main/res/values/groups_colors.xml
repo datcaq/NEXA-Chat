@@ -1,8 +1,8 @@
 <resources>
- <color name="groups_primary">#075E54</color>
- <color name="groups_secondary">#128C7E</color>
- <color name="groups_background">#EFEAE2</color>
- <color name="groups_outgoing">#E7FFDB</color>
- <color name="groups_accent">#25D366</color>
- <color name="groups_read">#53BDEB</color>
+ <color name="groups_primary">@color/home_accent</color>
+ <color name="groups_secondary">@color/home_accent</color>
+ <color name="groups_background">@color/home_background</color>
+ <color name="groups_outgoing">@color/home_accent_container</color>
+ <color name="groups_accent">@color/nx_success</color>
+ <color name="groups_read">@color/home_accent</color>
 </resources>

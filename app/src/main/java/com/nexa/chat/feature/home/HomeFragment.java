@@ -98,6 +98,12 @@ public final class HomeFragment extends Fragment {
         navigation.setOnItemSelectedListener(item -> {
             for (HomeTab tab : HomeTab.values()) {
                 if (menuId(tab) == item.getItemId()) {
+                    if (selectedTab != tab) {
+                        View panel = view.findViewById(containerId(tab));
+                        panel.animate().cancel();
+                        panel.setAlpha(0.75f);
+                        panel.animate().alpha(1f).setDuration(150).start();
+                    }
                     selectedTab = tab;
                     renderTab(view, navigation);
                     return true;

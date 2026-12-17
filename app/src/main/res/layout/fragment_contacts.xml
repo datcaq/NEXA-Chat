@@ -11,9 +11,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingStart="24dp"
+        android:paddingStart="@dimen/nx_16"
         android:paddingTop="24dp"
-        android:paddingEnd="24dp"
+        android:paddingEnd="@dimen/nx_16"
         android:paddingBottom="24dp">
 
         <TextView
@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             app:cardBackgroundColor="@color/home_surface"
-            app:cardCornerRadius="24dp"
+            app:cardCornerRadius="18dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/home_outline"
             app:strokeWidth="1dp">
@@ -59,7 +59,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/contacts_region"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    style="@style/NexaOutline"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
@@ -72,6 +72,12 @@
                     app:strokeColor="@color/home_outline" />
 
                 <com.google.android.material.textfield.TextInputLayout
+                    app:boxCornerRadiusTopStart="@dimen/nx_radius"
+                    app:boxCornerRadiusTopEnd="@dimen/nx_radius"
+                    app:boxCornerRadiusBottomStart="@dimen/nx_radius"
+                    app:boxCornerRadiusBottomEnd="@dimen/nx_radius"
+                    app:boxBackgroundColor="@color/home_surface"
+                    app:hintTextColor="@color/home_accent"
                     android:id="@+id/contacts_phone_field"
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
@@ -98,8 +104,8 @@
                     android:minHeight="48dp"
                     android:text="@string/contacts_search"
                     android:textAllCaps="false"
-                    android:textColor="@color/home_surface"
-                    app:backgroundTint="@color/home_accent"
+                    android:textColor="@color/white"
+                    app:backgroundTint="@color/nx_primary"
                     app:cornerRadius="12dp" />
 
                 <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -142,7 +148,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/contacts_send_invitation"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/NexaOutline"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:enabled="false"
@@ -183,7 +189,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/contacts_friend_refresh"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/NexaOutline"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/contacts_friend_refresh" android:textAllCaps="false"
             android:visibility="gone" />
@@ -207,7 +213,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/contacts_received"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/NexaOutline"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -217,7 +223,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/contacts_sent"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/NexaOutline"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"

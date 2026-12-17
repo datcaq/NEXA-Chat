@@ -4,13 +4,13 @@
     android:id="@+id/auth_scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface"
+    android:background="@color/home_background"
     android:fillViewport="true">
 
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="24dp"
+        android:paddingHorizontal="@dimen/nx_16"
         android:paddingVertical="32dp">
 
         <com.google.android.material.card.MaterialCardView
@@ -20,21 +20,26 @@
             app:cardBackgroundColor="?attr/colorSurface"
             app:cardCornerRadius="24dp"
             app:cardElevation="0dp"
-            app:strokeColor="?attr/colorControlNormal"
+            app:strokeColor="@color/home_outline"
             app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="24dp">
+                android:padding="@dimen/nx_24">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:drawableLeft="@drawable/nx_mark"
+                    android:drawableStart="@drawable/nx_mark"
+                    android:drawablePadding="@dimen/nx_12"
+                    android:gravity="center_vertical"
+                    android:textSize="20sp"
                     android:text="@string/auth_brand"
                     android:textAppearance="?attr/textAppearanceSubtitle1"
-                    android:textColor="?attr/colorPrimary"
+                    android:textColor="@color/home_accent"
                     android:textStyle="bold" />
 
                 <TextView
@@ -43,16 +48,17 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
                     android:accessibilityHeading="true"
-                    android:textAppearance="?attr/textAppearanceHeadline4"
-                    android:textColor="?attr/colorOnSurface" />
+                    android:textAppearance="@style/NexaTitle"
+                    android:textStyle="bold"
+                    android:textColor="@color/home_text" />
 
                 <TextView
                     android:id="@+id/auth_description"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:textAppearance="?attr/textAppearanceBody2"
-                    android:textColor="?attr/colorOnSurface" />
+                    android:textAppearance="@style/NexaCaption"
+                    android:textColor="@color/home_secondary" />
 
                 <LinearLayout
                     android:id="@+id/auth_phone_form"
@@ -62,6 +68,12 @@
                     android:orientation="vertical">
 
                     <com.google.android.material.textfield.TextInputLayout
+                        app:boxCornerRadiusTopStart="@dimen/nx_radius"
+                        app:boxCornerRadiusTopEnd="@dimen/nx_radius"
+                        app:boxCornerRadiusBottomStart="@dimen/nx_radius"
+                        app:boxCornerRadiusBottomEnd="@dimen/nx_radius"
+                        app:boxBackgroundColor="@color/home_surface"
+                        app:hintTextColor="@color/home_accent"
                         android:id="@+id/auth_country_field"
                         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                         android:layout_width="match_parent"
@@ -77,6 +89,12 @@
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.textfield.TextInputLayout
+                        app:boxCornerRadiusTopStart="@dimen/nx_radius"
+                        app:boxCornerRadiusTopEnd="@dimen/nx_radius"
+                        app:boxCornerRadiusBottomStart="@dimen/nx_radius"
+                        app:boxCornerRadiusBottomEnd="@dimen/nx_radius"
+                        app:boxBackgroundColor="@color/home_surface"
+                        app:hintTextColor="@color/home_accent"
                         android:id="@+id/auth_phone_field"
                         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
@@ -96,6 +114,12 @@
                 </LinearLayout>
 
                 <com.google.android.material.textfield.TextInputLayout
+                    app:boxCornerRadiusTopStart="@dimen/nx_radius"
+                    app:boxCornerRadiusTopEnd="@dimen/nx_radius"
+                    app:boxCornerRadiusBottomStart="@dimen/nx_radius"
+                    app:boxCornerRadiusBottomEnd="@dimen/nx_radius"
+                    app:boxBackgroundColor="@color/home_surface"
+                    app:hintTextColor="@color/home_accent"
                     android:id="@+id/auth_password_field"
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
@@ -117,6 +141,12 @@
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.textfield.TextInputLayout
+                    app:boxCornerRadiusTopStart="@dimen/nx_radius"
+                    app:boxCornerRadiusTopEnd="@dimen/nx_radius"
+                    app:boxCornerRadiusBottomStart="@dimen/nx_radius"
+                    app:boxCornerRadiusBottomEnd="@dimen/nx_radius"
+                    app:boxBackgroundColor="@color/home_surface"
+                    app:hintTextColor="@color/home_accent"
                     android:id="@+id/auth_otp_field"
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
@@ -151,7 +181,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:accessibilityLiveRegion="polite"
-                    android:textAppearance="?attr/textAppearanceBody2"
+                    android:textAppearance="@style/NexaCaption"
                     android:textColor="?attr/colorOnSurface"
                     android:visibility="gone" />
 
@@ -160,12 +190,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
-                    android:minHeight="52dp"
+                    android:minHeight="56dp"
                     app:cornerRadius="14dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/auth_switch"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:textColor="@color/home_accent"
+                    style="@style/NexaTextAction"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:paddingHorizontal="4dp"

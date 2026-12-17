@@ -27,7 +27,11 @@ public final class DirectChatDialog {
         int pad = Math.round(16 * host.getResources().getDisplayMetrics().density);
         content.setPadding(pad, pad, pad, pad);
         var status = new TextView(host);
-        var timeline = new TextView(host);
+        var timeline = new com.nexa.chat.ui.MessageColumn(host);
+        timeline.setPadding(pad / 2, pad / 2, pad / 2, pad / 2);
+        status.setTextAppearance(R.style.NexaCaption);
+        status.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status.setPadding(0, 0, 0, pad / 2);
         var scroll = new ScrollView(host);
         scroll.addView(timeline);
         var input = new EditText(host);
@@ -37,9 +41,18 @@ public final class DirectChatDialog {
         var retry = new Button(host);
         retry.setText(R.string.messaging_realtime_retry);
         content.addView(status);
-        content.addView(scroll, new LinearLayout.LayoutParams(-1, pad * 12));
-        content.addView(input);
-        content.addView(send);
+        content.addView(scroll, new LinearLayout.LayoutParams(-1, Math.min(pad * 14, host.getResources().getDisplayMetrics().heightPixels / 3), 1));
+        input.setMaxLines(4);
+        input.setMinHeight(3 * pad);
+        input.setSaveEnabled(false);
+        input.setBackgroundResource(R.drawable.nx_soft);
+        input.setPadding(pad, pad / 2, pad, pad / 2);
+        LinearLayout composer = new LinearLayout(host);
+        composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        composer.setPadding(0, pad / 2, 0, 0);
+        composer.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+        composer.addView(send);
+        content.addView(composer);
         content.addView(retry);
         var attachments = MessagingFeatures.MEDIA ? null : new LocalAttachmentPanel(host, model::current);
         var media = MessagingFeatures.MEDIA ? new DirectMediaPanel(host, model) : null;
@@ -52,19 +65,21 @@ public final class DirectChatDialog {
         Observer<DirectChatViewModel.Snapshot> observer = snapshot -> {
             if (media != null) media.update(snapshot);
             if (snapshot.state == DirectRealtimeClient.State.CLOSED) {
-                timeline.setText("");
+                timeline.reset();
                 input.setText("");
                 dialog.dismiss();
                 return;
             }
-            StringBuilder text = new StringBuilder();
+            boolean atEnd = !scroll.canScrollVertically(1);
+            timeline.reset();
             for (var row : snapshot.messages) {
-                text.append(host.getString(row.own ? R.string.messaging_realtime_you
-                        : R.string.messaging_realtime_friend, row.text)).append('\n');
+                if (row.text != null && !row.text.isEmpty()) {
+                    timeline.message(host.getString(row.own ? R.string.messaging_realtime_you
+                            : R.string.messaging_realtime_friend, row.text), row.own, row.displayedAt);
+                }
             }
-            if (snapshot.pending != null) text.append(snapshot.pending);
-            timeline.setText(text);
-            scroll.post(() -> {
+            if (snapshot.pending != null) timeline.note(snapshot.pending);
+            if (atEnd) scroll.post(() -> {
                 if (dialog.isShowing()) scroll.fullScroll(android.view.View.FOCUS_DOWN);
             });
             boolean ready = snapshot.state == DirectRealtimeClient.State.READY;
@@ -85,6 +100,7 @@ public final class DirectChatDialog {
             send.setEnabled(ready && snapshot.pending == null);
             retry.setEnabled(snapshot.state == DirectRealtimeClient.State.RECOVERY_REQUIRED
                     || ready && snapshot.settlement == DirectRealtimeClient.Settlement.AMBIGUOUS);
+            retry.setVisibility(retry.isEnabled() ? android.view.View.VISIBLE : android.view.View.GONE);
         };
         class Binding implements DefaultLifecycleObserver, Runnable, TextWatcher {
             boolean active() {
@@ -102,7 +118,7 @@ public final class DirectChatDialog {
                 send.setOnClickListener(null);
                 retry.setOnClickListener(null);
                 input.setText("");
-                timeline.setText("");
+                timeline.reset();
                 dialog.dismiss();
             }
 
@@ -136,6 +152,9 @@ public final class DirectChatDialog {
         retry.setOnClickListener(ignored -> { if (binding.active()) model.retry(); });
         host.getLifecycle().addObserver(binding);
         dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
         model.changes().observe(host, observer);
         model.startIfNeeded();
     }

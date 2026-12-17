@@ -116,6 +116,9 @@ public final class ProfileFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (getParentFragment() instanceof com.nexa.chat.feature.home.HomeFragment) {
+            view.findViewById(R.id.profile_title).setVisibility(View.GONE);
+        }
         androidx.lifecycle.ViewModelStoreOwner owner = sessionStore == null ? this : () -> sessionStore;
         ProfileViewModel model = (factory == null ? new ViewModelProvider(owner)
                 : new ViewModelProvider(this, factory)).get(ProfileViewModel.class);

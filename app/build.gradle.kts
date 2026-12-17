@@ -20,6 +20,9 @@ require(stagingArguments.values.all { it == "true" || it == "false" }) {
 }
 
 android {
+    // Only tests may compile in-memory conversation fixtures.
+    sourceSets.getByName("test").java.srcDir("src/sharedTest/java")
+    sourceSets.getByName("androidTest").java.srcDir("src/sharedTest/java")
     namespace = "com.nexa.chat"
     compileSdk {
         version = release(37)

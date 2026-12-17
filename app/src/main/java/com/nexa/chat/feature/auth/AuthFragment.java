@@ -72,7 +72,8 @@ public final class AuthFragment extends Fragment {
 
         ViewCompat.setOnApplyWindowInsetsListener(view, (root, windowInsets) -> {
             Insets insets = windowInsets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                            | WindowInsetsCompat.Type.ime());
             root.setPadding(insets.left, insets.top, insets.right, insets.bottom);
             return windowInsets;
         });

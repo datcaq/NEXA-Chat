@@ -93,6 +93,9 @@ public final class ContactsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (getParentFragment() instanceof com.nexa.chat.feature.home.HomeFragment) {
+            view.findViewById(R.id.contacts_title).setVisibility(View.GONE);
+        }
 
         MaterialButton region = view.findViewById(R.id.contacts_region);
         TextInputEditText phone = view.findViewById(R.id.contacts_phone);

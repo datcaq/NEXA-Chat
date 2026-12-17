@@ -57,7 +57,13 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         public final boolean own;
         public final String text;
         public final List<AttachmentMetadata> attachments;
+        public final java.time.Instant displayedAt;
         Row(UUID id, boolean own, String text, List<AttachmentMetadata> attachments) {
+            this(id, own, text, attachments, null);
+        }
+        private Row(UUID id, boolean own, String text, List<AttachmentMetadata> attachments,
+                    java.time.Instant displayedAt) {
+            this.displayedAt = displayedAt;
             this.attachments = attachments;
             this.id = id;
             this.own = own;
@@ -241,6 +247,14 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         }
     }
 
+    // Optional visual metadata only. Ordering and admission still use the owner projection.
+    private static java.time.Instant displayTime(com.google.gson.JsonObject message) {
+        var time = message.get("createdAt");
+        if (time == null || !time.isJsonPrimitive() || !time.getAsJsonPrimitive().isString()) return null;
+        try { return java.time.Instant.parse(time.getAsString()); }
+        catch (java.time.DateTimeException malformed) { return null; }
+    }
+
     private void project(com.google.gson.JsonObject message) {
         try {
             long sequence = Long.parseLong(GroupChatWire.string(message, "serverSequence"));
@@ -252,7 +266,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             var files = media ? DirectMediaRest.projection(GroupChatWire.uuid(message, "conversationId"), message)
                     : java.util.Collections.<AttachmentMetadata>emptyList();
             rows.put(sequence, new Row(id, user.equals(GroupChatWire.uuid(message, "senderId")),
-                    GroupChatWire.string(message, "body"), files));
+                    GroupChatWire.string(message, "body"), files, displayTime(message)));
             publish();
         } catch (RuntimeException invalid) { close(); }
     }

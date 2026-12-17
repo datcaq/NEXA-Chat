@@ -58,8 +58,36 @@ public final class DirectConversationListView extends ScrollView implements Auto
         content.removeAllViews();
         for (var row : rows) {
             var button = new Button(getContext());
+            button.setAllCaps(false);
+            button.setBackgroundResource(R.drawable.nx_tile);
+            button.setTextColor(getContext().getColor(R.color.home_text));
+            int gap = getResources().getDimensionPixelSize(R.dimen.nx_12);
+            button.setPadding(gap, gap, gap, gap);
+            button.setMinHeight(gap * 5);
+            button.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+            button.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_home_profile, 0, 0, 0);
+            button.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(getContext().getColor(R.color.home_accent)));
+            button.setCompoundDrawablePadding(gap);
+            var params = new android.widget.LinearLayout.LayoutParams(-1, -2);
+            params.setMargins(gap, gap / 2, gap, gap / 2);
+            button.setLayoutParams(params);
             button.setText(row.getTitle().isEmpty()
                     ? getContext().getString(R.string.messaging_realtime_title) : row.getTitle());
+            if (row.getUpdatedAt() != null) {
+                try {
+                    var local = java.time.Instant.parse(row.getUpdatedAt()).atZone(java.time.ZoneId.systemDefault());
+                    var format = java.time.format.DateTimeFormatter.ofLocalizedDateTime(
+                            java.time.format.FormatStyle.SHORT).withLocale(getResources().getConfiguration().getLocales().get(0));
+                    var label = new android.text.SpannableStringBuilder(button.getText());
+                    label.append("\n");
+                    int start = label.length();
+                    label.append(format.format(local));
+                    label.setSpan(new android.text.style.RelativeSizeSpan(0.82f), start, label.length(), 0);
+                    label.setSpan(new android.text.style.ForegroundColorSpan(getContext().getColor(R.color.home_secondary)),
+                            start, label.length(), 0);
+                    button.setText(label);
+                } catch (java.time.DateTimeException invalid) { /* No displayable timestamp. */ }
+            }
             button.setOnClickListener(ignored -> { if (active()) open.accept(row); });
             content.addView(button);
         }
@@ -69,6 +97,13 @@ public final class DirectConversationListView extends ScrollView implements Auto
         content.removeAllViews();
         var text = new TextView(getContext());
         text.setText(label);
+        text.setTextAppearance(R.style.NexaBody);
+        text.setGravity(android.view.Gravity.CENTER);
+        int pad = getResources().getDimensionPixelSize(R.dimen.nx_24);
+        text.setPadding(pad, pad * 2, pad, pad);
+        text.setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.ic_home_messages, 0, 0);
+        text.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(getContext().getColor(R.color.home_accent)));
+        text.setCompoundDrawablePadding(pad / 2);
         text.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         content.addView(text);
         if (retry) {

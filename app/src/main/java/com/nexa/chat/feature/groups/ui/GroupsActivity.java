@@ -457,7 +457,7 @@ public class GroupsActivity extends AppCompatActivity {
     b.setCornerRadius(dp(12));
     if (label != R.string.groups_create && label != R.string.groups_submit) {
       b.setBackgroundTintList(
-          android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE));
+          android.content.res.ColorStateList.valueOf(getColor(R.color.home_surface)));
       b.setTextColor(getColor(R.color.groups_primary));
       b.setStrokeColor(
           android.content.res.ColorStateList.valueOf(getColor(R.color.groups_secondary)));
@@ -491,7 +491,7 @@ public class GroupsActivity extends AppCompatActivity {
     t.setText(value);
     t.setTextSize(20);
     t.setTextColor(getColor(R.color.groups_primary));
-    t.setPadding(0, 16, 0, 16);
+    t.setPadding(0, dp(12), 0, dp(12));
     controls.addView(t);
   }
 

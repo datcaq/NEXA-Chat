@@ -4,6 +4,7 @@
     android:id="@+id/profile_screen"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/home_background"
     android:clipToPadding="false"
     android:fillViewport="true">
 
@@ -11,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:padding="@dimen/nx_16">
 
         <TextView
             android:id="@+id/profile_title"
@@ -28,22 +29,31 @@
             android:text="@string/profile_preview_notice"
             android:textAppearance="?attr/textAppearanceBody2" />
 
-        <ImageView
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/nx_tile"
+            android:gravity="center_horizontal"
+            android:padding="@dimen/nx_16"
+            android:orientation="vertical">
+        <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/profile_avatar"
             android:scaleType="centerCrop"
             android:saveEnabled="false"
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            android:layout_marginTop="20dp"
-            android:background="?attr/colorSurface"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/groups_avatar"
+            app:shapeAppearanceOverlay="@style/NexaAvatar"
             android:contentDescription="@string/profile_avatar_preview"
             android:padding="16dp"
             android:src="@drawable/ic_home_profile"
-            app:tint="?attr/colorPrimary" />
+            app:tint="@color/white" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/profile_choose_avatar"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
+            style="@style/NexaTextAction"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/profile_choose_avatar"
@@ -64,6 +74,12 @@
             android:visibility="gone" />
 
         <com.google.android.material.textfield.TextInputLayout
+            app:boxCornerRadiusTopStart="@dimen/nx_radius"
+            app:boxCornerRadiusTopEnd="@dimen/nx_radius"
+            app:boxCornerRadiusBottomStart="@dimen/nx_radius"
+            app:boxCornerRadiusBottomEnd="@dimen/nx_radius"
+            app:boxBackgroundColor="@color/home_surface"
+            app:hintTextColor="@color/home_accent"
             android:id="@+id/profile_name_field"
             style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
@@ -80,7 +96,13 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            app:boxCornerRadiusTopStart="@dimen/nx_radius"
+            app:boxCornerRadiusTopEnd="@dimen/nx_radius"
+            app:boxCornerRadiusBottomStart="@dimen/nx_radius"
+            app:boxCornerRadiusBottomEnd="@dimen/nx_radius"
+            app:boxBackgroundColor="@color/home_surface"
+            app:hintTextColor="@color/home_accent"
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -130,11 +152,20 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/profile_cancel"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
+            style="@style/NexaTextAction"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/profile_cancel"
             android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="@dimen/nx_16"
+            android:padding="@dimen/nx_16"
+            android:background="@drawable/nx_tile">
         <TextView
             android:id="@+id/privacy_state"
             android:layout_width="match_parent"
@@ -145,16 +176,18 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/privacy_action"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/NexaOutline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/profile_settings"
+            style="@style/NexaOutline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/profile_language_title"
             android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

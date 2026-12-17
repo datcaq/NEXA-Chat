@@ -96,17 +96,37 @@ public class MainActivity extends AppCompatActivity {
         }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        logout = new Button(this);
+        logout = new com.google.android.material.button.MaterialButton(this, null,
+                android.R.attr.borderlessButtonStyle);
+        logout.setTextColor(getColor(R.color.home_accent));
+        logout.setAllCaps(false);
+        logout.setMinHeight(getResources().getDimensionPixelSize(R.dimen.nx_24) * 2);
         logout.setText(R.string.auth_logout);
         logout.setVisibility(View.GONE);
         var logoutLayout = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        root.addView(logout, logoutLayout);
+        bar = new LinearLayout(this);
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int gutter = getResources().getDimensionPixelSize(R.dimen.nx_16);
+        bar.setPadding(gutter, 0, gutter / 2, 0);
+        bar.setBackgroundResource(R.color.home_surface);
+        var brand = new android.widget.TextView(this);
+        brand.setText(R.string.home_brand);
+        brand.setTextAppearance(R.style.NexaSection);
+        brand.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.nx_small, 0, 0, 0);
+        brand.setCompoundDrawablePadding(gutter / 2);
+        bar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        bar.addView(logout);
+        bar.setVisibility(View.GONE);
+        root.addView(bar, logoutLayout);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
-            int top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
+            var safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            int top = safe.top;
+            bar.setPadding(gutter + safe.left, 0, gutter / 2 + safe.right, 0);
             if (logoutLayout.topMargin != top) {
                 logoutLayout.topMargin = top;
-                logout.setLayoutParams(logoutLayout);
+                bar.setLayoutParams(logoutLayout);
             }
             return insets;
         });
@@ -134,6 +154,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private LinearLayout bar;
     private LinearLayout recovery;
 
     private void renderSession() {
@@ -164,9 +185,17 @@ public class MainActivity extends AppCompatActivity {
                 mountedScope = null;
                 showingAuth = false;
                 body.setVisibility(View.GONE);
+                bar.setVisibility(View.VISIBLE);
                 logout.setVisibility(View.VISIBLE);
                 recovery.removeAllViews();
+                int space = getResources().getDimensionPixelSize(R.dimen.nx_24);
+                recovery.setPadding(space, space, space, space);
                 var status = new android.widget.TextView(this);
+                status.setTextAppearance(R.style.NexaBody);
+                status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                status.setGravity(android.view.Gravity.CENTER);
+                status.setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.nx_mark, 0, 0);
+                status.setCompoundDrawablePadding(space);
                 status.setText(auth.restoring() ? R.string.session_restoring
                         : auth.retryable() ? R.string.session_offline : R.string.session_uncertain);
                 recovery.addView(status);
@@ -183,6 +212,7 @@ public class MainActivity extends AppCompatActivity {
             if (!showingAuth) {
                 showingAuth = true;
                 mountedScope = null;
+                bar.setVisibility(View.GONE);
                 logout.setVisibility(View.GONE);
                 getSupportFragmentManager().beginTransaction()
                         .replace(R.id.main_content, AuthFragment.forForeground(auth)).commitNow();
@@ -194,6 +224,7 @@ public class MainActivity extends AppCompatActivity {
             if (recovery != null) recovery.removeAllViews();
             findViewById(R.id.main_content).setVisibility(View.VISIBLE);
             mountedScope = admitted;
+            bar.setVisibility(View.VISIBLE);
             logout.setVisibility(View.VISIBLE);
             boolean remoteContacts = BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
                     && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch());

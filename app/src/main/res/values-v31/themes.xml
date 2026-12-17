@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.NEXAChat" parent="NexaBase">
+        <item name="android:windowSplashScreenBackground">@color/home_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

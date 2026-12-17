@@ -107,15 +107,27 @@ final class FriendshipViews {
         row.setOrientation(LinearLayout.VERTICAL);
         int spacing = Math.round(8 * root.getResources().getDisplayMetrics().density);
         int size = spacing * 5;
-        row.setPadding(0, spacing, 0, spacing);
+        row.setPadding(2 * spacing, 2 * spacing, 2 * spacing, 2 * spacing);
+        row.setBackgroundResource(R.drawable.nx_tile);
+        var params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = spacing;
+        row.setLayoutParams(params);
+        row.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         ImageView avatar = new ImageView(root.getContext());
         avatar.setImageResource(R.drawable.ic_home_profile);
         avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        avatar.setBackgroundResource(R.drawable.nx_soft);
+        avatar.setPadding(spacing, spacing, spacing, spacing);
+        avatar.setImageTintList(android.content.res.ColorStateList.valueOf(
+                root.getContext().getColor(R.color.home_accent)));
         row.addView(avatar, new LinearLayout.LayoutParams(size, size));
         TextView label = new TextView(root.getContext());
         label.setText(name);
         label.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Subtitle1);
-        row.addView(label);
+        label.setPadding(0, spacing, 0, spacing);
+        label.setTextColor(root.getContext().getColor(R.color.home_text));
+        label.setGravity(android.view.Gravity.CENTER);
+        row.addView(label, new LinearLayout.LayoutParams(-1, -2));
         parent.addView(row);
         return row;
     }

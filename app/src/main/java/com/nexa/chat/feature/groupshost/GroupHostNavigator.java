@@ -118,7 +118,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
     private final class Window implements LifecycleEventObserver, GroupHostSession.Screen {
         final GroupsActivity activity;
         final AlertDialog dialog;
-        final TextView content;
+        final com.nexa.chat.ui.MessageColumn content;
         final UUID group;
         final LinearLayout controls;
         final EditText input;
@@ -134,11 +134,11 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
 
         Window(GroupsActivity activity, UUID group) {
             this.activity = activity;
-            content = new TextView(activity);
+            content = new com.nexa.chat.ui.MessageColumn(activity);
             content.setSaveEnabled(false);
             content.setSaveFromParentEnabled(false);
             int padding = Math.round(24 * activity.getResources().getDisplayMetrics().density);
-            content.setPadding(padding, padding, padding, padding);
+            content.setPadding(padding / 2, padding / 2, padding / 2, padding / 2);
             var scroll = new android.widget.ScrollView(activity);
             scroll.setSaveFromParentEnabled(false);
             scroll.addView(content);
@@ -160,6 +160,10 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             input.setSaveEnabled(false);
             input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
             input.setMaxLines(4);
+            input.setBackgroundResource(R.drawable.nx_soft);
+            input.setPadding(padding / 2, padding / 2, padding / 2, padding / 2);
+            input.setMinHeight(2 * padding);
+            feedback.setTextAppearance(R.style.NexaCaption);
             input.setHint(R.string.group_host_input);
             restore = new Button(activity);
             restore.setText(R.string.group_host_restore);
@@ -316,10 +320,13 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
         @Override public void replace(List<GroupChatWire.Message> rows, boolean historyAvailable,
                                       boolean messagingAllowed, int pendingCount) {
             if (!current()) { clear(); return; }
+            content.reset();
             StringBuilder text = new StringBuilder();
             if (!historyAvailable) text.append(activity.getString(R.string.group_host_no_history));
             else if (rows.isEmpty()) text.append(activity.getString(R.string.group_host_empty));
-            else for (var row : rows) text.append(row.body).append('\n');
+            else for (var row : rows) {
+                content.message(row.body, scope.userId().equals(row.senderUserId), row.createdAt);
+            }
             if (pendingCount > 0) text.append('\n').append(
                     activity.getString(R.string.group_host_pending, pendingCount));
             if (!canRestore()) forget();
@@ -330,7 +337,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 if (!messagingAllowed) text.append('\n').append(activity.getString(R.string.group_host_read_only));
             }
             renderControls();
-            content.setText(text.toString());
+            content.note(text.toString());
         }
     }
 }

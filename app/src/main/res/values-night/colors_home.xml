@@ -1,10 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="home_background">#111629</color>
-    <color name="home_surface">#1A223A</color>
-    <color name="home_outline">#313C59</color>
-    <color name="home_text">#F2F4FF</color>
-    <color name="home_secondary">#B9C4DC</color>
-    <color name="home_accent">#B8C1FF</color>
-    <color name="home_accent_container">#2D386B</color>
+    <color name="home_background">#101322</color>
+    <color name="home_surface">#1C2033</color>
+    <color name="home_outline">#353B53</color>
+    <color name="home_text">#F3F4FF</color>
+    <color name="home_secondary">#B5BED5</color>
+    <color name="home_accent">#BDB6FF</color>
+    <color name="home_accent_container">#353057</color>
+    <color name="nx_success">#74DBB4</color>
+    <color name="nx_warning">#FFCE84</color>
+    <color name="nx_error">#FFADBA</color>
+    <color name="nx_outgoing">#5146DF</color>
+    <color name="nx_incoming">#242A40</color>
+    <color name="nx_primary">#5146DF</color>
+    <color name="nx_on_primary">#FFFFFF</color>
+    <bool name="nx_light">false</bool>
 </resources>

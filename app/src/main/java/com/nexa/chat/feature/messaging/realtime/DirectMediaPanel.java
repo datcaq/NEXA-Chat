@@ -41,6 +41,12 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
         files = new Button(host);
         files.setText(R.string.messaging_attachment_browse);
         files.setOnClickListener(view -> choose());
+        int pad = getResources().getDimensionPixelSize(R.dimen.nx_8);
+        setPadding(0, pad, 0, pad);
+        status.setTextAppearance(R.style.NexaCaption);
+        status.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        files.setAllCaps(false);
+        send.setAllCaps(false);
         addView(send);
         addView(status);
         addView(files);
