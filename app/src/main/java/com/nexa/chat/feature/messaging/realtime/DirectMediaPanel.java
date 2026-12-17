@@ -36,9 +36,11 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
         setOrientation(VERTICAL);
         status = new TextView(host);
         send = new Button(host);
+        com.nexa.chat.ui.ChatStyle.action(send, R.drawable.nx_send, true);
         send.setText(R.string.messaging_attachment_send);
         send.setOnClickListener(view -> send());
         files = new Button(host);
+        com.nexa.chat.ui.ChatStyle.action(files, R.drawable.nx_clip, false);
         files.setText(R.string.messaging_attachment_browse);
         files.setOnClickListener(view -> choose());
         int pad = getResources().getDimensionPixelSize(R.dimen.nx_8);

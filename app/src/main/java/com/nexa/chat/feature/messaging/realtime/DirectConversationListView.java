@@ -59,14 +59,16 @@ public final class DirectConversationListView extends ScrollView implements Auto
         for (var row : rows) {
             var button = new Button(getContext());
             button.setAllCaps(false);
-            button.setBackgroundResource(R.drawable.nx_tile);
+            button.setBackgroundTintList(null);
+            button.setBackgroundResource(R.drawable.nx_row);
+            button.setTextSize(16);
             button.setTextColor(getContext().getColor(R.color.home_text));
             int gap = getResources().getDimensionPixelSize(R.dimen.nx_12);
             button.setPadding(gap, gap, gap, gap);
             button.setMinHeight(gap * 5);
             button.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
-            button.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_home_profile, 0, 0, 0);
-            button.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(getContext().getColor(R.color.home_accent)));
+            button.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.nx_person, 0, 0, 0);
+            button.setCompoundDrawableTintList(null);
             button.setCompoundDrawablePadding(gap);
             var params = new android.widget.LinearLayout.LayoutParams(-1, -2);
             params.setMargins(gap, gap / 2, gap, gap / 2);

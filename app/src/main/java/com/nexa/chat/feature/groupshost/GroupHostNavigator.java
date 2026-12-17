@@ -160,7 +160,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             input.setSaveEnabled(false);
             input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
             input.setMaxLines(4);
-            input.setBackgroundResource(R.drawable.nx_soft);
+            input.setBackgroundResource(R.drawable.nx_entry);
+            input.setTextSize(16);
             input.setPadding(padding / 2, padding / 2, padding / 2, padding / 2);
             input.setMinHeight(2 * padding);
             feedback.setTextAppearance(R.style.NexaCaption);
@@ -175,6 +176,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 restore.setVisibility(View.GONE);
             });
             send = new Button(activity);
+            com.nexa.chat.ui.ChatStyle.action(send, R.drawable.nx_send, true);
             send.setText(R.string.group_host_send);
             send.setOnClickListener(v -> submit());
             controls.addView(restore);

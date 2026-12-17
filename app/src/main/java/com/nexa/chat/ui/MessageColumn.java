@@ -61,18 +61,23 @@ public final class MessageColumn extends LinearLayout {
         text.setTextAppearance(R.style.NexaBody);
         text.setBackgroundResource(mine ? R.drawable.nx_out : R.drawable.nx_in);
         text.setTextColor(getContext().getColor(mine ? R.color.nx_on_primary : R.color.home_text));
-        text.setPadding(3 * gap, 2 * gap, 3 * gap, 2 * gap);
+        text.setPadding(4 * gap, 2 * gap, 4 * gap, 2 * gap);
+        text.setLineSpacing(gap / 2f, 1f);
+        text.setMaxWidth(Math.round(getResources().getConfiguration().screenWidthDp
+                * getResources().getDisplayMetrics().density * .78f));
         text.setText(body);
         text.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         LayoutParams row = new LayoutParams(-2, -2);
         row.gravity = mine ? Gravity.END : Gravity.START;
         row.setMarginStart(mine ? 6 * gap : 0);
         row.setMarginEnd(mine ? 0 : 6 * gap);
-        row.topMargin = row.bottomMargin = gap;
+        row.topMargin = gap;
+        row.bottomMargin = gap / 2;
         addView(text, row);
         if (local != null) {
             TextView time = new TextView(getContext());
-            time.setTextAppearance(R.style.NexaCaption);
+            time.setTextAppearance(R.style.NexaTime);
+            time.setPadding(gap, 0, gap, gap);
             time.setGravity(row.gravity);
             time.setText(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(local));
             addView(time, new LayoutParams(-1, -2));

@@ -1,4 +1,1 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/nx_outgoing"/>
-    <corners android:radius="@dimen/nx_radius"/>
-</shape>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:angle="315" android:startColor="@color/nx_outgoing" android:centerColor="@color/nx_primary" android:endColor="@color/nx_ink_end"/><corners android:radius="18dp" android:bottomRightRadius="5dp"/></shape>

@@ -12,7 +12,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingStart="@dimen/nx_16"
-        android:paddingTop="24dp"
+        android:paddingTop="12dp"
         android:paddingEnd="@dimen/nx_16"
         android:paddingBottom="24dp">
 
@@ -34,19 +34,22 @@
             app:cardCornerRadius="18dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/home_outline"
-            app:strokeWidth="1dp">
+            app:strokeWidth="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="18dp">
+                android:padding="16dp">
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/contacts_search_title"
-                    android:textAppearance="?attr/textAppearanceHeadline6"
+                    android:drawableStart="@drawable/nx_phone"
+                    android:drawablePadding="@dimen/nx_8"
+                    android:textAppearance="@style/NexaSection"
+                    android:textSize="18sp"
                     android:accessibilityHeading="true"
                     android:textColor="@color/home_text" />
                 <TextView
@@ -98,15 +101,15 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/contacts_search"
+            app:icon="@drawable/nx_search" app:iconGravity="textStart"
+                    style="@style/NexaPrimary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:minHeight="48dp"
                     android:text="@string/contacts_search"
                     android:textAllCaps="false"
-                    android:textColor="@color/white"
-                    app:backgroundTint="@color/nx_primary"
-                    app:cornerRadius="12dp" />
+                    app:cornerRadius="16dp" />
 
                 <com.google.android.material.progressindicator.LinearProgressIndicator
                     android:id="@+id/contacts_progress"
@@ -148,6 +151,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/contacts_send_invitation"
+            app:icon="@drawable/nx_add" app:iconGravity="textStart"
                         style="@style/NexaOutline"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -166,7 +170,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/contacts_friends_title"
-            android:textAppearance="?attr/textAppearanceHeadline6"
+            android:textAppearance="@style/NexaSection"
+                    android:textSize="18sp"
             android:layout_marginTop="24dp"
             android:accessibilityHeading="true"
             android:textColor="@color/home_text" />
@@ -198,7 +203,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/contacts_invitation_title"
-            android:textAppearance="?attr/textAppearanceHeadline6"
+            android:textAppearance="@style/NexaSection"
+                    android:textSize="18sp"
             android:layout_marginTop="24dp"
             android:accessibilityHeading="true"
             android:textColor="@color/home_text" />

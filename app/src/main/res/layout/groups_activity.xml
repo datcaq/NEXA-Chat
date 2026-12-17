@@ -4,7 +4,7 @@
  android:background="@color/groups_background">
  <com.google.android.material.appbar.MaterialToolbar android:id="@+id/groups_toolbar"
   android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
-  android:background="@color/nx_primary" android:theme="@style/ThemeOverlay.MaterialComponents.Dark.ActionBar" />
+  android:background="@drawable/nx_toolbar" android:theme="@style/ThemeOverlay.MaterialComponents.Dark.ActionBar" />
  <ProgressBar android:id="@+id/groups_progress" style="?android:attr/progressBarStyleHorizontal"
   android:layout_width="match_parent" android:layout_height="4dp" android:indeterminate="true" />
  <TextView android:id="@+id/groups_status" android:layout_width="match_parent" android:layout_height="wrap_content"

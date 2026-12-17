@@ -106,7 +106,7 @@ final class FriendshipViews {
         LinearLayout row = new LinearLayout(root.getContext());
         row.setOrientation(LinearLayout.VERTICAL);
         int spacing = Math.round(8 * root.getResources().getDisplayMetrics().density);
-        int size = spacing * 5;
+        int size = spacing * 6;
         row.setPadding(2 * spacing, 2 * spacing, 2 * spacing, 2 * spacing);
         row.setBackgroundResource(R.drawable.nx_tile);
         var params = new LinearLayout.LayoutParams(-1, -2);
@@ -116,7 +116,7 @@ final class FriendshipViews {
         ImageView avatar = new ImageView(root.getContext());
         avatar.setImageResource(R.drawable.ic_home_profile);
         avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        avatar.setBackgroundResource(R.drawable.nx_soft);
+        avatar.setBackgroundResource(R.drawable.nx_circle);
         avatar.setPadding(spacing, spacing, spacing, spacing);
         avatar.setImageTintList(android.content.res.ColorStateList.valueOf(
                 root.getContext().getColor(R.color.home_accent)));
@@ -136,6 +136,11 @@ final class FriendshipViews {
         MaterialButton button = new MaterialButton(root.getContext());
         button.setText(label);
         button.setAllCaps(false);
+        if (label == R.string.contacts_friend_reject) {
+            button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    root.getContext().getColor(R.color.nx_field)));
+            button.setTextColor(root.getContext().getColorStateList(R.color.nx_action_label));
+        }
         button.setOnClickListener(v -> action.run());
         parent.addView(button, new LinearLayout.LayoutParams(-2, -2));
     }

@@ -16,10 +16,11 @@
 
         <TextView
             android:id="@+id/profile_title"
+            android:layout_marginBottom="@dimen/nx_12"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/profile_title"
-            android:textAppearance="?attr/textAppearanceHeadline5" />
+            android:textAppearance="@style/NexaTitle" />
 
         <TextView
             android:layout_width="match_parent"
@@ -32,7 +33,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/nx_tile"
+            android:background="@drawable/nx_profile"
             android:gravity="center_horizontal"
             android:padding="@dimen/nx_16"
             android:orientation="vertical">
@@ -40,8 +41,8 @@
             android:id="@+id/profile_avatar"
             android:scaleType="centerCrop"
             android:saveEnabled="false"
-            android:layout_width="96dp"
-            android:layout_height="96dp"
+            android:layout_width="104dp"
+            android:layout_height="104dp"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="8dp"
             android:background="@drawable/groups_avatar"
@@ -53,6 +54,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/profile_choose_avatar"
+            app:icon="@drawable/nx_camera" app:iconGravity="textStart"
             style="@style/NexaTextAction"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -137,6 +139,8 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/profile_edit"
+            app:icon="@drawable/nx_edit" app:iconGravity="textStart"
+            style="@style/NexaPrimary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
@@ -144,6 +148,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/profile_save"
+            style="@style/NexaPrimary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
@@ -176,6 +181,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/privacy_action"
+            app:icon="@drawable/nx_lock" app:iconGravity="textStart"
             style="@style/NexaOutline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -183,6 +189,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/profile_settings"
+            app:icon="@drawable/nx_language" app:iconGravity="textStart"
             style="@style/NexaOutline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

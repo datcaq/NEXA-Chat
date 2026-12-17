@@ -10,7 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="24dp"
+        android:paddingHorizontal="20dp"
         android:paddingTop="4dp"
         android:paddingBottom="12dp">
 
@@ -59,7 +59,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:importantForAccessibility="no"
-        android:background="@color/home_outline" />
+        android:background="@color/nx_divider" />
 
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/home_navigation"
@@ -68,8 +68,12 @@
         android:background="@color/home_surface"
         android:saveEnabled="false"
         app:elevation="0dp"
-        android:minHeight="68dp"
-        app:itemRippleColor="@color/home_accent_container"
+        android:minHeight="76dp"
+        app:itemBackground="@drawable/nx_tab"
+        app:itemTextAppearanceActive="@style/NexaNav"
+        app:itemTextAppearanceInactive="@style/NexaNav"
+        app:itemPaddingTop="8dp"
+        app:itemPaddingBottom="8dp"
         app:itemIconSize="24dp"
         app:itemIconTint="@color/home_nav_item"
         app:itemTextColor="@color/home_nav_item"

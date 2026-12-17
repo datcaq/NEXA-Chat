@@ -1,17 +1,24 @@
 <resources>
-    <color name="home_background">#F5F7FC</color>
-    <color name="home_surface">#FFFFFF</color>
-    <color name="home_outline">#DCE1ED</color>
-    <color name="home_text">#172033</color>
-    <color name="home_secondary">#56657C</color>
-    <color name="home_accent">#5146DF</color>
-    <color name="home_accent_container">#EAE8FF</color>
     <color name="nx_success">#167753</color>
     <color name="nx_warning">#915300</color>
     <color name="nx_error">#B32636</color>
-    <color name="nx_outgoing">#5146DF</color>
-    <color name="nx_incoming">#FFFFFF</color>
-    <color name="nx_primary">#5146DF</color>
     <color name="nx_on_primary">#FFFFFF</color>
     <bool name="nx_light">true</bool>
+    <color name="home_background">#F7F8FC</color>
+    <color name="home_surface">#FFFFFF</color>
+    <color name="home_outline">#D4DBE9</color>
+    <color name="home_text">#172033</color>
+    <color name="home_secondary">#53647C</color>
+    <color name="home_accent">#5143D5</color>
+    <color name="home_accent_container">#EEEBFF</color>
+    <color name="nx_primary">#5146DF</color>
+    <color name="nx_incoming">#FFFFFF</color>
+    <color name="nx_outgoing">#4338CA</color>
+    <color name="nx_field">#F0F2F8</color>
+    <color name="nx_mist">#EEEBFF</color>
+    <color name="nx_haze">#F5F3FF</color>
+    <color name="nx_sky">#EAF3FF</color>
+    <color name="nx_divider">#E6E9F2</color>
+    <color name="nx_ink_end">#6051E7</color>
+    <color name="nx_muted">#E3E7F2</color>
 </resources>
