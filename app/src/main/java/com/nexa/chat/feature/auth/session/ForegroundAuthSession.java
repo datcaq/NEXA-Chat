@@ -24,7 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
-/** Foreground-only Auth runtime. Verified authority may be retained in memory across configuration changes only. */
+/** Only verified access lives in memory. Cold starts require server rotation and a fresh self read. */
 public final class ForegroundAuthSession implements AutoCloseable {
     public enum Result { SUCCESS, REJECTED, SESSION_REJECTED, TIMEOUT, UNAVAILABLE }
     private final URI base;
@@ -33,7 +33,114 @@ public final class ForegroundAuthSession implements AutoCloseable {
     private final ExecutorService network = Executors.newFixedThreadPool(2);
     private volatile Verified active;
     private boolean pending;
-    private boolean closed;
+    private volatile boolean closed;
+    private SessionVault vault;
+    private static final ExecutorService rotations = Executors.newSingleThreadExecutor();
+    private final RotationGate gate = new RotationGate();
+    private Runnable changed;
+
+    public ForegroundAuthSession(android.content.Context context, String endpoint) {
+        this(endpoint);
+        if ("https".equalsIgnoreCase(base.getScheme())) {
+            vault = new SessionVault(context.getApplicationContext(), base.toString());
+            restore();
+        }
+    }
+
+    public void observeRestore(Runnable listener) { changed = listener; }
+    public boolean restoring() { return gate.state == RotationGate.State.RESTORING; }
+    public boolean retryable() { return gate.state == RotationGate.State.RETRY; }
+    public boolean uncertain() { return gate.state == RotationGate.State.UNCERTAIN; }
+
+    private void notifyHost() {
+        if (changed != null && !closed) changed.run();
+    }
+
+    public void restore() {
+        if (vault == null || closed || pending) return;
+        long id = gate.begin();
+        if (id < 0) return;
+        active = null;
+        repository.logout(repository.currentSnapshot().getSessionEpoch());
+        UUID epoch = repository.currentSnapshot().getSessionEpoch();
+        notifyHost();
+        rotations.execute(() -> rotate(id, epoch));
+    }
+
+    private void rotate(long id, UUID epoch) {
+        boolean sent = false;
+        boolean replaced = false;
+        Verified result = null;
+        RotationGate.State next = RotationGate.State.IDLE;
+        try {
+            SessionVault.Entry saved;
+            synchronized (gate) {
+                if (!gate.current(id)) return;
+                try { saved = vault.read(); }
+                catch (Exception invalid) { vault.clear(); saved = null; }
+            }
+            if (saved != null && saved.sent) {
+                next = RotationGate.State.UNCERTAIN;
+            } else if (saved != null) {
+                String body = new JSONObject().put("refreshToken", saved.token).toString();
+                var connection = (javax.net.ssl.HttpsURLConnection)
+                        base.resolve("/api/v1/auth/refresh").toURL().openConnection();
+                String json = null;
+                try {
+                    connection.setInstanceFollowRedirects(false);
+                    connection.setUseCaches(false);
+                    connection.setConnectTimeout(5000);
+                    connection.setReadTimeout(5000);
+                    connection.setRequestMethod("POST");
+                    connection.setRequestProperty("Content-Type", "application/json");
+                    connection.setDoOutput(true);
+                    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                    connection.setFixedLengthStreamingMode(bytes.length);
+                    connection.connect();
+                    // Journal before writing any body byte. A crash here requires fresh login.
+                    synchronized (gate) {
+                        if (!gate.current(id)) return;
+                        vault.write(new SessionVault.Entry(saved.account, saved.sid, saved.token, true));
+                        sent = true;
+                    }
+                    try (var stream = connection.getOutputStream()) { stream.write(bytes); }
+                    int code = connection.getResponseCode();
+                    if (code == 401 && "INVALID_REFRESH_TOKEN".equals(
+                            new JSONObject(readBody(connection.getErrorStream())).optString("code"))) {
+                        synchronized (gate) { if (gate.current(id)) vault.clear(); }
+                    } else if (code == 200) {
+                        json = readBody(connection.getInputStream());
+                    } else throw new IOException();
+                } finally { connection.disconnect(); }
+                if (json != null) {
+                    JSONObject dto = new JSONObject(json);
+                    String token = dto.getString("refreshToken");
+                    if (!saved.sid.toString().equals(dto.get("sessionId"))
+                            || !(dto.get("refreshToken") instanceof String)
+                            || token.trim().isEmpty() || token.equals(saved.token)
+                            || !(dto.get("accessToken") instanceof String)
+                            || !Instant.parse(dto.getString("refreshExpiresAt")).isAfter(Instant.now()))
+                        throw new IOException();
+                    synchronized (gate) {
+                        if (!gate.current(id)) return;
+                        vault.write(new SessionVault.Entry(saved.account, saved.sid, token, false));
+                        replaced = true;
+                    }
+                    result = verify(json, dto, saved.account, token);
+                }
+            }
+        } catch (Exception unavailable) {
+            next = RotationGate.failure(sent, replaced);
+        }
+        Verified verified = result;
+        RotationGate.State state = next;
+        owner.post(() -> {
+            if (closed || !gate.finish(id, state)) return;
+            if (verified != null) finish(epoch, verified, Result.SUCCESS, ignored -> {}, true);
+            notifyHost();
+        });
+    }
+
 
     public ForegroundAuthSession(String endpoint) {
         base = URI.create(endpoint);
@@ -147,7 +254,10 @@ public final class ForegroundAuthSession implements AutoCloseable {
             rejected.rejected = true;
             owner.post(() -> {
                 if (active == rejected
-                        && repository.currentSnapshot().isAuthenticatedIn(epoch)) logout();
+                        && repository.currentSnapshot().isAuthenticatedIn(epoch)) {
+                    if (vault == null) logout();
+                    else restore();
+                }
             });
         });
     }
@@ -166,7 +276,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
 
     /** Called only on the Activity owner thread. Server verification includes a fresh self read. */
     public void login(String phone, String password, Consumer<Result> callback) {
-        if (closed || pending || active != null) return;
+        if (closed || pending || active != null || gate.state != RotationGate.State.IDLE) return;
         pending = true;
         UUID original = repository.currentSnapshot().getSessionEpoch();
         network.execute(() -> {
@@ -190,12 +300,15 @@ public final class ForegroundAuthSession implements AutoCloseable {
             }
             Verified response = verified;
             Result outcome = failure;
-            owner.post(() -> finish(original, response, outcome, callback));
+            owner.post(() -> finish(original, response, outcome, callback, false));
         });
     }
 
-    private void finish(UUID original, Verified response, Result outcome, Consumer<Result> callback) {
-        if (closed || !repository.currentSnapshot().getSessionEpoch().equals(original)) return;
+    private void finish(UUID original, Verified response, Result outcome, Consumer<Result> callback, boolean rotated) {
+        if (closed || !repository.currentSnapshot().getSessionEpoch().equals(original)) {
+            if (!rotated && response != null) rotations.execute(() -> revoke(response.refresh));
+            return;
+        }
         pending = false;
         if (response == null) {
             callback.accept(outcome);
@@ -206,32 +319,65 @@ public final class ForegroundAuthSession implements AutoCloseable {
             callback.accept(Result.UNAVAILABLE);
             return;
         }
+        if (vault != null && !rotated) {
+            try {
+                vault.write(new SessionVault.Entry(response.userId, response.serverSessionId, response.refresh, false));
+            } catch (Exception unavailable) {
+                vault.clear();
+                network.execute(() -> revoke(response.refresh));
+                callback.accept(Result.UNAVAILABLE);
+                return;
+            }
+        }
         active = response;
         repository.acceptVerified(original, response.userId);
         UUID scope = repository.currentSnapshot().getSessionEpoch();
         owner.postDelayed(() -> {
-            if (!closed && scope.equals(repository.currentSnapshot().getSessionEpoch())) logout();
-        }, remaining);
+            if (!closed && scope.equals(repository.currentSnapshot().getSessionEpoch())) {
+                checkExpiry();
+                if (active == response) owner.postDelayed(this::checkExpiry,
+                        Math.max(1, response.expiry.toEpochMilli() - System.currentTimeMillis()));
+            }
+        }, vault == null ? remaining : Math.max(1000, remaining - 30000));
         callback.accept(Result.SUCCESS);
     }
 
     public void checkExpiry() {
-        if (active != null && !Instant.now().isBefore(active.expiry)) logout();
+        Verified current = active;
+        if (current == null) return;
+        if (vault != null && !Instant.now().plusSeconds(30).isBefore(current.expiry)) restore();
+        else if (!Instant.now().isBefore(current.expiry)) logout();
     }
 
     public void logout() {
         Verified previous = active;
         active = null;
         pending = false;
+        gate.retire();
         repository.logout(repository.currentSnapshot().getSessionEpoch());
-        if (previous != null && !closed) {
-            network.execute(() -> revoke(previous.refresh));
+        String token = previous == null ? null : previous.refresh;
+        if (vault != null) {
+            try {
+                var record = vault.read();
+                if (record != null) token = record.token;
+            } catch (Exception ignored) { }
+            vault.clear();
+        }
+        notifyHost();
+        String revokeToken = token;
+        if (revokeToken != null && !closed) {
+            network.execute(() -> revoke(revokeToken));
         }
     }
 
     @Override public void close() {
         if (closed) return;
-        logout();
+        changed = null;
+        if (vault == null) logout();
+        else {
+            active = null;
+            repository.logout(repository.currentSnapshot().getSessionEpoch());
+        }
         closed = true;
         owner.removeCallbacksAndMessages(null);
         network.shutdown();
@@ -251,33 +397,31 @@ public final class ForegroundAuthSession implements AutoCloseable {
         JSONObject login = new JSONObject(envelope);
         UUID account = uuid(login.getJSONObject("user").getString("id"));
         String refresh = login.getString("refreshToken");
+        try { return verify(envelope, login, account, refresh); }
+        catch (Rejected rejected) { revoke(refresh); throw new ProfileRejected(); }
+        catch (Exception failure) { revoke(refresh); throw failure; }
+    }
+
+    private Verified verify(String envelope, JSONObject login, UUID account, String refresh) throws Exception {
         Instant expiry = Instant.parse(login.getString("accessExpiresAt"));
         String bearer = login.getString("accessToken");
-        try {
             if (bearer.trim().isEmpty() || refresh.trim().isEmpty()) throw new IOException("Missing credential");
-            SelfProfile profile = SelfProfile.parse(request("/api/v1/users/me", null, bearer), account);
-            // The server verified this exact bearer on /users/me. Read its claims only to
-            // correlate the verified bearer with the login envelope, never as local authority.
-            String[] parts = bearer.split("[.]", -1);
-            if (parts.length != 3) throw new IOException("Invalid access token");
-            String payload = new String(
-                    android.util.Base64.decode(parts[1], android.util.Base64.URL_SAFE),
-                    StandardCharsets.UTF_8);
-            UUID session = correlatedSessionId(envelope, payload);
-            JSONObject claims = new JSONObject(payload);
-            if (!account.equals(uuid(claims.getString("sub")))
-                    || !expiry.equals(Instant.ofEpochSecond(claims.getLong("exp")))
-                    || !Instant.now().isBefore(expiry)) {
-                throw new IOException("Auth identity mismatch or expiry");
-            }
-            return new Verified(account, session, refresh, bearer, expiry, profile);
-        } catch (Rejected denied) {
-            revoke(refresh);
-            throw new ProfileRejected();
-        } catch (Exception failure) {
-            revoke(refresh);
-            throw failure;
+        SelfProfile profile = SelfProfile.parse(request("/api/v1/users/me", null, bearer), account);
+        // The server verified this exact bearer on /users/me. Read its claims only to
+        // correlate the verified bearer with the login envelope, never as local authority.
+        String[] parts = bearer.split("[.]", -1);
+        if (parts.length != 3) throw new IOException("Invalid access token");
+        String payload = new String(
+                android.util.Base64.decode(parts[1], android.util.Base64.URL_SAFE),
+                StandardCharsets.UTF_8);
+        UUID session = correlatedSessionId(envelope, payload);
+        JSONObject claims = new JSONObject(payload);
+        if (!account.equals(uuid(claims.getString("sub")))
+                || !expiry.equals(Instant.ofEpochSecond(claims.getLong("exp")))
+                || !Instant.now().isBefore(expiry)) {
+            throw new IOException("Auth identity mismatch or expiry");
         }
+        return new Verified(account, session, refresh, bearer, expiry, profile);
     }
 
     private String request(String path, JSONObject body, String bearer) throws Exception {
@@ -302,7 +446,15 @@ public final class ForegroundAuthSession implements AutoCloseable {
             if (status == 401) throw new Rejected();
             if (status == 204 && bearer == null && body != null) return "";
             if (status != 200) throw new IOException("Auth service unavailable");
-            try (InputStream stream = connection.getInputStream()) {
+            return readBody(connection.getInputStream());
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private String readBody(InputStream input) throws IOException {
+        if (input == null) throw new IOException();
+        try (InputStream stream = input) {
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                 byte[] chunk = new byte[4096];
                 int count;
@@ -312,9 +464,6 @@ public final class ForegroundAuthSession implements AutoCloseable {
                 }
                 return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString();
             }
-        } finally {
-            connection.disconnect();
-        }
     }
 
     // Only called after /users/me has verified the same bearer. No credential decoding for authority.

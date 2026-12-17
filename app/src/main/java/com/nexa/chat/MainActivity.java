@@ -88,7 +88,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             retained = (RetainedSession) getLastCustomNonConfigurationInstance();
             auth = retained == null
-                    ? new ForegroundAuthSession(BuildConfig.AUTH_BASE_URL) : retained.auth;
+                    ? new ForegroundAuthSession(this, BuildConfig.AUTH_BASE_URL) : retained.auth;
             auth.checkExpiry();
         } catch (IllegalArgumentException invalidOrigin) {
             setContentView(R.layout.activity_main);
@@ -120,6 +120,7 @@ public class MainActivity extends AppCompatActivity {
             shell.logout();
             renderSession();
         });
+        auth.observeRestore(this::renderSession);
         shell.start();
     }
 
@@ -132,6 +133,8 @@ public class MainActivity extends AppCompatActivity {
             if (groups != null && GroupsIntegration.get() == groups) groups.scope.sessionChanged();
         }
     }
+
+    private LinearLayout recovery;
 
     private void renderSession() {
         if (shell == null || bindingClosed || isDestroyed()
@@ -151,6 +154,32 @@ public class MainActivity extends AppCompatActivity {
         }
         if (admitted == null) {
             discardRetainedChat();
+            var body = findViewById(R.id.main_content);
+            if (auth.restoring() || auth.retryable() || auth.uncertain()) {
+                if (recovery == null) {
+                    recovery = new LinearLayout(this);
+                    recovery.setOrientation(LinearLayout.VERTICAL);
+                    ((LinearLayout) body.getParent()).addView(recovery, new LinearLayout.LayoutParams(-1, -2));
+                }
+                mountedScope = null;
+                showingAuth = false;
+                body.setVisibility(View.GONE);
+                logout.setVisibility(View.VISIBLE);
+                recovery.removeAllViews();
+                var status = new android.widget.TextView(this);
+                status.setText(auth.restoring() ? R.string.session_restoring
+                        : auth.retryable() ? R.string.session_offline : R.string.session_uncertain);
+                recovery.addView(status);
+                if (auth.retryable()) {
+                    Button retry = new Button(this);
+                    retry.setText(R.string.session_retry);
+                    retry.setOnClickListener(v -> auth.restore());
+                    recovery.addView(retry);
+                }
+                return;
+            }
+            if (recovery != null) recovery.removeAllViews();
+            body.setVisibility(View.VISIBLE);
             if (!showingAuth) {
                 showingAuth = true;
                 mountedScope = null;
@@ -162,6 +191,8 @@ public class MainActivity extends AppCompatActivity {
                 || !mountedScope.getSessionEpoch().equals(admitted.getSessionEpoch())
                 || !mountedScope.getCurrentUserId().equals(admitted.getCurrentUserId())) {
             showingAuth = false;
+            if (recovery != null) recovery.removeAllViews();
+            findViewById(R.id.main_content).setVisibility(View.VISIBLE);
             mountedScope = admitted;
             logout.setVisibility(View.VISIBLE);
             boolean remoteContacts = BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
@@ -399,6 +430,7 @@ public class MainActivity extends AppCompatActivity {
         clearGroups();
         if (!handedOff) clearProfile();
         if (shell != null) shell.close();
+        if (auth != null) auth.observeRestore(null);
         if (auth != null && !handedOff) auth.close();
         super.onDestroy();
     }
