@@ -81,4 +81,32 @@ final class Reactions {
       return true;
     });
   }
+  PremiumLab.Aggregate aggregate(Authentication auth,Target scope,UUID message) {
+    return visible(auth,scope,message,p->{
+      var own=read(p);
+      var counts=new TreeMap<String,String>();
+      if(own.mine()!=null) counts.put(own.mine(),"1");
+      boolean pair="DIRECT".equals(p.getValue("type"));
+      if(pair){
+        // Both participants must still hold a grant and see this exact message.
+        var peer=db.queryForList("""
+            select r.emoji from candidate_reaction r
+            join direct_text_messages m on m.id=r.message_id and m.conversation_id=r.conversation_id
+            join nexa_relationship_candidate.direct_authority_grants g on g.id=r.lineage
+              and g.lifecycle='ACTIVE' and g.conversation_id=r.conversation_id
+            join nexa_relationship_candidate.relationship_pairs p on p.id=g.pair_id
+              and r.actor=case when g.actor_is_low then p.account_low else p.account_high end
+            join nexa_relationship_candidate.direct_disclosure_policies d on d.pair_id=g.pair_id
+              and d.actor_is_low=g.actor_is_low and d.history_revision=r.visibility and d.history_visible and d.metadata_visible
+            where r.actor<>:actor and r.conversation_id=:conversation and r.message_id=:message and r.emoji is not null
+              and exists(select 1 from nexa_relationship_candidate.direct_history_intervals i
+                where i.pair_id=g.pair_id and i.actor_is_low=g.actor_is_low and i.closed_revision is null
+                and i.conversation_id=:conversation and m.server_sequence between i.first_sequence and i.last_sequence)
+            """,p,String.class);
+        if(peer.size()>1) throw AUTHORITY_UNAVAILABLE.failure();
+        peer.forEach(value->counts.merge(value,"1",(old,one)->"2"));
+      }
+      return new PremiumLab.Aggregate(message,Long.toString(own.revision()),own.mine(),counts,pair?"DIRECT_VISIBLE":"SELF_ONLY");
+    });
+  }
 }

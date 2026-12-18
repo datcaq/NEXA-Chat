@@ -25,6 +25,7 @@ import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
 final class PremiumLab {
 
   private final ReplyCandidate replies;
+  private final Reactions reactions;
   private final InboxHost host;
   private final RecipientProgress progress;
   private final PremiumEvents events;
@@ -54,6 +55,7 @@ final class PremiumLab {
     progress=new RecipientProgress(host);
     events=new PremiumEvents(host);
     lookup=new NamedLookup(host);
+    reactions=new Reactions(host);
     replies=new ReplyCandidate(host,groups,manager,sessions);
 
   }
@@ -233,4 +235,24 @@ final class PremiumLab {
   }
   @ExceptionHandler({ReplyCandidate.Changed.class,Reactions.Conflict.class})
   ResponseEntity<?> conflict(){return IDEMPOTENCY_CONFLICT.response();}
+  record Aggregate(UUID messageId,String revision,String mine,Map<String,String> counts,String scope) {}
+  @PutMapping(value="/reactions/{message}",consumes="application/json")
+  ResponseEntity<?> change(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String message,HttpServletRequest request) {
+    var input=body(request,"operationId","expectedRevision","emoji");
+    var emoji=input.path("emoji");
+    if (!emoji.isNull() && !emoji.isTextual()) throw INVALID_REQUEST.failure();
+    var scope=target(room,lineage,revision);
+    reactions.change(auth,scope,id(message),id(input.path("operationId").textValue()),
+        decimal(input.path("expectedRevision").textValue()),emoji.textValue());
+    return reaction(auth,room,lineage,revision,message);
+  }
+
+  @GetMapping("/reactions/{message}")
+  ResponseEntity<?> reaction(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String message) {
+    var scope=target(room,lineage,revision);
+    var mid=id(message);
+    return ok(reactions.aggregate(auth,scope,mid));
+  }
 }
