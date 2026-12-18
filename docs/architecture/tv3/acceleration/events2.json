@@ -1,0 +1,36 @@
+{
+  "head": "87ae75fc4467f16dfee378e7ba2461a92c3bd714",
+  "tree": "74c196d7b3ae393f934cbac48898ee8373650541",
+  "tests": [
+    "\"Suite\",\"Head\",\"DatabaseVersion\",\"Tests\",\"Pass\",\"Fail\",\"Error\",\"Skipped\",\"ExitCode\",\"Status\",\"StartedUtc\",\"FinishedUtc\"",
+    "\"GroupWss\",\"87ae75fc4467f16dfee378e7ba2461a92c3bd714\",\"16.16\",\"26\",\"26\",\"0\",\"0\",\"0\",\"0\",\"PASS\",\"2026-12-18T06:32:09.0251958Z\",\"2026-12-18T06:34:17.3662349Z\""
+  ],
+  "candidate": {
+    "status": "CANDIDATE_TESTED",
+    "scope": "DIRECT internal recipient acknowledgement and dual-visible sender reconciliation, callback only. No live WSS extension, recipient delivery event does not authorize sender push.",
+    "offer": "nexa.premium.v1",
+    "ack": {
+      "messageId": "00000000-0000-4000-8000-000000000001",
+      "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+      "visibilityRevision": "1"
+    },
+    "states": [
+      [],
+      [
+        "DELIVERED"
+      ],
+      [
+        "READ"
+      ],
+      [
+        "DELIVERED",
+        "READ"
+      ]
+    ],
+    "invalidations": [
+      "SUMMARY_CHANGED",
+      "READ_ADVANCED",
+      "DELIVERY_CONFIRMED"
+    ]
+  }
+}
