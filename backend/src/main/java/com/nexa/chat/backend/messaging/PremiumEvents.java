@@ -72,11 +72,15 @@ final class PremiumEvents {
   }
 
   // Only an original DIRECT sender may reconcile. No actor identities in the result.
+  record Fact(String kind,java.time.Instant at) {}
   List<String> states(Authentication auth,Target scope,UUID message) {
+    return facts(auth,scope,message).stream().map(Fact::kind).toList();
+  }
+  List<Fact> facts(Authentication auth,Target scope,UUID message) {
     return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
       if (!row.type().equals("DIRECT")) throw NOT_FOUND.failure();
-      return db.queryForList("with visible as ("+RecipientProgress.visible(row)+") "+"""
-          select distinct r.kind from visible v
+      return db.query("with visible as ("+RecipientProgress.visible(row)+") "+"""
+          select distinct r.kind,r.recorded_at from visible v
           join direct_text_messages m on m.id=v.id and m.authority_binding=:lineage
           join premium_recipient_receipt r on r.conversation_id=:conversation and r.message_id=v.id
             and r.conversation_type='DIRECT' and r.actor_id<>:actor
@@ -93,7 +97,7 @@ final class PremiumEvents {
               and c.conversation_id=r.conversation_id and c.authority_lineage_id=g.id
               and c.visibility_revision=r.visibility_revision and c.read_through_sequence>=v.server_sequence))
           order by r.kind
-          """,RecipientProgress.params(actor,row).addValue("message",message),String.class);
+          """,RecipientProgress.params(actor,row).addValue("message",message),(rs,n)->new Fact(rs.getString(1),rs.getTimestamp(2).toInstant()));
     });
   }
 }

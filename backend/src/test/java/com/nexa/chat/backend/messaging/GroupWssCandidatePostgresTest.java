@@ -103,10 +103,12 @@ class GroupWssCandidatePostgresTest {
     assertFalse(before.isEmpty());
     assertEquals(1, migrations.migrate().migrationsExecuted);
     migrations.validate();
-    for (String fixture : List.of("events","reply","reaction","groupmedia","typed")) {
-      jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/"+fixture+".sql")
-          .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
-    }
+    var lab = org.flywaydb.core.Flyway.configure().dataSource(jdbc.getDataSource())
+        .locations("classpath:premium-lab").table("premium_lab_history")
+        .baselineVersion("0").baselineOnMigrate(true).load();
+    assertEquals(5,lab.migrate().migrationsExecuted);
+    lab.validate();
+    assertEquals(0,lab.migrate().migrationsExecuted);
     assertEquals(0, migrations.migrate().migrationsExecuted);
     assertEquals(before,jdbc.queryForList("select id from conversations order by id"));
     System.out.println("PREMIUM migration=" + migrations.info().current().getVersion()

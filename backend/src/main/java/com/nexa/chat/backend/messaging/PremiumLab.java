@@ -1,0 +1,153 @@
+package com.nexa.chat.backend.messaging;
+
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.*;
+import com.nexa.chat.backend.groups.*;
+import com.nexa.chat.backend.messaging.RecipientProgress.Target;
+import com.nexa.chat.backend.security.TransactionSessionFence;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.*;
+import java.util.*;
+import java.time.*;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.web.bind.annotation.*;
+import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
+
+/** Explicit lab surface. Never advertised in the Android capability map. */
+@RestController
+@Profile("direct-disposable-test")
+@ConditionalOnProperty(name="nexa.premium.lab.enabled",havingValue="true")
+@RequestMapping("/api/lab/v3/{room}/{lineage}/{revision}")
+final class PremiumLab {
+  private final InboxHost host;
+  private final RecipientProgress progress;
+  private final PremiumEvents events;
+  private final NamedLookup lookup;
+  private static final ObjectMapper JSON=new ObjectMapper()
+      .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+      .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+      .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+
+  PremiumLab(InboxCandidateController inbox,GroupCandidateOperations groups,
+      PlatformTransactionManager manager,TransactionSessionFence sessions,
+      org.springframework.core.env.Environment env) throws IOException {
+    if (!env.getProperty("nexa.premium.read-cursor.enabled",Boolean.class,false))
+      throw new IllegalStateException("Lab requires read progress");
+    host=Objects.requireNonNull(inbox.host());
+    var migrations=org.flywaydb.core.Flyway.configure().dataSource(host.storage().getDataSource())
+        .locations("classpath:premium-lab").table("premium_lab_history")
+        .baselineVersion("0").baselineOnMigrate(true).load();
+    if (Boolean.TRUE.equals(env.getProperty("nexa.premium.lab.migrate",Boolean.class,false))) {
+      String db=host.storage().queryForObject("select current_database()",String.class);
+      if (!"nexa_premium_v3_lab".equals(db)) throw new IllegalStateException("Dedicated database required");
+      migrations.migrate();
+    }
+    migrations.validate();
+    if (migrations.info().pending().length!=0) throw new IllegalStateException("Uninstalled lab schema");
+    host.storage().queryForList("select * from premium_read_cursor where false");
+    progress=new RecipientProgress(host);
+    events=new PremiumEvents(host);
+    lookup=new NamedLookup(host);
+  }
+
+  private record NamedLookup(InboxHost host) {
+    void visible(Authentication auth,Target target,UUID message,boolean own) {
+      host.withScope(auth,target.conversation(),target.lineage(),target.visibility(),(actor,row)->{
+        var sql=new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(host.storage());
+        if (sql.queryForList("select id from ("+RecipientProgress.visible(row)+") v where v.id=:message"
+            +(own?" and sender_id=:actor":""),RecipientProgress.params(actor,row).addValue("message",message),
+            UUID.class).isEmpty()) throw NOT_FOUND.failure();
+        return true;
+      });
+    }
+  }
+  static UUID id(String raw) {
+    try { var value=UUID.fromString(raw); if(value.toString().equals(raw)) return value; }
+    catch (RuntimeException malformed) { throw INVALID_REQUEST.failure(); }
+    throw INVALID_REQUEST.failure();
+  }
+  static long decimal(String raw) {
+    if (raw==null || !raw.matches("0|[1-9][0-9]{0,18}")) throw INVALID_REQUEST.failure();
+    try { return Long.parseLong(raw); } catch(NumberFormatException bad){throw INVALID_REQUEST.failure();}
+  }
+  static Target target(String room,String lineage,String revision) {
+    return new Target(id(room),id(lineage),decimal(revision));
+  }
+  private static JsonNode body(HttpServletRequest request,String... keys) {
+    if (request.getHeader("Content-Encoding")!=null || request.getQueryString()!=null) throw INVALID_REQUEST.failure();
+    try {
+      byte[] bytes=request.getInputStream().readNBytes(65537);
+      if (bytes.length>65536) throw INVALID_REQUEST.failure();
+      JsonNode node=JSON.readTree(bytes);
+      if (node==null || !node.isObject() || node.size()!=keys.length) throw INVALID_REQUEST.failure();
+      for(var key:keys) if(!node.has(key)) throw INVALID_REQUEST.failure();
+      return node;
+    } catch(IOException e){throw INVALID_REQUEST.failure();}
+  }
+  private static ResponseEntity<?> ok(Object value) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);
+  }
+  private void direct(Authentication auth,Target scope) {
+    host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      if(!"DIRECT".equals(row.type())) throw NOT_FOUND.failure();
+      return true;
+    });
+  }
+  @PutMapping("/delivery/{message}")
+  ResponseEntity<?> delivery(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String message,HttpServletRequest request) throws IOException {
+    if(request.getInputStream().read()!=-1 || request.getQueryString()!=null) throw INVALID_REQUEST.failure();
+    var scope=target(room,lineage,revision);
+    direct(auth,scope);
+    var mid=id(message);
+    progress.acknowledgeDelivery(auth,scope,mid);
+    if (!progress.reconcile(auth,scope,List.of(mid)).contains(new RecipientProgress.Receipt(mid,"DELIVERED")))
+      throw NOT_FOUND.failure();
+    return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+  }
+  record Evidence(UUID messageId,Instant deliveredAt,Instant readAt) {}
+  @GetMapping("/history/{message}/receipt")
+  ResponseEntity<?> history(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String message) {
+    var scope=target(room,lineage,revision);
+    var mid=id(message);
+    lookup.visible(auth,scope,mid,true);
+    Instant delivered=null,read=null;
+    for(var fact:events.facts(auth,scope,mid)){
+      if("READ".equals(fact.kind())) read=fact.at();
+      if("DELIVERED".equals(fact.kind())) delivered=fact.at();
+    }
+    return ok(new Evidence(mid,delivered,read));
+  }
+
+  @ExceptionHandler(DirectRestErrors.Failure.class)
+  ResponseEntity<?> error(DirectRestErrors.Failure failure){ return failure.error().response(); }
+  @ExceptionHandler(DirectMessagingService.Rejected.class)
+  ResponseEntity<?> reject(DirectMessagingService.Rejected failure){
+    return switch(failure.failure()){
+      case UNAUTHENTICATED -> UNAUTHENTICATED.response();
+      case DENIED -> NOT_FOUND.response();
+      case IDEMPOTENCY_CONFLICT -> IDEMPOTENCY_CONFLICT.response();
+      case INVALID_TEXT -> INVALID_REQUEST.response();
+      default -> AUTHORITY_UNAVAILABLE.response();
+    };
+  }
+  @ExceptionHandler(GroupProblem.class)
+  ResponseEntity<?> group(GroupProblem failure){
+    return switch(failure.status){
+      case 401 -> UNAUTHENTICATED.response();
+      case 400,422 -> INVALID_REQUEST.response();
+      case 403,404 -> NOT_FOUND.response();
+      case 409 -> IDEMPOTENCY_CONFLICT.response();
+      default -> AUTHORITY_UNAVAILABLE.response();
+    };
+  }
+  @ExceptionHandler({IllegalArgumentException.class,IOException.class})
+  ResponseEntity<?> bad(){return INVALID_REQUEST.response();}
+  @ExceptionHandler({org.springframework.dao.DataAccessException.class,org.springframework.transaction.TransactionException.class})
+  ResponseEntity<?> unavailable(){return AUTHORITY_UNAVAILABLE.response();}
+}
