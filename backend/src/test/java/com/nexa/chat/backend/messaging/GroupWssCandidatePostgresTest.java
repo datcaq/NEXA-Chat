@@ -103,12 +103,10 @@ class GroupWssCandidatePostgresTest {
     assertFalse(before.isEmpty());
     assertEquals(1, migrations.migrate().migrationsExecuted);
     migrations.validate();
-    jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/reaction.sql")
-        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
-    jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/reply.sql")
-        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
-    jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/events.sql")
-        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+    for (String fixture : List.of("events","reply","reaction")) {
+      jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/"+fixture+".sql")
+          .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+    }
     assertEquals(0, migrations.migrate().migrationsExecuted);
     assertEquals(before,jdbc.queryForList("select id from conversations order by id"));
     System.out.println("PREMIUM migration=" + migrations.info().current().getVersion()
