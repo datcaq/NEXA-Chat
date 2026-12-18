@@ -14,5 +14,6 @@ be36bc4fcf454f293fa524871bea426098a5f8d6f683b39fb3160256b4b61a00  backend/src/te
 ef9e0cad6710d5bef670e8fa878ad7608483aefef5d9eea17627d250913c5736  backend/src/test/resources/db/groups-candidate/lifecycle.sql
 7fcefb7c8374cedfb2a2deecca66f196c3c531019f53eb3d208e10979dfacf52  backend/src/test/resources/db/groups-candidate/membership-periods.sql
 8f5a7bd9772fff7b4d56ad0894779dabaee7a7afdae2f915edcc2b5b08789479  backend/src/test/resources/db/media-candidate/schema-candidate.sql
+9d58f218e7a7c92171cd3bcd70d0527e91ccc244107e3c339c78f82f6a45544b  backend/src/test/resources/db/premium-candidate/read-state.sql
 e8d04f6640b3bf1e02608e9d9422ef31240ced8e4e95bc27c82e0ff64e3385e3  backend/src/test/resources/db/relationship-candidate/schema-candidate.sql
 be362f3db344d03245e91901e67ef654b4644e329136ccd05d8efc3468c681b2  backend/staging/verify-correlation.sql

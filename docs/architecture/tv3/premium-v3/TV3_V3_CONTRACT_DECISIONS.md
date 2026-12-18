@@ -1,5 +1,13 @@
 # Owner decisions • Premium V3.1/V3.2
 
+## Nullable title decision requested
+
+TV3 candidate always includes title as string or null. Null means no authorized title is available. Exclude denied conversations completely. Never cache a title across scope changes or infer participant information. Use a neutral localized fallback only after checking current access. Confirm the required nullable field and rendering behavior before binding.
+
+TV1 reference codex/tv1-premium-v31-inbox-binding at `20f10302ac7498f2e6a735e9a9029730c0c51673`, tree `530da646530032270ae57052317cead137eb46e5`. Existing DirectConversationListView calls getTitle().trim() and InboxRow.bind returns early for null or empty titles. Do not feed the nullable wire value directly to that legacy path. Verify an authorized neutral fallback and revoked-row removal with the immutable projection. Reported TV1 results are 625/625 JVM, 6/6 Inbox, 76/76 device B and 14/14 staging configuration. TV3 verified the branch SHA and tree only. TV2 published [ac39dba](TV3_V31_PROJECTION_ALIGNMENT.md) on that parent. TV3 verified the pin and ran the six published JUnit tests. TV2 reports focused and full Gradle JVM success. Network parser and live acceptance remain pending.
+
+TV1 proposed 500 ms as Android presentation policy. TV1/TV2 agreement is pending. No backend timing field, timer or authorization condition.
+
 The owner update supplied by Phuc supersedes the original queue below. TV1 reports 625/625 Android JVM presentation tests. TV3 has not repeated that run or verified live binding.
 
 |ID|TV1|TV2|TV3 action|

@@ -27,7 +27,7 @@ def entries(path):
         yield expected, name
 
 
-def verify(run):
+def verify(run, suite_expected):
     spec = json.loads(Path(__file__).parent.parent.joinpath("TV3_V3_OPENAPI.yaml").read_text("utf8"))
     examples = json.loads(Path(__file__).parent.parent.joinpath("TV3_V3_VECTORS.json").read_text("utf8"))
     spec["$ref"] = "#/components/schemas/Inbox"
@@ -36,7 +36,7 @@ def verify(run):
         validator.validate(item)
     for item in examples["invalid"]:
         check(not validator.is_valid(item), "Invalid example was accepted")
-    head = "ad8c10724d95659e3f74bbba936f0b8dd12e09fc"
+    head = "ec11d5d0e124d9104b8ce329d0c6d23a1beddfb9"
     archive = subprocess.check_output(["git", "archive", "--format=zip", head, "backend"])
     with zipfile.ZipFile(io.BytesIO(archive)) as source:
         files = {f.filename for f in source.infolist() if not f.is_dir()}
@@ -45,7 +45,10 @@ def verify(run):
             check(digest(source.read(name)) == expected, name)
         check(not files, "Missing archive entries")
 
-    for manifest in ("EVIDENCE.sha256", "candidate-jar.sha256", "archive.sha256"):
+    manifests = ["EVIDENCE.sha256", "archive.sha256"]
+    if suite_expected == "Verify":
+        manifests.append("candidate-jar.sha256")
+    for manifest in manifests:
         for expected, name in entries(run / manifest):
             file = (run / name).resolve()
             check(file.is_relative_to(run.resolve()), name)
@@ -62,9 +65,16 @@ def verify(run):
             check(row["ExitCode"] == "0" and "exit=0" in (run / (suite + ".exit")).read_text(), suite)
             results[suite] = {(c.get("classname"), c.get("name")) for r in reports for c in r.findall("testcase")}
             print(suite, counts)
+    check(set(results) == {suite_expected}, "Wrong suite")
+    return results
+
+
+def compare(focus, full):
+    results = verify(focus, "GroupWss") | verify(full, "Verify")
     check(results["GroupWss"] <= results["Verify"], "Focused cases missing")
     check(len(results) == 2, "Missing suite")
-    for method in ("inboxAndDiscoveryRejectExpiredDatabaseSessionBeforeJwtExpiry",
+    for method in ("recipientProgressSurvivesFreshHostAndConcurrentSessionsWithoutDisclosure",
+                   "inboxAndDiscoveryRejectExpiredDatabaseSessionBeforeJwtExpiry",
                    "inboxDiscoveryRequiresBothDisposableProfileAndExplicitFlag",
                    "capabilitiesFailClosedAndVisibleProgressCannotSkipAnObservedGap",
                    "inboxDiscoversNewestRoomBeyondFirstThousandAndTwentyFourIds",
@@ -78,4 +88,6 @@ def verify(run):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("run", type=Path)
-    verify(parser.parse_args().run)
+    parser.add_argument("full", type=Path)
+    args = parser.parse_args()
+    compare(args.run, args.full)

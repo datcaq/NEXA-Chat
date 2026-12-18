@@ -1,0 +1,38 @@
+PostgreSQL 16.16
+before restart 19900|1|1|1|100
+PostgreSQL 16.16
+after restart 19900|1|1|1|100
+Seq Scan on premium_read_cursor c  (cost=2.07..67.58 rows=1 width=40) (actual time=0.090..0.091 rows=1 loops=1)
+  Buffers: shared hit=8
+  InitPlan 1 (returns $0)
+    ->  Aggregate  (cost=1.03..1.04 rows=1 width=8) (actual time=0.009..0.010 rows=1 loops=1)
+          Buffers: shared hit=1
+          ->  Seq Scan on premium_recipient_receipt  (cost=0.00..1.02 rows=1 width=0) (actual time=0.006..0.007 rows=1 loops=1)
+                Filter: (kind = 'DELIVERED'::text)
+                Rows Removed by Filter: 1
+                Buffers: shared hit=1
+  InitPlan 2 (returns $1)
+    ->  Aggregate  (cost=1.03..1.04 rows=1 width=8) (actual time=0.002..0.002 rows=1 loops=1)
+          Buffers: shared hit=1
+          ->  Seq Scan on premium_recipient_receipt premium_recipient_receipt_1  (cost=0.00..1.02 rows=1 width=0) (actual time=0.001..0.001 rows=1 loops=1)
+                Filter: (kind = 'READ'::text)
+                Rows Removed by Filter: 1
+                Buffers: shared hit=1
+  SubPlan 3
+    ->  Aggregate  (cost=64.49..64.50 rows=1 width=8) (actual time=0.061..0.062 rows=1 loops=1)
+          Buffers: shared hit=5
+          ->  Nested Loop  (cost=0.29..64.48 rows=1 width=0) (actual time=0.028..0.054 rows=100 loops=1)
+                Buffers: shared hit=5
+                ->  Seq Scan on group_candidate_membership_periods p  (cost=0.00..1.03 rows=1 width=24) (actual time=0.004..0.004 rows=1 loops=1)
+                      Filter: ((ended_at IS NULL) AND (id = c.authority_lineage_id) AND (user_id = c.actor_id))
+                      Rows Removed by Filter: 1
+                      Buffers: shared hit=1
+                ->  Index Scan using group_candidate_text_messages_conversation_id_server_sequen_key on group_candidate_text_messages m  (cost=0.29..63.45 rows=1 width=24) (actual time=0.023..0.039 rows=100 loops=1)
+                      Index Cond: ((conversation_id = p.conversation_id) AND (server_sequence >= p.first_visible_sequence) AND (server_sequence > c.read_through_sequence) AND (server_sequence <= 20000))
+                      Filter: (sender_id <> c.actor_id)
+                      Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=478
+Planning Time: 3.526 ms
+Execution Time: 0.597 ms
+isolated probe removed

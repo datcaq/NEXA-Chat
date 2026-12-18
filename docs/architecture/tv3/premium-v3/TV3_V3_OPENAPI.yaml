@@ -248,7 +248,11 @@
             ]
           },
           "title": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Always present. Null means no authorized display title. Exclude an unauthorized conversation entirely. Never restore cached titles."
           },
           "avatarRef": {
             "type": "null"

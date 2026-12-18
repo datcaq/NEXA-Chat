@@ -33,6 +33,15 @@ vectors = read("TV3_V3_VECTORS.json")
 for key, expected in (("valid", True), ("invalid", False)):
     for value in vectors[key]:
         check(accepts(spec, "Inbox", value) == expected, key)
+item = vectors["valid"][0]["items"][0]
+check(accepts(spec, "Summary", {**item, "title": None}), "nullable title")
+check(not accepts(spec, "Summary", {k:v for k,v in item.items() if k != "title"}), "required title")
+for error in vectors["cursorErrors"]:
+    check(accepts(spec, "Error", error["body"]), "cursor envelope")
+    check({"INVALID_CURSOR": 400, "CURSOR_EXPIRED": 409, "MEMBERSHIP_CHANGED": 409}
+          [error["body"]["code"]] == error["status"], "cursor mapping")
+for example in vectors["projectionOnly"]:
+    check(not accepts(spec, "Inbox", example), "read state exposed before activation")
 caps, transitions = examples("TV3_V3_C2_CAPABILITY_CONTRACT.md")
 check(accepts(spec, "Capabilities", caps), "discovery")
 for case in transitions:

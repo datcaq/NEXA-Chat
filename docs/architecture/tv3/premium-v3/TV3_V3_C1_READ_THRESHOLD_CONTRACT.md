@@ -1,6 +1,6 @@
 # C1 • TV3 read threshold specification for TV2 confirmation
 
-R1 is conditionally agreed. Exact DTO, observation evidence and initial baseline require confirmation. No public mutation route, read table or renderer signal exists in this candidate.
+R1 is conditionally agreed. Exact DTO, observation evidence and initial baseline require confirmation. Only disposable test tables exist. There is no public mutation route or renderer signal. TV1 proposed an Android observation threshold of 500 ms. This remains unapproved and supplies no server evidence. No timing field is accepted.
 
 ## Identity and observation
 
@@ -56,4 +56,4 @@ Unknown or foreign message vector
 2. Unknown, future, unpersisted, hidden, cross-conversation or old-authority-only targets return identical 404 NOT_FOUND. Check access before revision. Changed visibility on an otherwise current scope returns 409 MEMBERSHIP_CHANGED. Clear observations, re-fetch and reauthorize. Missing auth returns 401 UNAUTHENTICATED and authority failure returns 503 AUTHORITY_UNAVAILABLE.
 3. Lock the scoped cursor and compare against current persisted visible rows. For forward progress require a nonempty unique observed list ending at the target, in ascending visible order covering every visible message above current progress through target. A hidden interval creates no obligation. Any visible gap, duplicate ID or out-of-order evidence returns 400 INVALID_REQUEST. Split long prefixes into consecutive requests. Never count a hidden target.
 4. Valid duplicate or lower target is a no-op without revision bump. For simultaneous devices serialize writes. Re-evaluate against committed progress, retry stale overlapping forward evidence after refetch. Never regress. Increment revision only for committed advancement. Return no retired threshold if access changes before disclosure.
-5. ObservedReadWindow tests the prefix calculation with scoped server inputs only. It does not initialize state, perform persistence or enforce transport validation. Durable races, restart and receipt projection remain untested.
+5. ObservedReadWindow tests the prefix calculation with scoped server inputs only. It does not initialize state, perform persistence or enforce transport validation. The separate RecipientProgress disposable test adapter treats the first complete visible prefix as initialization. This is a test policy only. It cannot authorize application activation.

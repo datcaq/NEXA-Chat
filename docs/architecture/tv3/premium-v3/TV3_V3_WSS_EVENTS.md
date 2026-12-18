@@ -2,6 +2,8 @@
 
 No V3 frames are emitted. Existing /realtime, connection.ready, authenticated subscriptions, DIRECT and GROUP v2 continue unchanged. message.ack and group.message.ack mean PERSISTED_ACK only. Discovery of Inbox does not negotiate socket extensions. Require explicit bilateral subprotocol agreement for nexa.premium.v1 on the same authenticated /realtime socket before any V3 event. TV2 must confirm subprotocol compatibility. Without that agreement retain existing frames only. Never open a second socket.
 
+See [TV2 alignment](TV3_V31_PROJECTION_ALIGNMENT.md). Treat these events as invalidations. No base or new snapshot ordering is guaranteed.
+
 ## Envelope
 
 See [complete synthetic JSON frames and recovery cases](TV3_V3_WSS_VECTORS.json). Required top-level fields only. eventId is a stable UUID per recipient event across retries. kind is one exact name below. conversationId and lineage are canonical UUIDs. conversationType DIRECT binds lineage to the recipient active directAuthorityId. GROUP binds it to the recipient active membershipPeriodId. visibilityRevision and revision are canonical decimal bigint strings. payload is an object. No user ID, device ID, sender, body, URL, count of GROUP readers or authorization token in an event.
