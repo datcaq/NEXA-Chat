@@ -222,6 +222,11 @@ public final class DirectConversationListView extends ScrollView implements Auto
                         row -> state.owns(expected, row), this::openSnapshot);
                 binding.prepare(selected).run();
                 filter();
+                int y = returnScroll;
+                returnScroll = 0;
+                if (y > 0) post(() -> {
+                    if (active() && foreground && rest.projection() == state) scrollTo(0, y);
+                });
                 break;
         }
     }
@@ -259,10 +264,25 @@ public final class DirectConversationListView extends ScrollView implements Auto
         return null;
     }
 
+    private int returnScroll;
+
+    public String titleFor(UUID id, UUID lineage) {
+        if (rest == null || id == null || lineage == null || !active() || !foreground
+                || !expected.equals(scope.get())) return null;
+        var state = rest.projection();
+        for (var row : state.rows(selected)) {
+            if (id.equals(row.conversationId()) && state.owns(expected, row)
+                    && lineage.equals(row.type() == PremiumInboxState.Type.GROUP
+                        ? row.membershipPeriod() : row.directAuthorityId())) return row.title();
+        }
+        return null;
+    }
+
     private void openSnapshot(UUID id) {
         var state = rest.projection();
         for (var row : state.rows(selected)) {
             if (!id.equals(row.conversationId())) continue;
+            returnScroll = getScrollY();
             if (row.type() == PremiumInboxState.Type.GROUP) {
                 openGroup.accept(id, row.membershipPeriod());
                 return;

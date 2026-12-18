@@ -74,7 +74,10 @@ public class MainActivity extends AppCompatActivity {
     private DirectPrivacyGuard guard;
     private DirectConversationListView messages;
     private com.nexa.chat.feature.auth.session.SessionRepository.Subscription inboxSession;
-    private final OkHttpClient messagingHttp = new OkHttpClient();
+    // Retire idle TLS connections before the lab server closes them. Never replay scoped calls.
+    private final OkHttpClient messagingHttp = new OkHttpClient.Builder()
+            .connectionPool(new okhttp3.ConnectionPool(5, 10, java.util.concurrent.TimeUnit.SECONDS))
+            .build();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -286,7 +289,7 @@ public class MainActivity extends AppCompatActivity {
                         () -> !bindingClosed && !handedOff && auth.serverSessionId(account, localEpoch)
                                 .filter(expected.sessionId()::equals).isPresent() ? expected : null,
                         (id, period) -> {
-                            navigator.openInbox(this, id.toString(), period, list::refresh, list.readerFor(id, period));
+                            navigator.openInbox(this, id.toString(), period, list::refresh, list.readerFor(id, period), list.titleFor(id, period));
                             if (navigator.hasWindow()) list.invalidateSnapshot();
                         });
                 privacy.observeInbox(list::refresh);
@@ -344,7 +347,7 @@ public class MainActivity extends AppCompatActivity {
         var opened = new DirectChatViewModel(auth, BuildConfig.AUTH_BASE_URL,
                 scope.getCurrentUserId(), scope.getSessionEpoch(), peer, conversation, expectedGrant);
         if (messages != null) opened.bindReader(messages.readerFor(conversation, expectedGrant));
-        reattachMessaging(scope, opened);
+        reattachMessaging(scope, opened, messages == null ? null : messages.titleFor(conversation, expectedGrant));
         if (chat == opened) {
             if (messages != null) messages.invalidateSnapshot();
             guard = new DirectPrivacyGuard(privacy, scope.getCurrentUserId(),
@@ -365,6 +368,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void reattachMessaging(SessionSnapshot admitted, DirectChatViewModel candidate) {
+        reattachMessaging(admitted, candidate, null);
+    }
+
+    private void reattachMessaging(SessionSnapshot admitted, DirectChatViewModel candidate, String title) {
         if (candidate == null) return;
         if (bindingClosed || isFinishing() || isDestroyed() || mountedScope != admitted
                 || !candidate.canReattach(auth, currentForegroundHome())
@@ -376,7 +383,7 @@ public class MainActivity extends AppCompatActivity {
         chat = candidate;
         boolean presented = false;
         try {
-            DirectChatDialog.show(this, candidate, () -> {
+            DirectChatDialog.show(this, candidate, title, () -> {
                 if (chat != candidate) return;
                 releaseGuard();
                 chat = null;
