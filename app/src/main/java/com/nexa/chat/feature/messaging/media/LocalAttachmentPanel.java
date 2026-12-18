@@ -64,6 +64,21 @@ public final class LocalAttachmentPanel extends LinearLayout
         };
     }
 
+    interface GroupSource { void prepare(GroupMediaTransfer transfer) throws IOException; }
+
+    GroupSource freezeGroupSelection(long reservation) {
+        var result = selection.selected();
+        if (closed || frozen || picking != null || result == null) return null;
+        var resolver = host.getContentResolver();
+        frozen = true;
+        render();
+        return transfer -> {
+            var file = result.metadata;
+            transfer.prepare(reservation, AttachmentMetadata.Kind.valueOf(file.kind.name()),
+                    file.mime, file.name, file.size, resolver.openInputStream(result.uri));
+        };
+    }
+
     public void releaseSelection(boolean discard) {
         if (closed) return;
         frozen = false;

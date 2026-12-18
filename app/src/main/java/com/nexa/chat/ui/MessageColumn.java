@@ -14,6 +14,7 @@ import java.time.format.FormatStyle;
 
 /** Only renders owner projections. Never retain a timeline in Android saved state. */
 public final class MessageColumn extends LinearLayout {
+    MessageDecorations decorations;
     private LocalDate lastDay;
     private android.widget.PopupMenu menu;
 
@@ -24,6 +25,7 @@ public final class MessageColumn extends LinearLayout {
 
     @Override protected void onDetachedFromWindow() {
         dismissMenu();
+        if (decorations != null) decorations.close();
         getViewTreeObserver().removeOnScrollChangedListener(scrolled);
         observations.clear();
         super.onDetachedFromWindow();
@@ -40,6 +42,8 @@ public final class MessageColumn extends LinearLayout {
             dismissMenu();
             var popup = new android.widget.PopupMenu(getContext(), anchor);
             popup.getMenu().add(android.R.string.copy);
+            var handlers = new java.util.HashMap<Integer, Runnable>();
+            if (decorations != null) decorations.menu(bubble, popup.getMenu(), handlers);
             popup.setOnDismissListener(ignored -> {
                 anchor.setAlpha(1f);
                 if (menu == popup) menu = null;
@@ -48,6 +52,11 @@ public final class MessageColumn extends LinearLayout {
                 // A focusable popup owns window focus. Recheck the original projection instead.
                 if (menu != popup || anchor.getParent() != this || !anchor.isAttachedToWindow()
                         || !anchor.isShown() || !allowed.getAsBoolean()) return true;
+                Runnable handler = handlers.get(item.getItemId());
+                if (handler != null) {
+                    handler.run();
+                    return true;
+                }
                 var clip = android.content.ClipData.newPlainText("", raw);
                 var extras = new android.os.PersistableBundle();
                 extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
@@ -118,6 +127,7 @@ public final class MessageColumn extends LinearLayout {
     public void reset() {
         observations.clear();
         dismissMenu();
+        if (decorations != null) decorations.reset();
         removeAllViews();
         lastDay = null;
     }

@@ -53,16 +53,18 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     private int attempts;
 
     public static final class Row {
-        public final UUID id;
+        public final UUID id, replyToMessageId, clientMessageId;
         public final boolean own;
         public final String text;
         public final List<AttachmentMetadata> attachments;
         public final java.time.Instant displayedAt;
         Row(UUID id, boolean own, String text, List<AttachmentMetadata> attachments) {
-            this(id, own, text, attachments, null);
+            this(id, own, text, attachments, null, null, null);
         }
         private Row(UUID id, boolean own, String text, List<AttachmentMetadata> attachments,
-                    java.time.Instant displayedAt) {
+                    java.time.Instant displayedAt, UUID replyToMessageId, UUID clientMessageId) {
+            this.clientMessageId = own ? clientMessageId : null;
+            this.replyToMessageId = replyToMessageId;
             this.displayedAt = displayedAt;
             this.attachments = attachments;
             this.id = id;
@@ -95,6 +97,15 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     }
 
     private final UUID expectedGrant;
+    private final UUID expectedConversation;
+
+    boolean authorizes(com.nexa.chat.feature.messaging.advanced.MessageActions actions) {
+        var scope = actions.admission();
+        return current() && scope.type == com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Type.DIRECT
+                && actions.belongsTo(expectedConversation, expectedGrant)
+                && scope.session.account().equals(user) && scope.session.epoch().equals(epoch)
+                && auth.serverSessionId(user, epoch).filter(scope.session.sessionId()::equals).isPresent();
+    }
     private com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader;
 
     public void bindReader(com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader) {
@@ -114,6 +125,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     public DirectChatViewModel(ForegroundAuthSession auth, String origin, UUID user, UUID epoch,
             UUID peer, UUID expectedConversation, UUID expectedGrant) {
         this.expectedGrant = expectedGrant;
+        this.expectedConversation = expectedConversation;
         this.auth = auth;
         chat = new DirectChatScope(user, epoch, expectedConversation, () -> auth.isCurrentScope(user, epoch));
         presentation = chat.presentation;
@@ -313,7 +325,9 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             var files = media ? DirectMediaRest.projection(GroupChatWire.uuid(message, "conversationId"), message)
                     : java.util.Collections.<AttachmentMetadata>emptyList();
             rows.put(sequence, new Row(id, user.equals(GroupChatWire.uuid(message, "senderId")),
-                    GroupChatWire.string(message, "body"), files, displayTime(message)));
+                    GroupChatWire.string(message, "body"), files, displayTime(message),
+                    GroupChatWire.optionalId(message, "replyToMessageId"),
+                    GroupChatWire.optionalId(message, "clientMessageId")));
             publish();
         } catch (RuntimeException invalid) { close(); }
     }

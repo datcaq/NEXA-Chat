@@ -140,6 +140,23 @@ public class GroupChatWireTest {
         assertEquals(max, GroupChatWire.History.parse(C, history.replace(overflow, max)).items.get(0).serverSequence);
     }
 
+    @Test public void replyTargetIsCanonicalAndConsistentAcrossHistoryAndLive() throws Exception {
+        var target = UUID.randomUUID();
+        String message = messageWithSequence("8").replace("\"body\":", "\"replyToMessageId\":\"" + target + "\",\"body\":");
+        var history = GroupChatWire.History.parse(C, "{\"items\":[" + message + "],\"nextCursor\":null}");
+        assertEquals(target, history.items.get(0).replyToMessageId);
+        var generation = UUID.randomUUID();
+        var subscription = UUID.randomUUID();
+        var delivery = new GroupChatWire.Delivery(C, () -> true);
+        delivery.bindGeneration(generation);
+        assertTrue(delivery.bindSubscription(generation, subscription));
+        assertEquals(target, delivery.live(generation, liveFrame(generation, subscription, message)).replyToMessageId);
+        assertNull(GroupChatWire.optionalId(JsonParser.parseString(message.replace("replyToMessageId", "replyToId"))
+                .getAsJsonObject(), "replyToMessageId"));
+        assertNull(GroupChatWire.optionalId(JsonParser.parseString(message.replace(target.toString(), "1-1-1-1-1"))
+                .getAsJsonObject(), "replyToMessageId"));
+    }
+
     private static String messageWithSequence(String sequence) {
         return "{\"messageId\":\"" + MESSAGE + "\",\"conversationId\":\"" + C
                 + "\",\"senderUserId\":\"" + UUID.randomUUID() + "\",\"serverSequence\":\"" + sequence

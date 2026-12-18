@@ -16,8 +16,15 @@ public final class PremiumEvents {
     private final Set<UUID> events = new HashSet<>();
     private final Map<String, Long> revisions = new HashMap<>();
 
+    private final boolean deliveryApproved;
+
+    public PremiumEvents() { this(false); }
+
+    PremiumEvents(boolean deliveryApproved) { this.deliveryApproved = deliveryApproved; }
+
     public static boolean negotiated(Response handshake) {
-        return handshake.code() == 101
+        return handshake.code() == 101 && handshake.request().url().isHttps()
+                && "/realtime".equals(handshake.request().url().encodedPath())
                 && handshake.request().headers("Sec-WebSocket-Protocol").equals(java.util.Collections.singletonList(PROTOCOL))
                 && handshake.headers("Sec-WebSocket-Protocol").equals(java.util.Collections.singletonList(PROTOCOL));
     }
@@ -57,17 +64,18 @@ public final class PremiumEvents {
                     id(payload, "throughMessageId");
                     break;
                 case "DELIVERY_CONFIRMED":
-                    if (group || !caps.receipt || payload.size() != 2) return false;
+                    if (!deliveryApproved || group || !caps.receipt || payload.size() != 2) return false;
                     id(payload, "messageId");
-                    Instant.parse(string(payload, "deliveredAt"));
-                    // No separately approved delivery transport in this checkpoint.
-                    return false;
+                    String at = string(payload, "deliveredAt");
+                    if (!at.endsWith("Z")) return false;
+                    Instant.parse(at);
+                    break; // Invalidate only. Socket frames cannot establish delivery.
                 default: return false;
             }
             String actual = string(frame, "visibilityRevision");
             PremiumInboxWire.bigint(actual);
             if (!visibility.equals(actual)) return true;
-            if (revision <= revisions.getOrDefault(kind, -1L) || !events.add(event)) return false;
+            if (!events.add(event) || revision <= revisions.getOrDefault(kind, -1L)) return false;
             revisions.put(kind, revision);
             return true;
         } catch (RuntimeException malformed) { return false; }

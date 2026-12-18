@@ -42,6 +42,55 @@ public class PremiumEvidenceTest {
         assertNull(receipt.seen(id));
     }
 
+    @Test public void explicitReceiptEvidenceRequiresMatchingSessionAndOutgoingHistory() throws Exception {
+        UUID message = UUID.randomUUID();
+        var direct = row(false);
+        var client = new DirectReceiptClient(expected, () -> active, direct, caps(true, true), Map.of(message, 4L));
+        var ack = DirectReceiptClient.Evidence.recipientAck(message.toString(), "2026-12-18T00:00:00Z");
+        var foreign = new Scope(expected.account(), expected.epoch(), UUID.randomUUID());
+        client.merge(foreign, direct, ack);
+        assertNull(client.deliveredAt(message));
+        client.merge(expected, direct, ack);
+        assertNotNull(client.deliveredAt(message));
+        assertNull(client.seen(message));
+        client.merge(expected, direct, DirectReceiptClient.Evidence.committedRead("4"));
+        assertTrue(client.seen(message));
+        assertThrows(IllegalArgumentException.class, () -> DirectReceiptClient.Evidence.committedRead("0"));
+        assertThrows(IllegalArgumentException.class, () -> DirectReceiptClient.Evidence.committedRead("01"));
+        client.close();
+        assertNull(client.deliveredAt(message));
+        assertNull(client.seen(message));
+    }
+
+    @Test public void negotiatedDeliveryOnlyInvalidatesAndRequiresSeparateApproval() throws Exception {
+        var direct = row(false);
+        var id = direct.conversationId();
+        var lineage = direct.directAuthorityId();
+        var caps = caps(true, true);
+        var frame = new com.google.gson.JsonObject();
+        frame.addProperty("eventId", UUID.randomUUID().toString());
+        frame.addProperty("kind", "DELIVERY_CONFIRMED");
+        frame.addProperty("conversationId", id.toString());
+        frame.addProperty("conversationType", "DIRECT");
+        frame.addProperty("lineage", lineage.toString());
+        frame.addProperty("visibilityRevision", "2");
+        frame.addProperty("revision", "9");
+        var payload = new com.google.gson.JsonObject();
+        payload.addProperty("messageId", UUID.randomUUID().toString());
+        payload.addProperty("deliveredAt", "2026-12-18T00:00:00Z");
+        frame.add("payload", payload);
+        var events = new PremiumEvents(true);
+        assertFalse(new PremiumEvents().invalidates(frame.toString(), true, caps, id, false, lineage, "2"));
+        assertFalse(events.invalidates(frame.toString(), false, caps, id, false, lineage, "2"));
+        assertTrue(events.invalidates(frame.toString(), true, caps, id, false, lineage, "2"));
+        assertFalse(events.invalidates(frame.toString(), true, caps, id, false, lineage, "2"));
+        frame.addProperty("eventId", UUID.randomUUID().toString());
+        frame.addProperty("revision", "7");
+        assertFalse(events.invalidates(frame.toString(), true, caps, id, false, lineage, "2"));
+        frame.addProperty("conversationType", "GROUP");
+        assertFalse(new PremiumEvents(true).invalidates(frame.toString(), true, caps, id, true, lineage, "2"));
+    }
+
     @Test public void negotiationMustBeBilateral() {
         String key = "Sec-WebSocket-Protocol", value = "nexa.premium.v1";
         var request = new Request.Builder().url("https://example.invalid/realtime");

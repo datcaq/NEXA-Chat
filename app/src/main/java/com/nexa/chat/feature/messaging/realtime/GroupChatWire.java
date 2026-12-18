@@ -59,6 +59,7 @@ public final class GroupChatWire {
 
     public static final class Message {
         public final UUID messageId, conversationId, senderUserId;
+        public final UUID replyToMessageId, clientMessageId;
         public final String serverSequence, messageType, body;
         public final Instant createdAt;
 
@@ -66,6 +67,8 @@ public final class GroupChatWire {
             messageId = uuid(json, "messageId");
             conversationId = uuid(json, "conversationId");
             senderUserId = uuid(json, "senderUserId");
+            replyToMessageId = optionalId(json, "replyToMessageId");
+            clientMessageId = optionalId(json, "clientMessageId");
             serverSequence = sequence(json);
             messageType = string(json, "messageType");
             body = string(json, "body");
@@ -236,6 +239,15 @@ public final class GroupChatWire {
         var value = json.getAsJsonPrimitive(key);
         if (!value.isString()) throw new IllegalArgumentException("Expected string");
         return value.getAsString();
+    }
+
+    // Optional reference only. Ignore embedded previews and unrecognized aliases.
+    static UUID optionalId(JsonObject json, String key) {
+        var value = json.get(key);
+        if (value == null || value.isJsonNull() || !value.isJsonPrimitive()
+                || !value.getAsJsonPrimitive().isString()) return null;
+        try { return uuid(json, key); }
+        catch (IllegalArgumentException malformed) { return null; }
     }
 
     static UUID uuid(JsonObject json, String key) {

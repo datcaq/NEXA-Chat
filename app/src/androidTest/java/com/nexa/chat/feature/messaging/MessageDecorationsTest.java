@@ -1,0 +1,140 @@
+package com.nexa.chat.feature.messaging;
+
+import static androidx.test.espresso.Espresso.onView;
+import android.view.View;
+import androidx.test.espresso.ViewAction;
+import androidx.test.espresso.UiController;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.junit.Assert.*;
+
+import android.view.ViewGroup;
+import android.widget.*;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.platform.app.InstrumentationRegistry;
+import com.nexa.chat.MainActivity;
+import com.nexa.chat.R;
+import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
+import com.nexa.chat.feature.messaging.advanced.MessageActions;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.*;
+import com.nexa.chat.ui.MessageColumn;
+import com.nexa.chat.ui.MessageDecorations;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.Test;
+
+public class MessageDecorationsTest {
+    // Dispatch to the actual popup row, independent of its animated screen coordinates.
+    private ViewAction chooseRow() {
+        return new ViewAction() {
+            public org.hamcrest.Matcher<View> getConstraints() {
+                return androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(TextView.class);
+            }
+            public String getDescription() { return "Choose the matching popup item"; }
+            public void perform(UiController controller, View label) {
+                long deadline = android.os.SystemClock.uptimeMillis() + 3000;
+                while (!isDisplayed().matches(label) && android.os.SystemClock.uptimeMillis() < deadline)
+                    controller.loopMainThreadForAtLeast(16);
+                assertTrue(isDisplayed().matches(label));
+                View row = label;
+                while (!(row.getParent() instanceof AdapterView)) row = (View) row.getParent();
+                var list = (AdapterView<?>) row.getParent();
+                int position = list.getPositionForView(row);
+                assertTrue(list.performItemClick(row, position, list.getItemIdAtPosition(position)));
+                controller.loopMainThreadUntilIdle();
+            }
+        };
+    }
+
+    private void await(ActivityScenario<MainActivity> scenario, java.util.function.BooleanSupplier ready) {
+        var deadline = android.os.SystemClock.uptimeMillis() + 3000;
+        var result = new java.util.concurrent.atomic.AtomicBoolean();
+        do {
+            scenario.onActivity(host -> result.set(ready.getAsBoolean()));
+            if (result.get()) return;
+            android.os.SystemClock.sleep(25);
+        } while (android.os.SystemClock.uptimeMillis() < deadline);
+        fail("Popup selection did not reach its current message");
+    }
+
+    @Test public void replyMenuScrollReactionAndRevocationScrubExistingViews() {
+        UUID source = UUID.randomUUID(), reply = UUID.randomUUID();
+        var scope = new ChatAdmission(new Scope(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()),
+                Type.GROUP, UUID.randomUUID(), UUID.randomUUID(), 17);
+        var selected = new AtomicReference<UUID>();
+        var actions = new MessageActions(scope, () -> scope, operation -> true, (admission, key, id, emoji, rev) -> {
+            selected.set(id);
+            return true;
+        }, Collections.singleton("👍"));
+        var column = new AtomicReference<MessageColumn>();
+        var draft = new AtomicReference<TextView>();
+        var scroll = new AtomicReference<ScrollView>();
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(host -> {
+                var layout = new LinearLayout(host);
+                layout.setOrientation(LinearLayout.VERTICAL);
+                layout.setPadding(0, 220, 0, 0);
+                var viewport = new ScrollView(host);
+                scroll.set(viewport);
+                var timeline = new MessageColumn(host);
+                column.set(timeline);
+                viewport.addView(timeline);
+                layout.addView(viewport, new LinearLayout.LayoutParams(-1, 500));
+                var binding = new MessageDecorations(timeline, actions, null);
+                draft.set(binding.draft());
+                layout.addView(binding.draft());
+                host.addContentView(layout, new ViewGroup.LayoutParams(-1, -1));
+                var first = timeline.message("Private original", false, null, "Private original", actions::current);
+                binding.bind(first, source, null, null);
+                for (int i = 0; i < 24; i++) timeline.note("Spacer");
+                var second = timeline.message("Answer", true, null, "Answer", actions::current);
+                binding.bind(second, reply, source, null);
+                binding.publish();
+                actions.reactions.merge(scope, null, actions.reactions.decode(source, "1",
+                        Collections.singletonMap("👍", "2"), null));
+            });
+            onView(withText("Private original")).check(matches(isDisplayed()));
+            scenario.onActivity(host -> assertTrue(column.get().getChildAt(0).performLongClick()));
+            onView(withText(R.string.message_reply)).inRoot(androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()).perform(chooseRow());
+            await(scenario, () -> actions.selected() != null);
+            scenario.onActivity(host -> {
+                assertEquals(source, actions.selected());
+                assertTrue(draft.get().getText().toString().contains("Private original"));
+            });
+            onView(withText("Private original")).check(matches(isDisplayed()));
+            scenario.onActivity(host -> assertTrue(column.get().getChildAt(0).performLongClick()));
+            onView(withText("👍")).inRoot(androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()).perform(chooseRow());
+            await(scenario, () -> selected.get() != null && column.get().hasWindowFocus());
+            assertEquals(source, selected.get());
+            scenario.onActivity(host -> scroll.get().scrollTo(0, 100000));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(host -> {
+                var timeline = column.get();
+                TextView quote = null, aggregate = null;
+                for (int i = 0; i < timeline.getChildCount(); i++) {
+                    var item = (TextView) timeline.getChildAt(i);
+                    if (item.getText().toString().startsWith("↪")) quote = item;
+                    if (item.getText().toString().contains("👍")) aggregate = item;
+                }
+                assertNotNull(quote);
+                assertNotNull(aggregate);
+                int position = scroll.get().getScrollY();
+                assertTrue(position > 0);
+                assertTrue(quote.performClick());
+                assertTrue(scroll.get().getScrollY() < position);
+                actions.hide(scope, source);
+                assertEquals("", quote.getText().toString());
+                assertEquals("", aggregate.getText().toString());
+                assertEquals("", draft.get().getText().toString());
+                assertNull(quote.getParent());
+                assertNull(actions.selected());
+                actions.close();
+                for (int i = 0; i < timeline.getChildCount(); i++) {
+                    String text = ((TextView) timeline.getChildAt(i)).getText().toString();
+                    assertFalse(text.contains("Private") || text.contains("Answer"));
+                }
+            });
+        }
+    }
+}
