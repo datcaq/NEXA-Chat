@@ -1,0 +1,78 @@
+name: nexa-review-only
+x-safe: &safe
+  restart: "no"
+  logging:
+    driver: local
+    options: {max-size: "8m", max-file: "3"}
+  security_opt: ["no-new-privileges:true"]
+services:
+  db:
+    <<: *safe
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    networks: [storage]
+    mem_limit: 768m
+    cpus: 1
+    environment:
+      POSTGRES_DB: nexa
+      POSTGRES_USER: bootstrap
+      POSTGRES_PASSWORD_FILE: /run/secrets/bootstrap
+    secrets: [bootstrap]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","bootstrap","-d","nexa"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  api:
+    <<: *safe
+    build:
+      context: .
+      args:
+        EXPECTED_SHA256: ${EXPECTED_SHA256:?provide verified artifact hash}
+    networks: [storage,front]
+    depends_on:
+      db: {condition: service_healthy}
+    mem_limit: 768m
+    cpus: 1
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid"]
+    environment:
+      SPRING_PROFILES_ACTIVE: release-review
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      DATABASE_URL: jdbc:postgresql://db:5432/nexa
+      DATABASE_USER: nexa_app
+      LOGGING_LEVEL_ROOT: WARN
+    secrets:
+      - source: application
+        target: DATABASE_PASSWORD
+    healthcheck:
+      test: ["CMD","bash","-ec","exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 15s
+      timeout: 4s
+      retries: 6
+  proxy:
+    <<: *safe
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    networks: [front]
+    mem_limit: 192m
+    cpus: 0.5
+    ports: ["127.0.0.1:38443:443"]
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?provide approved DNS name}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro","tls:/data"]
+    healthcheck:
+      test: ["CMD","caddy","validate","--config","/etc/caddy/Caddyfile"]
+      interval: 60s
+      timeout: 8s
+      retries: 3
+networks:
+  storage: {internal: true}
+  front: {internal: true}
+volumes:
+  pgdata: {}
+  tls: {}
+secrets:
+  bootstrap: {file: "${SECRET_ROOT:?set private path}/bootstrap"}
+  application: {file: "${SECRET_ROOT:?set private path}/application"}

@@ -2184,6 +2184,7 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     if(groups) {
       builder.environment().putAll(Map.of(
           "NEXA_GROUPS_LIFECYCLE_CANDIDATE_ENABLED","true",
+          "NEXA_TEST_ACCELERATION_ENABLED","true",
           "NEXA_GROUPS_MEMBERSHIP_PERIOD_CANDIDATE_ENABLED","true",
           "NEXA_GROUPS_POSTGRES_DIRECTORY_CANDIDATE_ENABLED","true"));
     }

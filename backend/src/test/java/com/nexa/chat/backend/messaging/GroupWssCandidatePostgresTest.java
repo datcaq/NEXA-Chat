@@ -1423,9 +1423,27 @@ class GroupWssCandidatePostgresTest {
       assertTrue(sub.emit(change,e -> assertEquals(change,e)));
       assertFalse(sub.emit(change,e -> fail()));
     }
+    var react=new Reactions(host);
+    var directEvent=react.change(inbound,peerTarget,firstId,UUID.randomUUID(),0,"\ud83d\udc4d");
+    for (int boot=0;boot<2;boot++) {
+      CombinedPersistentBackendPostgresTest.withRemoteNode(true,(origin,process)->{
+        var witness=origin+"/__test/acceleration/"+conversation+"/"+peerTarget.lineage()+"/"+peerTarget.visibility()+"/"+firstId;
+        var token=new HttpHeaders();
+        token.setBearerAuth(b.bearer());
+        var observed=http.exchange(witness,HttpMethod.GET,new HttpEntity<>(token),JsonNode.class);
+        assertEquals(200,observed.getStatusCode().value());
+        var payload=observed.getBody();
+        assertEquals(1L,payload.required("reaction").asLong());
+        assertEquals(queue.getFirst().eventId().toString(),payload.required("events").required(0).asText());
+        assertEquals("DELIVERED",payload.required("receipts").required(0).asText());
+        assertEquals("READ",payload.required("receipts").required(1).asText());
+        System.out.println("Premium authenticated cold reader PID="+process.pid()+" delivery+read+reaction");
+      });
+    }
     visibility.replace(pair,b.id(),conversation,
         List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(2,2)));
     assertTrue(events.states(auth,directTarget,firstId).isEmpty());
+    assertThrows(DirectRestErrors.Failure.class,()->react.dispatch(inbound,peerTarget,firstId,directEvent,e->fail()));
     var retiredSubscription = events.new Subscription(inbound,peerTarget,List.of("nexa.premium.v1"),"nexa.premium.v1");
     assertThrows(DirectRestErrors.Failure.class,()->retiredSubscription.emit(queue.getFirst(),e -> fail()));
     UUID hiddenMessage = jdbc.queryForObject("select id from direct_text_messages where conversation_id=? and server_sequence=2",

@@ -1,0 +1,15 @@
+{
+ admin off
+ auto_https disable_redirects
+}
+https://{$SERVER_NAME} {
+ tls internal
+ header Strict-Transport-Security "max-age=300"
+ @api path /api/v1/* /realtime /realtime/*
+ handle @api {
+  reverse_proxy api:8080 {
+   header_up -Forwarded
+  }
+ }
+ respond 404
+}
