@@ -1,24 +1,67 @@
-Maven 3.9.16 / Java 21 / PostgreSQL 16.16 / Windows / HTTP probe exit 0
-nexa-day7-final-bd4b1cfb0e9b nexa_day7_android_disposable 16.16
-127.0.0.1:30443 {'capabilities': {'inbox.v1': True, 'read-receipt.v1': False, 'read-cursor.v1': False}}
+JDK 21 / Maven 3.9.16 / PostgreSQL 16.16
+61662691 bytes
+48498b9bb256537e7baf530bd3309fd33a38ee9c1dfc5bd7cfbe9ed27ea53ff1
+u3-budget.log
+nexa-day7-unified-772f4495d464 nexa_day7_android_disposable 16.16
+PASS active upload limit across two nodes and disconnected client lease release
+PASS repeated coordinated sweeps skip locked row, recover stale lease and preserve linked files
+u3-image.log
+sha256:0ffe24689fc0008bda63d3792cabc2c1dd4fb9f265adda358dd120562abff71e
+u3-lab-probe.log
+nexa-day7-unified-772f4495d464 nexa_day7_android_disposable 16.16
+127.0.0.1:31443 {'capabilities': {'read-receipt.v1': False, 'read-cursor.v1': False, 'inbox.v1': True}}
 PASS real HTTPS A/B/C, WSS v2, timestamp, preview
-127.0.0.1:30444 {'capabilities': {'read-receipt.v1': False, 'read-cursor.v1': True, 'inbox.v1': True}}
-127.0.0.1:30445 {'capabilities': {'read-receipt.v1': False, 'read-cursor.v1': True, 'inbox.v1': True}}
+127.0.0.1:31444 {'capabilities': {'inbox.v1': True, 'read-cursor.v1': True, 'read-receipt.v1': False}}
+127.0.0.1:31445 {'capabilities': {'read-cursor.v1': True, 'read-receipt.v1': False, 'inbox.v1': True}}
 PASS two-node first observed prefix
 PASS UNREAD=1 and v3.1 projection
 PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2
 PASS recipient ACK and authorized sender history
 PASS negotiated WSS replay across replicas
 PASS reply + scoped reaction DIRECT_VISIBLE
+PASS fenced snapshot identity and quote
 PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial
 PASS reply + scoped reaction SELF_ONLY
+PASS fenced snapshot identity and quote
 PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial
 PASS GROUP upload/retry/settle/download
+PASS concurrent upload retry, pending/committed/capacity rejection, release
+PASS full file bytes 11000016
 PASS PNG JPEG MP4 structure, MIME, hash, expiry, cancellation, concurrent settlement, rollback, cross-account denial
 PASS voice and media after process restart
+bytes released before cutoff 196608
+bytes released before cutoff 1507328
+PASS cancellation, logout and removal during download plus interrupted upload
 PASS GROUP observed prefix, outsider denial, retirement and fresh period
 PASS retired session rejected across instances
 PASS restored 9 table digests including Flyway lineage on isolated clone
-app edb1d81e6ba35c6d2f2f09e57b83071863ecd2a5e32b9a644dcf5c803a748af7  /run/stage/backend.jar
-replica edb1d81e6ba35c6d2f2f09e57b83071863ecd2a5e32b9a644dcf5c803a748af7  /run/stage/backend.jar
-legacy edb1d81e6ba35c6d2f2f09e57b83071863ecd2a5e32b9a644dcf5c803a748af7  /run/stage/backend.jar
+PASS clone GROUP and VOICE byte checksums with linkage
+u3-lab-start.log
+u3-serving-probe.log
+nexa-day7-serving-48fdaa4ee498 nexa_day7_android_disposable 16.16
+127.0.0.1:32443 {'capabilities': {'read-cursor.v1': False, 'inbox.v1': True, 'read-receipt.v1': False}}
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+127.0.0.1:32444 {'capabilities': {'inbox.v1': True, 'read-receipt.v1': False, 'read-cursor.v1': True}}
+127.0.0.1:32445 {'capabilities': {'read-receipt.v1': False, 'read-cursor.v1': True, 'inbox.v1': True}}
+PASS two-node first observed prefix
+PASS UNREAD=1 and v3.1 projection
+PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2
+PASS privileged paths denied
+shared history statuses [200, 200, 200, 200, 200, 200, 200, 200, 429, 429, 429, 429]
+recovered 200
+capabilities requests 40 concurrency 4 errors 0 p50_ms 133.59 p95_ms 217.61 max_ms 260.29
+0.16% 289.4MiB / 768MiB
+0.19% 291.4MiB / 768MiB
+0.27% 55.94MiB / 384MiB
+PASS avatar privacy and profile
+PASS DIRECT attachment-only identity and complete download 9000016
+DIRECT bytes before cutoff 851968
+PASS DIRECT block, concealment and stopped download
+PASS shared limiter recovery, logout and session revocation
+PASS internal readiness 204 503 204
+u3-serving-start.log
+u3-upgrade.log
+PASS restored DIRECT media chunks, checksum and linkage
+PASS restore, failed upgrade rollback, lock timeout, repeat apply, message and visibility digest 8501d5ec3a40ae917dec8e806e6de7af
+reserve-probe.log
+PASS insufficient configured media reserve denied readiness

@@ -47,5 +47,24 @@
         "00000000-0000-4000-8000-000000000001"
       ]
     }
+  ],
+  "labResponses": [
+    {
+      "code": "STORAGE_BUDGET"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "sequence": "1",
+      "kind": "VOICE",
+      "lane": "typed",
+      "created_at": "2026-12-18T08:00:00Z",
+      "own": false,
+      "quote": null
+    }
+  ],
+  "servingResponses": [
+    {
+      "code": "RATE_LIMITED"
+    }
   ]
 }

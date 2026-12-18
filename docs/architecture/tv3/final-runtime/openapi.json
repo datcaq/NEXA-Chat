@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "TV3 isolated lab only",
-    "version": "0.1"
+    "version": "0.2"
   },
   "paths": {
     "/api/lab/v3/{room}/{lineage}/{revision}/delivery/{message}": {
@@ -578,6 +578,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Lab budget rejection",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "STORAGE_BUDGET"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -692,6 +702,16 @@
                       "format": "uuid"
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Lab budget rejection",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "STORAGE_BUDGET"
                 }
               }
             }
@@ -980,6 +1000,16 @@
                       "type": "string"
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Lab budget rejection",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "STORAGE_BUDGET"
                 }
               }
             }
@@ -1530,6 +1560,168 @@
             }
           }
         }
+      }
+    },
+    "/api/lab/v3/{room}/{lineage}/{revision}/history/{message}/stream/{upload}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineage",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "upload",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See README for errors"
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "description": "Private GROUP stream. Check content length and digest. Discard truncated responses."
+      }
+    },
+    "/api/lab/v3/{room}/{lineage}/{revision}/snapshot": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineage",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See README for errors"
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "sequence",
+                      "created_at",
+                      "kind",
+                      "own",
+                      "quote",
+                      "lane"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "sequence": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$"
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "own": {
+                        "type": "boolean"
+                      },
+                      "quote": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                      },
+                      "lane": {
+                        "type": "string",
+                        "enum": [
+                          "typed",
+                          "legacy"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "At most 50 authorized entries. Identity is UUID, sequence is lane-local. No cross-lane cursor."
       }
     }
   },
