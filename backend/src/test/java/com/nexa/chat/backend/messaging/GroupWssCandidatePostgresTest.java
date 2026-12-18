@@ -103,6 +103,8 @@ class GroupWssCandidatePostgresTest {
     assertFalse(before.isEmpty());
     assertEquals(1, migrations.migrate().migrationsExecuted);
     migrations.validate();
+    jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/reply.sql")
+        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/events.sql")
         .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     assertEquals(0, migrations.migrate().migrationsExecuted);
@@ -1482,6 +1484,20 @@ class GroupWssCandidatePostgresTest {
     assertTrue(tx.execute(s -> projection.load(outsider.caller(), scopes)).isEmpty());
     assertTrue(tx.execute(s -> projection.load(a.caller(), List.of(
         new InboxProjection.Scope(group, UUID.randomUUID(), 1)))).isEmpty());
+    var replies = new ReplyCandidate(host,operations,manager,sessions);
+    var replyKey=UUID.randomUUID();
+    assertThrows(DirectRestErrors.Failure.class,()->replies.direct(auth,directTarget,replyKey,"reply",hiddenMessage));
+    assertEquals(2L,jdbc.queryForObject("select last_sequence from direct_pairs where conversation_id=?",Long.class,conversation));
+    replies.direct(auth,directTarget,replyKey,"reply",firstId);
+    replies.direct(auth,directTarget,replyKey,"reply",firstId);
+    assertEquals(3L,jdbc.queryForObject("select last_sequence from direct_pairs where conversation_id=?",Long.class,conversation));
+    var groupTarget = new RecipientProgress.Target(group,room.lineage(),room.visibilityRevision());
+    assertThrows(DirectRestErrors.Failure.class,()->replies.group(auth,groupTarget,replyKey,"reply",firstId));
+    replies.group(auth,groupTarget,replyKey,"reply",room.last().id());
+    replies.group(auth,groupTarget,replyKey,"reply",room.last().id());
+    UUID child=jdbc.queryForObject("select child from candidate_group_reply where conversation_id=?",UUID.class,group);
+    assertEquals(room.last().id(),replies.project(auth,groupTarget,child).orElseThrow().replyToMessageId());
+    assertThrows(DirectRestErrors.Failure.class,()->replies.project(other,groupTarget,child));
     var expired = new InboxPages(projection,
         java.time.Clock.offset(java.time.Clock.systemUTC(), java.time.Duration.ofHours(1)),
         new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"), java.time.Duration.ofMinutes(1));

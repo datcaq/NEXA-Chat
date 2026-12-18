@@ -90,6 +90,11 @@ public final class GroupCandidateOperations {
 
   private SendResult send(VerifiedCaller caller, UUID conversationId, UUID expectedPeriod,
       UUID clientMessageId, String body, Consumer<Membership> checkAdmission) {
+    return sendAtomic(caller,conversationId,expectedPeriod,clientMessageId,body,checkAdmission, result -> {});
+  }
+
+  SendResult sendAtomic(VerifiedCaller caller, UUID conversationId, UUID expectedPeriod,
+      UUID clientMessageId, String body, Consumer<Membership> checkAdmission, Consumer<SendResult> extension) {
     requireOutsideTransaction();
     if (clientMessageId == null || body == null || body.isBlank() || body.indexOf('\0') >= 0
         || body.getBytes(StandardCharsets.UTF_8).length > maxBodyBytes) throw invalid();
@@ -106,7 +111,9 @@ public final class GroupCandidateOperations {
           throw concealed();
         if (!original.message().body().equals(body))
           throw new GroupProblem(409, "IDEMPOTENCY_CONFLICT", "Operation payload changed");
-        return new SendResult(original.message(), false, membership);
+        var replay = new SendResult(original.message(), false, membership);
+        extension.accept(replay);
+        return replay;
       }
       long sequence = jdbc.queryForObject("""
           update group_candidate_streams set last_sequence=last_sequence+1
@@ -122,7 +129,9 @@ public final class GroupCandidateOperations {
       Message message = jdbc.queryForObject("select " + COLUMNS
           + " from group_candidate_text_messages where id=?", GroupCandidateOperations::stored,
           messageId).message();
-      return new SendResult(message, true, membership);
+      var created = new SendResult(message, true, membership);
+      extension.accept(created);
+      return created;
     });
   }
 

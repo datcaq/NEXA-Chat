@@ -1,0 +1,85 @@
+package com.nexa.chat.backend.messaging;
+
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.security.core.Authentication;
+import com.nexa.chat.backend.groups.*;
+import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
+import com.nexa.chat.backend.messaging.RecipientProgress.Target;
+
+/** No public wire. Identity-only target projection is recomputed per viewer. */
+final class ReplyCandidate {
+  private final InboxHost host;
+  private final JdbcTemplate jdbc;
+  private final PersistentDirectRestPolicy policy;
+  private final DirectMessagingService direct;
+  private final GroupCandidateOperations groups;
+
+  ReplyCandidate(InboxHost host, GroupCandidateOperations groups,
+      org.springframework.transaction.PlatformTransactionManager manager,
+      com.nexa.chat.backend.security.TransactionSessionFence fence) {
+    this.host=host;
+    jdbc=host.storage();
+    this.groups=groups;
+    policy=new PersistentDirectRestPolicy(jdbc,manager,fence);
+    direct=new DirectMessagingService(jdbc,manager,policy);
+  }
+
+  record Link(UUID replyToMessageId) {}
+  static final class Changed extends RuntimeException {}
+
+  void direct(Authentication auth,Target scope,UUID key,String body,UUID replyTo) {
+    var actor=DirectVerifiedPrincipal.from(auth);
+    var store=new DirectMessageStore(jdbc);
+    var result=direct.sendAtomic(actor,new DirectMessagingService.Send(scope.conversation(),key,scope.lineage(),body),
+        proof -> {
+          var message=proof.original().message();
+          var pair=store.findPair(scope.conversation()).orElseThrow();
+          var history=policy.history(actor,pair,scope.conversation(),store.watermark(scope.conversation()))
+              .orElseThrow(NOT_FOUND::failure);
+          if (history.revision()!=scope.visibility()) throw MEMBERSHIP_CHANGED.failure();
+          var sequence=jdbc.queryForList("select server_sequence from direct_text_messages where conversation_id=? and id=?",
+              Long.class,scope.conversation(),replyTo);
+          if (sequence.size()!=1 || sequence.getFirst()>=message.serverSequence() ||
+              history.intervals().stream().noneMatch(i -> i.first()<=sequence.getFirst() && i.last()>=sequence.getFirst()))
+            throw NOT_FOUND.failure();
+          link("direct",scope,message.id(),replyTo,proof.kind()==DirectMessagingService.SendKind.CREATED);
+        });
+    // No outcome or original message is exposed. Wire conflict requires final A10 admission.
+    if (result.kind()==DirectMessagingService.SendKind.CONFLICT) throw NOT_FOUND.failure();
+  }
+
+  void group(Authentication auth,Target scope,UUID key,String body,UUID replyTo) {
+    CandidateGroupSend.apply(groups,DirectVerifiedPrincipal.from(auth).ownerCaller(),scope.conversation(),
+        scope.lineage(),key,body,result -> {
+          var membership=result.membership();
+          if (membership.visibilityRevision()!=scope.visibility()) throw MEMBERSHIP_CHANGED.failure();
+          var sequence=jdbc.queryForList("""
+              select server_sequence from group_candidate_text_messages
+              where conversation_id=? and id=? and server_sequence>=? and server_sequence<?
+              """,Long.class,scope.conversation(),replyTo,membership.firstVisibleSequence(),
+              Long.parseLong(result.message().serverSequence()));
+          if (sequence.size()!=1) throw NOT_FOUND.failure();
+          link("group",scope,result.message().messageId(),replyTo,result.created());
+        });
+  }
+
+  private void link(String type,Target scope,UUID child,UUID parent,boolean created) {
+    String table="candidate_"+type+"_reply";
+    if (created) jdbc.update("insert into "+table+"(conversation_id,child,parent) values(?,?,?)",
+        scope.conversation(),child,parent);
+    else if (!jdbc.queryForList("select parent from "+table+" where conversation_id=? and child=?",
+        UUID.class,scope.conversation(),child).equals(List.of(parent))) throw new Changed();
+  }
+
+  Optional<Link> project(Authentication auth, Target scope,UUID child) {
+    return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      String table=row.type().equals("GROUP")?"candidate_group_reply":"candidate_direct_reply";
+      return new NamedParameterJdbcTemplate(jdbc).queryForList("with visible as ("+RecipientProgress.visible(row)
+          +") select p.id from "+table+" r join visible c on c.id=r.child join visible p on p.id=r.parent"
+          +" where r.conversation_id=:conversation and r.child=:child",
+          RecipientProgress.params(actor,row).addValue("child",child),UUID.class).stream().map(Link::new).findFirst();
+    });
+  }
+}

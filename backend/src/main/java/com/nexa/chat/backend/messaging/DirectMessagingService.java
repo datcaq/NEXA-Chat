@@ -174,6 +174,17 @@ public final class DirectMessagingService {
   }
 
   private SendProof sendOutcome(Caller caller, Send operation, RestAuthority rest) {
+    return sendOutcome(caller, operation, rest, proof -> {});
+  }
+
+  // Internal candidate seam. The extension cannot authorize a send or change its outcome.
+  SendProof sendAtomic(DirectVerifiedPrincipal actor, Send operation, java.util.function.Consumer<SendProof> extension) {
+    if (!(authority instanceof PersistentDirectRestPolicy persistent)) throw new Rejected(Failure.DENIED);
+    return sendOutcome(actor, operation, persistent, extension);
+  }
+
+  private SendProof sendOutcome(Caller caller, Send operation, RestAuthority rest,
+                                java.util.function.Consumer<SendProof> extension) {
     Objects.requireNonNull(operation.conversationId());
     Objects.requireNonNull(operation.clientMessageId());
     Objects.requireNonNull(operation.originalBinding());
@@ -182,7 +193,11 @@ public final class DirectMessagingService {
       throw new Rejected(Failure.DENIED);
     for (int attempt = 0; attempt < MAX_SEND_ATTEMPTS; attempt++) {
       try {
-        return committed(() -> sendInTransaction(caller, operation, rest));
+        return committed(() -> {
+          var result = sendInTransaction(caller, operation, rest);
+          if (result.kind() != SendKind.CONFLICT) extension.accept(result);
+          return result;
+        });
       } catch (LockSetExpanded retry) {
         // The failed transaction released its locks. Discover the set again in a fresh transaction.
       }
