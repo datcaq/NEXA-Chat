@@ -1042,4 +1042,58 @@ class GroupWssCandidatePostgresTest {
     }
     @Override public void close() { socket.abort(); }
   }
+  @Test
+  void inboxProjectionFiltersBeforeChoosingLatestAndRequiresCurrentLineage(
+      @Autowired com.nexa.chat.backend.privacy.PostgresHistoryVisibility visibility) {
+    Actor a = actor(), b = actor(), outsider = actor();
+    UUID group = group(a, b);
+    var tx = new TransactionTemplate(manager);
+    var projection = new InboxProjection(jdbc);
+    var member = new InboxProjection.Scope(group, period(group, a), 1);
+    assertThrows(IllegalStateException.class, () -> projection.load(a.caller(), List.of(member)));
+    assertNull(tx.execute(s -> projection.load(a.caller(), List.of(member))).getFirst().last());
+    operations.send(b.caller(), group, period(group, b), UUID.randomUUID(), "Group message");
+    var pair = DirectMessagingService.AccountPair.of(a.id(), b.id());
+    for (var actor : List.of(a, b)) {
+      relationships.setDisclosure(pair, actor.id(), new PostgresRelationshipWriter.Disclosure(true,true,true,true));
+      relationships.grantConsent(pair, actor.id());
+      relationships.setFreshOriginalPermission(pair, actor.id(), true);
+    }
+    var headers = new HttpHeaders();
+    headers.setBearerAuth(a.bearer());
+    String base = "/api/v1/conversations";
+    var opened = http.postForEntity(base + "/direct",
+        new HttpEntity<>(Map.of("peerUserId", b.id()), headers), JsonNode.class);
+    assertEquals(201, opened.getStatusCode().value());
+    UUID conversation = UUID.fromString(opened.getBody().required("id").asText());
+    UUID grant = UUID.fromString(opened.getBody().required("directAuthorityId").asText());
+    headers.set("X-Direct-Authority", grant.toString());
+    for (String body : List.of("Visible", "Hidden")) {
+      var request = new java.util.HashMap<String,Object>();
+      request.put("clientMessageId", UUID.randomUUID());
+      request.put("body", body);
+      request.put("type", "TEXT");
+      request.put("attachmentIds", List.of());
+      request.put("replyToMessageId", null);
+      assertEquals(201, http.postForEntity(base + "/" + conversation + "/messages",
+          new HttpEntity<>(request, headers), JsonNode.class).getStatusCode().value());
+    }
+    visibility.replace(pair, a.id(), conversation,
+        List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(1, 1)));
+    var direct = new InboxProjection.Scope(conversation, grant, 2);
+    var scopes = List.of(member, direct);
+    var rows = tx.execute(s -> projection.load(a.caller(), scopes));
+    assertEquals(2, rows.size());
+    assertEquals("Visible", rows.getFirst().last().excerpt());
+    assertEquals(1L, rows.getFirst().last().sequence());
+    assertTrue(rows.getFirst().last().own());
+    assertEquals("Group message", rows.getLast().last().excerpt());
+    assertFalse(rows.getLast().last().own());
+    assertTrue(tx.execute(s -> projection.load(outsider.caller(), scopes)).isEmpty());
+    assertTrue(tx.execute(s -> projection.load(a.caller(), List.of(
+        new InboxProjection.Scope(group, UUID.randomUUID(), 1)))).isEmpty());
+    relationships.block(pair, b.id());
+    assertEquals(List.of(rows.getLast()), tx.execute(s -> projection.load(a.caller(), scopes)));
+  }
+
 }
