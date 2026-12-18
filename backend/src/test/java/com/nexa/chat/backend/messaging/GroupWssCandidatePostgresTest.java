@@ -46,6 +46,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Proposed GROUP framing executed on the existing TLS WSS host; owner wire acceptance is separate. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+    "nexa.premium.discovery.enabled=true", "nexa.premium.inbox.enabled=true",
     "server.address=127.0.0.1", "nexa.auth.postgres-candidate.enabled=true",
     "nexa.privacy.postgres-candidate.enabled=true", "nexa.groups.postgres-directory-candidate.enabled=true",
     "nexa.groups.membership-period-candidate.enabled=true", "nexa.messaging.group-candidate.enabled=true",
@@ -84,6 +85,8 @@ class GroupWssCandidatePostgresTest {
   @DynamicPropertySource static void configure(DynamicPropertyRegistry properties) throws Exception {
     CombinedPersistentBackendPostgresTest.configure(properties);
     byte[] key = new byte[32]; new java.security.SecureRandom().nextBytes(key);
+    byte[] inboxKey = new byte[32]; new java.security.SecureRandom().nextBytes(inboxKey);
+    properties.add("nexa.premium.inbox.cursor-key", () -> Base64.getEncoder().encodeToString(inboxKey));
     properties.add("nexa.messaging.group-candidate.cursor-key", () -> Base64.getEncoder().encodeToString(key));
   }
   @BeforeAll static void schema(@Autowired JdbcTemplate jdbc, @Autowired PlatformTransactionManager manager) throws Exception {
@@ -1084,6 +1087,29 @@ class GroupWssCandidatePostgresTest {
     @Override public void close() { socket.abort(); }
   }
   @Test
+  void capabilitiesFailClosedAndVisibleProgressCannotSkipAnObservedGap() {
+    var env = new org.springframework.mock.env.MockEnvironment();
+    assertTrue(InboxCandidateController.capabilities(env).values().stream().noneMatch(Boolean::booleanValue));
+    for (String key : List.of("inbox", "read-receipt", "read-cursor")) {
+      var invalid = new org.springframework.mock.env.MockEnvironment()
+          .withProperty("nexa.premium." + key + ".enabled", "true");
+      assertThrows(IllegalStateException.class, () -> InboxCandidateController.capabilities(invalid));
+    }
+    var scope = new ObservedReadWindow.Scope(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), 17);
+    var initial = new ObservedReadWindow.Progress(scope, 0);
+    UUID first = new UUID(9, 1), last = new UUID(1, 1);
+    var visible = List.of(new ObservedReadWindow.Persisted(first, 2), new ObservedReadWindow.Persisted(last, 9));
+    assertThrows(DirectRestErrors.Failure.class, () ->
+        ObservedReadWindow.resolve(initial, scope, visible, List.of(last), last));
+    assertEquals(9L, ObservedReadWindow.resolve(initial, scope, visible, List.of(first, last), last));
+    assertEquals(9L, ObservedReadWindow.resolve(new ObservedReadWindow.Progress(scope, 9),
+        scope, visible, List.of(first), first));
+    assertThrows(DirectRestErrors.Failure.class, () -> ObservedReadWindow.resolve(initial,
+        new ObservedReadWindow.Scope(scope.actor(), scope.conversation(), UUID.randomUUID(), 17),
+        visible, List.of(first), first));
+  }
+
+  @Test
   void inboxProjectionFiltersBeforeChoosingLatestAndRequiresCurrentLineage(
       @Autowired com.nexa.chat.backend.privacy.PostgresHistoryVisibility visibility,
       @Autowired com.nexa.chat.backend.security.TransactionSessionFence sessions,
@@ -1158,6 +1184,62 @@ class GroupWssCandidatePostgresTest {
     var pages = new InboxPages(projection, java.time.Clock.systemUTC(),
         new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"), java.time.Duration.ofMinutes(1));
     var all = InboxPages.Filter.ALL;
+    var caps = request(HttpMethod.GET, "/api/v1/capabilities", a, null);
+    assertEquals(200, caps.getStatusCode().value());
+    assertEquals("no-store", caps.getHeaders().getCacheControl());
+    var features = caps.getBody().required("capabilities");
+    assertTrue(features.required("inbox.v1").booleanValue());
+    assertFalse(features.required("read-cursor.v1").booleanValue());
+    assertFalse(features.required("read-receipt.v1").booleanValue());
+    String path = "/api/v1/inbox";
+    assertEquals(401, http.getForEntity(path, JsonNode.class).getStatusCode().value());
+    for (String bad : List.of("?limit=0", "?limit=101", "?filter=UNREAD", "?actor=a", "?limit=1&limit=2")) {
+      var invalid = request(HttpMethod.GET, path + bad, a, null);
+      assertEquals(400, invalid.getStatusCode().value());
+      assertEquals("INVALID_REQUEST", invalid.getBody().required("code").asText());
+    }
+    var mixed = request(HttpMethod.GET, path + "?limit=1", a, null);
+    assertEquals(200, mixed.getStatusCode().value());
+    assertEquals("no-store", mixed.getHeaders().getCacheControl());
+    String continuation = path + "?limit=1&cursor=" + mixed.getBody().required("nextCursor").asText();
+    var more = request(HttpMethod.GET, continuation, a, null).getBody();
+    assertEquals(mixed.getBody().required("snapshotRevision"), more.required("snapshotRevision"));
+    assertTrue(more.required("nextCursor").isNull());
+    for (var payload : List.of(mixed.getBody(), more)) {
+      var entry = payload.required("items").required(0);
+      assertTrue(entry.required("unreadCount").isNull());
+      assertTrue(entry.required("readThrough").isNull());
+      assertTrue(entry.required("avatarRef").isNull());
+      assertTrue(entry.required("lastVisibleMessage").required("senderDisplayName").isNull());
+      boolean isDirect = entry.required("type").asText().equals("DIRECT");
+      assertEquals(isDirect, entry.required("membershipPeriod").isNull());
+      assertEquals(!isDirect, entry.required("directAuthorityId").isNull());
+      assertEquals(isDirect ? "Visible" : "Group message",
+          entry.required("lastVisibleMessage").required("excerpt").asText());
+    }
+    assertEquals("GROUP", request(HttpMethod.GET, path + "?filter=GROUP", a, null)
+        .getBody().required("items").required(0).required("type").asText());
+    assertTrue(request(HttpMethod.GET, path, outsider, null).getBody().required("items").isEmpty());
+    for (var bad : List.of(request(HttpMethod.GET, continuation, outsider, null),
+        request(HttpMethod.GET, continuation + "x", a, null))) {
+      assertEquals(400, bad.getStatusCode().value());
+      assertEquals("INVALID_CURSOR", bad.getBody().required("code").asText());
+    }
+
+    var origin = java.time.Instant.parse("2026-01-01T00:00:00Z");
+    java.util.function.IntFunction<InboxHost> at = seconds -> new InboxHost(jdbc, manager, sessions, fence,
+        java.time.Clock.fixed(origin.plusSeconds(seconds), java.time.ZoneOffset.UTC), signer,
+        java.time.Duration.ofSeconds(300));
+    String timed = at.apply(0).page(auth, all, 1, null).next();
+    assertNull(at.apply(299).page(auth, all, 1, timed).next());
+    assertEquals(DirectRestErrors.CURSOR_EXPIRED, assertThrows(InboxPages.CursorFailure.class,
+        () -> at.apply(300).page(auth, all, 1, timed)).error);
+    var current = new ObservedReadWindow.Scope(a.id(), conversation, grant, dm.visibilityRevision());
+    var initial = new ObservedReadWindow.Progress(current, 0);
+    var messages = List.of(new ObservedReadWindow.Persisted(dm.last().id(), dm.last().sequence()));
+    assertEquals(1L, ObservedReadWindow.resolve(initial, current, messages, List.of(dm.last().id()), dm.last().id()));
+    assertEquals(DirectRestErrors.NOT_FOUND, assertThrows(DirectRestErrors.Failure.class, () ->
+        ObservedReadWindow.resolve(initial, current, messages, List.of(room.last().id()), room.last().id())).error());
     var start = host.page(auth, all, 1, null);
     var later = new InboxHost(jdbc, manager, sessions, fence,
         java.time.Clock.offset(java.time.Clock.systemUTC(), java.time.Duration.ofMinutes(2)),
@@ -1200,6 +1282,9 @@ class GroupWssCandidatePostgresTest {
         List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(1, 2)));
     assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
         pages.page(a.caller(), scopes, all, 1, first.next())));
+    var stale = request(HttpMethod.GET, continuation, a, null);
+    assertEquals(409, stale.getStatusCode().value());
+    assertEquals("MEMBERSHIP_CHANGED", stale.getBody().required("code").asText());
     assertThrows(IllegalArgumentException.class, () -> host.page(auth, all, 1, start.next()));
     assertEquals("Hidden", tx.execute(s -> projection.load(a.caller(), List.of(direct))).getFirst().last().excerpt());
     byte[] pdf = ("%PDF-1.7\n" + "sample".repeat(50) + "\n%%EOF\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII);
@@ -1247,6 +1332,8 @@ class GroupWssCandidatePostgresTest {
             .collect(java.util.stream.Collectors.toSet()));
     assertEquals(204, http.postForEntity("/api/v1/auth/logout", Map.of("refreshToken", a.refresh()),
         Void.class).getStatusCode().value());
+    assertEquals(401, request(HttpMethod.GET, path, a, null).getStatusCode().value());
+    assertEquals(401, request(HttpMethod.GET, "/api/v1/capabilities", a, null).getStatusCode().value());
     assertThrows(DirectMessagingService.Rejected.class, () -> host.page(auth, all, 10, null));
     assertTrue(tx.execute(s -> projection.load(a.caller(), scopes)).isEmpty());
   }

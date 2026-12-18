@@ -12,8 +12,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * admission in this transaction. Never bind scopes from an HTTP request. Not a bean.
  */
 final class InboxProjection {
-  record Scope(UUID conversation, UUID lineage, long watermark, long revision) {
-    Scope(UUID conversation, UUID lineage, long watermark) { this(conversation, lineage, watermark, 0); }
+  record Scope(UUID conversation, UUID lineage, long watermark, long revision, String title) {
+    Scope(UUID conversation, UUID lineage, long watermark) { this(conversation, lineage, watermark, 0, ""); }
     Scope {
       if (conversation == null || lineage == null || watermark < 0) throw new IllegalArgumentException();
     }
@@ -99,7 +99,7 @@ final class InboxProjection {
         left join lateral (
           select t.id message, t.server_sequence seq, t.sender_id=a.user_id own,
                  case when to_jsonb(t)->>'media_items' is null then 'TEXT'
-                      when jsonb_array_length(to_jsonb(t)->'media_items')=1
+                      when jsonb_array_length(to_jsonb(t)->'media_items')>=1
                         then to_jsonb(t)->'media_items'->0->>'mediaType'
                       else 'MEDIA' end kind,
                  case when to_jsonb(t)->>'media_items' is null then left(t.payload,160) end excerpt,

@@ -16,13 +16,13 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Internal only. No component scan registration or transport binding. */
+/** Service for the disposable Inbox candidate. */
 final class InboxHost {
-  record Item(UUID conversation, String type, String title, Instant updatedAt,
+  record Item(UUID conversation, String type, String title, Instant updatedAt, UUID lineage, long visibilityRevision,
               InboxProjection.Preview preview, String avatarRef, Long unreadCount, Long readThrough) {
     @Override public String toString() { return "Item[redacted]"; }
   }
-  record Result(List<Item> items, String next) {
+  record Result(List<Item> items, String next, String revision) {
     @Override public String toString() { return "Result[redacted]"; }
   }
 
@@ -82,7 +82,7 @@ final class InboxHost {
         var title = metadata.get().visiblePeerTitle();
         titles.put(row.id(), title == null || title.isBlank() ? "Direct chat" : title);
         scopes.add(new InboxProjection.Scope(row.id(), metadata.get().activeGrant(), watermark,
-            history.get().revision()));
+            history.get().revision(), titles.get(row.id())));
       }
       for (UUID room : rooms) {
         groups.requireActive(actor, room);
@@ -94,13 +94,13 @@ final class InboxHost {
             where c.id=? and p.user_id=? and p.ended_at is null for share of p,e
             """, (rs, n) -> {
               titles.put(room, rs.getString(1));
-              return new InboxProjection.Scope(room, rs.getObject(2, UUID.class), rs.getLong(4), rs.getLong(3));
+              return new InboxProjection.Scope(room, rs.getObject(2, UUID.class), rs.getLong(4), rs.getLong(3), rs.getString(1));
             }, room, id));
       }
       var page = pages.page(actor, scopes, filter, limit, token);
       policy.requireCurrentSession(principal, id);
       return new Result(page.items().stream().map(row -> new Item(row.conversation(), row.type(),
-          titles.get(row.conversation()), row.visibleUpdatedAt(), row.last(), null, null, null)).toList(), page.next());
+          titles.get(row.conversation()), row.visibleUpdatedAt(), row.lineage(), row.visibilityRevision(), row.last(), null, null, null)).toList(), page.next(), page.snapshotRevision());
     });
   }
 }
