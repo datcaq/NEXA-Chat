@@ -7,4 +7,7 @@
     <string name="inbox_pdf">PDF</string>
     <string name="inbox_video">Video</string>
     <string name="inbox_choose">Choose an attachment</string>
+    <string name="inbox_unread_number">%1$d unread</string>
+    <string name="inbox_own">You</string>
+    <string name="inbox_short_hint">Search</string>
 </resources>

@@ -7,4 +7,7 @@
     <string name="inbox_pdf">PDF</string>
     <string name="inbox_video">Video</string>
     <string name="inbox_choose">Chọn tệp đính kèm</string>
+    <string name="inbox_unread_number">%1$d chưa đọc</string>
+    <string name="inbox_own">Bạn</string>
+    <string name="inbox_short_hint">Tìm kiếm</string>
 </resources>

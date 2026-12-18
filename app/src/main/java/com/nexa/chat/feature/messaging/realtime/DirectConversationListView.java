@@ -12,7 +12,7 @@ import com.nexa.chat.feature.messaging.model.Conversation;
 import com.nexa.chat.feature.messaging.repository.ConversationRepository;
 import java.util.List;
 import com.nexa.chat.ui.InboxFormat;
-import com.nexa.chat.ui.InboxTime;
+import com.nexa.chat.ui.InboxRow;
 import android.widget.EditText;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -47,11 +47,16 @@ public final class DirectConversationListView extends ScrollView implements Auto
         layout.setBackgroundResource(R.color.home_surface);
         search = (EditText) android.view.LayoutInflater.from(getContext())
                 .inflate(R.layout.inbox_search, layout, false);
+        InboxRow.adaptSearch(search);
         layout.addView(search);
         noMatch = new TextView(getContext());
         noMatch.setText(R.string.inbox_none);
         noMatch.setGravity(android.view.Gravity.CENTER);
         noMatch.setTextAppearance(R.style.NexaCaption);
+        int gap = getResources().getDimensionPixelSize(R.dimen.nx_16);
+        noMatch.setPadding(gap, gap, gap, gap);
+        noMatch.setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.nx_search, 0, 0);
+        noMatch.setCompoundDrawablePadding(gap);
         noMatch.setVisibility(GONE);
         layout.addView(noMatch);
         layout.addView(this, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -98,71 +103,57 @@ public final class DirectConversationListView extends ScrollView implements Auto
             status(R.string.messaging_direct_list_empty, false);
             return;
         }
-        content.removeAllViews();
+        clearRows();
         if (noMatch != null) noMatch.setVisibility(GONE);
         var clock = java.time.Clock.systemDefaultZone();
         var locale = getResources().getConfiguration().getLocales().get(0);
         for (var row : InboxFormat.sorted(rows)) {
-            var button = new Button(getContext());
-            button.setAllCaps(false);
-            button.setBackgroundTintList(null);
-            button.setBackgroundResource(R.drawable.nx_inbox_row);
-            button.setTextSize(16);
-            button.setTextColor(getContext().getColor(R.color.home_text));
-            int gap = getResources().getDimensionPixelSize(R.dimen.nx_12);
-            button.setPadding(gap, gap, gap, gap);
-            button.setMinHeight(gap * 5);
-            button.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
-            var avatar = com.nexa.chat.ui.InboxAvatar.forTitle(getContext(), row.getTitle());
-            button.setCompoundDrawablesRelative(avatar, null, null, null);
-            button.setCompoundDrawableTintList(null);
-            button.setCompoundDrawablePadding(gap);
-            var params = new android.widget.LinearLayout.LayoutParams(-1, -2);
-            button.setMaxLines(2);
-            button.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            button.setLayoutParams(params);
-            button.setText(row.getTitle().isEmpty()
-                    ? getContext().getString(R.string.messaging_realtime_title) : row.getTitle());
-            button.setTag(InboxFormat.key(row.getTitle()));
+            var button = new InboxRow(getContext());
             String stamp = InboxFormat.timestamp(row.getUpdatedAt(), clock, locale,
                     getContext().getString(R.string.inbox_yesterday));
-            if (!stamp.isEmpty()) {
-                var time = new InboxTime(getContext(), stamp);
-                var screen = getResources().getConfiguration();
-                if (screen.fontScale > 1.3f || (screen.screenWidthDp < 360 && screen.fontScale > 1.1f)) {
-                    button.append("\n" + stamp);
-                    button.setMaxLines(3);
-                } else {
-                    button.setCompoundDrawablesRelative(avatar, null, time, null);
-                    button.setContentDescription(button.getText() + ", " + stamp);
-                }
-            }
-            button.setOnClickListener(ignored -> {
-                if (active() && button.getParent() == content && button.getVisibility() == VISIBLE) open.accept(row);
-            });
+            button.direct(this::active, row.getTitle().trim().isEmpty()
+                    ? getContext().getString(R.string.messaging_realtime_title) : row.getTitle(),
+                    stamp, () -> open.accept(row));
             content.addView(button);
         }
         filter();
     }
 
-    private void status(int label, boolean retry) {
+    private void clearRows() {
+        for (int i = 0; i < content.getChildCount(); i++) {
+            if (content.getChildAt(i) instanceof InboxRow) ((InboxRow) content.getChildAt(i)).retire();
+        }
         content.removeAllViews();
+    }
+
+    private void status(int label, boolean retry) {
+        clearRows();
         if (noMatch != null) noMatch.setVisibility(GONE);
+        if (label == R.string.messaging_direct_list_loading) {
+            for (int i = 0; i < 3; i++) content.addView(new com.nexa.chat.ui.InboxSkeleton(getContext()));
+        }
         var text = new TextView(getContext());
         text.setText(label);
         text.setTextAppearance(R.style.NexaBody);
         text.setGravity(android.view.Gravity.CENTER);
         int pad = getResources().getDimensionPixelSize(R.dimen.nx_24);
-        text.setPadding(pad, pad * 2, pad, pad);
-        text.setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.ic_home_messages, 0, 0);
+        text.setPadding(pad, pad, pad, pad);
+        if (label != R.string.messaging_direct_list_loading) {
+            text.setCompoundDrawablesWithIntrinsicBounds(0, retry ? R.drawable.nx_retry : R.drawable.ic_home_messages, 0, 0);
+        }
         text.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(getContext().getColor(R.color.home_accent)));
         text.setCompoundDrawablePadding(pad / 2);
         text.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         content.addView(text);
         if (retry) {
             var button = new Button(getContext());
+            com.nexa.chat.ui.ChatStyle.action(button, 0, true);
+            var retryLayout = new LinearLayout.LayoutParams(-2, -2);
+            retryLayout.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            button.setLayoutParams(retryLayout);
+            button.setMinWidth(pad * 5);
             button.setText(R.string.messaging_realtime_retry);
-            button.setOnClickListener(ignored -> refresh());
+            button.setOnClickListener(ignored -> { if (button.getParent() == content) refresh(); });
             content.addView(button);
         }
     }
@@ -171,7 +162,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         closed = true;
         if (search != null) search.setText("");
         generation++;
-        content.removeAllViews();
+        clearRows();
         if (noMatch != null) noMatch.setVisibility(GONE);
     }
 }
