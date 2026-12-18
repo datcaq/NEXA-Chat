@@ -103,7 +103,7 @@ class GroupWssCandidatePostgresTest {
     assertFalse(before.isEmpty());
     assertEquals(1, migrations.migrate().migrationsExecuted);
     migrations.validate();
-    for (String fixture : List.of("events","reply","reaction")) {
+    for (String fixture : List.of("events","reply","reaction","groupmedia")) {
       jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/"+fixture+".sql")
           .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     }
@@ -1620,5 +1620,53 @@ class GroupWssCandidatePostgresTest {
     assertTrue(service.dispatch(auth,target,message,removed,e->assertEquals(3L,e.revision())));
     assertEquals(204,lifecycle(HttpMethod.DELETE,room,"/members/"+member.id()+"/periods/"+row.lineage(),owner,null));
     assertThrows(DirectRestErrors.Failure.class,()->service.dispatch(auth,target,message,removed,e->fail()));
+  }
+  @Test
+  void atomicGroupUploads(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+    Actor a=actor(), b=actor();
+    var room=group(a,b);
+    operations.send(a.caller(),room,UUID.randomUUID(),"establish");
+    var host=inbox();
+    var one=new JwtAuthenticationToken(decoder.decode(a.bearer()),List.of());
+    var two=new JwtAuthenticationToken(decoder.decode(b.bearer()),List.of());
+    var filter=InboxPages.Filter.GROUP;
+    var ma=host.page(one,filter,10,null).items().getFirst();
+    var mb=host.page(two,filter,10,null).items().getFirst();
+    var ta=new RecipientProgress.Target(room,ma.lineage(),ma.visibilityRevision());
+    var tb=new RecipientProgress.Target(room,mb.lineage(),mb.visibilityRevision());
+    var staging=new com.nexa.chat.backend.media.LocalMediaStaging(directory,
+        com.nexa.chat.backend.media.LocalMediaStaging.Limits.defaults());
+    var media=new GroupMediaCandidate(host,staging,operations);
+    var replica=new GroupMediaCandidate(inbox(),staging,operations);
+    var pdf=("%PDF-1.7\n"+"sample".repeat(50)+"\n%%EOF\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    var digest=java.security.MessageDigest.getInstance("SHA-256");
+    var sha=java.util.HexFormat.of().formatHex(digest.digest(pdf));
+    var ttl=java.time.Duration.ofMinutes(2);
+    assertThrows(java.io.IOException.class,()->media.upload(one,ta,"image/png",sha,new java.io.ByteArrayInputStream(pdf),ttl));
+    assertThrows(java.io.IOException.class,()->media.upload(one,ta,"application/pdf","0".repeat(64),new java.io.ByteArrayInputStream(pdf),ttl));
+    var p=media.upload(one,ta,"application/pdf",sha,new java.io.ByteArrayInputStream(pdf),ttl);
+    var foreign=media.upload(two,tb,"application/pdf",sha,new java.io.ByteArrayInputStream(pdf),ttl);
+    UUID key=UUID.randomUUID();
+    assertThrows(DirectRestErrors.Failure.class,()->media.settle(one,ta,key,"attachments",List.of(p,foreign)));
+    assertEquals(1L,jdbc.queryForObject("select last_sequence from group_candidate_streams where conversation_id=?",Long.class,room));
+    jdbc.update("update candidate_group_upload set expires_at=now() where id=?",foreign);
+    assertThrows(DirectRestErrors.Failure.class,()->media.settle(two,tb,key,"attachments",List.of(foreign)));
+    assertEquals(1,media.cleanup());
+    var png=new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4,4,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",png);
+    var image=media.upload(one,ta,"image/png",java.util.HexFormat.of().formatHex(digest.digest(png.toByteArray())),
+        new java.io.ByteArrayInputStream(png.toByteArray()),ttl);
+    byte[] video=java.util.HexFormat.of().parseHex("000000146674797069736f6d000000006d703432000000096d6f6f7600000000096d64617400");
+    var movie=media.upload(one,ta,"video/mp4",java.util.HexFormat.of().formatHex(digest.digest(video)),
+        new java.io.ByteArrayInputStream(video),ttl);
+    var ids=List.of(p,image,movie);
+    var message=media.settle(one,ta,key,"attachments",ids);
+    assertEquals(message,replica.settle(one,ta,key,"attachments",ids));
+    assertThrows(ReplyCandidate.Changed.class,()->media.settle(one,ta,key,"attachments",ids.reversed()));
+    assertThrows(DirectRestErrors.Failure.class,()->media.settle(one,ta,UUID.randomUUID(),"again",ids));
+    assertEquals(ids,replica.projection(two,tb,message).stream().map(GroupMediaCandidate.FileInfo::id).toList());
+    assertArrayEquals(pdf,media.chunk(two,tb,message,p,0));
+    assertEquals(204,lifecycle(HttpMethod.DELETE,room,"/members/"+b.id()+"/periods/"+tb.lineage(),a,null));
+    assertThrows(DirectRestErrors.Failure.class,()->replica.chunk(two,tb,message,p,1));
   }
 }
