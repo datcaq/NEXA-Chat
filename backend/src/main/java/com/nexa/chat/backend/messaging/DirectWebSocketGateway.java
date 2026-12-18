@@ -66,6 +66,8 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   private final DirectRealtimeRecipientAdmission recipients;
   private final GroupCandidateOperations groups;
   private final boolean groupSendPeriodRequired;
+  @org.springframework.beans.factory.annotation.Autowired
+  private org.springframework.beans.factory.ObjectProvider<PremiumLab> premium;
   private final ObjectMapper json;
   private final ObjectReader reader;
   private final Map<UUID, Connection> connections = new ConcurrentHashMap<>();
@@ -247,7 +249,10 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     UUID conversation() { return group == null ? message.conversationId() : group.message().conversationId(); }
   }
 
-  private final class Handler extends TextWebSocketHandler {
+  private final class Handler extends TextWebSocketHandler implements org.springframework.web.socket.SubProtocolCapable {
+    @Override public java.util.List<String> getSubProtocols() {
+      return premium!=null && premium.getIfAvailable()!=null ? java.util.List.of(PremiumLab.PROTOCOL) : java.util.List.of();
+    }
     @Override
     public void afterConnectionEstablished(WebSocketSession socket) throws IOException {
       if (!slots.tryAcquire()) {
@@ -303,6 +308,19 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         requireSocketSession(connection.actor);
         JsonNode node = parse(frame.asBytes(), null);
         switch (string(node, "type")) {
+          case "premium.sync" -> {
+            if(!PremiumLab.PROTOCOL.equals(socket.getAcceptedProtocol())) {
+              connection.close(CloseStatus.PROTOCOL_ERROR);
+              return;
+            }
+            requireFields(node,Set.of("type","conversationId","lineage","visibilityRevision","afterRead","afterDelivery"));
+            var scope=PremiumLab.target(string(node,"conversationId"),string(node,"lineage"),string(node,"visibilityRevision"));
+            var sub=connection.subscription(scope.conversation());
+            if (sub==null) throw NOT_FOUND.failure();
+            premium.getObject().enqueue((Authentication)socket.getPrincipal(),scope,sub,
+                PremiumLab.decimal(string(node,"afterRead")),PremiumLab.decimal(string(node,"afterDelivery")),
+                pending -> connection.offer(new Output(pending,null,sub,false)));
+          }
           case "message.send" -> send(connection, node);
           case "group.message.send" -> sendGroup(connection, node);
           case "subscription.close" -> closeSubscription(connection, node);
@@ -528,6 +546,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   }
 
   private final class Connection {
+    private final java.util.LinkedHashSet<UUID> seen=new java.util.LinkedHashSet<>();
     final WebSocketSession socket;
     final DirectVerifiedPrincipal actor;
     final UUID generation = UUID.randomUUID();
@@ -688,6 +707,19 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         Output item;
         while (isCurrent() && (item = queue.poll()) != null) {
           try {
+            if(item.frame() instanceof PremiumLab.Pending event) {
+              var conversation=event.scope().conversation();
+              if (!event.subscription().equals(subscription(conversation))) continue;
+              premium.getObject().dispatch((Authentication)socket.getPrincipal(),event,frame -> {
+                synchronized(this) {
+                  if(!isCurrent() || !event.subscription().equals(subscription(conversation))) return;
+                  if (!seen.add(frame.eventId())) return;
+                  if(seen.size()>1024) seen.removeFirst();
+                  try { write(frame); } catch(IOException disconnected) { throw new java.io.UncheckedIOException(disconnected); }
+                }
+              });
+              continue;
+            }
             if (item.group() != null) {
               var delivery = item.group();
               groupBarrier.reached(Stage.BEFORE_DELIVERY, delivery.message(), actor.userId());

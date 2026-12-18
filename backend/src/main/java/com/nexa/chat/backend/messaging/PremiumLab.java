@@ -23,6 +23,7 @@ import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
 @ConditionalOnProperty(name="nexa.premium.lab.enabled",havingValue="true")
 @RequestMapping("/api/lab/v3/{room}/{lineage}/{revision}")
 final class PremiumLab {
+
   private final InboxHost host;
   private final RecipientProgress progress;
   private final PremiumEvents events;
@@ -52,6 +53,7 @@ final class PremiumLab {
     progress=new RecipientProgress(host);
     events=new PremiumEvents(host);
     lookup=new NamedLookup(host);
+
   }
 
   private record NamedLookup(InboxHost host) {
@@ -150,4 +152,58 @@ final class PremiumLab {
   ResponseEntity<?> bad(){return INVALID_REQUEST.response();}
   @ExceptionHandler({org.springframework.dao.DataAccessException.class,org.springframework.transaction.TransactionException.class})
   ResponseEntity<?> unavailable(){return AUTHORITY_UNAVAILABLE.response();}
+  static final String PROTOCOL="nexa.premium.lab.v1";
+  record Frame(UUID eventId,String kind,String conversationType,UUID conversationId,UUID lineage,
+               String visibilityRevision,String revision,Map<String,Object> payload) {}
+  record Pending(Target scope,UUID subscription,UUID eventId,String kind,long revision,UUID message) {}
+
+  void enqueue(Authentication auth,Target scope,UUID subscription,long afterRead,long afterDelivery,
+      java.util.function.Consumer<Pending> queue) {
+    var current=progress.current(auth,scope);
+    if (current!=null && current.revision()>afterRead) {
+      for(var e:progress.changes(auth,scope,current.revision()-1))
+        if (e.revision()==current.revision())
+          queue.accept(new Pending(scope,subscription,e.eventId(),e.kind(),e.revision(),current.throughMessageId()));
+    }
+    for(var event:events.pending(auth,scope,afterDelivery).stream().limit(8).toList())
+      queue.accept(new Pending(scope,subscription,event.eventId(),"DELIVERY_CONFIRMED",event.revision(),event.message()));
+  }
+
+  void dispatch(Authentication auth,Pending e,java.util.function.Consumer<Frame> sink) {
+    var scope=e.scope();
+    host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      var sql=new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(host.storage());
+      var args=RecipientProgress.params(actor,row).addValue("event",e.eventId()).addValue("rev",e.revision())
+          .addValue("message",e.message()).addValue("kind",e.kind());
+      Map<String,Object> payload;
+      String visible="with visible as ("+RecipientProgress.visible(row)+") ";
+      if(e.kind().equals("DELIVERY_CONFIRMED")){
+        var dates=sql.query(visible+"""
+            select r.recorded_at from candidate_delivery e join visible v on v.id=e.message_id
+            join premium_recipient_receipt r on r.message_id=v.id and r.kind='DELIVERED'
+              and r.actor_id=e.actor_id and r.conversation_id=e.conversation_id
+              and r.authority_lineage_id=e.lineage and r.visibility_revision=e.visibility
+            where e.event_id=:event and e.actor_id=:actor and e.conversation_id=:conversation
+              and e.lineage=:lineage and e.visibility=:visibility and e.revision=:rev
+              and v.id=:message and v.sender_id<>:actor
+            """,args,(rs,n)->rs.getTimestamp(1).toInstant().toString());
+        if(dates.size()!=1) return false;
+        payload=Map.of("messageId",e.message(),"deliveredAt",dates.getFirst());
+      } else {
+        var sequences=sql.queryForList(visible+"""
+            select v.server_sequence from premium_invalidation e join premium_read_cursor c
+            using(actor_id,conversation_type,conversation_id,authority_lineage_id,visibility_revision,revision)
+            join visible v on v.id=c.through_message_id where e.event_id=:event and e.kind=:kind
+            and e.actor_id=:actor and e.conversation_id=:conversation and e.authority_lineage_id=:lineage
+            and e.visibility_revision=:visibility and e.revision=:rev and v.id=:message
+            """,args,Long.class);
+        if(sequences.size()!=1) return false;
+        payload=e.kind().equals("SUMMARY_CHANGED")?Map.of():Map.of("throughMessageId",e.message(),
+            "serverSequence",sequences.getFirst().toString());
+      }
+      sink.accept(new Frame(e.eventId(),e.kind(),row.type(),scope.conversation(),scope.lineage(),
+          Long.toString(scope.visibility()),Long.toString(e.revision()),payload));
+      return true;
+    });
+  }
 }
