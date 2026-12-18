@@ -24,6 +24,8 @@ public final class MessageColumn extends LinearLayout {
 
     @Override protected void onDetachedFromWindow() {
         dismissMenu();
+        getViewTreeObserver().removeOnScrollChangedListener(scrolled);
+        observations.clear();
         super.onDetachedFromWindow();
     }
 
@@ -71,7 +73,50 @@ public final class MessageColumn extends LinearLayout {
         setBackgroundResource(R.color.home_background);
     }
 
+    private final java.util.Map<View, Runnable> observations = new java.util.IdentityHashMap<>();
+
+    private final android.view.ViewTreeObserver.OnScrollChangedListener scrolled = () -> {
+        if (!observations.isEmpty()) invalidate();
+    };
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getViewTreeObserver().addOnScrollChangedListener(scrolled);
+    }
+
+    public void observeBubble(View bubble, Runnable observation) {
+        if (bubble != null && bubble.getParent() == this) observations.put(bubble, observation);
+    }
+
+    private boolean visibleBubble(View bubble) {
+        if (!hasWindowFocus() || !bubble.isShown() || bubble.getParent() != this
+                || bubble.getWidth() == 0 || bubble.getHeight() == 0) return false;
+        for (View v = bubble; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null)
+            if (v.getAlpha() < 1f) return false;
+        var bounds = new android.graphics.Rect();
+        return bubble.getGlobalVisibleRect(bounds) && bounds.width() == bubble.getWidth()
+                && bounds.height() == bubble.getHeight();
+    }
+
+    @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (observations.isEmpty() || !hasWindowFocus()) return;
+        for (View bubble : observations.keySet()) {
+            if (visibleBubble(bubble)) post(() -> {
+                if (!visibleBubble(bubble)) return;
+                Runnable observation = observations.remove(bubble);
+                if (observation != null) observation.run();
+            });
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && !observations.isEmpty()) invalidate();
+    }
+
     public void reset() {
+        observations.clear();
         dismissMenu();
         removeAllViews();
         lastDay = null;
@@ -97,9 +142,9 @@ public final class MessageColumn extends LinearLayout {
         message(body, mine, timestamp, null, null);
     }
 
-    public void message(CharSequence body, boolean mine, Instant timestamp, String raw,
+    public TextView message(CharSequence body, boolean mine, Instant timestamp, String raw,
                         java.util.function.BooleanSupplier allowed) {
-        if (body == null || body.length() == 0) return;
+        if (body == null || body.length() == 0) return null;
         var locale = getResources().getConfiguration().getLocales().get(0);
         java.time.ZonedDateTime local = null;
         if (timestamp != null) {
@@ -137,5 +182,6 @@ public final class MessageColumn extends LinearLayout {
             time.setText(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(local));
             addView(time, new LayoutParams(-1, -2));
         }
+        return text;
     }
 }

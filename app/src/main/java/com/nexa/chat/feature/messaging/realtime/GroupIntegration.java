@@ -7,6 +7,7 @@ import com.nexa.chat.feature.messaging.realtime.GroupHostAdapter.SendStatus;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
+import com.nexa.chat.feature.messaging.inbox.ReadCursorClient;
 import com.nexa.chat.feature.groups.GroupsAccountScope;
 import java.io.IOException;
 import java.util.*;
@@ -19,6 +20,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
     interface Socket {
         boolean send(String text);
         void close();
+        default boolean premium() { return false; }
     }
     interface Dial { Socket open(Consumer<String> receive); }
 
@@ -29,13 +31,18 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                 .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
         return new GroupIntegration(owner, session, origin, GroupAuthorityResolver.scoped(client), ui, receive -> {
             var request = new Request.Builder().url(origin.newBuilder().encodedPath("/realtime").build()).build();
+            var negotiated = new java.util.concurrent.atomic.AtomicBoolean();
             WebSocket socket = client.newWebSocket(request, new WebSocketListener() {
+                @Override public void onOpen(WebSocket ws, Response response) {
+                    negotiated.set(com.nexa.chat.feature.messaging.inbox.PremiumEvents.negotiated(response));
+                }
                 @Override public void onMessage(WebSocket ws, String text) { receive.accept(text); }
                 @Override public void onClosing(WebSocket ws, int code, String reason) { receive.accept(null); }
                 @Override public void onFailure(WebSocket ws, Throwable failure, Response response) { receive.accept(null); }
             });
             return new Socket() {
                 public boolean send(String text) { return socket.send(text); }
+                public boolean premium() { return negotiated.get(); }
                 public void close() { socket.cancel(); }
             };
         });
@@ -48,6 +55,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
     private final Executor ui;
     private final Dial dial;
     private Run current;
+    ReadCursorClient reader;
 
     GroupIntegration(GroupsAccountScope owner, UUID session, HttpUrl origin,
                      GroupAuthorityResolver.Transport http, Executor ui, Dial dial) {
@@ -117,6 +125,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
 
     private final class Run {
         final UUID group;
+        final Map<Long, UUID> persisted = new TreeMap<>();
         final GroupHostAdapter.Request request;
         final Delivery delivery;
         final Map<UUID,GroupMembership.Pending> pending = new HashMap<>();
@@ -193,6 +202,8 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
 
         private void release(SendStatus status, UUID failed, SendStatus failure) {
             current = null;
+            if (reader != null) reader.close();
+            persisted.clear();
             pageToken = null;
             pending.clear();
             for (var abort : rest.values()) abort.run();
@@ -231,6 +242,11 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (text == null || text.length() > 65536) { interrupted(); return; }
             try {
                 var frame = JsonParser.parseString(text).getAsJsonObject();
+                if (!frame.has("type") && frame.has("kind")) {
+                    if (socket != null && socket.premium() && admitted() && reader != null)
+                        reader.event(text, true);
+                    return;
+                }
                 String type = string(frame, "type");
                 if ("subscription.closed".equals(type)) {
                     if (delivery.subscriptionClosed(generation, text)) end();
@@ -364,11 +380,21 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             }
             if (!link.history(cursor, history)) { end(); return; }
             if (!active()) return;
+            if (reader != null && reader.active()) {
+                for (var item : history.items) {
+                    if (persisted.put(Long.parseLong(item.serverSequence), item.messageId) != null)
+                        reader.close();
+                }
+            }
             var next = link.next();
             if (next != null) { page(next); return; }
             ticket = link.serverBinding(id);
             if (ticket == null) { end(); return; }
             loading = false;
+            if (reader != null && admitted()) {
+                reader.history(group, authority.period, Long.toString(authority.revision), persisted);
+                persisted.clear();
+            }
             while (active() && !buffered.isEmpty()) receive(dequeue());
             if (active() && !request.publish()) end();
         }

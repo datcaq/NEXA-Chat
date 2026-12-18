@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** Strict V3.1 candidate decoder. No credentials, HTTP, UI, or guessed unread state. */
+/** Inbox and C2 discovery decoder. No credentials, HTTP, UI, or guessed unread state. */
 public final class PremiumInboxWire {
     private PremiumInboxWire() {}
     public static final class Page {
@@ -72,15 +72,36 @@ public final class PremiumInboxWire {
         return new PremiumInboxState.Preview(uuid(field(p,"id")), decimal(field(p,"sequence")),
                 bool(field(p,"own")), sender, kind, excerpt);
     }
+    public static final class Capabilities {
+        public final boolean inbox, cursor, receipt;
+        private Capabilities(boolean inbox, boolean cursor, boolean receipt) {
+            this.inbox = inbox;
+            this.cursor = inbox && cursor;
+            this.receipt = this.cursor && receipt;
+        }
+    }
+
     public static boolean inboxCapability(String json) throws IOException {
+        return capabilities(json).inbox;
+    }
+
+    public static Capabilities capabilities(String json) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));
-            if (!root.has("capabilities")) return false;
+            if (!root.has("capabilities")) return new Capabilities(false, false, false);
             JsonObject caps = object(root.get("capabilities"));
             JsonElement enabled = caps.get("inbox.v1");
-            return enabled != null && bool(enabled);
+            return new Capabilities(enabled != null && bool(enabled),
+                    caps.has("read-cursor.v1") && bool(caps.get("read-cursor.v1")),
+                    caps.has("read-receipt.v1") && bool(caps.get("read-receipt.v1")));
         } catch (RuntimeException invalid) { throw new IOException("Invalid capabilities", invalid); }
     }
+    static long bigint(String value) {
+        if (value == null || !value.matches("0|[1-9][0-9]{0,18}"))
+            throw new IllegalArgumentException("Invalid unsigned bigint");
+        return Long.parseLong(value);
+    }
+
     public static Page page(String json) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));
@@ -112,10 +133,17 @@ public final class PremiumInboxWire {
                         || (type == PremiumInboxState.Type.GROUP && (member == null || direct != null)))
                     throw new IOException("Invalid lineage");
                 PremiumInboxState.Preview last = preview(field(row,"lastVisibleMessage"));
-                if (!field(row,"unreadCount").isJsonNull() || !field(row,"readThrough").isJsonNull())
-                    throw new IOException("V3.1 reads not enabled");
+                JsonElement count = field(row, "unreadCount");
+                Integer unread = null;
+                if (!count.isJsonNull()) {
+                    if (!count.isJsonPrimitive() || !count.getAsJsonPrimitive().isNumber())
+                        throw new IOException("Invalid unread count");
+                    unread = Math.toIntExact(bigint(count.getAsString()));
+                }
+                String through = nullableString(field(row, "readThrough"));
+                if (through != null && bigint(through) == 0) throw new IOException("Invalid read threshold");
                 rows.add(new PremiumInboxState.Summary(id, type, title, null, updated,
-                        revision, visibility, direct, member, last, null, null));
+                        revision, visibility, direct, member, last, unread, through));
             }
             return new Page(rev,cursor,rows);
         } catch (RuntimeException invalid) { throw new IOException("Invalid Inbox DTO", invalid); }

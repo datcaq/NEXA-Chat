@@ -11,4 +11,5 @@
     <string name="inbox_own">You</string>
     <string name="inbox_short_hint">Search</string>
     <string name="inbox_all">All</string>
+    <string name="inbox_unread">Unread</string>
 </resources>

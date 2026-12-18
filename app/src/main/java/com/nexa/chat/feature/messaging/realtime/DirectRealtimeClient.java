@@ -32,6 +32,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
     public interface Observer {
         default void onRetired() {}
+        default void onPremiumEvent(String text) {}
+        default void onHistoryComplete(java.util.List<JSONObject> persisted) {}
         void onState(State state);
         void onMessage(JSONObject message);
         void onSettlement(UUID clientMessageId, Settlement state);
@@ -168,6 +170,11 @@ public final class DirectRealtimeClient implements AutoCloseable {
         private final java.util.concurrent.atomic.AtomicInteger queued = new java.util.concurrent.atomic.AtomicInteger();
         private final java.util.concurrent.atomic.AtomicBoolean overloaded = new java.util.concurrent.atomic.AtomicBoolean();
         private Frames(long current) { this.current = current; }
+        private boolean negotiated;
+
+        @Override public void onOpen(WebSocket source, Response response) {
+            negotiated = com.nexa.chat.feature.messaging.inbox.PremiumEvents.negotiated(response);
+        }
 
         @Override public void onMessage(WebSocket source, String text) {
             if (overloaded.get()) return;
@@ -182,7 +189,10 @@ public final class DirectRealtimeClient implements AutoCloseable {
             serial.execute(() -> {
                 try {
                     if (active(current) && socket == source && !overloaded.get()) {
-                        receive(current, new JSONObject(text));
+                        var frame = new JSONObject(text);
+                        if (!frame.has("type") && frame.has("kind")) {
+                            if (negotiated && state == State.READY) observer.onPremiumEvent(text);
+                        } else receive(current, frame);
                     }
                 } catch (JSONException | IllegalArgumentException invalid) {
                     recover();
@@ -308,6 +318,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
                         observer.onSettlement(key, Settlement.SENT);
                     }
                 }
+                if (active(current)) observer.onHistoryComplete(java.util.Collections.unmodifiableList(messages));
                 history.clear();
                 while (!buffered.isEmpty() && active(current) && state == State.RECOVERING) {
                     deliverLive(buffered.removeFirst());

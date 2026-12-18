@@ -18,6 +18,7 @@ import androidx.lifecycle.LifecycleEventObserver;
 import androidx.lifecycle.LifecycleOwner;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.nexa.chat.R;
+import com.nexa.chat.feature.messaging.inbox.ReadCursorClient;
 import com.nexa.chat.feature.groups.GroupsAccountScope;
 import com.nexa.chat.feature.groups.GroupsIntegration;
 import com.nexa.chat.feature.groups.ui.GroupsActivity;
@@ -91,10 +92,10 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
     }
 
     @Override public void open(Activity activity, String conversationId) {
-        if (activity instanceof GroupsActivity) openInbox((GroupsActivity) activity, conversationId, null, () -> {});
+        if (activity instanceof GroupsActivity) openInbox((GroupsActivity) activity, conversationId, null, () -> {}, null);
     }
 
-    public void openInbox(AppCompatActivity host, String conversationId, UUID expectedPeriod, Runnable onDismiss) {
+    public void openInbox(AppCompatActivity host, String conversationId, UUID expectedPeriod, Runnable onDismiss, ReadCursorClient reader) {
         if (!installed() || !resumed(host)) return;
         if (window != null) window.dismiss();
         UUID group = GroupHostSession.parseId(conversationId);
@@ -103,7 +104,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                     android.widget.Toast.LENGTH_SHORT).show();
             return;
         }
-        window = new Window(host, group, expectedPeriod, onDismiss);
+        window = new Window(host, group, expectedPeriod, onDismiss, reader);
         window.show();
     }
 
@@ -137,12 +138,14 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
 
         final Runnable onDismiss;
         final UUID expectedPeriod;
+        final ReadCursorClient reader;
 
         @Override public boolean acceptsPeriod(UUID actual) {
             return expectedPeriod == null || expectedPeriod.equals(actual);
         }
 
-        Window(AppCompatActivity activity, UUID group, UUID expectedPeriod, Runnable onDismiss) {
+        Window(AppCompatActivity activity, UUID group, UUID expectedPeriod, Runnable onDismiss, ReadCursorClient reader) {
+            this.reader = reader;
             this.expectedPeriod = expectedPeriod;
             this.onDismiss = onDismiss;
             this.activity = activity;
@@ -209,7 +212,11 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                     .setView(body)
                     .setPositiveButton(android.R.string.ok, (d, which) -> dismiss())
                     .create();
-            session = new GroupHostSession(scope, group, this::current, this, adapters);
+            session = new GroupHostSession(scope, group, this::current, this, id -> {
+                var adapter = adapters.apply(id);
+                if (adapter != null && reader != null) adapter.bindReader(reader);
+                return adapter;
+            });
         }
 
         boolean canRestore() {
@@ -317,6 +324,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             } else if (!rotating) forget();
             suspendedDraft = null;
             window = null;
+            if (reader != null) reader.close();
             session.close();
             activity.getLifecycle().removeObserver(this);
             if (access != null) access.close();
@@ -353,8 +361,12 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             else if (rows.isEmpty()) text.append(activity.getString(R.string.group_host_empty));
             else for (var row : rows) {
                 UUID period = session.period().orElse(null);
-                content.message(row.body, scope.userId().equals(row.senderUserId), row.createdAt, row.body,
+                var bubble = content.message(row.body, scope.userId().equals(row.senderUserId), row.createdAt, row.body,
                         () -> current() && period != null && period.equals(session.period().orElse(null)));
+                if (reader != null && reader.active()) content.observeBubble(bubble, () -> {
+                    if (current() && period != null && period.equals(session.period().orElse(null)))
+                        reader.visible(row.messageId);
+                });
             }
             if (pendingCount > 0) text.append('\n').append(
                     activity.getString(R.string.group_host_pending, pendingCount));

@@ -1,5 +1,6 @@
 package com.nexa.chat.feature.messaging.realtime;
 
+import com.nexa.chat.feature.messaging.inbox.ReadCursorClient;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -107,7 +108,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         visible = isVisible;
         if (rest == null || !foreground || closed) return;
         if (visible) refresh();
-        else rest.invalidate();
+        else { retireReader(); rest.invalidate(); }
     }
     private LifecycleOwner lifecycleOwner;
     private ConnectivityManager connectivity;
@@ -128,6 +129,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         ((LinearLayout) getParent()).addView(filters, 1);
         addFilter(Filter.ALL, R.string.inbox_all);
         addFilter(Filter.GROUP, R.string.home_groups);
+        addFilter(Filter.UNREAD, R.string.inbox_unread);
         connectivity = getContext().getSystemService(ConnectivityManager.class);
         lifecycleOwner = lifecycle;
         lifecycle.getLifecycle().addObserver(observer);
@@ -156,6 +158,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 @Override public void onLost(Network lost) {
                     if (network != this || !lost.equals(currentNetwork)) return;
                     currentNetwork = null;
+                    retireReader();
                     rest.invalidate();
                     status(R.string.messaging_direct_list_error, true);
                 }
@@ -168,6 +171,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     };
 
     private void pauseInbox() {
+        retireReader();
         foreground = false;
         if (network != null) connectivity.unregisterNetworkCallback(network);
         network = null;
@@ -188,17 +192,25 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 status(R.string.messaging_direct_list_loading, false);
                 break;
             case UNSUPPORTED:
+                retireReader();
                 selected = Filter.ALL;
                 legacy();
                 break;
             case FAILED:
+                retireReader();
                 status(R.string.messaging_direct_list_error, true);
                 break;
             case READY:
+                if (!rest.supportsUnread() && selected == Filter.UNREAD) selected = Filter.ALL;
+                if (reader != null && (!rest.supportsUnread()
+                        || rest.projection().rows(Filter.ALL).stream().noneMatch(reader::matches)))
+                    retireReader();
                 clearRows();
                 filters.setVisibility(VISIBLE);
                 filters.getChildAt(0).setEnabled(selected != Filter.ALL);
                 filters.getChildAt(1).setEnabled(selected != Filter.GROUP);
+                filters.getChildAt(2).setVisibility(rest.supportsUnread() ? VISIBLE : GONE);
+                filters.getChildAt(2).setEnabled(selected != Filter.UNREAD);
                 var state = rest.projection();
                 if (state.rows(selected).isEmpty()) {
                     noMatch.setVisibility(VISIBLE);
@@ -212,6 +224,39 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 filter();
                 break;
         }
+    }
+
+    private ReadCursorClient reader;
+
+    private void retireReader() {
+        if (reader != null) reader.close();
+        reader = null;
+    }
+
+    public ReadCursorClient readerFor(UUID conversation, UUID lineage) {
+        if (rest == null || conversation == null || lineage == null || !visible || !foreground) return null;
+        for (var row : rest.projection().rows(selected)) {
+            if (conversation.equals(row.conversationId()) && lineage.equals(
+                    row.type() == PremiumInboxState.Type.DIRECT ? row.directAuthorityId() : row.membershipPeriod())) {
+                retireReader();
+                reader = rest.reader(row);
+                if (reader != null) {
+                    reader.onInvalidated(failure -> {
+                        // A 401 belongs to ForegroundAuthSession. Never replay an ambiguous PUT.
+                        if (failure == ReadCursorClient.Failure.SESSION) rest.invalidate();
+                        else if (failure == ReadCursorClient.Failure.UNAVAILABLE) {
+                            rest.invalidate();
+                            status(R.string.messaging_direct_list_error, true);
+                        } else refresh();
+                    });
+                    reader.onCommitted(() -> {
+                        if (foreground && visible && !closed) rest.refresh(selected);
+                    });
+                }
+                return reader;
+            }
+        }
+        return null;
     }
 
     private void openSnapshot(UUID id) {
@@ -247,6 +292,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     }
 
     public void refresh() {
+        retireReader();
         if (rest == null) legacy();
         else if (foreground && visible && !closed) rest.refresh(selected);
     }
@@ -329,6 +375,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     @Override public void close() {
         if (closed) return;
         closed = true;
+        retireReader();
         if (rest != null) {
             lifecycleOwner.getLifecycle().removeObserver(observer);
             if (network != null) connectivity.unregisterNetworkCallback(network);

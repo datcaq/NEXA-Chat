@@ -33,6 +33,7 @@ public final class PremiumInboxRestController implements AutoCloseable {
     private final Consumer<Event> callback;
     private final java.util.concurrent.Executor main;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private PremiumInboxWire.Capabilities capabilities;
     private volatile boolean closed;
     private volatile long generation;
     private volatile Call running;
@@ -56,6 +57,14 @@ public final class PremiumInboxRestController implements AutoCloseable {
         this.callback = Objects.requireNonNull(callback);
         this.state = new PremiumInboxState(scope);
     }
+    public boolean supportsUnread() { return capabilities != null && capabilities.cursor; }
+
+    public ReadCursorClient reader(PremiumInboxState.Summary row) {
+        if (capabilities == null || !capabilities.cursor
+                || !live(generation) || !state.owns(expected, row)) return null;
+        return new ReadCursorClient(client, origin, expected, active, row, capabilities, main);
+    }
+
     public PremiumInboxState projection() { return state; }
     private boolean live(long id) { return !closed && id == generation && expected.equals(active.get()); }
     private void notifyMain(long id, Event event) {
@@ -67,6 +76,7 @@ public final class PremiumInboxRestController implements AutoCloseable {
         generation++;
         Call old = running;
         if (old != null) old.cancel();
+        capabilities = null;
         state.invalidate();
         callback.accept(Event.INVALIDATED);
     }
@@ -74,8 +84,7 @@ public final class PremiumInboxRestController implements AutoCloseable {
     public void refresh() { refresh(PremiumInboxState.Filter.ALL); }
 
     public void refresh(PremiumInboxState.Filter filter) {
-        if (filter != PremiumInboxState.Filter.ALL && filter != PremiumInboxState.Filter.GROUP)
-            throw new IllegalArgumentException("Unsupported filter");
+        Objects.requireNonNull(filter);
         if (closed) return;
         long id = generation + 1;
         invalidate();
@@ -110,10 +119,13 @@ public final class PremiumInboxRestController implements AutoCloseable {
     private void load(long id, PremiumInboxState.Filter filter) {
         try {
             String discovery = request(id, origin.newBuilder().encodedPath("/api/v1/capabilities").build());
-            if (!PremiumInboxWire.inboxCapability(discovery)) {
+            var discovered = PremiumInboxWire.capabilities(discovery);
+            if (!discovered.inbox) {
                 notifyMain(id, Event.UNSUPPORTED);
                 return;
             }
+            var requested = filter == PremiumInboxState.Filter.UNREAD && !discovered.cursor
+                    ? PremiumInboxState.Filter.ALL : filter;
             List<PremiumInboxState.Summary> all = new ArrayList<>();
             Set<java.util.UUID> ids = new HashSet<>();
             Set<String> cursors = new HashSet<>();
@@ -122,13 +134,18 @@ public final class PremiumInboxRestController implements AutoCloseable {
             do {
                 if (!live(id) || ++pages > 100) throw new IOException("Pagination limit");
                 HttpUrl.Builder url = origin.newBuilder().encodedPath("/api/v1/inbox")
-                        .addQueryParameter("filter", filter.name()).addQueryParameter("limit","100");
+                        .addQueryParameter("filter", requested.name()).addQueryParameter("limit","100");
                 if (cursor != null) url.addQueryParameter("cursor",cursor);
                 PremiumInboxWire.Page page = PremiumInboxWire.page(request(id,url.build()));
                 if (revision == null) revision = page.revision;
                 else if (!revision.equals(page.revision)) throw new IOException("Snapshot changed");
                 for (PremiumInboxState.Summary row : page.rows) {
-                    if (filter == PremiumInboxState.Filter.GROUP && row.type() != PremiumInboxState.Type.GROUP)
+                    if (!discovered.cursor && (row.unreadCount() != null || row.readThrough() != null))
+                        throw new IOException("Undisclosed progress capability");
+                    if (requested == PremiumInboxState.Filter.UNREAD
+                            && (row.unreadCount() == null || row.unreadCount() == 0))
+                        throw new IOException("Unexpected row in UNREAD");
+                    if (requested == PremiumInboxState.Filter.GROUP && row.type() != PremiumInboxState.Type.GROUP)
                         throw new IOException("Unexpected DIRECT in GROUP");
                     if (!ids.add(row.conversationId())) throw new IOException("Duplicate across pages");
                     all.add(row);
@@ -141,7 +158,10 @@ public final class PremiumInboxRestController implements AutoCloseable {
             final List<PremiumInboxState.Summary> complete = java.util.Collections.unmodifiableList(all);
             main.execute(() -> {
                 if (!live(id)) return;
-                if (state.snapshot(expected, completeRevision, complete)) callback.accept(Event.READY);
+                if (state.snapshot(expected, completeRevision, complete)) {
+                    capabilities = discovered;
+                    callback.accept(Event.READY);
+                }
             });
         } catch (UnsupportedEndpoint missing) {
             notifyMain(id, Event.UNSUPPORTED);
@@ -157,6 +177,7 @@ public final class PremiumInboxRestController implements AutoCloseable {
         Call call = running;
         if (call != null) call.cancel();
         worker.shutdownNow();
+        capabilities = null;
         state.invalidate();
         callback.accept(Event.INVALIDATED);
     }

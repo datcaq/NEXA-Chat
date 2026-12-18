@@ -95,6 +95,21 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     }
 
     private final UUID expectedGrant;
+    private com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader;
+
+    public void bindReader(com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader) {
+        this.reader = reader;
+    }
+
+    com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader() {
+        return state == DirectRealtimeClient.State.READY && admission != null
+                && admission.accepts() && current() ? reader : null;
+    }
+
+    private void retireReader() {
+        if (reader != null) reader.close();
+        reader = null;
+    }
 
     public DirectChatViewModel(ForegroundAuthSession auth, String origin, UUID user, UUID epoch,
             UUID peer, UUID expectedConversation, UUID expectedGrant) {
@@ -207,6 +222,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                     if (updated == DirectRealtimeClient.State.CONNECTING) rows.clear();
                     if (updated == DirectRealtimeClient.State.READY) attempts = 0;
                     if (updated == DirectRealtimeClient.State.RECOVERY_REQUIRED) {
+                        retireReader();
                         rows.clear();
                         chat.disconnect();
                         transport = null;
@@ -214,6 +230,25 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                         if (attempts < 3) owner.postDelayed(reconnect, 1000L << attempts++);
                     }
                     publish();
+                }
+
+                @Override public void onPremiumEvent(String text) {
+                    if (reader() != null && accepted.accepts()) reader.event(text, true);
+                }
+
+                @Override public void onHistoryComplete(List<JSONObject> persisted) {
+                    if (reader == null || !accepted.accepts()) return;
+                    var ordered = new TreeMap<Long, UUID>();
+                    try {
+                        for (var item : persisted) {
+                            long seq = Long.parseLong(item.getString("serverSequence"));
+                            if (ordered.put(seq, UUID.fromString(item.getString("messageId"))) != null) {
+                                retireReader();
+                                return;
+                            }
+                        }
+                        reader.history(conversation, authority, null, ordered);
+                    } catch (JSONException | IllegalArgumentException invalid) { retireReader(); }
                 }
 
                 @Override public void onMessage(JSONObject message) {
@@ -345,6 +380,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     @Override public void close() {
         if (closed) return;
         closed = true;
+        retireReader();
         scope.close();
         owner.removeCallbacks(reconnect);
         if (opening != null) opening.cancel();

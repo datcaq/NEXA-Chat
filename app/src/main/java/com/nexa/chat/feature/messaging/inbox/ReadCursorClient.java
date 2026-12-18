@@ -1,0 +1,208 @@
+package com.nexa.chat.feature.messaging.inbox;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Summary;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Type;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.function.Supplier;
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.HttpUrl;
+import okhttp3.MediaType;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+
+/** One foreground admission. All mutation is serialized by the UI owner. No automatic initialization. */
+public final class ReadCursorClient implements AutoCloseable {
+    private final PremiumInboxWire.Capabilities capabilities;
+    private final PremiumEvents events = new PremiumEvents();
+    public enum Failure { INVALID, SESSION, DENIED, CHANGED, UNAVAILABLE }
+    private java.util.function.Consumer<Failure> invalidate = ignored -> {};
+    private Runnable committed = () -> {};
+    private final Call.Factory http;
+    private final HttpUrl origin;
+    private final Scope expected;
+    private final Supplier<Scope> current;
+    private final Executor main;
+    private final UUID conversation, lineage;
+    private final boolean group;
+    private final String visibility;
+    private final TreeMap<Long, UUID> history = new TreeMap<>();
+    private final Set<UUID> ids = new HashSet<>(), observed = new HashSet<>();
+    private long through;
+    private Call pending;
+    private boolean closed, loaded;
+
+    ReadCursorClient(Call.Factory http, HttpUrl origin, Scope expected, Supplier<Scope> current,
+            Summary row, PremiumInboxWire.Capabilities capabilities, Executor main) {
+        this.capabilities = capabilities;
+        this.http = http;
+        this.origin = origin;
+        this.expected = expected;
+        this.current = current;
+        this.main = main;
+        conversation = row.conversationId();
+        group = row.type() == Type.GROUP;
+        lineage = group ? row.membershipPeriod() : row.directAuthorityId();
+        visibility = row.visibilityRevision();
+        closed = !capabilities.cursor || !origin.isHttps()
+                || origin.query() != null || origin.fragment() != null;
+        if (!closed) {
+            try {
+                // Null stays unknown in the projection. A first write still requires a full observed prefix.
+                if (row.readThrough() != null) through = PremiumInboxWire.bigint(row.readThrough());
+                PremiumInboxWire.bigint(visibility);
+            } catch (IllegalArgumentException malformed) { close(); }
+        }
+    }
+
+    public void onCommitted(Runnable callback) { committed = callback; }
+
+    public boolean matches(Summary row) {
+        return active() && conversation.equals(row.conversationId())
+                && visibility.equals(row.visibilityRevision())
+                && (group ? row.type() == Type.GROUP && lineage.equals(row.membershipPeriod())
+                          : row.type() == Type.DIRECT && lineage.equals(row.directAuthorityId()));
+    }
+
+    public void onInvalidated(java.util.function.Consumer<Failure> callback) { invalidate = callback; }
+
+    public void event(String text, boolean negotiated) {
+        if (active() && events.invalidates(text, negotiated, capabilities, conversation, group, lineage, visibility))
+            retireAndRefresh(Failure.CHANGED);
+    }
+
+    private void retireAndRefresh(Failure failure) {
+        var callback = invalidate;
+        close();
+        callback.accept(failure);
+    }
+
+    public boolean active() {
+        if (!closed && !expected.equals(current.get())) close();
+        return !closed;
+    }
+
+    /** Supply the entire authorized HISTORY before any viewport observations. Never include LIVE. */
+    public void history(UUID id, UUID authority, String groupVisibility, Map<Long, UUID> persisted) {
+        if (!active() || loaded) return;
+        if (!conversation.equals(id) || !lineage.equals(authority)
+                || (group ? !visibility.equals(groupVisibility) : groupVisibility != null)) {
+            close();
+            return;
+        }
+        for (var entry : persisted.entrySet()) {
+            if (entry.getKey() <= 0 || entry.getValue() == null || !ids.add(entry.getValue())) {
+                close();
+                return;
+            }
+            if (entry.getKey() > through) history.put(entry.getKey(), entry.getValue());
+        }
+        loaded = true;
+    }
+
+    public void visible(UUID message) {
+        if (active() && loaded && ids.contains(message) && observed.add(message)) advance();
+    }
+
+    private void advance() {
+        if (!active() || pending != null) return;
+        JsonArray prefix = new JsonArray();
+        long target = 0;
+        for (var entry : history.entrySet()) {
+            if (!observed.contains(entry.getValue()) || prefix.size() == 256) break;
+            prefix.add(entry.getValue().toString());
+            target = entry.getKey();
+        }
+        if (target == 0) return;
+        final long requested = target;
+        var body = new JsonObject();
+        body.addProperty("throughMessageId", history.get(target).toString());
+        body.addProperty("visibilityRevision", visibility);
+        body.add("observedMessageIds", prefix);
+        var url = origin.newBuilder().encodedPath("/api/v1/" + (group ? "groups/" : "conversations/")
+                + conversation + "/read-cursor").build();
+        var request = new Request.Builder().url(url).header("Cache-Control", "no-store");
+        if (group) body.addProperty("membershipPeriodId", lineage.toString());
+        else request.header("X-Direct-Authority", lineage.toString());
+        try {
+            pending = http.newCall(request.put(RequestBody.create(body.toString(),
+                    MediaType.get("application/json"))).build());
+            pending.enqueue(new Callback() {
+                @Override public void onFailure(Call call, IOException failure) {
+                    main.execute(() -> finish(call, requested, 0, null));
+                }
+                @Override public void onResponse(Call call, Response response) {
+                    int status = response.code();
+                    String json = null;
+                    try (response) {
+                        if (response.code() == 200 && response.body() != null
+                                && !response.body().source().request(4097)) json = response.body().string();
+                    } catch (IOException | RuntimeException ignored) { /* ambiguous commit */ }
+                    String result = json;
+                    main.execute(() -> finish(call, requested, status, result));
+                }
+            });
+        } catch (RuntimeException unavailable) { close(); }
+    }
+
+    private static String field(JsonObject body, String key) {
+        var value = body.getAsJsonPrimitive(key);
+        if (!value.isString()) throw new IllegalArgumentException();
+        return value.getAsString();
+    }
+
+    private void finish(Call call, long requested, int status, String json) {
+        if (call != pending || !active()) return;
+        pending = null;
+        try {
+            if (json == null) {
+                switch (status) {
+                    case 400: retireAndRefresh(Failure.INVALID); break;
+                    case 401: retireAndRefresh(Failure.SESSION); break;
+                    case 404: retireAndRefresh(Failure.DENIED); break;
+                    case 409: retireAndRefresh(Failure.CHANGED); break;
+                    default: retireAndRefresh(Failure.UNAVAILABLE);
+                }
+                return;
+            }
+            var body = JsonParser.parseString(json).getAsJsonObject();
+            long sequence = PremiumInboxWire.bigint(field(body, "serverSequence"));
+            PremiumInboxWire.bigint(field(body, "revision"));
+            if (body.size() != 4 || !visibility.equals(field(body, "visibilityRevision"))
+                    || sequence < requested || !history.containsKey(sequence)
+                    || !history.get(sequence).toString().equals(field(body, "throughMessageId"))) {
+                retireAndRefresh(Failure.INVALID);
+                return;
+            }
+            through = sequence;
+            history.headMap(through, true).clear();
+        } catch (RuntimeException invalid) {
+            retireAndRefresh(Failure.INVALID);
+            return;
+        }
+        committed.run();
+        advance();
+    }
+
+    @Override public void close() {
+        closed = true;
+        invalidate = ignored -> {};
+        committed = () -> {};
+        if (pending != null) pending.cancel();
+        pending = null;
+        history.clear();
+        ids.clear();
+        observed.clear();
+    }
+}

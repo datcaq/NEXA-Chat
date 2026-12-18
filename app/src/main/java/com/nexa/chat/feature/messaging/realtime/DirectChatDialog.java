@@ -82,10 +82,16 @@ public final class DirectChatDialog {
             timeline.reset();
             for (var row : snapshot.messages) {
                 if (row.text != null && !row.text.isEmpty()) {
-                    timeline.message(host.getString(row.own ? R.string.messaging_realtime_you
+                    var bubble = timeline.message(host.getString(row.own ? R.string.messaging_realtime_you
                             : R.string.messaging_realtime_friend, row.text), row.own, row.displayedAt, row.text,
                             () -> model.current() && dialog.isShowing()
                                     && host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED));
+                    var reader = model.reader();
+                    if (reader != null && reader.active()) timeline.observeBubble(bubble, () -> {
+                        if (model.reader() == reader && dialog.isShowing()
+                                && host.getLifecycle().getCurrentState() == Lifecycle.State.RESUMED)
+                            reader.visible(row.id);
+                    });
                 }
             }
             if (snapshot.pending != null) timeline.note(snapshot.pending);

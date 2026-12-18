@@ -78,6 +78,21 @@ public class PremiumInboxRestControllerTest {
         load(Filter.ALL, FAILED, YES, "HTTP404");
     }
 
+    @Test public void unreadRequiresFreshCapabilityAndKnownPositiveCount() throws Exception {
+        String enabled = "{\"capabilities\":{\"inbox.v1\":true,\"read-cursor.v1\":true}}";
+        String unread = ROW.replace("Count\":null", "Count\":4");
+        load(Filter.UNREAD, READY, enabled, page(unread));
+        assertTrue(controller.supportsUnread());
+        assertEquals("UNREAD", requests.get(1).queryParameter("filter"));
+        assertEquals(1, controller.projection().rows(Filter.UNREAD).size());
+        load(Filter.UNREAD, READY, YES, page(ROW));
+        assertFalse(controller.supportsUnread());
+        assertEquals("ALL", requests.get(3).queryParameter("filter"));
+        assertNull(controller.reader(controller.projection().rows(Filter.ALL).get(0)));
+        load(Filter.UNREAD, FAILED, enabled, page(ROW));
+        load(Filter.ALL, FAILED, YES, page(unread));
+    }
+
     @Test public void bothFiltersPublishOnlyCompleteSnapshotsAndRetireOldAuthority() throws Exception {
         load(Filter.ALL, READY, YES, more(ROW), page(GROUP));
         var state = controller.projection();

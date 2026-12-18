@@ -33,6 +33,11 @@ public final class GroupHostAdapter {
                 GroupIntegration.scoped(account, verifiedSession, auth, client, origin, ui));
     }
 
+    public void bindReader(com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader) {
+        checkThread();
+        if (resolver instanceof GroupIntegration) ((GroupIntegration) resolver).reader = reader;
+    }
+
     public enum SendStatus {
         LOCAL_REJECTED, DISPATCHED_UNCONFIRMED, PERSISTED_ACK, SERVER_REJECTED,
         OUTCOME_UNKNOWN, RETIRED_OR_CANCELLED

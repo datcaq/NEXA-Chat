@@ -19,9 +19,31 @@ public class PremiumInboxWireTest {
         assertEquals("Xin chào",p.rows.get(0).lastVisibleMessage().excerpt());
         assertEquals("14474011154664524427946373126085988481658748083205070504932198000989141204999",p.revision);
     }
-    @Test public void rejectsReadCountUntilBackendSupportsIt() throws Exception {
-        invalid(page(ROW.replace("\"unreadCount\":null", "\"unreadCount\":0")));
-        invalid(page(ROW.replace("\"readThrough\":null", "\"readThrough\":\"0\"")));
+    @Test public void preservesUnknownZeroAndPositiveProgressIndependently() throws Exception {
+        var known = ROW.replace("\"unreadCount\":null", "\"unreadCount\":3");
+        var row = PremiumInboxWire.page(page(known)).rows.get(0);
+        assertEquals(Integer.valueOf(3), row.unreadCount());
+        assertNull(row.readThrough());
+        var state = new PremiumInboxState.Scope(java.util.UUID.randomUUID(),
+                java.util.UUID.randomUUID(), java.util.UUID.randomUUID());
+        var projection = new PremiumInboxState(state);
+        projection.snapshot(state, "1", java.util.List.of(row));
+        assertEquals(1, projection.rows(PremiumInboxState.Filter.UNREAD).size());
+        var zero = PremiumInboxWire.page(page(known.replace("Count\":3", "Count\":0")
+                .replace("Through\":null", "Through\":\"9223372036854775807\""))).rows.get(0);
+        assertEquals(Integer.valueOf(0), zero.unreadCount());
+        assertEquals("9223372036854775807", zero.readThrough());
+        projection.snapshot(state, "2", java.util.List.of(zero));
+        assertTrue(projection.rows(PremiumInboxState.Filter.UNREAD).isEmpty());
+        invalid(page(ROW.replace("\"unreadCount\":null,", "")));
+        invalid(page(ROW.replace(",\"readThrough\":null", "")));
+        assertEquals(Integer.valueOf(Integer.MAX_VALUE),
+                PremiumInboxWire.page(page(ROW.replace("Count\":null", "Count\":2147483647")))
+                        .rows.get(0).unreadCount());
+        for (String bad : java.util.List.of("-1", "1.0", "\"2\"", "2147483648", "true"))
+            invalid(page(ROW.replace("Count\":null", "Count\":" + bad)));
+        for (String bad : java.util.List.of("1", "\"0\"", "\"01\"", "\"9223372036854775808\""))
+            invalid(page(ROW.replace("Through\":null", "Through\":" + bad)));
     }
     @Test public void rejectsMissingDisclosureFieldsAndIncorrectLineage() throws Exception {
         invalid(page(ROW.replace("\"title\":null,", "")));
