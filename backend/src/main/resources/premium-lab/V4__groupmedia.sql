@@ -9,3 +9,6 @@ CREATE TABLE candidate_group_upload (
  UNIQUE(message_id,ordinal)
 );
 CREATE INDEX candidate_expiry ON candidate_group_upload(expires_at) WHERE message_id IS NULL;
+
+ALTER TABLE candidate_group_upload ADD COLUMN operation uuid NOT NULL DEFAULT gen_random_uuid(),
+ ADD UNIQUE(actor,operation);

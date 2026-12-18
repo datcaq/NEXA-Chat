@@ -187,4 +187,9 @@ final class PersistentDirectRestPolicy implements Policy {
       throw new Rejected(AUTHORITY_UNAVAILABLE);
     }
   }
+
+  PostgresDirectAdmission.RestVerdict admitChangedReply(Caller actor,DirectMessagingService.SendProof proof,
+      String text,UUID target) {
+    return finalAdmission.admitReplyConflict(verified(actor),proof.evidence(),text,target);
+  }
 }

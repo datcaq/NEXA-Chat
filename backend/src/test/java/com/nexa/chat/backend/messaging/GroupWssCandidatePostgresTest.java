@@ -106,7 +106,7 @@ class GroupWssCandidatePostgresTest {
     var lab = org.flywaydb.core.Flyway.configure().dataSource(jdbc.getDataSource())
         .locations("classpath:premium-lab").table("premium_lab_history")
         .baselineVersion("0").baselineOnMigrate(true).load();
-    assertEquals(5,lab.migrate().migrationsExecuted);
+    assertEquals(6,lab.migrate().migrationsExecuted);
     lab.validate();
     assertEquals(0,lab.migrate().migrationsExecuted);
     assertEquals(0, migrations.migrate().migrationsExecuted);

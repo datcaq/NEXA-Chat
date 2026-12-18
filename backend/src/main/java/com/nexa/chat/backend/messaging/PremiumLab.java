@@ -26,6 +26,11 @@ final class PremiumLab {
 
   private final ReplyCandidate replies;
   private final Reactions reactions;
+  private final GroupMediaCandidate media;
+  private final Duration ttl;
+  private final PersistentDirectRestPolicy policy;
+  private final TypedDrafts drafts;
+  private final VoiceCandidate.Policy codec;
   private final InboxHost host;
   private final RecipientProgress progress;
   private final PremiumEvents events;
@@ -46,7 +51,7 @@ final class PremiumLab {
         .baselineVersion("0").baselineOnMigrate(true).load();
     if (Boolean.TRUE.equals(env.getProperty("nexa.premium.lab.migrate",Boolean.class,false))) {
       String db=host.storage().queryForObject("select current_database()",String.class);
-      if (!"nexa_premium_v3_lab".equals(db)) throw new IllegalStateException("Dedicated database required");
+      if (!"nexa_day7_android_disposable".equals(db) || !Boolean.TRUE.equals(host.storage().queryForObject("select to_regclass('public.premium_lab_opt_in') is not null",Boolean.class))) throw new IllegalStateException("Dedicated database required");
       migrations.migrate();
     }
     migrations.validate();
@@ -55,6 +60,14 @@ final class PremiumLab {
     progress=new RecipientProgress(host);
     events=new PremiumEvents(host);
     lookup=new NamedLookup(host);
+    policy=new PersistentDirectRestPolicy(host.storage(),manager,sessions);
+    drafts=new TypedDrafts(host);
+    codec=new VoiceCandidate.Policy(env.getRequiredProperty("nexa.premium.lab.maxBytes",Integer.class),
+        env.getRequiredProperty("nexa.premium.lab.maxMillis",Long.class),Set.of(16000));
+    ttl=Duration.ofSeconds(env.getRequiredProperty("nexa.premium.lab.ttl",Long.class));
+    var stage=new com.nexa.chat.backend.media.LocalMediaStaging(java.nio.file.Files.createTempDirectory("lab-"),
+        com.nexa.chat.backend.media.LocalMediaStaging.Limits.defaults());
+    media=new GroupMediaCandidate(host,stage,groups);
     reactions=new Reactions(host);
     replies=new ReplyCandidate(host,groups,manager,sessions);
 
@@ -254,5 +267,180 @@ final class PremiumLab {
     var scope=target(room,lineage,revision);
     var mid=id(message);
     return ok(reactions.aggregate(auth,scope,mid));
+  }
+
+  @PutMapping("/uploads/{op}")
+  ResponseEntity<?> upload(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String op,HttpServletRequest req,
+      @RequestHeader("X-Content-SHA256") String sha) throws IOException {
+    try {
+      return ok(Map.of("attachmentId",media.upload(auth,target(room,lineage,revision),id(op),
+          req.getContentType(),sha,req.getInputStream(),ttl)));
+    } catch (com.nexa.chat.backend.media.LocalMediaStaging.Rejected invalid) { throw INVALID_REQUEST.failure(); }
+  }
+
+  @DeleteMapping("/uploads/{upload}")
+  ResponseEntity<?> cancelUpload(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String upload) {
+    media.cancel(auth,target(room,lineage,revision),id(upload));
+    return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+  }
+
+  @PostMapping("/media")
+  ResponseEntity<?> settle(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,HttpServletRequest req) {
+    var input=body(req,"clientMessageId","body","attachmentIds");
+    var ids=input.path("attachmentIds");
+    if (!ids.isArray() || ids.size()>8 || !input.path("body").isTextual()) throw INVALID_REQUEST.failure();
+    var list=new ArrayList<UUID>();
+    ids.forEach(x->list.add(id(x.textValue())));
+    var scope=target(room,lineage,revision);
+    var message=media.settle(auth,scope,id(input.path("clientMessageId").textValue()),input.path("body").textValue(),list);
+    lookup.visible(auth,scope,message,true);
+    return ok(Map.of("messageId",message));
+  }
+
+  @GetMapping("/history/{message}/media")
+  ResponseEntity<?> files(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String message) {
+    var scope=target(room,lineage,revision);
+    lookup.visible(auth,scope,id(message),false);
+    return ok(media.projection(auth,scope,id(message)));
+  }
+
+  @GetMapping("/history/{message}/media/{upload}")
+  ResponseEntity<?> download(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String message,@PathVariable String upload,
+      @RequestParam(defaultValue="0") int offset) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_OCTET_STREAM)
+        .body(media.chunk(auth,target(room,lineage,revision),id(message),id(upload),offset));
+  }
+
+  private void requireSend(Authentication auth,Target scope,InboxProjection.Row row) {
+    if ("DIRECT".equals(row.type())) {
+      var pair=new DirectMessageStore(host.storage()).findPair(scope.conversation()).orElseThrow(NOT_FOUND::failure);
+      policy.requireActiveGrant(DirectVerifiedPrincipal.from(auth),pair,scope.lineage());
+    } else if (!"GROUP".equals(row.type())) throw NOT_FOUND.failure();
+  }
+
+  @PutMapping("/voice/{operation}")
+  ResponseEntity<?> stage(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String operation,HttpServletRequest req,
+      @RequestHeader("X-Content-SHA256") String sha) throws IOException {
+    var scope=target(room,lineage,revision);
+    host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      requireSend(auth,scope,row);
+      return true;
+    });
+    return ok(drafts.stage(auth,scope,id(operation),req.getContentType(),
+        req.getInputStream().readNBytes(codec.maxBytes()+1),sha,codec,ttl));
+  }
+
+  @DeleteMapping("/voice/{operation}")
+  ResponseEntity<?> cancel(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String operation) {
+    if (!drafts.cancel(auth,target(room,lineage,revision),id(operation))) throw NOT_FOUND.failure();
+    return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+  }
+
+  @PostMapping("/typed/{operation}/{kind}")
+  ResponseEntity<?> publish(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String operation,@PathVariable String kind,
+      HttpServletRequest request) throws IOException {
+    var scope=target(room,lineage,revision);
+    UUID op=id(operation);
+    String point=null;
+    if ("LOCATION".equals(kind)) {
+      var input=body(request,"consent","point");
+      if (!input.path("consent").isBoolean() || !input.path("consent").booleanValue()) throw INVALID_REQUEST.failure();
+      point=input.path("point").toString();
+    } else if (!"VOICE".equals(kind) || request.getInputStream().read()!=-1) throw INVALID_REQUEST.failure();
+    final String source=point;
+    var db=host.storage();
+    UUID message=host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      requireSend(auth,scope,row);
+      if(source!=null) drafts.savePoint(actor,scope,op,source);
+      if(db.queryForList("""
+          select operation from candidate_typed_operation o where actor=? and operation=? and conversation_id=?
+            and lineage=? and visibility=? and kind=? and (kind='LOCATION' or expires_at>clock_timestamp())
+            for update
+          """,UUID.class,actor,op,scope.conversation(),scope.lineage(),scope.visibility(),kind).isEmpty())
+        throw NOT_FOUND.failure();
+      var prior=db.queryForList("select id from lab_typed where actor=? and operation=?",UUID.class,actor,op);
+      if(!prior.isEmpty()) return prior.getFirst();
+      UUID mid=UUID.randomUUID();
+      db.update("""
+          with n as (insert into lab_stream values(?,1) on conflict(conversation_id)
+            do update set seq=lab_stream.seq+1 returning seq)
+          insert into lab_typed(id,actor,operation,conversation_id,seq) select ?,?,?,?,seq from n
+          """,scope.conversation(),mid,actor,op,scope.conversation());
+      if("VOICE".equals(kind))
+        db.update("update candidate_typed_operation set expires_at='infinity' where actor=? and operation=?",actor,op);
+      if("GROUP".equals(row.type())) {
+        db.update("""
+            insert into lab_audience select ?,p.user_id,p.id,p.visibility_revision
+            from group_candidate_membership_periods p join conversation_members cm
+              on cm.user_id=p.user_id and cm.conversation_id=p.conversation_id
+            where p.conversation_id=? and p.ended_at is null and cm.status='ACTIVE'
+            """,mid,scope.conversation());
+      } else {
+        db.update("""
+            insert into lab_audience select ?,case when g.actor_is_low then p.account_low else p.account_high end,
+              g.id,d.history_revision from nexa_relationship_candidate.direct_authority_grants g
+            join nexa_relationship_candidate.relationship_pairs p on p.id=g.pair_id
+            join nexa_relationship_candidate.direct_disclosure_policies d on d.pair_id=p.id
+              and d.actor_is_low=g.actor_is_low and d.history_visible and d.metadata_visible
+            where g.conversation_id=? and g.lifecycle='ACTIVE'
+            """,mid,scope.conversation());
+      }
+      return mid;
+    });
+    return ok(read(auth,scope,message,false));
+  }
+
+  private Object read(Authentication auth,Target scope,UUID mid,boolean audio) {
+    return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      var db=host.storage();
+      String from="""
+           from lab_typed x join lab_audience a on a.message=x.id
+           join candidate_typed_operation o on o.actor=x.actor and o.operation=x.operation
+           where a.viewer=? and a.lineage=? and a.visibility=? and x.conversation_id=? and x.id=?
+          """;
+      Object[] bind={actor,scope.lineage(),scope.visibility(),scope.conversation(),mid};
+      if(audio) return (Object)db.queryForList("select o.content "+from+
+          " and o.kind='VOICE' and encode(sha256(o.content),'hex')=o.fingerprint",byte[].class,bind)
+          .stream().findFirst().orElseThrow(NOT_FOUND::failure);
+      return db.queryForList("select x.id,x.seq::text,x.created_at,o.kind,o.latitude,o.longitude,o.accuracy,"+
+          "case when o.kind='VOICE' then o.fingerprint end as sha256 "+from,bind)
+          .stream().findFirst().orElseThrow(NOT_FOUND::failure);
+    });
+  }
+
+  @GetMapping("/typed")
+  ResponseEntity<?> timeline(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@RequestParam(defaultValue="0") String before) {
+    var scope=target(room,lineage,revision);
+    long limit=decimal(before);
+    return ok(host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->
+        host.storage().queryForList("""
+          select x.id,x.seq::text as sequence,x.created_at,o.kind from lab_typed x
+          join lab_audience a on a.message=x.id join candidate_typed_operation o
+            on o.actor=x.actor and o.operation=x.operation
+          where a.viewer=? and a.lineage=? and a.visibility=? and x.conversation_id=? and x.seq<?
+          order by x.seq desc limit 50
+          """,actor,scope.lineage(),scope.visibility(),scope.conversation(),limit==0?Long.MAX_VALUE:limit)));
+  }
+
+  @GetMapping("/typed/{message}")
+  ResponseEntity<?> detail(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String message) {
+    return ok(read(auth,target(room,lineage,revision),id(message),false));
+  }
+
+  @GetMapping("/typed/{message}/audio")
+  ResponseEntity<?> play(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String message) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("audio/wav"))
+        .body((byte[])read(auth,target(room,lineage,revision),id(message),true));
   }
 }

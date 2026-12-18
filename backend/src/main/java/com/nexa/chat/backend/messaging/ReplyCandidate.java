@@ -51,7 +51,7 @@ final class ReplyCandidate {
         });
     if(changed[0]) result=new DirectMessagingService.SendProof(DirectMessagingService.SendKind.CONFLICT,
         result.original(),result.evidence());
-    switch(policy.admit(actor,operation,result)) {
+    switch(changed[0] ? policy.admitChangedReply(actor,result,operation.text(),replyTo) : policy.admit(actor,operation,result)) {
       case DENIED -> throw NOT_FOUND.failure();
       case UNAUTHENTICATED -> throw UNAUTHENTICATED.failure();
       case UNAVAILABLE -> throw AUTHORITY_UNAVAILABLE.failure();

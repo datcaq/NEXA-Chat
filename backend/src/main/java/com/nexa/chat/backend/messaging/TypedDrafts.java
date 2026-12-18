@@ -28,6 +28,18 @@ final class TypedDrafts {
   private void save(Authentication auth,Target scope,UUID op,String kind,String digest,
                     LocationCandidate point,byte[] audio,Duration ttl) {
     host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      insert(actor,scope,op,kind,digest,point,audio,ttl);
+      return true;
+    });
+  }
+
+  void savePoint(UUID actor,Target scope,UUID op,String source) {
+    var point=LocationCandidate.parse(source);
+    insert(actor,scope,op,"LOCATION",point.fingerprint(),point,null,null);
+  }
+
+  private void insert(UUID actor,Target scope,UUID op,String kind,String digest,
+      LocationCandidate point,byte[] audio,Duration ttl) {
       var db=host.storage();
       int count=db.update("""
           insert into candidate_typed_operation(actor,operation,conversation_id,lineage,visibility,kind,
@@ -43,8 +55,6 @@ final class TypedDrafts {
           for update
           """,UUID.class,actor,op,scope.conversation(),scope.lineage(),scope.visibility(),kind,digest).isEmpty())
         throw new ReplyCandidate.Changed();
-      return true;
-    });
   }
 
   byte[] playback(Authentication auth,Target scope,UUID op) {
@@ -61,7 +71,7 @@ final class TypedDrafts {
     return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->
         host.storage().update("""
             delete from candidate_typed_operation where actor=? and operation=? and conversation_id=?
-            and lineage=? and visibility=?
+            and lineage=? and visibility=? and expires_at is distinct from 'infinity'::timestamptz
             """,actor,op,scope.conversation(),scope.lineage(),scope.visibility())==1);
   }
 

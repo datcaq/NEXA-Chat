@@ -30,6 +30,18 @@ final class GroupMediaCandidate {
   }
 
   UUID upload(Authentication auth,Target target,String mime,String sha,InputStream stream,Duration ttl) throws IOException {
+    return upload(auth,target,UUID.randomUUID(),mime,sha,stream,ttl);
+  }
+
+  void cancel(Authentication auth,Target target,UUID upload) {
+    authorized(auth,target,(actor,row)->{
+      if(host.storage().update("delete from candidate_group_upload where actor=? and id=? and conversation_id=? and period=? and visibility=? and message_id is null",
+          actor,upload,target.conversation(),target.lineage(),target.visibility())!=1) throw NOT_FOUND.failure();
+      return true;
+    });
+  }
+
+  UUID upload(Authentication auth,Target target,UUID op,String mime,String sha,InputStream stream,Duration ttl) throws IOException {
     if (ttl.isNegative() || ttl.isZero()) throw INVALID_REQUEST.failure();
     authorized(auth,target,(actor,row)->true);
     try (var staged=staging.stageVerified(mime,sha,stream); var in=staged.open()) {
@@ -37,11 +49,14 @@ final class GroupMediaCandidate {
       var content=in.readAllBytes();
       return authorized(auth,target,(actor,row)->{
         host.storage().update("""
-            insert into candidate_group_upload(id,conversation_id,actor,period,visibility,media_type,checksum,content,expires_at)
-            values(?,?,?,?,?,?,?,?,clock_timestamp()+? * interval '1 millisecond')
-            """,metadata.id(),target.conversation(),actor,target.lineage(),target.visibility(),
+            insert into candidate_group_upload(operation,id,conversation_id,actor,period,visibility,media_type,checksum,content,expires_at)
+            values(?,?,?,?,?,?,?,?,?,clock_timestamp()+? * interval '1 millisecond')
+            on conflict(actor,operation) do nothing
+            """,op,metadata.id(),target.conversation(),actor,target.lineage(),target.visibility(),
             metadata.contentType(),metadata.sha256(),content,ttl.toMillis());
-        return metadata.id();
+        return host.storage().queryForList("select id from candidate_group_upload where actor=? and operation=? and conversation_id=? and period=? and visibility=? and checksum=? and media_type=? and (message_id is not null or expires_at>clock_timestamp()) for share",
+            UUID.class,actor,op,target.conversation(),target.lineage(),target.visibility(),metadata.sha256(),metadata.contentType())
+            .stream().findFirst().orElseThrow(ReplyCandidate.Changed::new);
       });
     }
   }

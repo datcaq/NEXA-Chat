@@ -70,7 +70,7 @@ public final class PostgresDirectAdmission {
   }
 
   Verdict admit(UUID actor, UUID session, Outcome outcome, Evidence evidence, String requestedText) {
-    return switch (decide(actor, session, outcome, evidence, requestedText, List.of(), () -> true)) {
+    return switch (decide(actor, session, outcome, evidence, requestedText, List.of(), null, () -> true)) {
       case ALLOWED -> Verdict.ALLOWED;
       case DENIED, UNAUTHENTICATED -> Verdict.DENIED;
       case UNAVAILABLE -> Verdict.UNAVAILABLE;
@@ -85,11 +85,16 @@ public final class PostgresDirectAdmission {
                               List<UUID> attachments) {
     if (caller == null) return RestVerdict.UNAUTHENTICATED;
     return decide(caller.userId(), caller.sessionId(), outcome, evidence, requestedText,
-        List.copyOf(attachments),caller::withinTokenLifetime);
+        List.copyOf(attachments),null,caller::withinTokenLifetime);
+  }
+
+  public RestVerdict admitReplyConflict(VerifiedCaller caller,Evidence evidence,String text,UUID target) {
+    return decide(caller.userId(),caller.sessionId(),Outcome.CONFLICT,evidence,text,List.of(),
+        Objects.requireNonNull(target),caller::withinTokenLifetime);
   }
 
   private RestVerdict decide(UUID actor, UUID session, Outcome outcome, Evidence evidence, String requestedText,
-                             List<UUID> attachments, java.util.function.BooleanSupplier tokenCurrent) {
+                             List<UUID> attachments, UUID changedTarget, java.util.function.BooleanSupplier tokenCurrent) {
     Objects.requireNonNull(outcome);
     if (TransactionSynchronizationManager.isActualTransactionActive()) {
       throw new IllegalStateException("Response admission requires a completed storage transaction");
@@ -113,6 +118,11 @@ public final class PostgresDirectAdmission {
             Purpose.REQUESTED_SCOPE, requestedGrant, null));
         requireAvailableAndAllowed(actor, session, new Query(evidence.originalPair(),
             Purpose.ORIGINAL_OPERATION, evidence.originalGrant(), evidence.message()));
+        if (changedTarget!=null) {
+          if (!exactOperation(actor,Outcome.REPLAYED,evidence,requestedText,attachments)) return RestVerdict.DENIED;
+          return jdbc.queryForList("select parent from public.candidate_direct_reply where child=? and parent<>?",
+              UUID.class,evidence.message(),changedTarget).size()==1 ? RestVerdict.ALLOWED : RestVerdict.DENIED;
+        }
         return exactOperation(actor, outcome, evidence, requestedText,attachments) ? RestVerdict.ALLOWED : RestVerdict.DENIED;
       });
     } catch (Concealed denied) {
