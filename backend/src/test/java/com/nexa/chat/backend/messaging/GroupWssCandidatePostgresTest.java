@@ -1424,8 +1424,8 @@ class GroupWssCandidatePostgresTest {
     visibility.replace(pair,b.id(),conversation,
         List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(2,2)));
     assertTrue(events.states(auth,directTarget,firstId).isEmpty());
-    var stale = events.new Subscription(inbound,peerTarget,List.of("nexa.premium.v1"),"nexa.premium.v1");
-    assertThrows(DirectRestErrors.Failure.class,()->stale.emit(queue.getFirst(),e -> fail()));
+    var retiredSubscription = events.new Subscription(inbound,peerTarget,List.of("nexa.premium.v1"),"nexa.premium.v1");
+    assertThrows(DirectRestErrors.Failure.class,()->retiredSubscription.emit(queue.getFirst(),e -> fail()));
     UUID hiddenMessage = jdbc.queryForObject("select id from direct_text_messages where conversation_id=? and server_sequence=2",
         UUID.class,conversation);
     assertThrows(DirectRestErrors.Failure.class, () ->
