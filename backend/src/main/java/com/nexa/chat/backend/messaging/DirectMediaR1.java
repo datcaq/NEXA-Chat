@@ -30,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** DIRECT Media candidate, using the existing DIRECT authority and a disposable storage schema. */
 @Service
-@Profile("direct-disposable-test")
+@Profile({"direct-disposable-test","serving-candidate"})
 @ConditionalOnProperty(name = {"nexa.media.direct-candidate.enabled",
     "nexa.auth.postgres-candidate.enabled", "nexa.privacy.postgres-candidate.enabled",
     "nexa.messaging.direct-rest.enabled"}, havingValue = "true")
@@ -79,7 +79,22 @@ class DirectMediaR1 {
 
   Outcome upload(DirectVerifiedPrincipal actor, Upload request, InputStream body) throws IOException {
     var initialGrant = inTransaction(() -> grant(actor, request));
-    try (var staged = staging.stageVerified(request.mime(), request.digest(), body);
+    var guarded=new java.io.FilterInputStream(body) {
+      int left=65536;
+      void admit(){
+        if(left>0) return;
+        if(!initialGrant.equals(inTransaction(()->grant(actor,request)))) throw NOT_FOUND.failure();
+        left=65536;
+      }
+      public int read() throws IOException {admit();left--;return in.read();}
+      public int read(byte[] data,int off,int len) throws IOException {
+        admit();
+        int n=in.read(data,off,Math.min(left,len));
+        if(n>0) left-=n;
+        return n;
+      }
+    };
+    try (var staged = staging.stageVerified(request.mime(), request.digest(), guarded);
          var validated = staged.open()) {
       var facts = staged.metadata();
       var result = inTransaction(() -> {

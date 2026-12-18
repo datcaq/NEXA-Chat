@@ -26,7 +26,7 @@ public class GroupService {
 
   @org.springframework.beans.factory.annotation.Autowired
   void configureMembershipPeriods(org.springframework.core.env.Environment environment) {
-    membershipPeriods = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
+    membershipPeriods = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test","serving-candidate"))
         && environment.getProperty("nexa.groups.membership-period-candidate.enabled", Boolean.class, false);
   }
 

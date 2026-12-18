@@ -14,7 +14,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 /** Candidate-only wiring; no route, production activation or guessed policy defaults. */
 @Configuration(proxyBeanMethods = false)
-@Profile("direct-disposable-test")
+@Profile({"direct-disposable-test","serving-candidate"})
 @ConditionalOnProperty(name = {"nexa.messaging.group-candidate.enabled",
     "nexa.groups.membership-period-candidate.enabled"}, havingValue = "true")
 class GroupCandidateConfiguration {

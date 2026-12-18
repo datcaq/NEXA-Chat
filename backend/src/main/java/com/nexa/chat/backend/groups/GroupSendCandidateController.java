@@ -18,7 +18,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@Profile("direct-disposable-test")
+@Profile({"direct-disposable-test","serving-candidate"})
 @ConditionalOnProperty(name = {"nexa.messaging.group-candidate.enabled",
     "nexa.groups.membership-period-candidate.enabled",
     "nexa.messaging.group-send-candidate.enabled"}, havingValue = "true")

@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 /** No history is acknowledged until the authenticated actor proves a visible prefix. */
 @RestController
-@org.springframework.context.annotation.Profile("direct-disposable-test")
+@org.springframework.context.annotation.Profile({"direct-disposable-test","serving-candidate"})
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
     name={"nexa.premium.discovery.enabled","nexa.premium.inbox.enabled","nexa.premium.read-cursor.enabled"},
     havingValue="true")

@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.*;
 
 /** Discovery is session scoped. Only the isolated combined test profile can register these routes. */
 @RestController
-@Profile("direct-disposable-test")
+@Profile({"direct-disposable-test","serving-candidate"})
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
     name = "nexa.premium.discovery.enabled", havingValue = "true")
 final class InboxCandidateController {

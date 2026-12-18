@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 @RestController
-@Profile("direct-disposable-test")
+@Profile({"direct-disposable-test","serving-candidate"})
 @ConditionalOnProperty(name = {"nexa.media.direct-candidate.enabled",
     "nexa.auth.postgres-candidate.enabled", "nexa.privacy.postgres-candidate.enabled",
     "nexa.messaging.direct-rest.enabled"}, havingValue = "true")

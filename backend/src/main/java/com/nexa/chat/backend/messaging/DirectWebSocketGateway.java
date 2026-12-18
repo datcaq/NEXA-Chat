@@ -92,7 +92,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       int groupRevalidationSeconds) {
     this.operations = operations;
     this.recipients = recipients;
-    this.groups = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test"))
+    this.groups = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test","serving-candidate"))
         && environment.getProperty("nexa.messaging.group-wss-candidate.enabled", Boolean.class, false)
         ? groupCandidate.getIfAvailable() : null;
     this.groupSendPeriodRequired = environment.getProperty(

@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** C5 and current grant admission are held by the caller throughout this operation. */
 @org.springframework.stereotype.Component
-@org.springframework.context.annotation.Profile("direct-disposable-test")
+@org.springframework.context.annotation.Profile({"direct-disposable-test","serving-candidate"})
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = {
     "nexa.media.direct-candidate.enabled","nexa.media.settlement-candidate.enabled"},havingValue="true")
 final class MediaSettlement {
