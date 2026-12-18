@@ -24,14 +24,14 @@ final class RecipientProgress {
       """;
   private static final String VALUES = ":actor,:type,:conversation,:lineage,:visibility";
 
-  private static MapSqlParameterSource params(UUID actor, InboxProjection.Row row) {
+  static MapSqlParameterSource params(UUID actor, InboxProjection.Row row) {
     return new MapSqlParameterSource("actor", actor).addValue("type", row.type())
         .addValue("conversation", row.conversation()).addValue("lineage", row.lineage())
         .addValue("visibility", row.visibilityRevision())
         .addValue("maximum", row.last() == null ? 0 : row.last().sequence());
   }
 
-  private static String visible(InboxProjection.Row row) {
+  static String visible(InboxProjection.Row row) {
     return row.type().equals("GROUP") ? """
         select m.id,m.server_sequence,m.sender_id from group_candidate_text_messages m
         join group_candidate_membership_periods p on p.conversation_id=m.conversation_id

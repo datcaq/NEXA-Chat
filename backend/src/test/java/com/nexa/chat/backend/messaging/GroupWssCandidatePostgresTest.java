@@ -103,6 +103,8 @@ class GroupWssCandidatePostgresTest {
     assertFalse(before.isEmpty());
     assertEquals(1, migrations.migrate().migrationsExecuted);
     migrations.validate();
+    jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/events.sql")
+        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     assertEquals(0, migrations.migrate().migrationsExecuted);
     assertEquals(before,jdbc.queryForList("select id from conversations order by id"));
     System.out.println("PREMIUM migration=" + migrations.info().current().getVersion()
@@ -1386,6 +1388,44 @@ class GroupWssCandidatePostgresTest {
     var current = new ObservedReadWindow.Scope(a.id(), conversation, grant, dm.visibilityRevision());
     var persisted = new RecipientProgress(host);
     var directTarget = new RecipientProgress.Target(conversation,grant,dm.visibilityRevision());
+    var inboundHeaders = new HttpHeaders();
+    inboundHeaders.setBearerAuth(b.bearer());
+    assertEquals(200,http.postForEntity(base+"/direct",new HttpEntity<>(Map.of("peerUserId",a.id()),
+        inboundHeaders),JsonNode.class).getStatusCode().value());
+    visibility.replace(pair,b.id(),conversation,
+        List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(1,2)));
+    var inbound = new JwtAuthenticationToken(decoder.decode(b.bearer()),List.of());
+    var incoming = host.page(inbound,all,10,null).items().stream()
+        .filter(item -> item.conversation().equals(conversation)).findFirst().orElseThrow();
+    var peerTarget = new RecipientProgress.Target(conversation,incoming.lineage(),incoming.visibilityRevision());
+    var events = new PremiumEvents(host);
+    UUID firstId = dm.last().id();
+    assertTrue(events.states(auth,directTarget,firstId).isEmpty());
+    assertFalse(PremiumEvents.negotiated(List.of(),"nexa.premium.v1"));
+    assertFalse(PremiumEvents.negotiated(List.of("nexa.premium.v1"),null));
+    try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      var f = pool.submit(() -> persisted.acknowledgeDelivery(inbound,peerTarget,firstId));
+      persisted.acknowledgeDelivery(inbound,peerTarget,firstId);
+      f.get(10,TimeUnit.SECONDS);
+    }
+    assertEquals(List.of("DELIVERED"),events.states(auth,directTarget,firstId));
+    assertNull(persisted.current(inbound,peerTarget));
+    var queue = new PremiumEvents(inbox()).pending(inbound,peerTarget,0);
+    assertEquals(1,queue.size());
+    var sub = events.new Subscription(inbound,peerTarget,List.of("nexa.premium.v1"),"nexa.premium.v1");
+    assertTrue(sub.emit(queue.getFirst(),e -> assertEquals(firstId,e.message())));
+    assertFalse(sub.emit(queue.getFirst(),e -> fail()));
+    persisted.advance(inbound,peerTarget,firstId,List.of(firstId));
+    assertEquals(List.of("DELIVERED","READ"),events.states(auth,directTarget,firstId));
+    for (var change:persisted.changes(inbound,peerTarget,0)) {
+      assertTrue(sub.emit(change,e -> assertEquals(change,e)));
+      assertFalse(sub.emit(change,e -> fail()));
+    }
+    visibility.replace(pair,b.id(),conversation,
+        List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(2,2)));
+    assertTrue(events.states(auth,directTarget,firstId).isEmpty());
+    var stale = events.new Subscription(inbound,peerTarget,List.of("nexa.premium.v1"),"nexa.premium.v1");
+    assertThrows(DirectRestErrors.Failure.class,()->stale.emit(queue.getFirst(),e -> fail()));
     UUID hiddenMessage = jdbc.queryForObject("select id from direct_text_messages where conversation_id=? and server_sequence=2",
         UUID.class,conversation);
     assertThrows(DirectRestErrors.Failure.class, () ->
