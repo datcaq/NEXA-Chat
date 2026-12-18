@@ -103,7 +103,7 @@ class GroupWssCandidatePostgresTest {
     assertFalse(before.isEmpty());
     assertEquals(1, migrations.migrate().migrationsExecuted);
     migrations.validate();
-    for (String fixture : List.of("events","reply","reaction","groupmedia")) {
+    for (String fixture : List.of("events","reply","reaction","groupmedia","typed")) {
       jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/"+fixture+".sql")
           .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     }
@@ -1624,6 +1624,11 @@ class GroupWssCandidatePostgresTest {
   @Test
   void atomicGroupUploads(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
     Actor a=actor(), b=actor();
+    jdbc.update("insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable) values (?,true),(?,true)",a.id(),b.id());
+    UUID friendship=UUID.randomUUID();
+    assertEquals(200,request(HttpMethod.POST,"/api/v1/contacts/friend-requests",a,
+        Map.of("recipientId",b.id(),"operationId",friendship)).getStatusCode().value());
+    assertEquals(200,request(HttpMethod.POST,"/api/v1/contacts/friend-requests/"+friendship+"/accept",b,null).getStatusCode().value());
     var room=group(a,b);
     operations.send(a.caller(),room,UUID.randomUUID(),"establish");
     var host=inbox();
@@ -1666,7 +1671,92 @@ class GroupWssCandidatePostgresTest {
     assertThrows(DirectRestErrors.Failure.class,()->media.settle(one,ta,UUID.randomUUID(),"again",ids));
     assertEquals(ids,replica.projection(two,tb,message).stream().map(GroupMediaCandidate.FileInfo::id).toList());
     assertArrayEquals(pdf,media.chunk(two,tb,message,p,0));
-    assertEquals(204,lifecycle(HttpMethod.DELETE,room,"/members/"+b.id()+"/periods/"+tb.lineage(),a,null));
+    var before=jdbc.queryForObject("select count(*) from candidate_group_upload",Integer.class);
+    var racing=new java.io.ByteArrayInputStream(pdf) {
+      boolean removed;
+      private void retire() {
+        if (!removed) {
+          removed=true;
+          assertEquals(204,lifecycle(HttpMethod.DELETE,room,"/members/"+b.id()+"/periods/"+tb.lineage(),a,null));
+        }
+      }
+      @Override public int read(byte[] buffer,int off,int len) { retire();return super.read(buffer,off,len); }
+      @Override public int read() { retire();return super.read(); }
+    };
+    assertThrows(DirectRestErrors.Failure.class,()->media.upload(two,tb,"application/pdf",sha,racing,ttl));
+    assertEquals(before,jdbc.queryForObject("select count(*) from candidate_group_upload",Integer.class));
     assertThrows(DirectRestErrors.Failure.class,()->replica.chunk(two,tb,message,p,1));
+    var invited=request(HttpMethod.POST,"/api/v1/groups/"+room+"/invitations",a,Map.of("inviteeUserIds",List.of(b.id())));
+    assertEquals(200,invited.getStatusCode().value());
+    var accept="/api/v1/group-invitations/"+invited.getBody().get(0).required("id").asText()+"/accept";
+    assertEquals(200,request(HttpMethod.POST,accept,b,null).getStatusCode().value());
+    var now=host.page(two,filter,10,null).items().getFirst();
+    assertNotEquals(tb.lineage(),now.lineage());
+    var next=new RecipientProgress.Target(room,now.lineage(),now.visibilityRevision());
+    assertTrue(media.projection(two,next,message).isEmpty());
+    assertThrows(DirectRestErrors.Failure.class,()->media.chunk(two,next,message,p,0));
+  }
+  @Test
+  void typedDraftsAndDisabledTranslation() throws Exception {
+    var a=actor();
+    var b=actor();
+    var room=group(a,b);
+    UUID mid=operations.send(a.caller(),room,UUID.randomUUID(),"private source").message().messageId();
+    var auth=new JwtAuthenticationToken(decoder.decode(b.bearer()),List.of());
+    var other=new JwtAuthenticationToken(decoder.decode(a.bearer()),List.of());
+    var host=inbox();
+    var row=host.page(auth,InboxPages.Filter.GROUP,10,null).items().getFirst();
+    var scope=new RecipientProgress.Target(room,row.lineage(),row.visibilityRevision());
+    var drafts=new TypedDrafts(host);
+    UUID op=UUID.randomUUID();
+    String sample="{\"latitude\":90,\"longitude\":-180}";
+    drafts.location(auth,scope,op,sample);
+    drafts.location(auth,scope,op,sample.replace("90","90.0"));
+    assertThrows(ReplyCandidate.Changed.class,()->drafts.location(auth,scope,op,sample.replace("90","80")));
+    for(String bad:List.of("91","-91","1e900","NaN","\"1\"","null","1,\"latitude\":1"))
+      assertThrows(IllegalArgumentException.class,()->LocationCandidate.parse(sample.replace("90",bad)));
+    assertThrows(IllegalArgumentException.class,()->LocationCandidate.parse(sample+"{}"));
+    assertThrows(IllegalArgumentException.class,()->LocationCandidate.parse(sample.replace("}",",\"accuracyMeters\":-1}")));
+    assertFalse(LocationCandidate.parse(sample).toString().contains("180"));
+    assertTrue(drafts.cancel(auth,scope,op));
+    var stream=new java.io.ByteArrayOutputStream();
+    var fmt=new javax.sound.sampled.AudioFormat(8000,16,1,true,false);
+    try(var input=new javax.sound.sampled.AudioInputStream(new java.io.ByteArrayInputStream(new byte[160]),fmt,80)) {
+      javax.sound.sampled.AudioSystem.write(input,javax.sound.sampled.AudioFileFormat.Type.WAVE,stream);
+    }
+    byte[] bytes=stream.toByteArray();
+    var hash=java.security.MessageDigest.getInstance("SHA-256");
+    var sha=java.util.HexFormat.of().formatHex(hash.digest(bytes));
+    var policy=new VoiceCandidate.Policy(256,10,java.util.Set.of(8000));
+    assertThrows(IllegalArgumentException.class,()->VoiceCandidate.verify("audio/wav",bytes,sha,
+        new VoiceCandidate.Policy(256,9,java.util.Set.of(8000))));
+    var corrupt=bytes.clone();
+    corrupt[20]=3;
+    assertThrows(IllegalArgumentException.class,()->VoiceCandidate.verify("audio/wav",corrupt,
+        java.util.HexFormat.of().formatHex(hash.digest(corrupt)),policy));
+    UUID voice=UUID.randomUUID();
+    assertEquals(10L,drafts.stage(auth,scope,voice,"audio/wav",bytes,sha,policy,java.time.Duration.ofMinutes(1)).millis());
+    assertArrayEquals(bytes,drafts.playback(auth,scope,voice));
+    assertThrows(DirectRestErrors.Failure.class,()->drafts.playback(other,scope,voice));
+    assertTrue(drafts.cancel(auth,scope,voice));
+    assertThrows(DirectRestErrors.Failure.class,()->drafts.playback(auth,scope,voice));
+    try(var executor=Executors.newVirtualThreadPerTaskExecutor()) {
+      var lang=java.util.Locale.ENGLISH;
+      var disabled=new TranslationBoundary(host,TranslationProvider.disabled(),java.util.Set.of(lang),
+          actor->true,executor,(actor,id)->fail(),java.time.Duration.ofSeconds(1));
+      assertThrows(UnsupportedOperationException.class,()->disabled.translate(auth,scope,mid,lang,true));
+      assertThrows(DirectRestErrors.Failure.class,()->disabled.translate(auth,scope,mid,lang,false));
+      assertThrows(DirectRestErrors.Failure.class,()->disabled.translate(auth,scope,mid,java.util.Locale.JAPAN,true));
+      var completed=new java.util.concurrent.atomic.AtomicInteger();
+      var failing=new TranslationBoundary(host,new TranslationProvider(){
+        public boolean available(){return true;}
+        public String translate(String source,java.util.Locale target){throw new IllegalArgumentException(source);}
+      },java.util.Set.of(lang),actor->true,executor,(actor,id)->completed.incrementAndGet(),java.time.Duration.ofSeconds(2));
+      assertThrows(DirectRestErrors.Failure.class,()->failing.translate(other,scope,mid,lang,true));
+      var error=assertThrows(IllegalStateException.class,()->failing.translate(auth,scope,mid,lang,true));
+      assertNull(error.getCause());
+      assertFalse(error.getMessage().contains("private source"));
+      assertEquals(1,completed.get());
+    }
   }
 }
