@@ -111,6 +111,7 @@ public class MainActivity extends AppCompatActivity {
         var logoutLayout = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bar = new LinearLayout(this);
+        bar.setId(R.id.quick_brand);
         bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
         int gutter = getResources().getDimensionPixelSize(R.dimen.nx_16);
         bar.setPadding(gutter, 0, gutter / 2, 0);
@@ -311,7 +312,12 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
             var home = new HomeFragment(contacts, profile, inbox, openGroups);
-            if (scopedInbox) home.bindUnread(messages::selectUnread);
+            if (scopedInbox) {
+                home.bindUnread(messages::selectUnread);
+                home.bindInvitations(messages.invitations());
+            }
+            home.bindQuickActions(() -> !bindingClosed && mountedScope == admitted
+                    && auth.isCurrentScope(account, localEpoch));
             home.bindMenu(() -> {
                 if (!bindingClosed && mountedScope == admitted && auth.isCurrentScope(account, localEpoch)) {
                     shell.logout();

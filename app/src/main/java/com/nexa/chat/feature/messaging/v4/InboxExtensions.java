@@ -48,6 +48,8 @@ public final class InboxExtensions implements AutoCloseable {
             archived = false;
             render();
         });
+        // The host supplies a local-only chip until a Work source is bound.
+        if (!(source instanceof WorkSyncAdapter.Source)) classified.setVisibility(android.view.View.GONE);
         adapter.observe(this::render);
     }
 

@@ -175,7 +175,7 @@ public final class ConversationScreen {
 
     public void identity(String label, long members) {
         if (label != null && !label.trim().isEmpty()) name.setText(label);
-        count.setText(host.getString(R.string.chat_count, members));
+        count.setText(host.getResources().getQuantityString(R.plurals.member_total, (int)Math.min(Integer.MAX_VALUE, members), members));
         count.setVisibility(View.VISIBLE);
     }
 
@@ -250,6 +250,16 @@ public final class ConversationScreen {
     private Runnable gallery;
     public void gallery(Runnable open) { gallery = open; }
 
+    private TranslationPanel translations;
+    private EditText translationDraft;
+    private java.util.function.BooleanSupplier canTranslate;
+    public void translationTools(MessageColumn timeline, EditText input,
+                                 java.util.function.BooleanSupplier permitted) {
+        translations = timeline.translations;
+        translationDraft = input;
+        canTranslate = () -> mounted && permitted.getAsBoolean();
+    }
+
     private void details() {
         if (!admitted() || !stack.isEmpty()) return;
         var list = destination(R.string.chat_info,true);
@@ -261,6 +271,11 @@ public final class ConversationScreen {
             var urls = destination(R.string.chat_links,true);
             for (var link : links) line(urls,link,null);
         });
+        if (translations != null && canTranslate.getAsBoolean()) {
+            line(list,host.getText(R.string.tr_settings),() -> translations.settings(canTranslate,null));
+            if (translationDraft.isEnabled() && translationDraft.length() > 0)
+                line(list,host.getText(R.string.tr_preview),() -> translations.settings(canTranslate,translationDraft));
+        }
         if (gallery != null) line(list,host.getText(R.string.chat_media),gallery);
         if (extra != null) extra.accept(list);
     }
@@ -301,6 +316,15 @@ public final class ConversationScreen {
             var grid = new GridLayout(host);
             grid.setColumnCount(5);
             grid.setPadding(0,dp(16),0,dp(24));
+            if (translations != null && canTranslate.getAsBoolean()) {
+                var translate = icon(host,R.drawable.nx_nav_language,R.string.tr_preview);
+                translate.setOnClickListener(t -> {
+                    sheet.dismiss();
+                    if (input.isEnabled() && canTranslate.getAsBoolean())
+                        translations.settings(canTranslate,input);
+                });
+                grid.addView(translate);
+            }
             for (String symbol : new String[]{"😀","😄","🥰","😂","😅","😎","😮","🥳","👍","👏","🙏","❤️","🔥","🎉","✨"}) {
                 var item = new TextView(host);
                 item.setText(symbol);

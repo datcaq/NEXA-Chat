@@ -309,19 +309,6 @@ public final class ProfileFragment extends Fragment {
     }
 
     public androidx.appcompat.app.AlertDialog showLanguageSettings() {
-        var labels = new CharSequence[] {getText(R.string.profile_language_en),
-                getText(R.string.profile_language_vi), getText(R.string.profile_language_system)};
-        var locales = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales();
-        int selected = locales.isEmpty() ? 2 : "vi".equals(locales.get(0).getLanguage()) ? 1 : 0;
-        return new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.profile_language_title)
-                .setSingleChoiceItems(labels, selected, (dialog, index) -> {
-                    dialog.dismiss();
-                    androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
-                            androidx.core.os.LocaleListCompat.forLanguageTags(
-                                    index == 2 ? "" : index == 0 ? "en" : "vi"));
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        return com.nexa.chat.ui.Languages.show(requireContext());
     }
 }

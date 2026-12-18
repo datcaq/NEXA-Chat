@@ -1,0 +1,5 @@
+<resources>
+    <plurals name="member_total">
+        <item quantity="other">สมาชิก %1$d คน</item>
+    </plurals>
+</resources>

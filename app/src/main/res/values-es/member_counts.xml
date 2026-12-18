@@ -1,0 +1,6 @@
+<resources>
+    <plurals name="member_total">
+        <item quantity="one">%1$d miembro</item>
+        <item quantity="other">%1$d miembros</item>
+    </plurals>
+</resources>

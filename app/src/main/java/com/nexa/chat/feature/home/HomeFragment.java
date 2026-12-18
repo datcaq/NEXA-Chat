@@ -17,6 +17,12 @@ import com.nexa.chat.R;
 public final class HomeFragment extends Fragment {
     private static final String TAB_KEY = "home.selectedTab";
 
+    private final QuickActions quick = new QuickActions(this);
+
+    public void bindQuickActions(java.util.function.BooleanSupplier current) {
+        quick.current = current;
+    }
+
     private Runnable signOut, create;
     private androidx.activity.OnBackPressedCallback back;
 
@@ -58,6 +64,10 @@ public final class HomeFragment extends Fragment {
     }
 
     private Runnable unread;
+    public void bindInvitations(com.nexa.chat.feature.messaging.v4.QrInvitationAdapter adapter) {
+        quick.invitations = adapter;
+    }
+
     public void bindUnread(Runnable action) { unread = action; }
 
     public String selectedTab() { return selectedTab.name(); }
@@ -137,10 +147,21 @@ public final class HomeFragment extends Fragment {
         });
     }
 
+    @Override public void onResume() {
+        super.onResume();
+        quick.resume();
+    }
+
+    @Override public void onPause() {
+        quick.pause();
+        super.onPause();
+    }
+
     @Override public void onConfigurationChanged(@NonNull android.content.res.Configuration config) {
         super.onConfigurationChanged(config);
         if (getView() == null) return;
         View title = getView().findViewById(R.id.home_tab_title);
+        quick.position(getView());
         boolean compact = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 && selectedTab != HomeTab.PROFILE && selectedTab != HomeTab.GROUPS;
         ((View) title.getParent()).setVisibility(compact ? View.GONE : View.VISIBLE);
@@ -151,6 +172,7 @@ public final class HomeFragment extends Fragment {
         if (messages != null && messages.getParent() instanceof ViewGroup) {
             ((ViewGroup) messages.getParent()).removeView(messages);
         }
+        quick.release();
         super.onDestroyView();
     }
 
@@ -164,6 +186,8 @@ public final class HomeFragment extends Fragment {
         TextView title = view.findViewById(R.id.home_tab_title);
         boolean detail = selectedTab == HomeTab.PROFILE || selectedTab == HomeTab.GROUPS;
         back.setEnabled(detail);
+        quick.position(view);
+        quick.render(view, selectedTab == HomeTab.MESSAGES, contacts != null, create);
         ((View) title.getParent()).setVisibility(!detail && getResources().getConfiguration().orientation
                 == android.content.res.Configuration.ORIENTATION_LANDSCAPE ? View.GONE : View.VISIBLE);
         title.setText(selectedTab == HomeTab.PROFILE ? getString(R.string.home_profile)

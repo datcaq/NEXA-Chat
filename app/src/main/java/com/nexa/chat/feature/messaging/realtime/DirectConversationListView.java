@@ -60,7 +60,14 @@ public final class DirectConversationListView extends ScrollView implements Auto
         search = (EditText) android.view.LayoutInflater.from(getContext())
                 .inflate(R.layout.inbox_search, layout, false);
         InboxRow.adaptSearch(search);
-        layout.addView(search);
+        var searchLine = new LinearLayout(getContext());
+        searchLine.setId(R.id.quick_search_line);
+        searchLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        var size = (LinearLayout.LayoutParams) search.getLayoutParams();
+        size.width = 0;
+        size.weight = 1;
+        searchLine.addView(search, size);
+        layout.addView(searchLine);
         noMatch = new TextView(getContext());
         noMatch.setText(R.string.inbox_none);
         noMatch.setGravity(android.view.Gravity.CENTER);
@@ -88,7 +95,9 @@ public final class DirectConversationListView extends ScrollView implements Auto
             var item = content.getChildAt(i);
             if (!(item.getTag() instanceof String)) continue;
             total++;
-            boolean show = ((String) item.getTag()).contains(query);
+            boolean show = ((String) item.getTag()).contains(query)
+                    && com.nexa.chat.ui.QuickData.include(selected == Filter.ALL,
+                        workOnly, Boolean.TRUE.equals(item.getTag(R.id.quick_work_mark)));
             if (show) matches++;
             item.setVisibility(show ? VISIBLE : GONE);
         }
@@ -98,6 +107,14 @@ public final class DirectConversationListView extends ScrollView implements Auto
     private PremiumInboxRestController rest;
     private InboxProjectionBinding binding;
     private com.nexa.chat.feature.messaging.v4.InboxExtensions extensions;
+    // Presentation only. Never shared with another list owner or a backend.
+    private final java.util.Set<String> temporaryWork = new java.util.HashSet<>();
+    private boolean workOnly;
+    private com.nexa.chat.feature.messaging.v4.QrInvitationAdapter invitations;
+
+    public com.nexa.chat.feature.messaging.v4.QrInvitationAdapter invitations() {
+        return invitations;
+    }
     private Filter selected = Filter.ALL;
     private LinearLayout filters;
     private boolean foreground;
@@ -123,6 +140,9 @@ public final class DirectConversationListView extends ScrollView implements Auto
             Scope expected, Supplier<Scope> scope, java.util.function.BiConsumer<UUID, UUID> openGroup) {
         this.expected = expected;
         this.scope = scope;
+        // No verified issuer on the current lab. Never parse a QR as a principal.
+        invitations = new com.nexa.chat.feature.messaging.v4.QrInvitationAdapter(
+                expected, scope, null, System::currentTimeMillis);
         this.openGroup = openGroup;
         rest = new PremiumInboxRestController(client, origin, expected, scope, this::onInbox);
         filters = new LinearLayout(getContext());
@@ -135,6 +155,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         addFilter(Filter.ALL, R.string.inbox_all);
         addFilter(Filter.UNREAD, R.string.inbox_unread);
         addFilter(Filter.GROUP, R.string.home_groups);
+        addFilter(Filter.ALL, R.string.quick_work);
         // No public V4 Source on the current serving contract.
         extensions = new com.nexa.chat.feature.messaging.v4.InboxExtensions(filters,expected,scope,null,() -> {
             if (!foreground || !active() || !expected.equals(scope.get()) || !rest.projection().valid()) return;
@@ -161,6 +182,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
             if (!foreground || !active() || !expected.equals(scope.get())) return;
             if (value == Filter.UNREAD && !rest.supportsUnread()) return;
             extensions.resetFilter();
+            workOnly = label == R.string.quick_work;
             selected = value;
             refresh();
         });
@@ -188,6 +210,13 @@ public final class DirectConversationListView extends ScrollView implements Auto
         chip.setGravity(android.view.Gravity.CENTER);
         chip.setPadding(dp(19), dp(10), dp(19), dp(10));
         chip.setTextColor(active ? 0xffffffff : getContext().getColor(R.color.home_text));
+        if (index == 3) {
+            var icon = getContext().getDrawable(R.drawable.nx_work).mutate();
+            icon.setTint(chip.getCurrentTextColor());
+            icon.setBounds(0,0,dp(16),dp(16));
+            chip.setCompoundDrawablesRelative(icon,null,null,null);
+            chip.setCompoundDrawablePadding(dp(5));
+        }
         chip.setSelected(active);
         chip.setEnabled(!active);
         if (chip.getTag() != null) {
@@ -251,6 +280,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
             case UNSUPPORTED:
                 retireReader();
                 selected = Filter.ALL;
+                workOnly = false;
                 legacy();
                 break;
             case FAILED:
@@ -264,11 +294,13 @@ public final class DirectConversationListView extends ScrollView implements Auto
                     retireReader();
                 clearRows();
                 filters.setVisibility(VISIBLE);
-                styleFilter(0, selected == Filter.ALL);
+                styleFilter(0, selected == Filter.ALL && !workOnly);
+                styleFilter(3, workOnly);
                 filters.getChildAt(1).setVisibility(rest.supportsUnread() ? VISIBLE : GONE);
                 styleFilter(1, selected == Filter.UNREAD);
                 styleFilter(2, selected == Filter.GROUP);
                 var state = rest.projection();
+                noMatch.setText(workOnly && search.length() == 0 ? R.string.quick_empty : R.string.inbox_none);
                 if (state.rows(selected).isEmpty()) {
                     noMatch.setVisibility(VISIBLE);
                     return;
@@ -278,6 +310,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
                                 && projection == rest.projection(),
                         row -> extensions.includes(state, row), this::openSnapshot);
                 extensions.bind(binding,state);
+                if (!extensions.classification().available()) binding.bindWork(temporaryWork, this::filter);
+                else temporaryWork.clear();
                 binding.prepare(selected).run();
                 filter();
                 int y = returnScroll;
@@ -373,6 +407,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     public void selectUnread() {
         if (!active() || !foreground || rest == null || !expected.equals(scope.get())) return;
         extensions.resetFilter();
+        workOnly = false;
         selected = Filter.UNREAD;
         if (visible) refresh();
     }
@@ -459,8 +494,10 @@ public final class DirectConversationListView extends ScrollView implements Auto
     }
 
     @Override public void close() {
+        temporaryWork.clear();
         if (closed) return;
         closed = true;
+        if (invitations != null) invitations.close();
         if (extensions != null) extensions.close();
         retireReader();
         if (rest != null) {

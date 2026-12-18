@@ -9,20 +9,38 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:paddingHorizontal="20dp"
         android:paddingTop="4dp"
         android:paddingBottom="12dp">
 
         <TextView
             android:id="@+id/home_tab_title"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="wrap_content"
             android:layout_marginTop="0dp"
             android:accessibilityHeading="true"
             android:textAppearance="?attr/textAppearanceHeadline4"
             android:textColor="@color/home_text"
             android:textStyle="bold" />
+        <ImageButton
+            android:id="@+id/quick_scan"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:visibility="gone"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/quick_scan"
+            android:src="@drawable/nx_quick_scan" />
+        <ImageButton
+            android:id="@+id/quick_plus"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:visibility="gone"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/quick_plus"
+            android:src="@drawable/nx_quick_plus" />
     </LinearLayout>
 
     <FrameLayout

@@ -33,6 +33,13 @@ public final class InboxProjectionBinding implements AutoCloseable {
 
     public void onHold(Consumer<Summary> action) { hold = action; }
     private long generation;
+    private Runnable reapply;
+    private java.util.Set<String> work;
+
+    public void bindWork(java.util.Set<String> labels, Runnable filter) {
+        reapply = filter;
+        work = labels;
+    }
     private boolean closed;
 
     public InboxProjectionBinding(LinearLayout list, Scope expected, PremiumInboxState state,
@@ -137,6 +144,36 @@ public final class InboxProjectionBinding implements AutoCloseable {
                     group ? preview.senderDisplayName() : null);
         }
         UUID id = row.conversationId();
+        if (reapply != null) {
+            String key = QuickData.workKey(expected.account(), id);
+            button.setTag(R.id.quick_work_mark, work.contains(key));
+            button.setOnLongClickListener(v -> {
+                if (!currentRow(ticket, revision, row) || !button.isShown()) return true;
+                boolean marked = work.contains(key);
+                android.widget.PopupMenu menu = new android.widget.PopupMenu(context, button);
+                menu.getMenu().add(marked ? R.string.quick_remove : R.string.quick_move);
+                menu.setOnMenuItemClickListener(action -> {
+                    if (!currentRow(ticket, revision, row) || !button.isShown()
+                            || !state.rows(Filter.ALL).contains(row)) return true;
+                    if (marked) work.remove(key); else work.add(key);
+                    button.setTag(R.id.quick_work_mark, !marked);
+                    reapply.run();
+                    com.google.android.material.snackbar.Snackbar.make(list,
+                            marked ? R.string.quick_removed : R.string.quick_added,
+                            com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                            .setAction(R.string.quick_undo, undo -> {
+                                if (!currentRow(ticket, revision, row) || work.contains(key) == marked
+                                        || !state.rows(Filter.ALL).contains(row)) return;
+                                if (marked) work.add(key); else work.remove(key);
+                                button.setTag(R.id.quick_work_mark, marked);
+                                reapply.run();
+                            }).show();
+                    return true;
+                });
+                menu.show();
+                return true;
+            });
+        }
         button.bind(() -> currentRow(ticket, revision, row), title, stamp, line, row.unreadCount(),
                 avatar, icon, () -> {
                     // Reject an old click even if a replacement snapshot reused its revision.

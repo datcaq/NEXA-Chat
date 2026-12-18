@@ -104,6 +104,7 @@ public final class DirectChatDialog {
         content.addView(tray);
         content.addView(composer);
         var screen = new ConversationScreen(host, false, title, scroll, content, status);
+        screen.translationTools(timeline, input, model::presentationReady);
         screen.addEmoji(composer, input);
         screen.bind(model::presentationReady, list -> { if (media != null) media.showDetails(screen,list); });
         Observer<DirectChatViewModel.Snapshot> observer = snapshot -> {

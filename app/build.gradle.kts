@@ -86,7 +86,10 @@ android {
 
 dependencies {
     debugImplementation("io.github.webrtc-sdk:android:150.7871.10")
-    debugImplementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
+    implementation("com.google.mlkit:translate:17.0.3")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.7")

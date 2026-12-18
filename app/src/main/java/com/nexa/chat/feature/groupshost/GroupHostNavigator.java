@@ -255,6 +255,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             controls.addView(composeRow);
             body.addView(controls);
             screen = new ConversationScreen(activity, true, title, scroll, body, null);
+            screen.translationTools(content, input, this::mediaAllowed);
             screen.addEmoji(composeRow, input);
             if (reader != null && reader.tools() != null) reader.tools().groupScreen(screen, composeRow);
             session = new GroupHostSession(scope, group, this::current, this, id -> {

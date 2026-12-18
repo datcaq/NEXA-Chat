@@ -14,6 +14,7 @@ import java.time.format.FormatStyle;
 
 /** Only renders owner projections. Never retain a timeline in Android saved state. */
 public final class MessageColumn extends LinearLayout {
+    final TranslationPanel translations = new TranslationPanel(this, new DeviceEngine());
     MessageDecorations decorations;
     private LocalDate lastDay;
     private android.widget.PopupMenu menu;
@@ -24,6 +25,7 @@ public final class MessageColumn extends LinearLayout {
     }
 
     @Override protected void onDetachedFromWindow() {
+        translations.close();
         dismissMenu();
         if (decorations != null) decorations.close();
         getViewTreeObserver().removeOnScrollChangedListener(scrolled);
@@ -43,6 +45,10 @@ public final class MessageColumn extends LinearLayout {
             var popup = new android.widget.PopupMenu(getContext(), anchor);
             popup.getMenu().add(android.R.string.copy);
             var handlers = new java.util.HashMap<Integer, Runnable>();
+            if (TranslationEngine.eligible(raw)) {
+                popup.getMenu().add(0, R.string.tr_translate, 0, R.string.tr_translate);
+                handlers.put(R.string.tr_translate, () -> translations.translate(bubble, raw, allowed));
+            }
             if (decorations != null) decorations.menu(bubble, popup.getMenu(), handlers);
             popup.setOnDismissListener(ignored -> {
                 anchor.setAlpha(1f);
@@ -90,6 +96,7 @@ public final class MessageColumn extends LinearLayout {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        translations.attach();
         getViewTreeObserver().addOnScrollChangedListener(scrolled);
     }
 
@@ -122,9 +129,11 @@ public final class MessageColumn extends LinearLayout {
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
         if (focused && !observations.isEmpty()) invalidate();
+        if (focused) post(translations::visible);
     }
 
     public void reset() {
+        translations.reset();
         observations.clear();
         dismissMenu();
         if (decorations != null) decorations.reset();
@@ -177,7 +186,10 @@ public final class MessageColumn extends LinearLayout {
         text.setMaxWidth(Math.round(getResources().getConfiguration().screenWidthDp
                 * getResources().getDisplayMetrics().density * .78f));
         text.setText(body);
-        if (raw != null && !raw.isEmpty() && allowed != null) copyMenu(text, raw, allowed);
+        if (raw != null && !raw.isEmpty() && allowed != null) {
+            copyMenu(text, raw, allowed);
+            if (!mine) translations.register(text,raw,allowed);
+        }
         text.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         LayoutParams row = new LayoutParams(-2, -2);
         row.gravity = mine ? Gravity.END : Gravity.START;
