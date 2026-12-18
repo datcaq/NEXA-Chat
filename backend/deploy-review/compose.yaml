@@ -36,8 +36,11 @@ services:
     cpus: 1
     cap_drop: [ALL]
     read_only: true
+    volumes: ["media:/var/lib/nexa/media"]
     tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid"]
     environment:
+      NEXA_PREMIUM_LAB_ENABLED: "false"
+      NEXA_PREMIUM_LAB_MIGRATE: "false"
       SPRING_PROFILES_ACTIVE: release-review
       SPRING_FLYWAY_ENABLED: "false"
       SPRING_CONFIG_IMPORT: configtree:/run/secrets/
@@ -71,6 +74,7 @@ networks:
   storage: {internal: true}
   front: {internal: true}
 volumes:
+  media: {}
   pgdata: {}
   tls: {}
 secrets:

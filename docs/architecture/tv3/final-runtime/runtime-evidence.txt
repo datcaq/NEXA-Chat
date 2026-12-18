@@ -1,0 +1,24 @@
+Maven 3.9.16 / Java 21 / PostgreSQL 16.16 / Windows / HTTP probe exit 0
+nexa-day7-final-bd4b1cfb0e9b nexa_day7_android_disposable 16.16
+127.0.0.1:30443 {'capabilities': {'inbox.v1': True, 'read-receipt.v1': False, 'read-cursor.v1': False}}
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+127.0.0.1:30444 {'capabilities': {'read-receipt.v1': False, 'read-cursor.v1': True, 'inbox.v1': True}}
+127.0.0.1:30445 {'capabilities': {'read-receipt.v1': False, 'read-cursor.v1': True, 'inbox.v1': True}}
+PASS two-node first observed prefix
+PASS UNREAD=1 and v3.1 projection
+PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2
+PASS recipient ACK and authorized sender history
+PASS negotiated WSS replay across replicas
+PASS reply + scoped reaction DIRECT_VISIBLE
+PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial
+PASS reply + scoped reaction SELF_ONLY
+PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial
+PASS GROUP upload/retry/settle/download
+PASS PNG JPEG MP4 structure, MIME, hash, expiry, cancellation, concurrent settlement, rollback, cross-account denial
+PASS voice and media after process restart
+PASS GROUP observed prefix, outsider denial, retirement and fresh period
+PASS retired session rejected across instances
+PASS restored 9 table digests including Flyway lineage on isolated clone
+app edb1d81e6ba35c6d2f2f09e57b83071863ecd2a5e32b9a644dcf5c803a748af7  /run/stage/backend.jar
+replica edb1d81e6ba35c6d2f2f09e57b83071863ecd2a5e32b9a644dcf5c803a748af7  /run/stage/backend.jar
+legacy edb1d81e6ba35c6d2f2f09e57b83071863ecd2a5e32b9a644dcf5c803a748af7  /run/stage/backend.jar

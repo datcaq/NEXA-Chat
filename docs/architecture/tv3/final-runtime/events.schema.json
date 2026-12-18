@@ -1,0 +1,191 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "kind",
+        "conversationType",
+        "conversationId",
+        "lineage",
+        "visibilityRevision",
+        "revision",
+        "payload"
+      ],
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "READ_ADVANCED"
+          ]
+        },
+        "conversationType": {
+          "type": "string",
+          "enum": [
+            "DIRECT",
+            "GROUP"
+          ]
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lineage": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "visibilityRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "throughMessageId",
+            "serverSequence"
+          ],
+          "properties": {
+            "throughMessageId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "serverSequence": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "kind",
+        "conversationType",
+        "conversationId",
+        "lineage",
+        "visibilityRevision",
+        "revision",
+        "payload"
+      ],
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "DELIVERY_CONFIRMED"
+          ]
+        },
+        "conversationType": {
+          "type": "string",
+          "enum": [
+            "DIRECT"
+          ]
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lineage": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "visibilityRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "messageId",
+            "deliveredAt"
+          ],
+          "properties": {
+            "messageId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "deliveredAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "kind",
+        "conversationType",
+        "conversationId",
+        "lineage",
+        "visibilityRevision",
+        "revision",
+        "payload"
+      ],
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "SUMMARY_CHANGED"
+          ]
+        },
+        "conversationType": {
+          "type": "string",
+          "enum": [
+            "DIRECT",
+            "GROUP"
+          ]
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lineage": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "visibilityRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        }
+      }
+    }
+  ]
+}

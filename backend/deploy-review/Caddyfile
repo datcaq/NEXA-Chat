@@ -7,6 +7,9 @@ https://{$SERVER_NAME} {
  header Strict-Transport-Security "max-age=300"
  @api path /api/v1/* /realtime /realtime/*
  handle @api {
+  request_body {
+   max_size 32MB
+  }
   reverse_proxy api:8080 {
    header_up -Forwarded
   }
