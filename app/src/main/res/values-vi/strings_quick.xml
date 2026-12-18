@@ -1,0 +1,20 @@
+<resources>
+    <string name="quick_scan">Quét QR</string>
+    <string name="quick_plus">Thao tác nhanh</string>
+    <string name="quick_work">Công việc</string>
+    <string name="quick_move">Thêm vào Công việc</string>
+    <string name="quick_remove">Đưa về danh sách chính</string>
+    <string name="quick_removed">Đã bỏ khỏi Công việc</string>
+    <string name="quick_added">Đã thêm vào Công việc</string>
+    <string name="quick_add">Thêm bạn</string>
+    <string name="quick_group">Tạo nhóm</string>
+    <string name="quick_my">Mã QR của tôi</string>
+    <string name="quick_new">Tin nhắn mới</string>
+    <string name="quick_camera">Máy ảnh</string>
+    <string name="quick_photo">Chọn ảnh từ thư viện</string>
+    <string name="quick_invalid">Dùng QR chứa số điện thoại quốc tế hợp lệ.</string>
+    <string name="quick_note">Nhập số của bạn kèm mã quốc gia. Mã QR chia sẻ số này, không xác minh danh tính.</string>
+    <string name="quick_show">Hiện mã QR</string>
+    <string name="quick_choose">Chọn bạn để nhắn tin</string>
+    <string name="quick_unavailable">Không thể mở máy ảnh hoặc trình chọn ảnh</string>
+</resources>

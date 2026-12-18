@@ -60,7 +60,14 @@ public final class DirectConversationListView extends ScrollView implements Auto
         search = (EditText) android.view.LayoutInflater.from(getContext())
                 .inflate(R.layout.inbox_search, layout, false);
         InboxRow.adaptSearch(search);
-        layout.addView(search);
+        var searchLine = new LinearLayout(getContext());
+        searchLine.setId(R.id.quick_search_line);
+        searchLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        var size = (LinearLayout.LayoutParams) search.getLayoutParams();
+        size.width = 0;
+        size.weight = 1;
+        searchLine.addView(search, size);
+        layout.addView(searchLine);
         noMatch = new TextView(getContext());
         noMatch.setText(R.string.inbox_none);
         noMatch.setGravity(android.view.Gravity.CENTER);
@@ -88,7 +95,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
             var item = content.getChildAt(i);
             if (!(item.getTag() instanceof String)) continue;
             total++;
-            boolean show = ((String) item.getTag()).contains(query);
+            boolean show = ((String) item.getTag()).contains(query)
+                    && (!workOnly || Boolean.TRUE.equals(item.getTag(R.id.quick_work_mark)));
             if (show) matches++;
             item.setVisibility(show ? VISIBLE : GONE);
         }
@@ -97,6 +105,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
 
     private PremiumInboxRestController rest;
     private InboxProjectionBinding binding;
+    private boolean workOnly;
     private Filter selected = Filter.ALL;
     private LinearLayout filters;
     private boolean foreground;
@@ -134,6 +143,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         addFilter(Filter.ALL, R.string.inbox_all);
         addFilter(Filter.UNREAD, R.string.inbox_unread);
         addFilter(Filter.GROUP, R.string.home_groups);
+        addFilter(Filter.ALL, R.string.quick_work);
         connectivity = getContext().getSystemService(ConnectivityManager.class);
         lifecycleOwner = lifecycle;
         lifecycle.getLifecycle().addObserver(observer);
@@ -150,6 +160,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         button.setPadding(dp(19), dp(10), dp(19), dp(10));
         button.setStateListAnimator(null);
         button.setOnClickListener(v -> {
+            workOnly = label == R.string.quick_work;
             selected = value;
             refresh();
         });
@@ -235,6 +246,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
             case UNSUPPORTED:
                 retireReader();
                 selected = Filter.ALL;
+                workOnly = false;
                 legacy();
                 break;
             case FAILED:
@@ -248,7 +260,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
                     retireReader();
                 clearRows();
                 filters.setVisibility(VISIBLE);
-                styleFilter(0, selected == Filter.ALL);
+                styleFilter(0, selected == Filter.ALL && !workOnly);
+                styleFilter(3, workOnly);
                 filters.getChildAt(1).setVisibility(rest.supportsUnread() ? VISIBLE : GONE);
                 styleFilter(1, selected == Filter.UNREAD);
                 styleFilter(2, selected == Filter.GROUP);
@@ -261,6 +274,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                         (s, projection) -> active() && foreground && expected.equals(s)
                                 && projection == rest.projection(),
                         row -> state.owns(expected, row), this::openSnapshot);
+                binding.bindWork(workOnly, this::filter);
                 binding.prepare(selected).run();
                 filter();
                 int y = returnScroll;

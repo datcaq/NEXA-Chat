@@ -1,0 +1,22 @@
+<resources>
+    <item type="id" name="quick_search_line"/>
+    <item type="id" name="quick_work_mark"/>
+    <string name="quick_scan">Scan QR</string>
+    <string name="quick_plus">Quick actions</string>
+    <string name="quick_work">Work</string>
+    <string name="quick_move">Add to Work</string>
+    <string name="quick_remove">Return to main list</string>
+    <string name="quick_removed">Removed from Work</string>
+    <string name="quick_added">Added to Work</string>
+    <string name="quick_add">Add friend</string>
+    <string name="quick_group">Create group</string>
+    <string name="quick_my">My QR</string>
+    <string name="quick_new">New message</string>
+    <string name="quick_camera">Camera</string>
+    <string name="quick_photo">Choose a photo</string>
+    <string name="quick_invalid">Use a QR with a valid international phone number.</string>
+    <string name="quick_note">Enter your number with country code. This QR shares the number, not verified identity.</string>
+    <string name="quick_show">Show QR</string>
+    <string name="quick_choose">Choose a friend to message</string>
+    <string name="quick_unavailable">Camera or image picker unavailable</string>
+</resources>

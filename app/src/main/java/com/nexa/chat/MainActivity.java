@@ -311,6 +311,8 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
             var home = new HomeFragment(contacts, profile, inbox, openGroups);
+            home.bindQuickActions(() -> !bindingClosed && mountedScope == admitted
+                    && auth.isCurrentScope(account, localEpoch));
             home.bindMenu(() -> {
                 if (!bindingClosed && mountedScope == admitted && auth.isCurrentScope(account, localEpoch)) {
                     shell.logout();
