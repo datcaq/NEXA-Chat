@@ -14,7 +14,7 @@ root=Path(sys.argv[1]).resolve()
 cfg=root/"compose.yaml"
 config=yaml.safe_load(cfg.read_text())
 project=config["name"]
-require(project.startswith("nexa-day7-unified-") and config["services"]["db"]["environment"]["POSTGRES_DB"]==DB,
+require(project.startswith("nexa-day7-p0lab-") and config["services"]["db"]["environment"]["POSTGRES_DB"]==DB,
         "isolated database only")
 cmd=["docker","compose","-f",str(cfg)]
 def docker(*args,data=None):
@@ -26,7 +26,7 @@ def client(port):
     p=Probe(SimpleNamespace(origin="https://127.0.0.1:"+str(port),ca=str(root/"ca.pem"),connect=None,project=project))
     p.compose=cmd
     return p
-legacy,one,two=map(client,(31443,31444,31445))
+legacy,one,two=map(client,(33443,33444,33445))
 version=sql("show server_version")
 require(version.startswith("16.16"),"PostgreSQL version")
 print(project, DB, version)
@@ -86,7 +86,7 @@ first=row(legacy)
 require(first["lastVisibleMessage"]["excerpt"]=="Premium runtime" and first["unreadCount"] is None,"preview")
 datetime.fromisoformat(first["visibleUpdatedAt"])
 print("PASS real HTTPS A/B/C, WSS v2, timestamp, preview")
-require(sql("select count(*) from premium_lab_history where success and type='SQL'")=="8","lab migrations")
+require(sql("select count(*) from premium_lab_history where success and type='SQL'")=="9","lab migrations")
 discovery(one,True)
 discovery(two,True)
 require(one.request("GET",inbox,200,c)["items"]==[],"C isolation")
@@ -185,6 +185,10 @@ def extended(owner,viewer,original,grouped):
     require(by_id[msg]["quote"]==original and by_id[point["id"]]["kind"]=="LOCATION"
             and by_id[voice["id"]]["kind"]=="VOICE" and not any("latitude" in x for x in snapshot),"merged projection")
     two.request("GET",viewer+"/snapshot",404,c)
+    seq=[int(row["sequence"]) for row in snapshot]
+    require(seq==sorted(set(seq),reverse=True) and snapshot[0]["id"]==voice["id"],"canonical order")
+    older=two.request("GET",viewer+"/typed?before="+str(seq[0]),200,b)
+    require(any(x["id"]==point["id"] for x in older) and all(int(x["sequence"])<seq[0] for x in older),"exclusive before")
     print("PASS fenced snapshot identity and quote")
     print("PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial")
     return audioPath
@@ -259,6 +263,13 @@ from PIL import Image
 def staged(mime,data):
     return json.loads(raw("PUT",ga+"/uploads/"+str(uuid4()),a,200,data,mime))["attachmentId"]
 
+ordered=[staged("application/pdf",pdf+suffix) for suffix in (b" ",b"  ")]
+bare={"clientMessageId":str(uuid4()),"attachmentIds":ordered}
+settled=one.request("POST",ga+"/media",200,a,bare)
+require(two.request("POST",ga+"/media",200,a,bare)==settled,"no caption retry")
+two.request("POST",ga+"/media",409,a,dict(bare,attachmentIds=ordered[::-1]))
+require(group(two,b)["lastVisibleMessage"]["kind"]=="FILE","projected media kind")
+print("PASS ordered GROUP captionless retry and reorder conflict")
 # Isolated rehearsal only. Move the policy through limiting states, then restore it.
 def budget(field,value):
     require(field in ("capacity","pending","stored","active"),"known budget field")

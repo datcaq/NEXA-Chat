@@ -4,7 +4,7 @@ import subprocess, sys, yaml
 from pathlib import Path
 cfg=Path(sys.argv[1])/"compose.yaml"
 config=yaml.safe_load(cfg.read_text())
-if not config["name"].startswith("nexa-day7-serving-") or config["services"]["app"]["environment"]["SPRING_PROFILES_ACTIVE"]!="serving-candidate":
+if not config["name"].startswith("nexa-day7-p0serv-") or config["services"]["app"]["environment"]["SPRING_PROFILES_ACTIVE"]!="serving-candidate":
     raise RuntimeError("dedicated serving rehearsal required")
 command=r'''
 export DATABASE_PASSWORD="$(cat /run/stage/db-password)"

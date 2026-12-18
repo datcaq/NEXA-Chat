@@ -26,7 +26,9 @@ final class InboxProjection {
 
   private final JdbcTemplate jdbc;
 
-  InboxProjection(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+  private final boolean unified;
+  InboxProjection(JdbcTemplate jdbc) { this(jdbc,false); }
+  InboxProjection(JdbcTemplate jdbc,boolean unified) { this.jdbc=jdbc;this.unified=unified; }
 
   List<Row> load(VerifiedCaller actor, List<Scope> admitted) {
     if (!TransactionSynchronizationManager.hasResource(jdbc.getDataSource())
@@ -36,7 +38,10 @@ final class InboxProjection {
     if (scopes.isEmpty()) return List.of();
     if (scopes.stream().map(Scope::conversation).distinct().count() != scopes.size())
       throw new IllegalArgumentException("Invalid admission batch");
-    var rows = jdbc.query(SQL, ps -> {
+    String statement=unified?SQL.replace("revision,message,seq,own,kind,excerpt,",
+        "revision,message,seq,own,coalesce(k.kind,s.kind) kind,case when k.kind is null then excerpt end excerpt,")
+        .replace("from summaries","from summaries s left join premium_kinds k on k.mid=s.message"):SQL;
+    var rows = jdbc.query(statement, ps -> {
       var connection = ps.getConnection();
       ps.setObject(1, actor.userId());
       ps.setObject(2, actor.sessionId());

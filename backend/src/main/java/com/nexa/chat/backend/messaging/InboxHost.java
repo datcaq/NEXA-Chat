@@ -32,15 +32,21 @@ final class InboxHost {
   private final DirectMessageStore store;
   private final GroupMessageMembershipFence groups;
   private final InboxPages pages;
+  private final boolean unified;
 
   InboxHost(JdbcTemplate jdbc, PlatformTransactionManager manager, TransactionSessionFence sessions,
             GroupMessageMembershipFence groups, Clock clock, SecretKey key, Duration ttl) {
+    this(jdbc,manager,sessions,groups,clock,key,ttl,false);
+  }
+  InboxHost(JdbcTemplate jdbc, PlatformTransactionManager manager, TransactionSessionFence sessions,
+            GroupMessageMembershipFence groups, Clock clock, SecretKey key, Duration ttl,boolean unified) {
+    this.unified=unified;
     this.jdbc = jdbc;
     this.groups = groups;
     tx = new TransactionTemplate(manager);
     policy = new PersistentDirectRestPolicy(jdbc, manager, sessions);
     store = new DirectMessageStore(jdbc);
-    pages = new InboxPages(new InboxProjection(jdbc), clock, key, ttl);
+    pages = new InboxPages(new InboxProjection(jdbc,unified), clock, key, ttl);
   }
 
   JdbcTemplate storage() { return jdbc; }
@@ -76,7 +82,7 @@ final class InboxHost {
     return admitted(auth, InboxPages.Filter.ALL, (actor, scopes) -> {
       var matching = scopes.stream().filter(scope -> scope.conversation().equals(conversation)
           && scope.lineage().equals(lineage)).toList();
-      var rows = new InboxProjection(jdbc).load(actor, matching);
+      var rows = new InboxProjection(jdbc,unified).load(actor, matching);
       if (rows.size() != 1) throw DirectRestErrors.NOT_FOUND.failure();
       var row = rows.getFirst();
       if (row.visibilityRevision() != revision) throw DirectRestErrors.MEMBERSHIP_CHANGED.failure();

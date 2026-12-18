@@ -24,6 +24,7 @@ import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
 @RequestMapping("/api/lab/v3/{room}/{lineage}/{revision}")
 final class PremiumLab {
 
+  private final boolean unified;
   private final ReplyCandidate replies;
   private final Reactions reactions;
   private final GroupMediaCandidate media;
@@ -46,9 +47,10 @@ final class PremiumLab {
       org.springframework.core.env.Environment env) throws IOException {
     if (!env.getProperty("nexa.premium.read-cursor.enabled",Boolean.class,false))
       throw new IllegalStateException("Lab requires read progress");
+    unified=env.getProperty("nexa.premium.lab.canonical",Boolean.class,false);
     host=Objects.requireNonNull(inbox.host());
     var migrations=org.flywaydb.core.Flyway.configure().dataSource(host.storage().getDataSource())
-        .locations("classpath:premium-lab").table("premium_lab_history")
+        .locations(unified?new String[]{"classpath:premium-lab","classpath:premium-unified"}:new String[]{"classpath:premium-lab"}).table("premium_lab_history")
         .baselineVersion("0").baselineOnMigrate(true).load();
     if (Boolean.TRUE.equals(env.getProperty("nexa.premium.lab.migrate",Boolean.class,false))) {
       String db=host.storage().queryForObject("select current_database()",String.class);
@@ -105,6 +107,8 @@ final class PremiumLab {
       byte[] bytes=request.getInputStream().readNBytes(65537);
       if (bytes.length>65536) throw INVALID_REQUEST.failure();
       JsonNode node=JSON.readTree(bytes);
+      if(node!=null && node.isObject() && keys.length==3 && keys[2].equals("attachmentIds") && !node.has("body"))
+        ((com.fasterxml.jackson.databind.node.ObjectNode)node).put("body","");
       if (node==null || !node.isObject() || node.size()!=keys.length) throw INVALID_REQUEST.failure();
       for(var key:keys) if(!node.has(key)) throw INVALID_REQUEST.failure();
       return node;
@@ -374,6 +378,50 @@ final class PremiumLab {
     } else if (!"VOICE".equals(kind) || request.getInputStream().read()!=-1) throw INVALID_REQUEST.failure();
     final String source=point;
     var db=host.storage();
+    if(unified){
+      UUID actor=DirectVerifiedPrincipal.from(auth).ownerCaller().userId();
+      boolean group=host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),
+          (user,row)->"GROUP".equals(row.type()));
+      UUID result=replies.canonical(auth,scope,op,kind,(mid,seq,created)->{
+      if(source!=null) drafts.savePoint(actor,scope,op,source);
+      if(db.queryForList("""
+          select operation from candidate_typed_operation o where actor=? and operation=? and conversation_id=?
+            and lineage=? and visibility=? and kind=? and (kind='LOCATION' or expires_at>clock_timestamp())
+            for update
+          """,UUID.class,actor,op,scope.conversation(),scope.lineage(),scope.visibility(),kind).isEmpty())
+        throw NOT_FOUND.failure();
+      var prior=db.queryForList("select id from lab_typed where actor=? and operation=?",UUID.class,actor,op);
+      if(!created){
+        if(!prior.equals(List.of(mid))) throw new ReplyCandidate.Changed();
+        return;
+      }
+      if(!prior.isEmpty()) throw new ReplyCandidate.Changed();
+      db.update("insert into lab_typed(id,actor,operation,conversation_id,seq) values(?,?,?,?,?)",
+          mid,actor,op,scope.conversation(),seq);
+      db.update("insert into premium_canonical(message,conversation,direct_id,group_id) values(?,?,?,?)",
+          mid,scope.conversation(),group?null:mid,group?mid:null);
+      if("VOICE".equals(kind))
+        db.update("update candidate_typed_operation set expires_at='infinity' where actor=? and operation=?",actor,op);
+      if(group) {
+        db.update("""
+            insert into lab_audience select ?,p.user_id,p.id,p.visibility_revision
+            from group_candidate_membership_periods p join conversation_members cm
+              on cm.user_id=p.user_id and cm.conversation_id=p.conversation_id
+            where p.conversation_id=? and p.ended_at is null and cm.status='ACTIVE'
+            """,mid,scope.conversation());
+      } else {
+        db.update("""
+            insert into lab_audience select ?,case when g.actor_is_low then p.account_low else p.account_high end,
+              g.id,d.history_revision from nexa_relationship_candidate.direct_authority_grants g
+            join nexa_relationship_candidate.relationship_pairs p on p.id=g.pair_id
+            join nexa_relationship_candidate.direct_disclosure_policies d on d.pair_id=p.id
+              and d.actor_is_low=g.actor_is_low and d.history_visible and d.metadata_visible
+            where g.conversation_id=? and g.lifecycle='ACTIVE'
+            """,mid,scope.conversation());
+      }
+      });
+      return ok(read(auth,scope,result,false));
+    }
     UUID message=host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
       requireSend(auth,scope,row);
       if(source!=null) drafts.savePoint(actor,scope,op,source);
@@ -423,6 +471,9 @@ final class PremiumLab {
            join candidate_typed_operation o on o.actor=x.actor and o.operation=x.operation
            where a.viewer=? and a.lineage=? and a.visibility=? and x.conversation_id=? and x.id=?
           """;
+      if(unified && new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db)
+          .queryForList("select id from ("+RecipientProgress.visible(row)+") v where v.id=:mid",
+              RecipientProgress.params(actor,row).addValue("mid",mid),UUID.class).isEmpty()) throw NOT_FOUND.failure();
       Object[] bind={actor,scope.lineage(),scope.visibility(),scope.conversation(),mid};
       if(audio) return (Object)db.queryForList("select o.content "+from+
           " and o.kind='VOICE' and encode(sha256(o.content),'hex')=o.fingerprint",byte[].class,bind)
@@ -438,6 +489,7 @@ final class PremiumLab {
       @PathVariable String revision,@RequestParam(defaultValue="0") String before) {
     var scope=target(room,lineage,revision);
     long limit=decimal(before);
+    if(unified) return canonicalPage(auth,scope,limit,true);
     return ok(host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->
         host.storage().queryForList("""
           select x.id,x.seq::text as sequence,x.created_at,o.kind from lab_typed x
@@ -461,34 +513,13 @@ final class PremiumLab {
         .body((byte[])read(auth,target(room,lineage,revision),id(message),true));
   }
 
-  // Internal only. Merge authorized lanes for display, never allocate a second canonical sequence.
+  // Internal only. Only expose a single authoritative sequence.
   @GetMapping("/snapshot")
   ResponseEntity<?> snapshot(Authentication auth,@PathVariable String room,@PathVariable String lineage,
       @PathVariable String revision) {
     var scope=target(room,lineage,revision);
-    return ok(host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
-      var sql=new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(host.storage());
-      boolean group=row.type().equals("GROUP");
-      String table=group?"group_candidate_text_messages":"direct_text_messages";
-      String links=group?"candidate_group_reply":"candidate_direct_reply";
-      String mediaKind=group?
-          "(select case when u.media_type like 'image/%' then 'IMAGE' when u.media_type like 'video/%' then 'VIDEO' else 'FILE' end from candidate_group_upload u where u.message_id=m.id order by ordinal limit 1)":
-          "to_jsonb(m)->'media_items'->0->>'mediaType'";
-      String query="with visible as ("+RecipientProgress.visible(row)+"), timeline as ("+
-          "select m.id,m.server_sequence seq,m.created_at,m.sender_id=:actor own,coalesce("+mediaKind+",'TEXT') kind,"+
-          "parent.id quote,'legacy' lane from visible v join "+table+" m on m.id=v.id "+
-          "left join "+links+" l on l.child=m.id left join visible parent on parent.id=l.parent "+
-          """
-          union all select x.id,x.seq,x.created_at,x.actor=:actor,o.kind,null,'typed'
-          from lab_typed x join lab_audience a on a.message=x.id
-          join candidate_typed_operation o on o.actor=x.actor and o.operation=x.operation
-          where x.conversation_id=:conversation and a.viewer=:actor and a.lineage=:lineage
-            and a.visibility=:snapshotRevision)
-          select id,seq::text as sequence,created_at,own,kind,quote,lane from timeline
-          order by created_at desc,timeline.seq desc,id desc limit 50
-          """;
-      return sql.queryForList(query,RecipientProgress.params(actor,row).addValue("snapshotRevision",scope.visibility()));
-    }));
+    if(!unified) throw NOT_FOUND.failure();
+    return canonicalPage(auth,scope,0,false);
   }
 
   @GetMapping("/history/{message}/stream/{upload}")
@@ -511,5 +542,23 @@ final class PremiumLab {
             out.flush();
           }
         });
+  }
+
+  private ResponseEntity<?> canonicalPage(Authentication auth,Target scope,long before,boolean typedOnly) {
+    return ok(host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      boolean group="GROUP".equals(row.type());
+      String table=group?"group_candidate_text_messages":"direct_text_messages";
+      String links=group?"candidate_group_reply":"candidate_direct_reply";
+      String kind=group?"'TEXT'":"coalesce(to_jsonb(m)->'media_items'->0->>'mediaType','TEXT')";
+      var sql=new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(host.storage());
+      return sql.queryForList("with visible as ("+RecipientProgress.visible(row)+") "+
+          "select m.id,m.server_sequence::text as sequence,m.created_at,m.sender_id=:actor own,"+
+          "coalesce(k.kind,"+kind+") kind,parent.id quote,'canonical' lane from visible v join "+table+
+          " m on m.id=v.id left join premium_kinds k on k.mid=m.id left join "+links+
+          " l on l.child=m.id left join visible parent on parent.id=l.parent "+
+          "where (:before=0 or m.server_sequence<:before) "+(typedOnly?"and k.kind in ('LOCATION','VOICE') ":"")+
+          "order by m.server_sequence desc limit 50",
+          RecipientProgress.params(actor,row).addValue("before",before));
+    }));
   }
 }

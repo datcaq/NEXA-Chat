@@ -8,7 +8,7 @@ import yaml
 root = Path(sys.argv[1]).resolve()
 stage = Path("backend/staging").resolve()
 config = yaml.safe_load((stage/"compose.yaml").read_text())
-config["name"] = "nexa-day7-unified-" + secrets.token_hex(6)
+config["name"] = "nexa-day7-p0lab-" + secrets.token_hex(6)
 base = config["services"]
 services = config["services"] = {name: base[name] for name in ("app","db","proxy")}
 overlay = yaml.safe_load((stage/"compose.closure.yaml").read_text())["services"]
@@ -32,14 +32,14 @@ for key in ("replica","legacy"):
     services[key] = copy.deepcopy(app)
 services["legacy"]["environment"]["NEXA_PREMIUM_READ_CURSOR_ENABLED"]="false"
 for name in ("app","replica"):
-    services[name]["environment"].update(NEXA_PREMIUM_LAB_ENABLED="true",NEXA_PREMIUM_LAB_MIGRATE="true",NEXA_PREMIUM_LAB_BUDGET="40000000,80000000,33554432,3,12,200000000,20000000",NEXA_PREMIUM_LAB_TTL="900",NEXA_PREMIUM_LAB_MAXBYTES="2000000",NEXA_PREMIUM_LAB_MAXMILLIS="60000")
+    services[name]["environment"].update(NEXA_PREMIUM_LAB_ENABLED="true",NEXA_PREMIUM_LAB_CANONICAL="true",NEXA_PREMIUM_LAB_MIGRATE="true",NEXA_PREMIUM_LAB_BUDGET="40000000,80000000,33554432,3,12,200000000,20000000",NEXA_PREMIUM_LAB_TTL="900",NEXA_PREMIUM_LAB_MAXBYTES="2000000",NEXA_PREMIUM_LAB_MAXMILLIS="60000")
 services["replica"]["depends_on"]["app"]={"condition":"service_healthy"}
 (root/"marker.sql").write_text("create table premium_lab_opt_in(id integer primary key);")
 progress=Path("backend/src/main/resources/premium-candidate/V20261218_1__recipient_progress.sql").resolve()
 db["volumes"].extend([progress.as_posix()+":/bootstrap/09z-progress.sql:ro","./marker.sql:/bootstrap/09zz-marker.sql:ro"])
 serving="--serving" in sys.argv
 if serving:
-    config["name"]=config["name"].replace("unified","serving")
+    config["name"]=config["name"].replace("p0lab","p0serv")
     db["volumes"].pop()
     overlay=Path("backend/deploy-review/serving-overlay.sql").resolve()
     db["volumes"].append(overlay.as_posix()+":/bootstrap/09zz-serving.sql:ro")
@@ -64,7 +64,7 @@ proxy["networks"]["ingress"]["aliases"] = ["nexa-stage.test"]
 proxy["volumes"][0] = "./Caddyfile:/etc/caddy/Caddyfile:ro"
 caddy = "{\n default_sni nexa-stage.test\n auto_https disable_redirects\n}\n"
 for port, service in enumerate(("legacy","app","replica"),443):
-    proxy["ports"].append(f"127.0.0.1:{(32000 if serving else 31000)+port}:{port}")
+    proxy["ports"].append(f"127.0.0.1:{(34000 if serving else 33000)+port}:{port}")
     caddy += f"https://nexa-stage.test:{port}, https://127.0.0.1:{port}, https://localhost:{port}, https://10.0.2.2:{port} {{\n"
     caddy += """ tls /run/tls/cert.pem /run/tls/key.pem
  handle /.well-known/jwks.json {
@@ -84,6 +84,6 @@ if serving:
 # Fixed narrow private subnets for the two rehearsals. Docker refuses overlap.
 for idx,name in enumerate(("database","ingress")):
     config["networks"][name]=config["networks"][name] or {}
-    config["networks"][name]["ipam"]={"config":[{"subnet":f"10.239.{212 if serving else 211}.{idx*32}/27"}]}
+    config["networks"][name]["ipam"]={"config":[{"subnet":f"10.239.{214 if serving else 213}.{idx*32}/27"}]}
 (root/"Caddyfile").write_text(caddy)
 (root/"compose.yaml").write_text(yaml.safe_dump(config))

@@ -130,7 +130,7 @@ final class DirectMessageStore {
 
   boolean isLabReply(UUID id) {
     return Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass('candidate_direct_reply') is not null",Boolean.class))
-        && Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from candidate_direct_reply where child=?)",Boolean.class,id));
+        && Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from candidate_direct_reply where child=? union all select 1 from lab_typed where id=?)",Boolean.class,id,id));
   }
 
   Optional<Long> allocateSequence(UUID conversationId) {

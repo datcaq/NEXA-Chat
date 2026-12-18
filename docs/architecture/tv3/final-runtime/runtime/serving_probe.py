@@ -14,7 +14,7 @@ root=Path(sys.argv[1]).resolve()
 cfg=root/"compose.yaml"
 config=yaml.safe_load(cfg.read_text())
 project=config["name"]
-require(project.startswith("nexa-day7-serving-") and config["services"]["db"]["environment"]["POSTGRES_DB"]==DB,
+require(project.startswith("nexa-day7-p0serv-") and config["services"]["db"]["environment"]["POSTGRES_DB"]==DB,
         "isolated database only")
 cmd=["docker","compose","-f",str(cfg)]
 def docker(*args,data=None):
@@ -26,7 +26,7 @@ def client(port):
     p=Probe(SimpleNamespace(origin="https://127.0.0.1:"+str(port),ca=str(root/"ca.pem"),connect=None,project=project))
     p.compose=cmd
     return p
-legacy,one,two=map(client,(32443,32444,32445))
+legacy,one,two=map(client,(34443,34444,34445))
 version=sql("show server_version")
 require(version.startswith("16.16"),"PostgreSQL version")
 print(project, DB, version)
@@ -198,6 +198,35 @@ binary("POST",me+"/avatar",a,200,multipart,{"Content-Type":"multipart/form-data;
 binary("GET",me+"/avatar",b,404)
 require(binary("GET",me+"/avatar",a,200),"avatar")
 one.request("GET",me+"/privacy",200,a)
+
+import struct,zlib
+def avatar(content,mime,version,expected,token=a):
+    envelope=(b'--tv3\r\nContent-Disposition: form-data; name="version"\r\n\r\n'+str(version).encode()+
+      b'\r\n--tv3\r\nContent-Disposition: form-data; name="file"; filename="photo"\r\nContent-Type: '+
+      mime.encode()+b'\r\n\r\n'+content+b'\r\n--tv3--\r\n')
+    binary("POST",me+"/avatar",token,expected,envelope,{"Content-Type":"multipart/form-data; boundary=tv3"})
+    print("avatar payload",len(content),"request",len(envelope),"status",expected)
+def encode(fmt,w=8):
+    out=io.BytesIO()
+    Image.new("RGB",(w,8)).save(out,fmt)
+    return out.getvalue()
+def sized(n):
+    png=encode("PNG")
+    data=b"vpAg"+b"\0"*(n-len(png)-12)
+    return png[:-12]+struct.pack(">I",len(data)-4)+data+struct.pack(">I",zlib.crc32(data))+png[-12:]
+avatar(encode("JPEG"),"image/jpeg",1,200)
+avatar(sized(2097151),"image/png",2,200)
+avatar(sized(2097152),"image/png",3,200)
+prior=binary("GET",me+"/avatar",a,200)
+avatar(sized(2097153),"image/png",4,413)
+avatar(encode("PNG"),"text/plain",4,415)
+avatar(encode("PNG",4097),"image/png",4,422)
+avatar(b"invalid","image/jpeg",4,422)
+avatar(b"invalid","image/png",4,422)
+avatar(encode("PNG"),"image/png",3,409)
+require(binary("GET",me+"/avatar",a,200)==prior,"unchanged prior image")
+print("PASS avatar boundary, decoding and version rollback")
+
 print("PASS avatar privacy and profile")
 blob=b"%PDF-1.7\n"+b"safe "*1800000+b"\n%%EOF\n"
 file=json.loads(binary("POST",DIRECT+"/"+cid+"/attachments",a,201,blob,{

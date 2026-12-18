@@ -14,7 +14,7 @@ root=Path(sys.argv[1]).resolve()
 cfg=root/"compose.yaml"
 config=yaml.safe_load(cfg.read_text())
 project=config["name"]
-require(project.startswith("nexa-day7-serving-") and config["services"]["db"]["environment"]["POSTGRES_DB"]==DB,
+require(project.startswith("nexa-day7-p0serv-") and config["services"]["db"]["environment"]["POSTGRES_DB"]==DB,
         "isolated database only")
 cmd=["docker","compose","-f",str(cfg)]
 def docker(*args,data=None):
@@ -24,7 +24,7 @@ def sql(statement,db=DB):
                   data=statement.encode()).decode().strip()
 
 # External traffic never targets the clone. Exclude only this overlay to rehearse its clean upgrade.
-require(project.startswith("nexa-day7-serving-"),"project")
+require(project.startswith("nexa-day7-p0serv-"),"project")
 clone="upgrade_"+secrets.token_hex(6)
 ddl=Path("backend/deploy-review/serving-overlay.sql").read_text()
 def digest(db):
@@ -68,3 +68,8 @@ sql(Path("backend/deploy-review/restore-check.sql").read_text(),clone)
 require(sql("select count(*) from media_candidate_chunks",clone)==sql("select count(*) from media_candidate_chunks") and int(sql("select count(*) from media_candidate_chunks",clone))>0,"media restored")
 print("PASS restored DIRECT media chunks, checksum and linkage")
 print("PASS restore, failed upgrade rollback, lock timeout, repeat apply, message and visibility digest",before)
+
+require(clone!=DB and clone.startswith("restore") or clone!=DB and clone.startswith("upgrade"),"clone only")
+sql("update nexa_auth_candidate.sessions set revoked_at=clock_timestamp() where revoked_at is null",clone)
+require(sql("select count(*) from nexa_auth_candidate.sessions where revoked_at is null",clone)=="0","retire restored sessions")
+print("PASS clone session retirement")

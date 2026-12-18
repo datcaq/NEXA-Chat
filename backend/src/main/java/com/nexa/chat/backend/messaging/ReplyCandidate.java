@@ -93,4 +93,37 @@ final class ReplyCandidate {
           RecipientProgress.params(actor,row).addValue("child",child),UUID.class).stream().map(Link::new).findFirst();
     });
   }
+  interface LinkWriter {void accept(UUID id,long sequence,boolean created);}
+  UUID canonical(Authentication auth,Target scope,UUID key,String kind,
+      LinkWriter persist) {
+    var principal=DirectVerifiedPrincipal.from(auth);
+    String fallback="["+kind+"]";
+    String type=host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->row.type());
+    if ("GROUP".equals(type)) {
+      return CandidateGroupSend.apply(groups,principal.ownerCaller(),scope.conversation(),scope.lineage(),key,fallback,r->{
+        if(r.membership().visibilityRevision()!=scope.visibility()) throw MEMBERSHIP_CHANGED.failure();
+        persist.accept(r.message().messageId(),Long.parseLong(r.message().serverSequence()),r.created());
+      }).message().messageId();
+    }
+    if(!"DIRECT".equals(type)) throw NOT_FOUND.failure();
+    var store=new DirectMessageStore(jdbc);
+    var op=new DirectMessagingService.Send(scope.conversation(),key,scope.lineage(),fallback);
+    var result=direct.sendAtomic(principal,op,proof->{
+      var pair=store.findPair(scope.conversation()).orElseThrow(NOT_FOUND::failure);
+      policy.requireActiveGrant(principal,pair,scope.lineage());
+      var view=policy.history(principal,pair,scope.conversation(),store.watermark(scope.conversation()))
+          .orElseThrow(NOT_FOUND::failure);
+      if(view.revision()!=scope.visibility()) throw MEMBERSHIP_CHANGED.failure();
+      var msg=proof.original().message();
+      persist.accept(msg.id(),msg.serverSequence(),proof.kind()==DirectMessagingService.SendKind.CREATED);
+    });
+    switch(policy.admit(principal,op,result)){
+      case DENIED -> throw NOT_FOUND.failure();
+      case UNAUTHENTICATED -> throw UNAUTHENTICATED.failure();
+      case UNAVAILABLE -> throw AUTHORITY_UNAVAILABLE.failure();
+      case ALLOWED -> {}
+    }
+    if(result.kind()==DirectMessagingService.SendKind.CONFLICT) throw new Changed();
+    return result.original().message().id();
+  }
 }

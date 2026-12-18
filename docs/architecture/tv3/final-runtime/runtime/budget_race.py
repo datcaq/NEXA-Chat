@@ -14,7 +14,7 @@ root=Path(sys.argv[1]).resolve()
 cfg=root/"compose.yaml"
 config=yaml.safe_load(cfg.read_text())
 project=config["name"]
-require(project.startswith("nexa-day7-unified-") and config["services"]["db"]["environment"]["POSTGRES_DB"]==DB,
+require(project.startswith("nexa-day7-p0lab-") and config["services"]["db"]["environment"]["POSTGRES_DB"]==DB,
         "isolated database only")
 cmd=["docker","compose","-f",str(cfg)]
 def docker(*args,data=None):
@@ -26,7 +26,7 @@ def client(port):
     p=Probe(SimpleNamespace(origin="https://127.0.0.1:"+str(port),ca=str(root/"ca.pem"),connect=None,project=project))
     p.compose=cmd
     return p
-legacy,one,two=map(client,(31443,31444,31445))
+legacy,one,two=map(client,(33443,33444,33445))
 version=sql("show server_version")
 require(version.startswith("16.16"),"PostgreSQL version")
 print(project, DB, version)

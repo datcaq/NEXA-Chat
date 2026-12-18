@@ -96,7 +96,7 @@ public final class GroupCandidateOperations {
         UUID id=result.message().messageId();
         if (Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from candidate_group_reply where child=?)",
             Boolean.class,id)) || Boolean.TRUE.equals(jdbc.queryForObject(
-            "select exists(select 1 from candidate_group_upload where message_id=?)",Boolean.class,id))) throw concealed();
+            "select exists(select 1 from candidate_group_upload where message_id=? union all select 1 from lab_typed where id=?)",Boolean.class,id,id))) throw concealed();
       }
     });
   }
