@@ -392,7 +392,16 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         changes.setValue(new Snapshot(java.util.Collections.emptyList(),
                 DirectRealtimeClient.State.CLOSED, null, null));
         template.dispatcher().cancelAll();
-        template.connectionPool().evictAll();
+        // Closing idle TLS sockets may write close_notify. Only queue this model's private pool.
+        Runnable evict = template.connectionPool()::evictAll;
+        try {
+            template.dispatcher().executorService().execute(evict);
+        } catch (java.util.concurrent.RejectedExecutionException stopped) {
+            // A stopped dispatcher must not force TLS cleanup onto the UI thread.
+            Thread cleanup = new Thread(evict, "nexa-direct-pool-close");
+            cleanup.setDaemon(true);
+            cleanup.start();
+        }
     }
 
     @Override protected void onCleared() { close(); }

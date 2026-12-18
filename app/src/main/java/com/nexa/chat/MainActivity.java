@@ -74,7 +74,10 @@ public class MainActivity extends AppCompatActivity {
     private DirectPrivacyGuard guard;
     private DirectConversationListView messages;
     private com.nexa.chat.feature.auth.session.SessionRepository.Subscription inboxSession;
-    private final OkHttpClient messagingHttp = new OkHttpClient();
+    // Retire idle TLS connections before the lab server closes them. Never replay scoped calls.
+    private final OkHttpClient messagingHttp = new OkHttpClient.Builder()
+            .connectionPool(new okhttp3.ConnectionPool(5, 10, java.util.concurrent.TimeUnit.SECONDS))
+            .build();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
