@@ -17,7 +17,9 @@ final class InboxProjection {
       if (conversation == null || lineage == null || watermark < 0) throw new IllegalArgumentException();
     }
   }
-  record Preview(UUID id, long sequence, boolean own, String excerpt) {}
+  record Preview(UUID id, long sequence, boolean own, String excerpt) {
+    @Override public String toString() { return "Preview[redacted]"; }
+  }
   record Row(UUID conversation, String type, UUID lineage, long visibilityRevision,
              Instant visibleUpdatedAt, Preview last) {}
 

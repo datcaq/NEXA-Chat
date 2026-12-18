@@ -1122,9 +1122,22 @@ class GroupWssCandidatePostgresTest {
     assertTrue(tx.execute(s -> projection.load(outsider.caller(), scopes)).isEmpty());
     assertTrue(tx.execute(s -> projection.load(a.caller(), List.of(
         new InboxProjection.Scope(group, UUID.randomUUID(), 1)))).isEmpty());
+    var expired = new InboxPages(projection,
+        java.time.Clock.offset(java.time.Clock.systemUTC(), java.time.Duration.ofHours(1)),
+        new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"), java.time.Duration.ofMinutes(1));
+    assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
+        expired.page(a.caller(), scopes, all, 1, first.next())));
+    visibility.replace(pair, a.id(), conversation,
+        List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(1, 2)));
+    assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
+        pages.page(a.caller(), scopes, all, 1, first.next())));
+    assertEquals("Hidden", tx.execute(s -> projection.load(a.caller(), List.of(direct))).getFirst().last().excerpt());
     relationships.block(pair, b.id());
     assertEquals(List.of(room), tx.execute(s -> projection.load(a.caller(), scopes)));
     assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
         pages.page(a.caller(), scopes, all, 1, first.next())));
+    assertEquals(204, http.postForEntity("/api/v1/auth/logout", Map.of("refreshToken", a.refresh()),
+        Void.class).getStatusCode().value());
+    assertTrue(tx.execute(s -> projection.load(a.caller(), scopes)).isEmpty());
   }
 }
