@@ -4,6 +4,7 @@ import android.graphics.Rect;
 import android.view.Menu;
 import android.view.View;
 import android.widget.TextView;
+import com.nexa.chat.feature.messaging.inbox.DirectReceiptClient.State;
 import com.nexa.chat.R;
 import com.nexa.chat.feature.messaging.advanced.MessageActions;
 import com.nexa.chat.feature.messaging.inbox.DirectReceiptClient;
@@ -102,13 +103,11 @@ public final class MessageDecorations implements AutoCloseable {
         labels.clear();
     }
 
-    private final Map<UUID, Integer> evidence = new HashMap<>();
+    private final Map<UUID, State> evidence = new HashMap<>();
 
-    public void receipt(UUID id, boolean delivered, boolean seen) {
+    public void receipt(UUID id, State state) {
         if (closed || !actions.contains(id) || !bubbles.containsKey(id)) return;
-        if (seen || delivered) evidence.put(id, seen ? R.string.messaging_receipt_read
-                : R.string.messaging_receipt_delivered);
-        else evidence.remove(id);
+        evidence.put(id, Objects.requireNonNull(state));
         render();
     }
 
@@ -145,8 +144,11 @@ public final class MessageDecorations implements AutoCloseable {
             var reactions = actions.reactions.get(id);
             if (reactions != null) reactions.counts.forEach((emoji, count) ->
                     summary.append(emoji).append(' ').append(count).append("  "));
-            if (evidence.containsKey(id)) summary.append(column.getContext().getString(evidence.get(id)));
-            else if (receipts != null && Boolean.TRUE.equals(receipts.seen(id)))
+            if (evidence.containsKey(id)) {
+                State state = evidence.get(id);
+                if (state != State.UNKNOWN) summary.append(column.getContext().getString(
+                        state == State.SEEN ? R.string.messaging_receipt_read : R.string.messaging_receipt_delivered));
+            } else if (receipts != null && Boolean.TRUE.equals(receipts.seen(id)))
                 summary.append(column.getContext().getString(R.string.messaging_receipt_read));
             else if (receipts != null && receipts.deliveredAt(id) != null)
                 summary.append(column.getContext().getString(R.string.messaging_receipt_delivered));

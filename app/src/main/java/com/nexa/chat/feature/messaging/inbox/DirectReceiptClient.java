@@ -15,6 +15,8 @@ import java.util.function.Supplier;
  * Never feed persistence ACK, local cursor writes or socket payloads to this client.
  */
 public final class DirectReceiptClient implements AutoCloseable {
+    public enum State { UNKNOWN, DELIVERED, SEEN }
+
     /** Internal adapter inputs, not a new network schema. Only explicit recipient evidence is accepted. */
     public static final class Evidence {
         private final UUID message;

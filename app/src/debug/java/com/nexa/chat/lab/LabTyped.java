@@ -9,9 +9,12 @@ import java.util.function.BooleanSupplier;
 
 public final class LabTyped {
     final LabTransport lab;
-    private final Map<UUID, String> staged = new HashMap<>();
+    private final Map<UUID, String> staged = new java.util.concurrent.ConcurrentHashMap<>();
 
-    public LabTyped(LabTransport lab) { this.lab = lab; }
+    public LabTyped(LabTransport lab) {
+        this.lab = lab;
+        lab.onClose(staged::clear);
+    }
 
     public static byte[] wav(byte[] pcm) {
         require(pcm.length > 0 && pcm.length <= 60 * 32000 && pcm.length % 2 == 0);
@@ -52,6 +55,7 @@ public final class LabTyped {
         number(result, "bytes", audio.length);
         lab.check();
         staged.put(operation, sha);
+        if (!lab.current()) { staged.clear(); lab.check(); }
     }
 
     public synchronized void cancel(UUID operation) throws IOException {
@@ -75,7 +79,7 @@ public final class LabTyped {
         require(staged.containsKey(operation));
         JsonObject result = lab.object(lab.route("typed/" + operation + "/VOICE").post(EMPTY));
         UUID message = detail(result, "VOICE");
-        require(staged.get(operation).equals(string(result, "sha256")));
+        require(string(result, "sha256").equals(staged.get(operation)));
         lab.check();
         staged.remove(operation);
         return message;

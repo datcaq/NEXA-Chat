@@ -21,6 +21,39 @@ public class HostDeviceTest {
     final UUID room = UUID.randomUUID(), lineage = UUID.randomUUID(), id = UUID.randomUUID();
     final Scope scope = new Scope(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
 
+    @Test public void androidCancelUsesOperationAndAmbiguousSettlementBlocksDeletion() throws Exception {
+        UUID attachment = UUID.randomUUID(), op = UUID.randomUUID(), client = UUID.randomUUID();
+        List<String> calls = new ArrayList<>();
+        var http = new OkHttpClient.Builder().addInterceptor(chain -> {
+            var request = chain.request();
+            calls.add(request.method() + " " + request.url().encodedPath());
+            var reply = new Response.Builder().request(request).protocol(Protocol.HTTP_1_1).message("fixture");
+            if (request.method().equals("POST")) throw new java.net.SocketTimeoutException();
+            if (request.method().equals("DELETE"))
+                return reply.code(204).body(ResponseBody.create(new byte[0], null)).build();
+            String body = "{\"attachmentId\":\"" + attachment + "\"}";
+            return reply.code(200).body(ResponseBody.create(body, MediaType.get("application/json"))).build();
+        }).build();
+        for (boolean settle : new boolean[]{false,true}) {
+            try (var lab = new LabTransport(HttpUrl.get("https://localhost/"), http,
+                    new ChatAdmission(scope, Type.GROUP, room, lineage, 4), () -> true)) {
+                LabMedia media = new LabMedia(lab);
+                assertEquals(attachment, media.upload(op, "application/pdf", "%PDF-1".getBytes()));
+                if (settle) {
+                    assertThrows(IOException.class, () -> media.settle(client, "caption",
+                            Collections.singletonList(attachment)));
+                    assertThrows(IllegalArgumentException.class, () -> media.cancel(attachment));
+                } else {
+                    media.cancel(attachment);
+                    media.cancel(attachment);
+                }
+            }
+        }
+        String path = "/api/lab/v3/" + room + "/" + lineage + "/4/";
+        assertEquals(Arrays.asList("PUT " + path + "uploads/" + op, "DELETE " + path + "uploads/" + op,
+                "PUT " + path + "uploads/" + op, "POST " + path + "media"), calls);
+    }
+
     @Test public void scopedPickerRejectsChangedSessionPeriodAndVisibility() {
         ChatAdmission original = new ChatAdmission(scope, Type.GROUP, room, lineage, 4);
         assertTrue(LabFiles.matches(original, new ChatAdmission(scope, Type.GROUP, room, lineage, 4)));
@@ -90,6 +123,10 @@ public class HostDeviceTest {
             }
             assertTrue(seen.get());
             assertEquals(1, receipts.get());
+            scenario.onActivity(activity -> {
+                owner.get().subscribed(frame -> true);
+                assertFalse(hasReceipt(column.get()));
+            });
             scenario.moveToState(Lifecycle.State.CREATED);
             scenario.onActivity(activity -> {
                 assertFalse(owner.get().active());

@@ -1,6 +1,7 @@
 package com.nexa.chat.lab;
 
 import com.google.gson.*;
+import com.nexa.chat.feature.messaging.inbox.DirectReceiptClient.State;
 import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
 import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.*;
 import java.io.IOException;
@@ -97,7 +98,7 @@ public class LabTransportTest {
     }
 
     @Test public void noAutomaticRedirectOrRetry() throws Exception {
-        for (int code : new int[]{302,400,401,404,409,503}) {
+        for (int code : new int[]{302,400,404,409,503,401}) {
             server.enqueue(new MockResponse().setResponseCode(code).setHeader("Location", "/other"));
             assertEquals(code, assertThrows(LabTransport.Failure.class,
                     () -> lab.acknowledgeReceived(message)).status);
@@ -220,7 +221,7 @@ public class LabTransportTest {
         }
     }
 
-    @Test public void mediaRejectsBadDigestAndCancelsByAttachment() throws Exception {
+    @Test public void mediaRejectsBadDigestAndCancelsByOperation() throws Exception {
         bind(Type.GROUP);
         LabMedia media = new LabMedia(lab);
         UUID attachment = randomUUID();
@@ -230,13 +231,139 @@ public class LabTransportTest {
         media.upload(op, "application/pdf", bytes);
         media.cancel(attachment);
         take("PUT", prefix + "uploads/" + op);
-        take("DELETE", prefix + "uploads/" + attachment);
+        take("DELETE", prefix + "uploads/" + op);
+        media.cancel(attachment);
+        assertEquals(2, server.getRequestCount());
         assertThrows(IllegalArgumentException.class, () -> media.settle(op, "x", List.of(attachment)));
         server.enqueue(json(List.of(obj("id", attachment, "mime", "application/pdf", "length", bytes.length,
                 "sha", LabMedia.sha(new byte[0])))));
         server.enqueue(new MockResponse().setHeader("Content-Type", "application/octet-stream")
                 .setBody(new Buffer().write(bytes)));
         assertThrows(IllegalArgumentException.class, () -> media.download(message, attachment));
+    }
+
+    @Test public void sameOperationRetryDoesNotRestageLinkedFile() throws Exception {
+        bind(Type.GROUP);
+        var media = new LabMedia(lab);
+        UUID attachment = randomUUID();
+        byte[] pdf = "%PDF-1".getBytes();
+        server.enqueue(json(obj("attachmentId", attachment)));
+        assertEquals(attachment, media.upload(op, "application/pdf", pdf));
+        assertEquals(attachment, media.upload(op, "application/pdf", pdf));
+        assertEquals(1, server.getRequestCount());
+        assertThrows(IllegalArgumentException.class,
+                () -> media.upload(op, "application/pdf", "%PDF-2".getBytes()));
+        server.enqueue(json(obj("messageId", message)));
+        assertEquals(message, media.settle(randomUUID(), "caption", List.of(attachment)));
+        assertThrows(IllegalArgumentException.class, () -> media.cancel(attachment));
+        assertThrows(IllegalArgumentException.class, () -> media.upload(op, "application/pdf", pdf));
+        assertEquals(2, server.getRequestCount());
+    }
+
+    @Test public void cancelFailurePreservesOperationAndNeverFallsBackToAttachment() throws Exception {
+        bind(Type.GROUP);
+        var media = new LabMedia(lab);
+        UUID attachment = randomUUID();
+        server.enqueue(json(obj("attachmentId", attachment)));
+        media.upload(op, "application/pdf", "%PDF-1".getBytes());
+        take("PUT", prefix + "uploads/" + op);
+        for (int status : new int[]{503,404}) {
+            server.enqueue(new MockResponse().setResponseCode(status));
+            assertEquals(status, assertThrows(LabTransport.Failure.class,
+                    () -> media.cancel(attachment)).status);
+            take("DELETE", prefix + "uploads/" + op);
+        }
+        server.enqueue(new MockResponse().setResponseCode(204));
+        media.cancel(attachment);
+        take("DELETE", prefix + "uploads/" + op);
+        media.cancel(attachment);
+        assertEquals(4, server.getRequestCount());
+    }
+
+    @Test public void lateCancelDoesNotOutliveAdmission() throws Exception {
+        bind(Type.GROUP);
+        var media = new LabMedia(lab);
+        UUID attachment = randomUUID();
+        server.enqueue(json(obj("attachmentId", attachment)));
+        media.upload(op, "application/pdf", "%PDF-1".getBytes());
+        server.setDispatcher(new okhttp3.mockwebserver.Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest request) {
+                active.set(false);
+                return new MockResponse().setResponseCode(204);
+            }
+        });
+        assertThrows(IOException.class, () -> media.cancel(attachment));
+        active.set(true);
+        assertThrows(IOException.class, () -> media.cancel(attachment));
+        assertEquals(2, server.getRequestCount());
+    }
+
+    @Test public void lateUploadCannotRestoreRetiredMapping() throws Exception {
+        bind(Type.GROUP);
+        var media = new LabMedia(lab);
+        UUID attachment = randomUUID();
+        server.setDispatcher(new okhttp3.mockwebserver.Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest request) {
+                active.set(false);
+                return json(obj("attachmentId", attachment));
+            }
+        });
+        assertThrows(IOException.class, () -> media.upload(op, "application/pdf", "%PDF-1".getBytes()));
+        active.set(true);
+        assertThrows(IOException.class, () -> media.cancel(attachment));
+        assertFalse(lab.current());
+        assertEquals(1, server.getRequestCount());
+    }
+
+    @Test public void servingAndLabAreDifferentLocalOrigins() {
+        for (String name : List.of("localhost","10.0.2.2","127.0.0.1")) {
+            for (int port : new int[]{30443,30444,30445,31443,31444,31445})
+                assertEquals(LabTransport.Environment.ISOLATED,
+                        LabTransport.environment(HttpUrl.get("https://" + name + ":" + port)));
+            for (int port : new int[]{32443,32444,32445})
+                assertEquals(LabTransport.Environment.SERVING,
+                        LabTransport.environment(HttpUrl.get("https://" + name + ":" + port)));
+        }
+        for (String url : List.of("http://localhost:31444","https://localhost:31446","https://localhost:29444",
+                "https://localhost.evil.invalid:31444", "https://10.0.2.2:31444/a",
+                "https://user@localhost:31444","https://localhost:31444/?x=1","https://localhost:31444/#x"))
+            assertEquals(LabTransport.Environment.UNSUPPORTED, LabTransport.environment(HttpUrl.get(url)));
+    }
+
+    @Test public void evidenceNeverInfersNegativeFacts() throws Exception {
+        String now = "2026-01-01T00:00:00Z";
+        for (String time : new String[]{null, now, "malformed"}) {
+            server.enqueue(json(obj("messageId",message,"deliveredAt",time,"readAt",null)));
+            assertEquals(now.equals(time) ? State.DELIVERED : State.UNKNOWN, lab.receiptState(message));
+        }
+        server.enqueue(json(obj("messageId",message,"deliveredAt",null,"readAt",now)));
+        assertEquals(State.SEEN, lab.receiptState(message));
+        server.enqueue(json(obj("messageId",randomUUID(),"deliveredAt",now,"readAt",now)));
+        assertEquals(State.UNKNOWN, lab.receiptState(message));
+        for (int status : new int[]{401,403,404,409,503}) {
+            bind(Type.DIRECT);
+            server.enqueue(new MockResponse().setResponseCode(status));
+            assertEquals(State.UNKNOWN, lab.receiptState(message));
+            if (status == 401 || status == 403) assertFalse(lab.current());
+        }
+        lab.close();
+        lab = new LabTransport(server.url("/"), new OkHttpClient.Builder()
+                .addInterceptor(chain -> { throw new java.net.SocketTimeoutException(); }).build(),
+                new ChatAdmission(session, Type.DIRECT, room, lineage, 7), active::get);
+        assertEquals(State.UNKNOWN, lab.receiptState(message));
+    }
+
+    @Test public void membershipChangeStopsBorrowedSyncAndPendingMedia() throws Exception {
+        bind(Type.GROUP);
+        var frames = new ArrayList<String>();
+        var socket = lab.realtime(() -> {});
+        socket.bindSubscribed(frames::add);
+        var media = new LabMedia(lab);
+        server.enqueue(json(obj("code","MEMBERSHIP_CHANGED")).setResponseCode(409));
+        assertThrows(IOException.class, () -> media.metadata(message));
+        assertFalse(lab.current());
+        assertThrows(IllegalArgumentException.class, socket::sync);
+        assertEquals(1, frames.size());
     }
 
     @Test public void orderedSettlementAndVerifiedChunks() throws Exception {
@@ -257,6 +384,9 @@ public class LabTransportTest {
         List<UUID> order = List.of(second, first);
         server.enqueue(new MockResponse().setResponseCode(503));
         assertThrows(IOException.class, () -> media.settle(client, "caption", order));
+        assertThrows(IllegalArgumentException.class, () -> media.cancel(first));
+        assertThrows(IllegalArgumentException.class, () -> media.settle(client, "changed", order));
+        assertThrows(IllegalArgumentException.class, () -> media.settle(randomUUID(), "caption", order));
         server.takeRequest();
         server.enqueue(json(obj("messageId", message)));
         assertEquals(message, media.settle(client, "caption", order));

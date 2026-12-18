@@ -1,5 +1,6 @@
 package com.nexa.chat.lab;
 
+import com.nexa.chat.feature.messaging.inbox.DirectReceiptClient.State;
 import com.google.gson.*;
 import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
 import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
@@ -35,13 +36,25 @@ public final class LabTransport implements AutoCloseable {
         action.run();
     }
 
+    enum Environment { ISOLATED, SERVING, UNSUPPORTED }
+
+    static Environment environment(HttpUrl origin) {
+        if (!origin.isHttps() || !origin.encodedPath().equals("/") || !origin.username().isEmpty()
+                || !origin.password().isEmpty() || origin.query() != null || origin.fragment() != null
+                || !Arrays.asList("10.0.2.2", "127.0.0.1", "localhost").contains(origin.host()))
+            return Environment.UNSUPPORTED;
+        switch (origin.port()) {
+            case 30443: case 30444: case 30445:
+            case 31443: case 31444: case 31445: return Environment.ISOLATED;
+            case 32443: case 32444: case 32445: return Environment.SERVING;
+            default: return Environment.UNSUPPORTED;
+        }
+    }
+
     public static LabTransport disposable(boolean optedIn, HttpUrl origin, ForegroundAuthSession auth,
             ChatAdmission scope, Supplier<ChatAdmission> current) {
-        require(com.nexa.chat.BuildConfig.STAGE_DISPOSABLE_LAB && optedIn && origin.isHttps() && origin.encodedPath().equals("/")
-                && origin.username().isEmpty() && origin.password().isEmpty()
-                && origin.query() == null && origin.fragment() == null
-                && Arrays.asList("10.0.2.2", "127.0.0.1", "localhost").contains(origin.host())
-                && origin.port() >= 30443 && origin.port() <= 30445);
+        require(com.nexa.chat.BuildConfig.DEBUG && com.nexa.chat.BuildConfig.STAGE_DISPOSABLE_LAB
+                && optedIn && environment(origin) == Environment.ISOLATED && auth != null);
         var session = scope.session;
         BooleanSupplier active = () -> current.get() == scope && auth.serverSessionId(
                 session.account(), session.epoch()).filter(session.sessionId()::equals).isPresent();
@@ -74,7 +87,10 @@ public final class LabTransport implements AutoCloseable {
         return socket = new LabSocket(this, refetchInbox);
     }
 
-    public boolean current() { return !closed && active.getAsBoolean(); }
+    public boolean current() {
+        if (!closed && !active.getAsBoolean()) close();
+        return !closed;
+    }
 
     void check() throws IOException {
         if (!current()) {
@@ -151,7 +167,11 @@ public final class LabTransport implements AutoCloseable {
             check();
             try (Response response = call.execute()) {
                 check();
-                if (response.code() != status) throw new Failure(response.code());
+                if (response.code() != status) {
+                    int code = response.code();
+                    if (code == 401 || code == 403 || code == 409 && membershipChanged(response)) close();
+                    throw new Failure(code);
+                }
                 if (status == 204) return new byte[0];
                 ResponseBody body = response.body();
                 MediaType type = body.contentType();
@@ -164,6 +184,15 @@ public final class LabTransport implements AutoCloseable {
             }
         } finally {
             calls.remove(call);
+        }
+    }
+
+    private static boolean membershipChanged(Response response) throws IOException {
+        try (ResponseBody error = response.peekBody(4096)) {
+            var obj = JsonParser.parseString(error.string()).getAsJsonObject();
+            return "MEMBERSHIP_CHANGED".equals(string(obj, "code"));
+        } catch (RuntimeException malformed) {
+            return false;
         }
     }
 
@@ -191,6 +220,17 @@ public final class LabTransport implements AutoCloseable {
             require(messageId.equals(message));
             deliveredAt = timestamp(obj, "deliveredAt");
             readAt = timestamp(obj, "readAt");
+        }
+    }
+
+    State receiptState(UUID message) {
+        try {
+            Receipt receipt = senderReceipt(message);
+            check();
+            if (receipt.readAt != null) return State.SEEN;
+            return receipt.deliveredAt == null ? State.UNKNOWN : State.DELIVERED;
+        } catch (IOException | RuntimeException unavailable) {
+            return State.UNKNOWN;
         }
     }
 

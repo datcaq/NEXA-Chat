@@ -186,6 +186,9 @@ public final class LabSocket extends WebSocketListener implements AutoCloseable 
         if (socket != null) socket.cancel();
         socket = null;
         negotiated = subscribed = false;
+        advanced = summary = null;
+        read = delivery = BigInteger.ZERO;
+        boundGeneration = subscription = null;
         seen.clear();
     }
 }

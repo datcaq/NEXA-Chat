@@ -10,11 +10,26 @@ import okhttp3.*;
 
 public final class LabMedia {
     private final LabTransport lab;
-    private final Set<UUID> staged = new HashSet<>();
+    // Network methods serialize on this. Retirement must never wait for blocking I/O.
+    private final Map<UUID, UUID> staged = new HashMap<>();
+    private final Map<UUID, String> fingerprints = new HashMap<>();
+    private final Map<UUID, String> settlements = new HashMap<>();
+    private final Map<UUID, UUID> reserved = new HashMap<>();
+    private final Set<UUID> finished = new HashSet<>(), cancelled = new HashSet<>();
 
     public LabMedia(LabTransport lab) {
         require(lab.scope.type == Type.GROUP);
         this.lab = lab;
+        lab.onClose(() -> {
+            synchronized (staged) {
+                staged.clear();
+                settlements.clear();
+                reserved.clear();
+                fingerprints.clear();
+                finished.clear();
+                cancelled.clear();
+            }
+        });
     }
 
     static String sha(byte[] bytes) {
@@ -64,36 +79,98 @@ public final class LabMedia {
         size(mime, source.length);
         byte[] bytes = source.clone();
         signature(mime, bytes);
+        String fingerprint = mime + "/" + sha(bytes);
+        synchronized (staged) {
+            lab.check();
+            require(!finished.contains(operation));
+            String previous = fingerprints.putIfAbsent(operation, fingerprint);
+            require(previous == null || previous.equals(fingerprint));
+            for (var entry : staged.entrySet())
+                if (entry.getValue().equals(operation)) return entry.getKey();
+        }
         JsonObject response = lab.object(raw(lab.route("uploads/" + operation), mime, bytes));
         fields(response, "attachmentId");
         UUID attachment = id(response, "attachmentId");
-        lab.check();
-        staged.add(attachment);
+        synchronized (staged) {
+            lab.check();
+            require(!cancelled.contains(attachment) && !staged.containsKey(attachment));
+            staged.put(attachment, operation);
+        }
         return attachment;
     }
 
     public synchronized void cancel(UUID attachment) throws IOException {
-        require(staged.contains(attachment));
-        lab.execute(lab.route("uploads/" + attachment).delete(), 204, null, 0);
-        staged.remove(attachment);
+        UUID operation;
+        synchronized (staged) {
+            lab.check();
+            if (cancelled.contains(attachment)) return;
+            require(!reserved.containsKey(attachment));
+            operation = staged.get(attachment);
+            require(operation != null);
+        }
+        lab.execute(lab.route("uploads/" + operation).delete(), 204, null, 0);
+        synchronized (staged) {
+            lab.check();
+            finish(attachment);
+            cancelled.add(attachment);
+        }
+    }
+
+    private void finish(UUID attachment) {
+        UUID operation = staged.remove(attachment);
+        fingerprints.remove(operation);
+        finished.add(operation);
     }
 
     public synchronized UUID settle(UUID clientId, String caption, List<UUID> attachments) throws IOException {
         List<UUID> order = new ArrayList<>(attachments);
         require(clientId != null && caption != null && !caption.trim().isEmpty()
                 && order.size() >= 1 && order.size() <= 8 && new HashSet<>(order).size() == order.size()
-                && staged.containsAll(order));
+                && !order.contains(null));
+        synchronized (staged) {
+            lab.check();
+            require(staged.keySet().containsAll(order));
+        }
         JsonObject body = new JsonObject();
         body.addProperty("clientMessageId", clientId.toString());
         body.addProperty("body", caption);
         JsonArray ids = new JsonArray();
         for (UUID file : order) ids.add(file.toString());
         body.add("attachmentIds", ids);
-        JsonObject result = lab.object(lab.route("media").post(json(body)));
+        // A lost POST response may hide a commit. Allow only an identical replay until resolved.
+        String digest = sha(body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        boolean replay;
+        synchronized (staged) {
+            lab.check();
+            for (UUID id : order) require(!reserved.containsKey(id) || clientId.equals(reserved.get(id)));
+            String previous = settlements.putIfAbsent(clientId, digest);
+            replay = previous != null;
+            require(!replay || previous.equals(digest));
+            for (UUID id : order) reserved.put(id, clientId);
+        }
+        JsonObject result;
+        try {
+            result = lab.object(lab.route("media").post(json(body)));
+        } catch (Failure rejected) {
+            if (!replay && (rejected.status == 400 || rejected.status == 404 || rejected.status == 409
+                    || rejected.status == 429)) {
+                synchronized (staged) {
+                    settlements.remove(clientId);
+                    for (UUID id : order) reserved.remove(id);
+                }
+            }
+            throw rejected;
+        }
         fields(result, "messageId");
         UUID linked = id(result, "messageId");
-        lab.check();
-        staged.removeAll(order);
+        synchronized (staged) {
+            lab.check();
+            settlements.remove(clientId);
+            for (UUID attachment : order) {
+                reserved.remove(attachment);
+                finish(attachment);
+            }
+        }
         return linked;
     }
 

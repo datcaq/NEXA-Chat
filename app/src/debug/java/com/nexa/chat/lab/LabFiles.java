@@ -19,7 +19,7 @@ final class LabFiles {
     private final LabControls controls;
     private final ChatHost host;
     private final LabMedia media;
-    private final List<UUID> uploaded = new ArrayList<>();
+    private final List<UUID> uploaded = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<Uri> selected = new ArrayList<>();
     private UUID operation;
     private String caption;
@@ -151,7 +151,10 @@ final class LabFiles {
                 host.main.post(() -> {
                     if (host.active()) host.status("Đang tải lên " + (index + 1) + "/" + files.size());
                 });
-                try { uploaded.add(media.upload(ids.get(index), mime, bytes)); }
+                try {
+                    uploaded.add(media.upload(ids.get(index), mime, bytes));
+                    if (!host.lab.current()) { uploaded.clear(); host.lab.check(); }
+                }
                 finally { Arrays.fill(bytes, (byte) 0); }
             }
             host.main.post(() -> { if (host.active()) host.status("Đang liên kết tệp…"); });
@@ -159,7 +162,6 @@ final class LabFiles {
         }, () -> {
             if (body.contentEquals(controls.input.getText())) controls.input.setText("");
             clear();
-            uploaded.clear();
             host.status("Đã liên kết tệp · mở lại nhóm để tải lịch sử");
         });
     }
@@ -238,6 +240,7 @@ final class LabFiles {
     }
 
     void clear() {
+        uploaded.clear();
         selected.clear();
         keys.clear();
         operation = null;

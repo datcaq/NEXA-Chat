@@ -5,6 +5,7 @@ import android.os.Looper;
 import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.Lifecycle;
+import com.nexa.chat.feature.messaging.inbox.DirectReceiptClient.State;
 import com.nexa.chat.BuildConfig;
 import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
 import com.nexa.chat.feature.messaging.advanced.*;
@@ -33,6 +34,8 @@ public final class ChatHost implements ChatTools {
     private LabControls controls;
     private volatile boolean closed;
     private boolean negotiated;
+    private long generation;
+    private final Map<UUID, Object> lookups = new HashMap<>();
 
     public static ReadCursorClient attach(AppCompatActivity host, ForegroundAuthSession auth,
             ReadCursorClient reader) {
@@ -41,7 +44,10 @@ public final class ChatHost implements ChatTools {
         ChatAdmission scope = reader.admission();
         if (scope == null || (scope.type == Type.GROUP && !BuildConfig.STAGE_GROUP)) return reader;
         try {
-            LabTransport lab = LabTransport.disposable(true, HttpUrl.get(BuildConfig.AUTH_BASE_URL),
+            HttpUrl origin = HttpUrl.get(BuildConfig.AUTH_BASE_URL);
+            // Serving uses the existing public capability-driven reader and legacy socket.
+            if (LabTransport.environment(origin) != LabTransport.Environment.ISOLATED) return reader;
+            LabTransport lab = LabTransport.disposable(true, origin,
                     auth, scope, reader::currentAdmission);
             ChatHost owner = new ChatHost(host, lab, reader::refreshSummary);
             owner.auth = auth;
@@ -77,6 +83,10 @@ public final class ChatHost implements ChatTools {
 
     @Override public void subscribed(Predicate<String> send) {
         if (closed || !lab.current()) return;
+        generation++;
+        lookups.clear();
+        incoming.clear();
+        for (UUID id : outgoing) decorations.receipt(id, State.UNKNOWN);
         try {
             replay.bindSubscribed(send);
             negotiated = true;
@@ -117,15 +127,15 @@ public final class ChatHost implements ChatTools {
     }
 
     private void evidence(UUID message) {
+        long connection = generation;
+        Object ticket = new Object();
+        lookups.put(message, ticket);
         io.execute(() -> {
-            try {
-                var facts = lab.senderReceipt(message);
-                main.post(() -> {
-                    if (active()) decorations.receipt(message, facts.deliveredAt != null, facts.readAt != null);
-                });
-            } catch (Exception unavailable) {
-                main.post(() -> { if (active()) decorations.receipt(message, false, false); });
-            }
+            State state = lab.receiptState(message);
+            main.post(() -> {
+                if (active() && generation == connection && lookups.remove(message, ticket)
+                        && actions().contains(message)) decorations.receipt(message, state);
+            });
         });
     }
 
@@ -161,6 +171,10 @@ public final class ChatHost implements ChatTools {
     @Override public void close() {
         if (closed) return;
         closed = true;
+        negotiated = false;
+        generation++;
+        lookups.clear();
+        lab.close();
         io.shutdownNow();
         if (controls != null) controls.dispose();
         messages.close();
