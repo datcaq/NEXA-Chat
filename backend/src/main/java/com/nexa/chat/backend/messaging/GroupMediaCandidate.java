@@ -75,11 +75,18 @@ final class GroupMediaCandidate {
         return;
       }
       for (int i=0;i<ordered.size();i++) {
-        int changed=db.update("""
+        int changed;
+        try {
+          changed=db.update("""
             update candidate_group_upload set message_id=?,ordinal=? where id=? and actor=? and conversation_id=?
             and period=? and visibility=? and message_id is null and expires_at>clock_timestamp()
             and encode(sha256(content),'hex')=checksum
             """,id,i,ordered.get(i),caller.userId(),target.conversation(),target.lineage(),target.visibility());
+        } catch(org.springframework.dao.DataAccessException failure) {
+          if (failure.getMostSpecificCause() instanceof java.sql.SQLException sql && "P4201".equals(sql.getSQLState()))
+            throw new TransferBudget.Exhausted();
+          throw failure;
+        }
         if (changed!=1) throw NOT_FOUND.failure();
       }
     }).message().messageId();

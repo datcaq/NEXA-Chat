@@ -58,7 +58,8 @@ final class MediaSettlement {
           SELECT id,original_file_name,mime_type,size_bytes,checksum,media_type
           FROM media_candidate_uploads WHERE id=? AND owner_id=? AND conversation_id=?
             AND grant_id=? AND grant_generation=? AND message_id IS NULL
-            AND storage_purged_at IS NULL AND upload_expires_at>clock_timestamp() FOR UPDATE
+            AND storage_purged_at IS NULL AND created_at<=clock_timestamp()
+            AND upload_expires_at>greatest(transaction_timestamp(),statement_timestamp(),clock_timestamp()) FOR UPDATE
           """, (rs,n) -> new Item(id,rs.getString(2),rs.getString(3),rs.getLong(4),
               rs.getString(5),rs.getString(6)), id,sender,op.conversationId(),op.originalBinding(),generation);
       if (row.size()!=1) throw new Rejected(Failure.DENIED);
@@ -71,7 +72,8 @@ final class MediaSettlement {
     for (Item item : items) {
       if (db.update("""
           UPDATE media_candidate_uploads SET message_id=? WHERE id=? AND message_id IS NULL
-            AND storage_purged_at IS NULL AND upload_expires_at>clock_timestamp()
+            AND storage_purged_at IS NULL AND created_at<=clock_timestamp()
+            AND upload_expires_at>greatest(transaction_timestamp(),statement_timestamp(),clock_timestamp())
           """,message,item.attachmentId()) != 1) throw new Rejected(Failure.DENIED);
     }
   }
