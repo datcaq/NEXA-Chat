@@ -1401,7 +1401,7 @@ class GroupWssCandidatePostgresTest {
     assertEquals("no-store",response.getHeaders().getCacheControl());
     var rotated = inbox();
     assertEquals(DirectRestErrors.INVALID_CURSOR, assertThrows(InboxPages.CursorFailure.class,
-        () -> rotated.page(auth,all,1,start.next())).error);
+        () -> rotated.page(auth,all,1,timed)).error);
     System.out.println("C1 DIRECT accepted=200 missingAuthority=400 rotated=INVALID_CURSOR");
     assertEquals(0L,persisted.advance(auth,directTarget,dm.last().id(),List.of(dm.last().id())).unread());
     var initial = new ObservedReadWindow.Progress(current, 0);
