@@ -12,12 +12,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * admission in this transaction. Never bind scopes from an HTTP request. Not a bean.
  */
 final class InboxProjection {
-  record Scope(UUID conversation, UUID lineage, long watermark) {
+  record Scope(UUID conversation, UUID lineage, long watermark, long revision) {
+    Scope(UUID conversation, UUID lineage, long watermark) { this(conversation, lineage, watermark, 0); }
     Scope {
       if (conversation == null || lineage == null || watermark < 0) throw new IllegalArgumentException();
     }
   }
-  record Preview(UUID id, long sequence, boolean own, String excerpt) {
+  record Preview(UUID id, long sequence, boolean own, String kind, String excerpt) {
     @Override public String toString() { return "Preview[redacted]"; }
   }
   record Row(UUID conversation, String type, UUID lineage, long visibilityRevision,
@@ -33,7 +34,7 @@ final class InboxProjection {
         || !actor.withinTokenLifetime()) throw new IllegalStateException("Live admission required");
     var scopes = List.copyOf(admitted);
     if (scopes.isEmpty()) return List.of();
-    if (scopes.size() > 1024 || scopes.stream().map(Scope::conversation).distinct().count() != scopes.size())
+    if (scopes.stream().map(Scope::conversation).distinct().count() != scopes.size())
       throw new IllegalArgumentException("Invalid admission batch");
     var rows = jdbc.query(SQL, ps -> {
       var connection = ps.getConnection();
@@ -47,7 +48,7 @@ final class InboxProjection {
       return new Row(rs.getObject("conversation_id", UUID.class), rs.getString("type"),
           rs.getObject("lineage", UUID.class), rs.getLong("revision"),
           rs.getTimestamp("visible_at").toInstant(), message == null ? null :
-              new Preview(message, rs.getLong("seq"), rs.getBoolean("own"), rs.getString("excerpt")));
+              new Preview(message, rs.getLong("seq"), rs.getBoolean("own"), rs.getString("kind"), rs.getString("excerpt")));
     });
     if (!actor.withinTokenLifetime()) throw new IllegalStateException("Expired admission");
     return List.copyOf(rows);
@@ -73,7 +74,7 @@ final class InboxProjection {
           and p.user_id=a.user_id and p.id=a.lineage and p.ended_at is null
         left join lateral (
           select id message, server_sequence seq, sender_id=a.user_id own,
-                 left(payload,160) excerpt, created_at sent
+                 'TEXT'::text kind, left(payload,160) excerpt, created_at sent
           from group_candidate_text_messages where conversation_id=a.conversation_id
             and server_sequence between p.first_visible_sequence and a.watermark
           order by server_sequence desc limit 1
@@ -97,6 +98,7 @@ final class InboxProjection {
           and d.actor_is_low=g.actor_is_low and d.metadata_visible and d.history_visible
         left join lateral (
           select t.id message, t.server_sequence seq, t.sender_id=a.user_id own,
+                 case when to_jsonb(t)->>'media_items' is null then 'TEXT' else 'MEDIA' end kind,
                  case when to_jsonb(t)->>'media_items' is null then left(t.payload,160) end excerpt,
                  t.created_at sent
           from direct_text_messages t where t.conversation_id=a.conversation_id
@@ -108,7 +110,7 @@ final class InboxProjection {
         ) m on true where a.type='DIRECT'
           and not exists(select 1 from nexa_relationship_candidate.user_blocks b where b.pair_id=p.id)
       )
-      select conversation_id,type,lineage,revision,message,seq,own,excerpt,
+      select conversation_id,type,lineage,revision,message,seq,own,kind,excerpt,
              greatest(created_at,sent) visible_at from summaries
       order by visible_at desc,conversation_id asc
       """;

@@ -88,6 +88,11 @@ class GroupWssCandidatePostgresTest {
   }
   @BeforeAll static void schema(@Autowired JdbcTemplate jdbc, @Autowired PlatformTransactionManager manager) throws Exception {
     GroupCandidateOperationsPostgresTest.schema(jdbc, manager);
+    for (String sql : List.of("db/media-candidate/schema-candidate.sql",
+        "media-settlement-candidate/V5__direct_media_projection.sql")) {
+      jdbc.execute(new org.springframework.core.io.ClassPathResource(sql)
+          .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+    }
     var lifecycle = new org.springframework.core.io.ClassPathResource("db/groups-candidate/lifecycle.sql");
     new TransactionTemplate(manager).executeWithoutResult(status -> {
       try {
@@ -1044,11 +1049,25 @@ class GroupWssCandidatePostgresTest {
   }
   @Test
   void inboxProjectionFiltersBeforeChoosingLatestAndRequiresCurrentLineage(
-      @Autowired com.nexa.chat.backend.privacy.PostgresHistoryVisibility visibility) {
+      @Autowired com.nexa.chat.backend.privacy.PostgresHistoryVisibility visibility,
+      @Autowired com.nexa.chat.backend.security.TransactionSessionFence sessions,
+      @Autowired com.nexa.chat.backend.groups.GroupMessageMembershipFence fence) throws Exception {
     Actor a = actor(), b = actor(), outsider = actor();
     UUID group = group(a, b);
     var tx = new TransactionTemplate(manager);
     var projection = new InboxProjection(jdbc);
+    var signer = javax.crypto.KeyGenerator.getInstance("HmacSHA256").generateKey();
+    var host = new InboxHost(jdbc, manager, sessions, fence, java.time.Clock.systemUTC(),
+        signer, java.time.Duration.ofMinutes(1));
+    var auth = new JwtAuthenticationToken(decoder.decode(a.bearer()), List.of());
+    var other = new JwtAuthenticationToken(decoder.decode(outsider.bearer()), List.of());
+    var empty = host.page(auth, InboxPages.Filter.GROUP, 10, null).items().getFirst();
+    assertEquals("GROUP shared WSS candidate", empty.title());
+    assertNull(empty.preview());
+    assertNull(empty.avatarRef());
+    assertNull(empty.unreadCount());
+    assertNull(empty.readThrough());
+    assertTrue(host.page(other, InboxPages.Filter.ALL, 10, null).items().isEmpty());
     var member = new InboxProjection.Scope(group, period(group, a), 1);
     assertThrows(IllegalStateException.class, () -> projection.load(a.caller(), List.of(member)));
     assertNull(tx.execute(s -> projection.load(a.caller(), List.of(member))).getFirst().last());
@@ -1103,6 +1122,15 @@ class GroupWssCandidatePostgresTest {
     var pages = new InboxPages(projection, java.time.Clock.systemUTC(),
         new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"), java.time.Duration.ofMinutes(1));
     var all = InboxPages.Filter.ALL;
+    var start = host.page(auth, all, 1, null);
+    assertNotNull(start.next());
+    var end = host.page(auth, all, 1, start.next());
+    assertNull(end.next());
+    assertEquals(rows.stream().map(InboxProjection.Row::conversation).toList(),
+        List.of(start.items().getFirst().conversation(), end.items().getFirst().conversation()));
+    assertEquals("Visible", host.page(auth, all, 10, null).items().stream()
+        .filter(i -> i.type().equals("DIRECT")).findFirst().orElseThrow().preview().excerpt());
+    assertThrows(IllegalArgumentException.class, () -> host.page(other, all, 1, start.next()));
     var first = tx.execute(s -> pages.page(a.caller(), scopes, all, 1, null));
     assertEquals(List.of(rows.getFirst()), first.items());
     assertNotNull(first.next());
@@ -1131,13 +1159,44 @@ class GroupWssCandidatePostgresTest {
         List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(1, 2)));
     assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
         pages.page(a.caller(), scopes, all, 1, first.next())));
+    assertThrows(IllegalArgumentException.class, () -> host.page(auth, all, 1, start.next()));
     assertEquals("Hidden", tx.execute(s -> projection.load(a.caller(), List.of(direct))).getFirst().last().excerpt());
+    byte[] pdf = ("%PDF-1.7\n" + "sample".repeat(50) + "\n%%EOF\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    var upload = new HttpHeaders();
+    upload.setBearerAuth(a.bearer());
+    upload.setContentType(MediaType.APPLICATION_PDF);
+    upload.set("Idempotency-Key", UUID.randomUUID().toString());
+    upload.set("X-Direct-Authority-Id", grant.toString());
+    upload.set("X-File-Name", "sample.pdf");
+    upload.set("X-Content-SHA256", java.util.HexFormat.of().formatHex(
+        java.security.MessageDigest.getInstance("SHA-256").digest(pdf)));
+    var file = http.postForEntity(base + "/" + conversation + "/attachments",
+        new HttpEntity<>(pdf, upload), JsonNode.class);
+    assertEquals(201, file.getStatusCode().value());
+    var media = new java.util.HashMap<String,Object>();
+    media.put("clientMessageId", UUID.randomUUID());
+    media.put("body", "");
+    media.put("type", "MEDIA");
+    media.put("attachmentIds", List.of(file.getBody().required("attachmentId").asText()));
+    media.put("replyToMessageId", null);
+    assertEquals(201, http.postForEntity(base + "/" + conversation + "/messages",
+        new HttpEntity<>(media, headers), JsonNode.class).getStatusCode().value());
+    visibility.replace(pair, a.id(), conversation,
+        List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(1, 3)));
+    var preview = host.page(auth, all, 10, null).items().stream()
+        .filter(i -> i.type().equals("DIRECT")).findFirst().orElseThrow().preview();
+    assertEquals("MEDIA", preview.kind());
+    assertNull(preview.excerpt());
+    assertEquals(3, preview.sequence());
     relationships.block(pair, b.id());
+    assertEquals(List.of(group), host.page(auth, all, 10, null).items().stream()
+        .map(InboxHost.Item::conversation).toList());
     assertEquals(List.of(room), tx.execute(s -> projection.load(a.caller(), scopes)));
     assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
         pages.page(a.caller(), scopes, all, 1, first.next())));
     assertEquals(204, http.postForEntity("/api/v1/auth/logout", Map.of("refreshToken", a.refresh()),
         Void.class).getStatusCode().value());
+    assertThrows(DirectMessagingService.Rejected.class, () -> host.page(auth, all, 10, null));
     assertTrue(tx.execute(s -> projection.load(a.caller(), scopes)).isEmpty());
   }
 }

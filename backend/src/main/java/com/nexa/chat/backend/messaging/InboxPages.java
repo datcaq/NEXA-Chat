@@ -68,7 +68,7 @@ final class InboxPages {
           .append(actor.sessionId()).append('|').append(filter).append('|').append(limit);
       scopes.stream().sorted(java.util.Comparator.comparing(InboxProjection.Scope::conversation))
           .forEach(s -> binding.append('|').append(s.conversation()).append(':')
-              .append(s.lineage()).append(':').append(s.watermark()));
+              .append(s.lineage()).append(':').append(s.watermark()).append(':').append(s.revision()));
       for (var row : rows) binding.append('/').append(row.conversation()).append(':')
           .append(row.visibilityRevision()).append(':').append(row.visibleUpdatedAt()).append(':')
           .append(row.last() == null ? "-" : row.last().id());
