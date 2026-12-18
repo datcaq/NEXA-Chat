@@ -1,0 +1,232 @@
+package com.nexa.chat.feature.calling;
+
+import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.*;
+import java.util.*;
+import java.util.function.Consumer;
+import org.junit.Test;
+import static org.junit.Assert.*;
+import static java.util.UUID.randomUUID;
+import static com.nexa.chat.feature.calling.CallSignalingPort.Kind.*;
+import static com.nexa.chat.feature.calling.CallStateMachine.State.*;
+
+public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceController, CameraController {
+    final UUID self = randomUUID(), other = randomUUID();
+    final Scope session = new Scope(self, randomUUID(), randomUUID());
+    ChatAdmission owner = new ChatAdmission(session, Type.DIRECT, randomUUID(), randomUUID(), 5);
+    final List<String> trace = new ArrayList<>();
+    final List<Runnable> deadlines = new ArrayList<>();
+    final IceCandidateQueue.Candidate ice = new IceCandidateQueue.Candidate("audio", 0, "candidate");
+    final CallSignalingDispatcher socket = new CallSignalingDispatcher((a, op, kind, sdp, candidate) -> {
+        trace.add(kind.name());
+        return true;
+    });
+    boolean grant, muted = true, cameraOff = true;
+    int closed;
+    long seq;
+    Runnable applied;
+    Consumer<String> created;
+    DirectCall call;
+    CallAdmission admission;
+
+    void open(boolean outgoing, boolean video, boolean trickle) {
+        admission = new CallAdmission(owner, () -> owner, randomUUID(), outgoing ? self : other,
+                new HashSet<>(Arrays.asList(self, other)), video, trickle);
+        call = new DirectCall(admission, socket, this, this, this, () -> grant, () -> grant,
+                timeout -> { deadlines.add(timeout); return () -> {}; });
+    }
+
+    boolean event(CallSignalingPort.Kind kind) {
+        return socket.receive(admission, other, randomUUID(), seq += 3, kind,
+                kind == OFFER || kind == ANSWER ? "sdp" : null, kind == ICE ? ice : null);
+    }
+
+    @Test public void outboundBuffersBothDirectionsAndWaitsForDescriptions() {
+        open(true,true,true);
+        assertTrue(call.start());
+        assertFalse(event(ANSWER));
+        assertTrue(event(ACCEPT));
+        call.candidate(ice);
+        call.candidate(ice);
+        assertTrue(event(ICE));
+        assertTrue(event(ICE));
+        assertFalse(event(ANSWER));
+        assertEquals(Arrays.asList("INVITE","start","offer"), trace);
+        created.accept("local");
+        assertTrue(event(ANSWER));
+        call.connected();
+        assertEquals(CONNECTING, call.state());
+        applied.run();
+        assertEquals(CONNECTED, call.state());
+        assertEquals(Arrays.asList("INVITE","start","offer","OFFER","ICE","remoteAnswer","ice"), trace);
+        assertTrue(muted && cameraOff);
+        call.disconnected();
+        assertEquals(RECONNECTING, call.state());
+        call.connected();
+        for (Runnable timeout : deadlines) timeout.run();
+        assertEquals(CONNECTED, call.state());
+        call.hangup();
+        assertEquals("HANGUP", trace.get(trace.size()-1));
+    }
+
+    @Test public void incomingOnlyAnswersCommittedOfferWithoutTrickle() {
+        open(false,false,false);
+        assertTrue(event(INVITE));
+        assertFalse(event(INVITE));
+        assertFalse(event(OFFER));
+        assertTrue(trace.isEmpty());
+        assertTrue(call.accept());
+        assertFalse(event(ICE));
+        assertTrue(event(OFFER));
+        assertFalse(event(OFFER));
+        assertNull(created);
+        applied.run();
+        call.candidate(ice);
+        created.accept("answer");
+        grant = true;
+        assertFalse(call.camera(true));
+        assertEquals(Arrays.asList("start","ACCEPT","remoteOffer","answer","ANSWER"),trace);
+        assertTrue(event(HANGUP));
+        assertFalse(event(HANGUP));
+        assertEquals(1,closed);
+    }
+
+    @Test public void denyPermissionsAndBackgroundNeverAutoRestore() {
+        open(true,true,true);
+        call.start();
+        event(ACCEPT);
+        assertFalse(call.microphone(true));
+        assertFalse(call.camera(true));
+        grant = true;
+        assertTrue(call.microphone(true));
+        assertTrue(call.camera(true));
+        assertTrue(call.switchCamera());
+        call.foreground(false);
+        assertTrue(muted && cameraOff);
+        assertFalse(call.camera(true));
+        call.foreground(true);
+        assertTrue(muted && cameraOff);
+        call.camera(true);
+        owner = null;
+        assertEquals(ENDED,call.state());
+        assertTrue(muted && cameraOff);
+        assertEquals(1, closed);
+    }
+
+    @Test public void staleEventIdentitySequenceAndSessionAreFenced() {
+        open(true,false,true);
+        call.start();
+        UUID event = randomUUID();
+        assertFalse(socket.receive(admission,self,event,2,ACCEPT,null,null));
+        assertTrue(socket.receive(admission,other,event,2,ACCEPT,null,null));
+        assertFalse(socket.receive(admission,other,event,3,ICE,null,ice));
+        assertFalse(socket.receive(admission,other,randomUUID(),1,ICE,null,ice));
+        var previous = admission;
+        owner = new ChatAdmission(session,Type.DIRECT,owner.conversation,owner.lineage,5);
+        created.accept("late");
+        assertEquals(ENDED,call.state());
+        assertFalse(trace.contains("OFFER"));
+        open(true,false,true);
+        assertFalse(socket.receive(previous,other,randomUUID(),10,ICE,null,ice));
+    }
+
+    @Test public void cancellationWinsPendingDescriptionAndRemoteRace() {
+        open(false,true,true);
+        event(INVITE);
+        call.accept();
+        event(OFFER);
+        assertTrue(event(CANCEL));
+        applied.run();
+        call.connected();
+        assertNull(created);
+        assertEquals(ENDED,call.state());
+        assertEquals(1,closed);
+    }
+
+    @Test public void timeoutRejectAndCancelAreTerminal() {
+        open(true,false,false);
+        call.start();
+        deadlines.get(0).run();
+        assertEquals(FAILED,call.state());
+        assertFalse(event(ACCEPT));
+        open(true,false,false);
+        call.start();
+        event(REJECT);
+        assertEquals(ENDED,call.state());
+        open(true,false,false);
+        call.start();
+        call.hangup();
+        assertEquals("CANCEL", trace.get(trace.size()-1));
+        assertFalse(event(ACCEPT));
+        assertEquals(3,closed);
+    }
+
+    @Test public void negotiatedDispatcherFencesGenerationAndLeavesLegacyFramesAlone() {
+        UUID generation = randomUUID();
+        admission = new CallAdmission(owner, () -> owner, randomUUID(), self,
+                new HashSet<>(Arrays.asList(self,other)),false,true);
+        var contract = new RealtimeCalling.Contract() {
+            public boolean authorized(CallAdmission a, UUID gen, String protocol) {
+                return a == admission && generation.equals(gen) && "fixture".equals(protocol);
+            }
+            public String encode(UUID gen, CallAdmission a, UUID op, CallSignalingPort.Kind kind,
+                                 String sdp, IceCandidateQueue.Candidate candidate) {
+                return kind.name();
+            }
+            public boolean route(String frame, UUID gen, CallAdmission a, CallSignalingDispatcher sink) {
+                return frame.equals("accept") && sink.receive(a,other,randomUUID(),1,ACCEPT,null,null);
+            }
+        };
+        assertThrows(IllegalStateException.class, () -> new RealtimeCalling(admission,generation,null,
+                contract, () -> true, trace::add));
+        var live = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var binding = new RealtimeCalling(admission,generation,"fixture",contract,live::get,trace::add);
+        call = new DirectCall(admission,binding.dispatcher(),this,this,this,() -> false,() -> false,
+                timeout -> () -> {});
+        assertTrue(call.start());
+        assertFalse(binding.route("legacy"));
+        assertTrue(binding.route("accept"));
+        live.set(false);
+        created.accept("late");
+        assertEquals(FAILED,call.state());
+        assertEquals(Arrays.asList("INVITE","start","offer"),trace);
+        binding.close();
+        assertThrows(IllegalStateException.class, () -> new DirectCall(admission,binding.dispatcher(),
+                this,this,this,() -> false,() -> false,null));
+    }
+
+    @Test public void retiredInvitationCannotReopenOnSameDispatcher() {
+        open(false,false,false);
+        event(INVITE);
+        call.hangup();
+        assertEquals(Collections.singletonList("REJECT"),trace);
+        assertThrows(IllegalStateException.class, () -> new DirectCall(admission,socket,this,this,this,
+                () -> false,() -> false,null));
+    }
+
+    @Test public void groupAdmissionIsImmutableAndCannotUseDirectPeer() {
+        owner = new ChatAdmission(session, Type.GROUP, randomUUID(),randomUUID(),1);
+        var group = new CallAdmission(owner, () -> owner, randomUUID(),other,
+                new HashSet<>(Arrays.asList(self,other,randomUUID())),true,false);
+        assertEquals(3,group.participants.size());
+        assertThrows(UnsupportedOperationException.class, group.participants::clear);
+        assertThrows(IllegalArgumentException.class, () -> new DirectCall(group,socket,this,this,this,
+                () -> false, () -> false, null));
+        assertTrue(trace.isEmpty());
+    }
+
+    @Override public void start(CallAdmission scope, Listener listener) { trace.add("start"); }
+    @Override public void local(boolean offer, Consumer<String> done) {
+        trace.add(offer ? "offer" : "answer");
+        created = done;
+    }
+    @Override public void remote(boolean offer, String sdp, Runnable done) {
+        trace.add(offer ? "remoteOffer" : "remoteAnswer");
+        applied = done;
+    }
+    @Override public void add(IceCandidateQueue.Candidate c) { trace.add("ice"); }
+    @Override public boolean microphone(boolean enabled) { muted = !enabled; return true; }
+    @Override public boolean camera(boolean enabled) { cameraOff = !enabled; return true; }
+    @Override public boolean switchCamera() { return true; }
+    @Override public void close() { closed++; }
+}

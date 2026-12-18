@@ -128,6 +128,11 @@ final class DirectChatScope implements AutoCloseable {
                     && thread.equals(conversation) && authority.equals(grant);
         }
 
+        boolean permitsCall(com.nexa.chat.feature.messaging.advanced.ChatAdmission chat) {
+            return accepts() && user.equals(chat.session.account()) && epoch.equals(chat.session.epoch())
+                    && conversation.equals(chat.conversation) && grant.equals(chat.lineage);
+        }
+
         boolean permits(DirectRealtimeClient.Operation operation) {
             return accepts() && operation != null && operation.equals(pending.operation())
                     && grant.equals(operation.directAuthorityId());

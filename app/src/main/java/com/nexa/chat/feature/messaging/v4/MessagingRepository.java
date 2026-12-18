@@ -1,0 +1,134 @@
+package com.nexa.chat.feature.messaging.v4;
+
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.*;
+import java.util.*;
+import java.util.function.Supplier;
+import static com.nexa.chat.feature.messaging.v4.MessagingContract.*;
+
+/** One foreground owner. All methods run on its serial dispatcher. */
+public final class MessagingRepository implements AutoCloseable {
+    private final Scope scope;
+    private final Supplier<Scope> live;
+    private final MessagingContract port;
+    private final Map<UUID, Request> pending = new LinkedHashMap<>();
+    private final Set<UUID> archived = new HashSet<>();
+    private final Map<UUID, Command> inFlight = new HashMap<>();
+    private long revision = -1;
+    private Object generation = new Object();
+    private boolean retired, ready;
+    private final Map<UUID, Supplier<Boolean>> grants = new HashMap<>();
+
+    public MessagingRepository(Scope scope, Supplier<Scope> live, MessagingContract port) {
+        this.scope = Objects.requireNonNull(scope);
+        this.live = Objects.requireNonNull(live);
+        this.port = Objects.requireNonNull(port);
+    }
+
+    private boolean current() {
+        if (!retired && !scope.equals(live.get())) close();
+        return !retired;
+    }
+
+    public Object generation() { return generation; }
+
+    public void reconnect() {
+        generation = new Object();
+        pending.clear();
+        archived.clear();
+        ready = false;
+    }
+
+
+    /** Complete authorized snapshot, never inferred from local message arrival. */
+    public boolean replace(Object ticket, Scope owner, long next, List<Request> requests, Set<UUID> archive) {
+        if (archive == null || requests == null || !current() || ticket != generation || !scope.equals(owner) || next < 0
+                || next < revision || ready && next == revision) return false;
+        for (UUID id : archive) if (id == null) return false;
+        Map<UUID, Request> rows = new LinkedHashMap<>();
+        for (Request row : requests) {
+            if (row == null || rows.put(row.id, row) != null) return false;
+        }
+        pending.clear();
+        for (Request row : rows.values()) if (row.status == Status.PENDING) pending.put(row.id, row);
+        archived.clear();
+        archived.addAll(archive);
+        revision = next;
+        ready = true;
+        inFlight.values().removeIf(c -> !eligible(c.target, c.action)
+                || !grants.getOrDefault(c.target, () -> true).get());
+        grants.keySet().retainAll(inFlight.keySet());
+        return true;
+    }
+
+    public List<Request> requests() {
+        return current() ? new ArrayList<>(pending.values()) : Collections.emptyList();
+    }
+
+    public Integer unreadRequests() {
+        if (!current() || !ready) return null;
+        int count = 0;
+        for (Request row : pending.values()) if (row.unread) count++;
+        return count;
+    }
+
+    public List<Summary> filter(PremiumInboxState inbox, List<Summary> rows, boolean archivedOnly) {
+        Map<UUID, Summary> result = new LinkedHashMap<>();
+        if (current() && ready) for (Summary row : rows) {
+            if (inbox.owns(scope, row) && archived.contains(row.conversationId()) == archivedOnly)
+                result.put(row.conversationId(), row);
+        }
+        return new ArrayList<>(result.values());
+    }
+
+    public boolean decide(UUID request, boolean accept) {
+        return submit(request, accept ? Action.ACCEPT : Action.DECLINE);
+    }
+
+    public boolean archive(PremiumInboxState inbox, Summary row, boolean value) {
+        if (!current() || row == null || !inbox.owns(scope, row)) return false;
+        UUID id = row.conversationId();
+        if (!submit(id, value ? Action.ARCHIVE : Action.UNARCHIVE)) return false;
+        if (inFlight.containsKey(id)) {
+            var original = new java.lang.ref.WeakReference<>(row);
+            grants.put(id, () -> {
+                Summary active = original.get();
+                return active != null && inbox.owns(scope, active);
+            });
+        }
+        return true;
+    }
+
+    private boolean eligible(UUID target, Action action) {
+        if (action == Action.ARCHIVE || action == Action.UNARCHIVE)
+            return archived.contains(target) == (action == Action.UNARCHIVE);
+        return pending.containsKey(target);
+    }
+
+    private boolean submit(UUID target, Action action) {
+        if (!current() || !ready || !eligible(target, action) || inFlight.containsKey(target)) return false;
+        Command command = new Command(scope, target, action, revision);
+        inFlight.put(target, command);
+        if (port.submit(command)) return true;
+        inFlight.remove(target, command);
+        return false;
+    }
+
+    public boolean retry(Object ticket, Command command) {
+        return current() && ready && generation == ticket && command != null
+                && inFlight.get(command.target) == command
+                && grants.getOrDefault(command.target, () -> true).get() && port.submit(command);
+    }
+
+    public void rejected(Object ticket, Command command) {
+        if (current() && generation == ticket && command != null && inFlight.remove(command.target, command))
+            grants.remove(command.target);
+    }
+
+    @Override public void close() {
+        retired = true;
+        reconnect();
+        inFlight.clear();
+        grants.clear();
+    }
+}

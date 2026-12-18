@@ -6,6 +6,9 @@ import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.Objects;
 import java.util.UUID;
+import com.nexa.chat.feature.calling.CallAdmission;
+import com.nexa.chat.feature.calling.CallSignalingDispatcher;
+import com.nexa.chat.feature.calling.RealtimeCalling;
 import java.util.concurrent.Executor;
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -90,6 +93,22 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private WebSocket socket;
     com.nexa.chat.feature.messaging.advanced.ChatTools tools;
     private boolean labEcho;
+    private String echoedProtocol;
+    private RealtimeCalling calling;
+
+    // Future debug contract adapter only. Never requests an extra protocol or starts a socket.
+    CallSignalingDispatcher bindCalling(CallAdmission call, RealtimeCalling.Contract contract) {
+        if (!com.nexa.chat.BuildConfig.DEBUG || calling != null || state != State.READY
+                || socket == null || echoedProtocol == null || admission == null || !currentScope()
+                || !admission.permitsCall(call.chat) || !call.valid() || contract == null
+                || !contract.authorized(call, generation, echoedProtocol)) return null;
+        long ticket = attempt;
+        WebSocket source = socket;
+        calling = new RealtimeCalling(call, generation, echoedProtocol, contract,
+                () -> ticket == attempt && socket == source && state == State.READY
+                        && currentScope() && admission.permitsCall(call.chat), source::send);
+        return calling.dispatcher();
+    }
     private Call request;
     private UUID generation;
     private UUID subscription;
@@ -181,7 +200,13 @@ public final class DirectRealtimeClient implements AutoCloseable {
             negotiated = com.nexa.chat.feature.messaging.inbox.PremiumEvents.negotiated(response);
             boolean echo = tools != null && tools.protocol().equals(source.request().header("Sec-WebSocket-Protocol"))
                     && response.headers("Sec-WebSocket-Protocol").equals(java.util.Collections.singletonList(tools.protocol()));
-            serial.execute(() -> { if (active(current) && source == socket) labEcho = echo; });
+            String protocol = echo || negotiated ? response.header("Sec-WebSocket-Protocol") : null;
+            serial.execute(() -> {
+                if (active(current) && source == socket) {
+                    labEcho = echo;
+                    echoedProtocol = protocol;
+                }
+            });
         }
 
         @Override public void onMessage(WebSocket source, String text) {
@@ -197,6 +222,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
             serial.execute(() -> {
                 try {
                     if (active(current) && socket == source && !overloaded.get()) {
+                        if (calling != null && calling.route(text)) return;
                         var frame = new JSONObject(text);
                         if (!frame.has("type") && frame.has("kind")) {
                             if (labEcho && state == State.READY) tools.event(text);
@@ -426,6 +452,9 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
     private void stopTransport() {
         attempt++;
+        echoedProtocol = null;
+        if (calling != null) calling.close();
+        calling = null;
         if (request != null) request.cancel();
         if (socket != null) socket.cancel();
         http = null;

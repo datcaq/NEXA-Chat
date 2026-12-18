@@ -1,0 +1,229 @@
+package com.nexa.chat.feature.calling;
+
+import java.util.*;
+import java.util.function.BooleanSupplier;
+import static com.nexa.chat.feature.calling.CallStateMachine.State.*;
+import static com.nexa.chat.feature.calling.CallSignalingPort.Kind.*;
+import com.nexa.chat.feature.calling.CallSignalingPort.Kind;
+import com.nexa.chat.feature.calling.CallStateMachine.State;
+import com.nexa.chat.feature.calling.IceCandidateQueue.Candidate;
+
+/** Serialized on the host thread. Reconnect is ICE recovery on the same authorized peer only. */
+public final class DirectCall implements CallSession, PeerConnectionOwner.Listener {
+    public interface Timer { Runnable schedule(Runnable timeout); }
+
+    final CallAdmission scope;
+    private final CallStateMachine machine = new CallStateMachine();
+    private final CallSignalingDispatcher dispatcher;
+    private final PeerConnectionOwner peer;
+    private final AudioDeviceController audio;
+    private final CameraController camera;
+    private final BooleanSupplier micGranted, cameraGranted;
+    private final Timer timer;
+    private final IceCandidateQueue local = new IceCandidateQueue(), remote = new IceCandidateQueue();
+    private final Set<UUID> events = new HashSet<>();
+    private long sequence = -1, deadline;
+    private Runnable cancel = () -> {};
+    private boolean started, applying, remoteSet, localSet, connected, videoOn, foreground = true;
+
+    public DirectCall(CallAdmission scope, CallSignalingDispatcher dispatcher, PeerConnectionOwner peer,
+                      AudioDeviceController audio, CameraController camera, BooleanSupplier micGranted,
+                      BooleanSupplier cameraGranted, Timer timer) {
+        if (!scope.direct()) throw new IllegalArgumentException();
+        this.scope = scope;
+        this.dispatcher = dispatcher;
+        this.peer = peer;
+        this.audio = audio;
+        this.camera = camera;
+        this.micGranted = micGranted;
+        this.cameraGranted = cameraGranted;
+        this.timer = timer;
+        if (!dispatcher.bind(this)) throw new IllegalStateException("Calling unavailable");
+    }
+
+    @Override public UUID id() { return scope.id; }
+    @Override public Set<UUID> participants() { return scope.participants; }
+    @Override public State state() { active(); return machine.state(); }
+    boolean terminal() { return machine.terminal(); }
+
+    boolean active() {
+        if (!terminal() && !scope.valid()) close();
+        return !terminal();
+    }
+
+    private boolean move(State next) {
+        if (!active() || !machine.move(next)) return false;
+        long token = ++deadline;
+        cancel.run();
+        if (next != CONNECTED) cancel = timer.schedule(() -> {
+            if (token == deadline && active()) finish(FAILED, exitKind());
+        });
+        return true;
+    }
+
+    private boolean send(Kind kind, String sdp, Candidate candidate) {
+        if (!active()) return false;
+        try {
+            if (dispatcher.send(scope, UUID.randomUUID(), kind, sdp, candidate)) return active();
+        } catch (RuntimeException unavailable) { /* fail closed */ }
+        failed();
+        return false;
+    }
+
+    @Override public boolean start() {
+        return foreground && scope.outgoing() && move(OUTGOING) && send(INVITE, null, null);
+    }
+
+    @Override public boolean accept() {
+        return foreground && !scope.outgoing() && state() == INCOMING && begin()
+                && send(ACCEPT, null, null);
+    }
+
+    private boolean begin() {
+        if (!move(CONNECTING)) return false;
+        started = true;
+        try {
+            peer.start(scope, this);
+            if (scope.outgoing() && active()) describe(true);
+        } catch (RuntimeException error) { failed(); }
+        return active();
+    }
+
+    private void describe(boolean offer) {
+        peer.local(offer, sdp -> {
+            if (!active() || localSet) return;
+            if (!validSdp(sdp)) { failed(); return; }
+            localSet = true;
+            if (!send(offer ? OFFER : ANSWER, sdp, null)) return;
+            local.ready(c -> send(ICE, null, c));
+            checkConnected();
+        });
+    }
+
+    private static boolean validSdp(String sdp) {
+        return sdp != null && !sdp.trim().isEmpty() && sdp.length() <= 262144;
+    }
+
+    boolean receive(UUID event, long seq, Kind kind, String sdp, Candidate ice) {
+        if (!active() || seq <= sequence || events.contains(event)) return false;
+        if ((kind == ICE) != (ice != null) || (kind == OFFER || kind == ANSWER) != (sdp != null))
+            return false;
+        State before = machine.state();
+        if (events.size() >= 1024) { failed(); return false; }
+        // Validate direction and phase before consuming the revision.
+        switch (kind) {
+            case INVITE: if (scope.outgoing() || before != IDLE) return false; break;
+            case ACCEPT:
+            case REJECT: if (before != OUTGOING) return false; break;
+            case CANCEL: if (scope.outgoing() || before != INCOMING && before != CONNECTING) return false; break;
+            case HANGUP: if (before == IDLE) return false; break;
+            case ICE: if (!scope.trickle || !started) return false; break;
+            case OFFER:
+            case ANSWER:
+                if (before != CONNECTING || applying || remoteSet || !validSdp(sdp)
+                        || (kind == ANSWER) != scope.outgoing() || kind == ANSWER && !localSet) return false;
+                break;
+        }
+        sequence = seq;
+        events.add(event);
+        try {
+            switch (kind) {
+                case INVITE: return move(INCOMING);
+                case ACCEPT: return begin();
+                case ICE: remote.add(ice, peer::add); break;
+                case OFFER:
+                case ANSWER:
+                    applying = true;
+                    peer.remote(kind == OFFER, sdp, () -> {
+                        if (!active() || !applying) return;
+                        applying = false;
+                        remoteSet = true;
+                        try {
+                            remote.ready(peer::add);
+                            if (active() && kind == OFFER) describe(false);
+                            checkConnected();
+                        } catch (RuntimeException error) { failed(); }
+                    });
+                    break;
+                default: close();
+            }
+            return true;
+        } catch (RuntimeException error) { failed(); return false; }
+    }
+
+    @Override public void candidate(Candidate ice) {
+        if (active() && started && scope.trickle) {
+            try { local.add(ice, c -> send(ICE, null, c)); }
+            catch (RuntimeException error) { failed(); }
+        }
+    }
+
+    private void checkConnected() {
+        if (connected && remoteSet && localSet) move(CONNECTED);
+    }
+    @Override public void connected() { if (started && active()) { connected = true; checkConnected(); } }
+    @Override public void disconnected() {
+        connected = false;
+        if (state() == CONNECTED) move(RECONNECTING);
+    }
+
+    void foreground(boolean value) {
+        foreground = value;
+        if (!value && started && active()) {
+            boolean muted = microphone(false);
+            boolean stopped = !videoOn || camera(false);
+            if (!muted || !stopped) failed();
+        }
+    }
+
+    private boolean canCapture() {
+        return foreground && (state() == CONNECTED || state() == CONNECTING);
+    }
+    @Override public boolean microphone(boolean enabled) {
+        return active() && started && (!enabled || canCapture() && micGranted.getAsBoolean())
+                && audio.microphone(enabled);
+    }
+    @Override public boolean camera(boolean enabled) {
+        if (!active() || !started || !scope.video
+                || enabled && (!canCapture() || !cameraGranted.getAsBoolean())) return false;
+        if (!camera.camera(enabled)) return false;
+        videoOn = enabled;
+        return true;
+    }
+    @Override public boolean switchCamera() {
+        return active() && videoOn && canCapture() && cameraGranted.getAsBoolean() && camera.switchCamera();
+    }
+
+    private Kind exitKind() {
+        switch (machine.state()) {
+            case IDLE: return null;
+            case OUTGOING: return CANCEL;
+            case INCOMING: return REJECT;
+            default: return HANGUP;
+        }
+    }
+
+    @Override public void hangup() { finish(ENDED, exitKind()); }
+    @Override public void close() { finish(ENDED, null); }
+    @Override public void failed() { finish(FAILED, null); }
+
+    private void finish(State end, Kind signal) {
+        if (!machine.move(end)) return;
+        deadline++;
+        cancel.run();
+        local.clear();
+        remote.clear();
+        events.clear();
+        try {
+            if (signal != null && scope.valid()) dispatcher.send(scope, UUID.randomUUID(), signal, null, null);
+        } catch (RuntimeException ignored) {
+            // Local teardown must not depend on signaling.
+        } finally {
+            try { if (started) audio.microphone(false); }
+            finally {
+                try { if (started && scope.video) camera.camera(false); }
+                finally { peer.close(); }
+            }
+        }
+    }
+}
