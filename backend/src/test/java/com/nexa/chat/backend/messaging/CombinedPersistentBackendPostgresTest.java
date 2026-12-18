@@ -828,7 +828,16 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
       assertTrue(wait > 0 && wait <= 5000);
       Thread.sleep(wait + 25);
       UUID rejected = UUID.randomUUID();
-      sender.send(ab, rejected, "after expiry");
+      // Expiry may close the socket before the client's send reaches the wire.
+      // Only tolerate that specific race. Still require the server policy close below.
+      try {
+        sender.send(ab, rejected, "after expiry");
+      } catch (java.util.concurrent.ExecutionException failure) {
+        if (!(failure.getCause() instanceof java.io.IOException io)
+            || !"Output closed".equals(io.getMessage()) || !sender.socket.isOutputClosed()) {
+          throw failure;
+        }
+      }
       assertEquals(1008, sender.closed.get(8, TimeUnit.SECONDS));
       assertTrue(sender.frames.isEmpty());
       other.send(ba, UUID.randomUUID(), "recipient delivery opportunity");
