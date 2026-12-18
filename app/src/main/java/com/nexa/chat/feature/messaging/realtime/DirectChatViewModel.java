@@ -37,6 +37,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     private final DirectChatScope chat;
     private final HttpUrl base;
     private final OkHttpClient template = new OkHttpClient.Builder()
+            .connectionPool(new okhttp3.ConnectionPool(5, 10, java.util.concurrent.TimeUnit.SECONDS))
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .build();
     private final SessionRepository.Subscription scope;
@@ -116,9 +117,13 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         this.reader = reader;
     }
 
-    com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader() {
+    boolean presentationReady() {
         return state == DirectRealtimeClient.State.READY && admission != null
-                && admission.accepts() && current() ? reader : null;
+                && admission.accepts() && current();
+    }
+
+    com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader() {
+        return presentationReady() ? reader : null;
     }
 
     private void retireReader() {
@@ -414,7 +419,15 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                 DirectRealtimeClient.State.CLOSED, null, null));
         template.dispatcher().cancelAll();
         // Closing idle TLS sockets may write close_notify. Only queue this model's private pool.
-        template.dispatcher().executorService().execute(template.connectionPool()::evictAll);
+        Runnable evict = template.connectionPool()::evictAll;
+        try {
+            template.dispatcher().executorService().execute(evict);
+        } catch (java.util.concurrent.RejectedExecutionException stopped) {
+            // A stopped dispatcher must not force TLS cleanup onto the UI thread.
+            Thread cleanup = new Thread(evict, "nexa-direct-pool-close");
+            cleanup.setDaemon(true);
+            cleanup.start();
+        }
     }
 
     @Override protected void onCleared() { close(); }

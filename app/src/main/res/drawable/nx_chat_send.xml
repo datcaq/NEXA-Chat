@@ -1,0 +1,6 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="3dp" android:bottom="3dp" android:left="3dp" android:right="3dp">
+        <shape android:shape="oval"><gradient android:angle="315" android:startColor="@color/nx_primary" android:endColor="@color/nx_ink_end"/></shape>
+    </item>
+    <item android:gravity="center" android:drawable="@drawable/nx_chat_arrow"/>
+</layer-list>

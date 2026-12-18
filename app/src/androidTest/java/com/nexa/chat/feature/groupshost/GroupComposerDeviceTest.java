@@ -3,7 +3,6 @@ package com.nexa.chat.feature.groupshost;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.junit.Assert.*;
 
@@ -61,9 +60,9 @@ public class GroupComposerDeviceTest {
             onView(withText(R.string.groups_detail)).perform(click());
             onView(withText(R.string.groups_chat)).perform(click());
             host.onActivity(a -> { fixture.ready(); fixture.subscribed(); });
-            onView(withText(R.string.group_host_send)).inRoot(isDialog()).check(matches(not(isDisplayed())));
+            onView(androidx.test.espresso.matcher.ViewMatchers.withContentDescription(R.string.group_host_send)).check(matches(not(isDisplayed())));
             host.onActivity(a -> fixture.reconcile());
-            onView(withHint(R.string.group_host_input)).inRoot(isDialog()).perform(replaceText("hello"), closeSoftKeyboard());
+            onView(withHint(R.string.group_host_input)).perform(replaceText("hello"), closeSoftKeyboard());
             if (!fail && !logout && (outcome == Outcome.RETIRE || outcome == Outcome.REJOIN)) {
                 if (outcome == Outcome.REJOIN) period = UUID.randomUUID();
                 host.recreate();
@@ -74,33 +73,33 @@ public class GroupComposerDeviceTest {
                     fixture.reconcile();
                 });
                 if (outcome == Outcome.REJOIN) {
-                    onView(withText(R.string.group_host_restore)).inRoot(isDialog()).check(matches(not(isDisplayed())));
-                    onView(withHint(R.string.group_host_input)).inRoot(isDialog()).check(matches(withText("")));
+                    onView(withText(R.string.group_host_restore)).check(matches(not(isDisplayed())));
+                    onView(withHint(R.string.group_host_input)).check(matches(withText("")));
                     assertTrue(fixture.writes.isEmpty());
                     return;
                 }
-                onView(withText(R.string.group_host_restore)).inRoot(isDialog()).perform(click());
-                onView(withHint(R.string.group_host_input)).inRoot(isDialog()).check(matches(withText("hello")));
+                onView(withText(R.string.group_host_restore)).perform(click());
+                onView(withHint(R.string.group_host_input)).check(matches(withText("hello")));
             }
             host.onActivity(a -> fixture.fail = fail);
-            onView(withText(R.string.group_host_send)).inRoot(isDialog()).perform(click());
+            onView(androidx.test.espresso.matcher.ViewMatchers.withContentDescription(R.string.group_host_send)).perform(click());
             if (fail) {
-                onView(withText(R.string.group_host_unconfirmed)).inRoot(isDialog()).check(matches(isDisplayed()));
+                onView(withText(R.string.group_host_unconfirmed)).check(matches(isDisplayed()));
                 assertTrue(fixture.writes.isEmpty());
             } else {
-                onView(withText(R.string.group_host_send)).inRoot(isDialog()).check(matches(not(isEnabled())));
-                onView(withText(R.string.group_send_waiting)).inRoot(isDialog()).check(matches(isDisplayed()));
+                onView(androidx.test.espresso.matcher.ViewMatchers.withContentDescription(R.string.group_host_send)).check(matches(not(isEnabled())));
+                onView(withText(R.string.group_send_waiting)).check(matches(isDisplayed()));
                 if (outcome == Outcome.ACK) {
                     host.onActivity(a -> { fixture.ack(); fixture.ack(); });
-                    onView(withText(R.string.group_send_saved)).inRoot(isDialog()).check(matches(isDisplayed()));
-                    onView(withText(R.string.group_host_send)).inRoot(isDialog()).check(matches(isEnabled()));
+                    onView(withText(R.string.group_send_saved)).check(matches(isDisplayed()));
+                    onView(androidx.test.espresso.matcher.ViewMatchers.withContentDescription(R.string.group_host_send)).check(matches(isEnabled()));
                     assertEquals(1, fixture.writes.size());
                     return;
                 }
                 if (outcome == Outcome.UNKNOWN) {
                     host.onActivity(a -> fixture.disconnect());
-                    onView(withText(R.string.group_send_unknown)).inRoot(isDialog()).check(matches(isDisplayed()));
-                    onView(withText(R.string.group_host_send)).inRoot(isDialog()).check(matches(not(isDisplayed())));
+                    onView(withText(R.string.group_send_unknown)).check(matches(isDisplayed()));
+                    onView(androidx.test.espresso.matcher.ViewMatchers.withContentDescription(R.string.group_host_send)).check(matches(not(isDisplayed())));
                     assertEquals(1, fixture.writes.size());
                     return;
                 }
@@ -114,9 +113,9 @@ public class GroupComposerDeviceTest {
                         old.ack();
                         assertTrue(fixture.writes.isEmpty());
                     });
-                    onView(withText(R.string.group_send_saved)).inRoot(isDialog())
+                    onView(withText(R.string.group_send_saved))
                             .check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
-                    onView(withText(R.string.group_host_send)).inRoot(isDialog()).check(matches(isEnabled()));
+                    onView(androidx.test.espresso.matcher.ViewMatchers.withContentDescription(R.string.group_host_send)).check(matches(isEnabled()));
                     return;
                 }
                 host.onActivity(a -> {
@@ -130,7 +129,7 @@ public class GroupComposerDeviceTest {
                 });
             }
             if (!fail && !logout) {
-                onView(withText(R.string.group_send_retired)).inRoot(isDialog()).check(matches(isDisplayed()));
+                onView(withText(R.string.group_send_retired)).check(matches(isDisplayed()));
             }
             if (logout) {
                 assertFalse(scope.hasAccess());
@@ -146,7 +145,7 @@ public class GroupComposerDeviceTest {
                     assertEquals(1, fixture.writes.size());
                 });
             } else {
-                onView(withText(R.string.group_host_send)).inRoot(isDialog()).check(matches(not(isDisplayed())));
+                onView(androidx.test.espresso.matcher.ViewMatchers.withContentDescription(R.string.group_host_send)).check(matches(not(isDisplayed())));
             }
         } finally {
             InstrumentationRegistry.getInstrumentation().runOnMainSync(nav::close);

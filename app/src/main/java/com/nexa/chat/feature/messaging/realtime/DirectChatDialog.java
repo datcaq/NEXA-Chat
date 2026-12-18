@@ -12,7 +12,7 @@ import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.Observer;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.nexa.chat.ui.ConversationScreen;
 import com.nexa.chat.R;
 import com.nexa.chat.feature.messaging.media.LocalAttachmentPanel;
 
@@ -21,23 +21,33 @@ public final class DirectChatDialog {
     private DirectChatDialog() {}
 
     public static void show(AppCompatActivity host, DirectChatViewModel model, Runnable onDismiss) {
+        show(host, model, null, onDismiss);
+    }
+
+    public static void show(AppCompatActivity host, DirectChatViewModel model, String title, Runnable onDismiss) {
         var tools = model.tools();
-        show(host, model, onDismiss, tools == null ? null : tools.actions(), null);
+        showScoped(host, model, onDismiss, tools == null ? null : tools.actions(), null, title);
     }
 
     /** Ports are supplied only after contract negotiation. Legacy callers never advertise support. */
     static void show(AppCompatActivity host, DirectChatViewModel model, Runnable onDismiss,
             com.nexa.chat.feature.messaging.advanced.MessageActions actions,
             com.nexa.chat.feature.messaging.inbox.DirectReceiptClient receipts) {
+        showScoped(host,model,onDismiss,actions,receipts,null);
+    }
+
+    private static void showScoped(AppCompatActivity host, DirectChatViewModel model, Runnable onDismiss,
+            com.nexa.chat.feature.messaging.advanced.MessageActions actions,
+            com.nexa.chat.feature.messaging.inbox.DirectReceiptClient receipts, String title) {
         if (host.isDestroyed() || !model.current()) return;
         if (actions != null && !model.authorizes(actions)) return;
         var content = new LinearLayout(host);
         content.setOrientation(LinearLayout.VERTICAL);
         int pad = Math.round(16 * host.getResources().getDisplayMetrics().density);
-        content.setPadding(pad, pad, pad, pad);
+
         var status = new TextView(host);
         var timeline = new com.nexa.chat.ui.MessageColumn(host);
-        timeline.setPadding(pad / 2, pad / 2, pad / 2, pad / 2);
+        timeline.setPadding(pad, pad / 2, pad, pad / 2);
         status.setTextAppearance(R.style.NexaCaption);
         status.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setPadding(0, 0, 0, pad / 2);
@@ -51,8 +61,8 @@ public final class DirectChatDialog {
         var retry = new Button(host);
         com.nexa.chat.ui.ChatStyle.action(retry, 0, false);
         retry.setText(R.string.messaging_realtime_retry);
-        content.addView(status);
-        content.addView(scroll, new LinearLayout.LayoutParams(-1, Math.min(pad * 14, host.getResources().getDisplayMetrics().heightPixels / 3), 1));
+
+        content.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         input.setMaxLines(4);
         input.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -64,60 +74,105 @@ public final class DirectChatDialog {
         input.setPadding(pad, pad / 2, pad, pad / 2);
         LinearLayout composer = new LinearLayout(host);
         composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        composer.setPadding(0, pad / 2, 0, 0);
+        composer.setPadding(pad / 4, pad / 2, pad / 2, pad / 2);
+        var plus = ConversationScreen.icon(host, R.drawable.nx_plus, R.string.messaging_media_add);
+        var photo = ConversationScreen.icon(host, R.drawable.nx_photo, R.string.inbox_photo);
+        composer.addView(plus);
+        composer.addView(photo);
         composer.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
-        var action = new LinearLayout.LayoutParams(-2, -2);
-        action.setMarginStart(pad / 2);
-        composer.addView(send, action);
+        ConversationScreen.sendIcon(host, send, R.string.messaging_realtime_send);
+        composer.addView(send);
         var extras = actions == null ? null : new com.nexa.chat.ui.MessageDecorations(timeline, actions, receipts);
         if (extras != null) content.addView(extras.draft());
         var tools = model.tools();
         if (tools != null) tools.mount(content, input, extras, () -> model.reader() != null && model.reader().active());
-        content.addView(composer);
         content.addView(retry);
         var attachments = MessagingFeatures.MEDIA ? null : new LocalAttachmentPanel(host, model::current);
-        var media = MessagingFeatures.MEDIA ? new DirectMediaPanel(host, model) : null;
-        content.addView(media == null ? attachments : media);
-        var dialog = new MaterialAlertDialogBuilder(host)
-                .setTitle(R.string.messaging_realtime_title)
-                .setView(content)
-                .setNegativeButton(android.R.string.cancel, null)
-                .create();
+        var media = MessagingFeatures.MEDIA ? new DirectMediaPanel(host, model, plus, photo) : null;
+        if (attachments != null) {
+            attachments.inline(() -> {});
+            plus.setOnClickListener(v -> attachments.choose());
+            photo.setOnClickListener(v -> attachments.photo());
+        }
+        var tray = new ScrollView(host) {
+            @Override protected void onMeasure(int width, int height) {
+                int limit = Math.min(MeasureSpec.getSize(height), Math.max(0, content.getHeight() / 3));
+                super.onMeasure(width, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST));
+            }
+        };
+        tray.addView(media == null ? attachments : media);
+        content.addView(tray);
+        content.addView(composer);
+        var screen = new ConversationScreen(host, false, title, scroll, content, status);
+        screen.addEmoji(composer, input);
+        screen.bind(model::presentationReady, list -> { if (media != null) media.showDetails(screen,list); });
         Observer<DirectChatViewModel.Snapshot> observer = snapshot -> {
-            if (media != null) media.update(snapshot);
+            if (!model.presentationReady()) screen.resetPages();
+            if (media != null) media.update(snapshot,screen);
             if (snapshot.state == DirectRealtimeClient.State.CLOSED) {
                 timeline.reset();
                 input.setText("");
-                dialog.dismiss();
+                screen.dismiss();
                 return;
             }
             boolean atEnd = !scroll.canScrollVertically(1);
             timeline.reset();
             if (extras != null && (snapshot.state == DirectRealtimeClient.State.RECOVERY_REQUIRED
                     || !model.authorizes(actions))) extras.close();
-            for (var row : snapshot.messages) {
-                if (row.text != null && !row.text.isEmpty()) {
-                    var bubble = timeline.message(host.getString(row.own ? R.string.messaging_realtime_you
-                            : R.string.messaging_realtime_friend, row.text), row.own, row.displayedAt, row.text,
-                            () -> model.current() && dialog.isShowing()
+            screen.beginRows();
+            for (int i=0;i<snapshot.messages.size();i++) {
+                var row=snapshot.messages.get(i);
+                screen.record(row.text);
+                // A persisted row can be attachment-only. Observe every rendered part
+                // before handing one message ID to the owner's contiguous-prefix reader.
+                var reader = model.reader();
+                boolean text = row.text != null && !row.text.isEmpty();
+                int[] remaining = { row.attachments.size() + (text ? 1 : 0) };
+                Runnable visible = () -> {
+                    if (reader != null && model.reader() == reader && screen.isShowing()
+                            && host.getLifecycle().getCurrentState() == Lifecycle.State.RESUMED
+                            && --remaining[0] == 0) reader.visible(row.id);
+                };
+                if (media != null) for (var file : row.attachments) {
+                    String size = android.text.format.Formatter.formatShortFileSize(host, file.sizeBytes);
+                    var item = timeline.message(file.originalFileName + "  ·  " + size,
+                            row.own, row.displayedAt, null, null);
+                    if (media.image(timeline,item,file,visible)) continue;
+                    item.setContentDescription(host.getString(R.string.messaging_attachment_save, file.originalFileName));
+                    item.setCompoundDrawablesRelativeWithIntrinsicBounds(file.mediaType == com.nexa.chat.feature.messaging.media.AttachmentMetadata.Kind.FILE ? R.drawable.nx_pdf : R.drawable.nx_video, 0, 0, 0);
+                    item.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(item.getCurrentTextColor()));
+                    item.setCompoundDrawablePadding(pad / 2);
+                    item.setMinHeight(pad * 3);
+                    item.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    if (reader != null && reader.active()) timeline.observeBubble(item, visible);
+                    var save = media.scopedSave();
+                    item.setOnClickListener(v -> {
+                        if (screen.isShowing() && model.current() && v.getParent() == timeline
+                                && host.getLifecycle().getCurrentState() == Lifecycle.State.RESUMED)
+                            save.accept(file);
+                    });
+                }
+                if (text) {
+                    var bubble = timeline.message(row.text, row.own, row.displayedAt, row.text,
+                            () -> model.current() && screen.isShowing()
                                     && host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED));
                     if (extras != null && snapshot.state == DirectRealtimeClient.State.READY)
                         extras.bind(bubble, row.id, row.replyToMessageId, row.clientMessageId);
                     if (tools != null && snapshot.state == DirectRealtimeClient.State.READY)
                         tools.row(row.id, row.own);
-                    var reader = model.reader();
-                    if (reader != null && reader.active()) timeline.observeBubble(bubble, () -> {
-                        if (model.reader() == reader && dialog.isShowing()
-                                && host.getLifecycle().getCurrentState() == Lifecycle.State.RESUMED)
-                            reader.visible(row.id);
-                    });
+                    var previous = i == 0 ? null : snapshot.messages.get(i-1);
+                    var next = i+1 == snapshot.messages.size() ? null : snapshot.messages.get(i+1);
+                    timeline.decorate(bubble,row.own,
+                            previous == null || !com.nexa.chat.ui.MessageRun.adjacent(
+                                    previous.own,previous.displayedAt,row.own,row.displayedAt),
+                            next == null || !com.nexa.chat.ui.MessageRun.adjacent(
+                                    row.own,row.displayedAt,next.own,next.displayedAt),null);
+                    if (reader != null && reader.active()) timeline.observeBubble(bubble, visible);
                 }
             }
             if (extras != null && snapshot.state == DirectRealtimeClient.State.READY) extras.publish();
             if (snapshot.pending != null) timeline.note(snapshot.pending);
-            if (atEnd) scroll.post(() -> {
-                if (dialog.isShowing()) scroll.fullScroll(android.view.View.FOCUS_DOWN);
-            });
+            if (atEnd) screen.bottom();
             boolean ready = snapshot.state == DirectRealtimeClient.State.READY;
             int label = R.string.messaging_realtime_connecting;
             if (snapshot.state == DirectRealtimeClient.State.RECOVERY_REQUIRED) {
@@ -140,7 +195,7 @@ public final class DirectChatDialog {
         };
         class Binding implements DefaultLifecycleObserver, Runnable, TextWatcher {
             boolean active() {
-                return model.acceptsPresentation(this) && dialog.isShowing()
+                return model.acceptsPresentation(this) && screen.isShowing()
                         && host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED);
             }
 
@@ -151,13 +206,13 @@ public final class DirectChatDialog {
                 if (media != null) media.close(); else attachments.close();
                 host.getLifecycle().removeObserver(this);
                 model.changes().removeObserver(observer);
-                dialog.setOnDismissListener(null);
+                screen.setExit(null);
                 input.removeTextChangedListener(this);
                 send.setOnClickListener(null);
                 retry.setOnClickListener(null);
                 input.setText("");
                 timeline.reset();
-                dialog.dismiss();
+                screen.dismiss();
             }
 
             @Override public void onResume(LifecycleOwner owner) {
@@ -178,7 +233,7 @@ public final class DirectChatDialog {
         }
         input.setText(model.draft());
         input.addTextChangedListener(binding);
-        dialog.setOnDismissListener(ignored -> {
+        screen.setExit(() -> {
             if (!model.acceptsPresentation(binding)) return;
             binding.run();
             model.close();
@@ -194,10 +249,7 @@ public final class DirectChatDialog {
         });
         retry.setOnClickListener(ignored -> { if (binding.active()) model.retry(); });
         host.getLifecycle().addObserver(binding);
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
+        screen.show();
         model.changes().observe(host, observer);
         model.startIfNeeded();
     }
