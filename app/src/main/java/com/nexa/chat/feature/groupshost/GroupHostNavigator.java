@@ -219,6 +219,9 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             input.setBackgroundResource(R.drawable.nx_entry);
             input.setTextSize(16);
             input.setPadding(padding / 2, padding / 2, padding / 2, padding / 2);
+            input.setImeOptions(input.getImeOptions()
+                    | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
             input.setMinHeight(2 * padding);
             feedback.setTextAppearance(R.style.NexaCaption);
             input.setHint(R.string.group_host_input);

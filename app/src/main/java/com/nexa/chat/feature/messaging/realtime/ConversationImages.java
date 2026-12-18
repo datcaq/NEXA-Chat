@@ -269,9 +269,30 @@ public final class ConversationImages implements AutoCloseable {
         LinearLayout row=null;
         int col=0;
         int side=Math.min(dp(820),host.getWindow().getDecorView().getWidth())/3-dp(16);
+        list.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            int size = (r-l-v.getPaddingLeft()-v.getPaddingRight())/3-dp(4);
+            if (size <= 0 || r-l == or-ol) return;
+            for (int i=0; i<list.getChildCount(); i++) {
+                if (!(list.getChildAt(i) instanceof LinearLayout)) continue;
+                LinearLayout strip = (LinearLayout) list.getChildAt(i);
+                for (int k=0; k<strip.getChildCount(); k++) {
+                    var tile = strip.getChildAt(k);
+                    if (!(tile instanceof Tile)) continue;
+                    var params = tile.getLayoutParams();
+                    params.width = params.height = size;
+                    tile.setLayoutParams(params);
+                }
+            }
+        });
         for (var file:items) {
             if (!"image/png".equals(file.mimeType) && !"image/jpeg".equals(file.mimeType)) {
-                screen.line(list,file.originalFileName,() -> { if (valid()) file.save.run(); });
+                if (owner != null && "video/mp4".equals(file.mimeType)) {
+                    screen.line(list, host.getString(R.string.v4_play) + " · " + file.originalFileName, () -> {
+                        if (valid()) new ScopedVideo(host, screen, this::valid).open(file);
+                    });
+                }
+                screen.line(list,host.getString(R.string.messaging_attachment_save, file.originalFileName),
+                        () -> { if (valid()) file.save.run(); });
                 col=0;
                 continue;
             }

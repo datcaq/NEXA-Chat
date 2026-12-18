@@ -126,23 +126,64 @@ public final class DirectConversationListView extends ScrollView implements Auto
         rest = new PremiumInboxRestController(client, origin, expected, scope, this::onInbox);
         filters = new LinearLayout(getContext());
         filters.setVisibility(GONE);
-        ((LinearLayout) getParent()).addView(filters, 1);
+        var strip = new android.widget.HorizontalScrollView(getContext());
+        strip.setHorizontalScrollBarEnabled(false);
+        strip.addView(filters);
+        ((LinearLayout) getParent()).addView(strip, 1);
+        filters.setPadding(dp(16), 0, dp(8), dp(4));
         addFilter(Filter.ALL, R.string.inbox_all);
-        addFilter(Filter.GROUP, R.string.home_groups);
         addFilter(Filter.UNREAD, R.string.inbox_unread);
+        addFilter(Filter.GROUP, R.string.home_groups);
         connectivity = getContext().getSystemService(ConnectivityManager.class);
         lifecycleOwner = lifecycle;
         lifecycle.getLifecycle().addObserver(observer);
     }
 
     private void addFilter(Filter value, int label) {
-        Button button = new Button(getContext());
+        var button = new android.widget.Button(getContext(), null, 0);
         button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(14);
+        button.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        button.setMinHeight(dp(48));
+        button.setMinimumHeight(dp(48));
+        button.setPadding(dp(19), dp(10), dp(19), dp(10));
+        button.setStateListAnimator(null);
         button.setOnClickListener(v -> {
             selected = value;
             refresh();
         });
-        filters.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
+        var params = new LinearLayout.LayoutParams(-2, -2);
+        params.setMarginEnd(dp(8));
+        filters.addView(button, params);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void styleFilter(int index, boolean active) {
+        var chip = (TextView) filters.getChildAt(index);
+        if (chip.getTag() != null && chip.isSelected() == active) return;
+        var pill = new android.graphics.drawable.GradientDrawable();
+        pill.setCornerRadius(dp(64));
+        if (active) {
+            pill.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT);
+            pill.setColors(new int[]{0xff4338ca, 0xff635bff});
+        } else pill.setColor(getContext().getColor(R.color.nx_field));
+        var inset = new android.graphics.drawable.InsetDrawable(pill, 0, dp(5), 0, dp(5));
+        chip.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x24635bff), inset, null));
+        chip.setGravity(android.view.Gravity.CENTER);
+        chip.setPadding(dp(19), dp(10), dp(19), dp(10));
+        chip.setTextColor(active ? 0xffffffff : getContext().getColor(R.color.home_text));
+        chip.setSelected(active);
+        chip.setEnabled(!active);
+        if (chip.getTag() != null) {
+            chip.setAlpha(.74f);
+            chip.animate().alpha(1f).setDuration(160).start();
+        }
+        chip.setTag(Boolean.TRUE);
     }
 
     private final DefaultLifecycleObserver observer = new DefaultLifecycleObserver() {
@@ -207,10 +248,10 @@ public final class DirectConversationListView extends ScrollView implements Auto
                     retireReader();
                 clearRows();
                 filters.setVisibility(VISIBLE);
-                filters.getChildAt(0).setEnabled(selected != Filter.ALL);
-                filters.getChildAt(1).setEnabled(selected != Filter.GROUP);
-                filters.getChildAt(2).setVisibility(rest.supportsUnread() ? VISIBLE : GONE);
-                filters.getChildAt(2).setEnabled(selected != Filter.UNREAD);
+                styleFilter(0, selected == Filter.ALL);
+                filters.getChildAt(1).setVisibility(rest.supportsUnread() ? VISIBLE : GONE);
+                styleFilter(1, selected == Filter.UNREAD);
+                styleFilter(2, selected == Filter.GROUP);
                 var state = rest.projection();
                 if (state.rows(selected).isEmpty()) {
                     noMatch.setVisibility(VISIBLE);

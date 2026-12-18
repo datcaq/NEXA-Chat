@@ -17,6 +17,14 @@ import com.nexa.chat.R;
 public final class HomeFragment extends Fragment {
     private static final String TAB_KEY = "home.selectedTab";
 
+    private Runnable signOut, create;
+    private androidx.activity.OnBackPressedCallback back;
+
+    public void bindMenu(Runnable signOut, Runnable create) {
+        this.signOut = signOut;
+        this.create = create;
+    }
+
     private HomeTab selectedTab = HomeTab.MESSAGES;
 
     private final Fragment contacts;
@@ -64,6 +72,7 @@ public final class HomeFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         for (HomeTab tab : HomeTab.values()) {
+            if (tab == HomeTab.MENU) continue;
             Fragment screen = tab == HomeTab.CONTACTS ? contacts : tab == HomeTab.PROFILE ? profile : null;
             if (screen != null) {
                 if (getChildFragmentManager().findFragmentById(containerId(tab)) == null) {
@@ -77,13 +86,7 @@ public final class HomeFragment extends Fragment {
                 container.addView(messages, new ViewGroup.LayoutParams(-1, -1));
                 continue;
             }
-            if (tab == HomeTab.GROUPS && openGroups != null) {
-                var button = new com.google.android.material.button.MaterialButton(requireContext());
-                button.setText(R.string.home_groups);
-                button.setOnClickListener(ignored -> openGroups.run());
-                container.addView(button);
-                continue;
-            }
+            if (tab == HomeTab.GROUPS && openGroups != null) continue;
             View placeholder = getLayoutInflater().inflate(R.layout.home_unavailable, container, false);
             ImageView icon = placeholder.findViewById(R.id.home_unavailable_icon);
             icon.setImageResource(iconId(tab));
@@ -93,11 +96,29 @@ public final class HomeFragment extends Fragment {
         }
 
         BottomNavigationView navigation = view.findViewById(R.id.home_navigation);
+        back = new androidx.activity.OnBackPressedCallback(false) {
+            @Override public void handleOnBackPressed() {
+                navigation.setSelectedItemId(R.id.home_tab_menu);
+            }
+        };
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), back);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(navigation, (v, insets) -> {
+            var bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                    | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            var margins = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+            int bottom = bars.bottom + Math.round(9 * getResources().getDisplayMetrics().density);
+            if (margins.bottomMargin != bottom) {
+                margins.bottomMargin = bottom;
+                v.setLayoutParams(margins);
+            }
+            v.setVisibility(insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) ? View.GONE : View.VISIBLE);
+            return insets;
+        });
         navigation.setSelectedItemId(menuId(selectedTab));
         renderTab(view, navigation);
         navigation.setOnItemSelectedListener(item -> {
             for (HomeTab tab : HomeTab.values()) {
-                if (menuId(tab) == item.getItemId()) {
+                if (tab != HomeTab.GROUPS && tab != HomeTab.PROFILE && menuId(tab) == item.getItemId()) {
                     if (selectedTab != tab) {
                         View panel = view.findViewById(containerId(tab));
                         panel.animate().cancel();
@@ -111,6 +132,15 @@ public final class HomeFragment extends Fragment {
             }
             return false;
         });
+    }
+
+    @Override public void onConfigurationChanged(@NonNull android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if (getView() == null) return;
+        View title = getView().findViewById(R.id.home_tab_title);
+        boolean compact = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                && selectedTab != HomeTab.PROFILE && selectedTab != HomeTab.GROUPS;
+        ((View) title.getParent()).setVisibility(compact ? View.GONE : View.VISIBLE);
     }
 
     @Override
@@ -129,19 +159,56 @@ public final class HomeFragment extends Fragment {
 
     private void renderTab(View view, BottomNavigationView navigation) {
         TextView title = view.findViewById(R.id.home_tab_title);
-        title.setText(navigation.getMenu().findItem(menuId(selectedTab)).getTitle());
+        boolean detail = selectedTab == HomeTab.PROFILE || selectedTab == HomeTab.GROUPS;
+        back.setEnabled(detail);
+        ((View) title.getParent()).setVisibility(!detail && getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE ? View.GONE : View.VISIBLE);
+        title.setText(selectedTab == HomeTab.PROFILE ? getString(R.string.home_profile)
+                : selectedTab == HomeTab.GROUPS ? getString(R.string.home_groups)
+                : navigation.getMenu().findItem(menuId(selectedTab)).getTitle());
+        title.setCompoundDrawablesRelativeWithIntrinsicBounds(detail ? R.drawable.nx_chat_back : 0, 0, 0, 0);
+        title.setCompoundDrawablePadding(getResources().getDimensionPixelSize(R.dimen.nx_16));
+        title.setOnClickListener(detail ? v -> navigation.setSelectedItemId(R.id.home_tab_menu) : null);
+        ViewGroup menu = view.findViewById(R.id.home_panel_menu);
+        menu.removeAllViews();
+        if (selectedTab == HomeTab.MENU) {
+            var panel = new AccountMenu(this, menu);
+            panel.populate(profile, contacts, openGroups == null ? () -> detail(HomeTab.GROUPS, view, navigation) : openGroups,
+                    openGroups == null ? null : create, signOut,
+                    () -> detail(HomeTab.PROFILE, view, navigation),
+                    id -> {
+                        detail(HomeTab.PROFILE, view, navigation);
+                        reveal(view, id);
+                    }, id -> {
+                        navigation.setSelectedItemId(R.id.home_tab_contacts);
+                        if (id == R.id.contacts_invitation_title) view.findViewById(R.id.contacts_received).performClick();
+                        reveal(view, id);
+                    });
+        }
         for (HomeTab tab : HomeTab.values()) {
             view.findViewById(containerId(tab)).setVisibility(
                     tab == selectedTab ? View.VISIBLE : View.GONE);
         }
     }
 
+    private void detail(HomeTab tab, View view, BottomNavigationView navigation) {
+        selectedTab = tab;
+        renderTab(view, navigation);
+    }
+
+    private static void reveal(View root, int id) {
+        View target = root.findViewById(id);
+        if (target != null) target.post(() -> {
+            if (target.isShown()) target.requestRectangleOnScreen(
+                    new android.graphics.Rect(0, 0, target.getWidth(), target.getHeight()), true);
+        });
+    }
+
     private static int menuId(HomeTab tab) {
         switch (tab) {
             case MESSAGES: return R.id.home_tab_messages;
             case CONTACTS: return R.id.home_tab_contacts;
-            case GROUPS: return R.id.home_tab_groups;
-            case PROFILE: return R.id.home_tab_profile;
+            case MENU: case GROUPS: case PROFILE: return R.id.home_tab_menu;
         }
         throw new AssertionError(tab);
     }
@@ -152,6 +219,7 @@ public final class HomeFragment extends Fragment {
             case CONTACTS: return R.id.home_panel_contacts;
             case GROUPS: return R.id.home_panel_groups;
             case PROFILE: return R.id.home_panel_profile;
+            case MENU: return R.id.home_panel_menu;
         }
         throw new AssertionError(tab);
     }

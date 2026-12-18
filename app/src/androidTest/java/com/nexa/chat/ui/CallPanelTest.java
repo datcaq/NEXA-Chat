@@ -1,0 +1,56 @@
+package com.nexa.chat.ui;
+
+import android.view.View;
+import android.widget.LinearLayout;
+import androidx.test.core.app.ActivityScenario;
+import com.nexa.chat.MainActivity;
+import com.nexa.chat.ui.CallPanel.Action;
+import com.nexa.chat.ui.CallPanel.State;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class CallPanelTest {
+    static final class Scope implements CallPanel.Port {
+        boolean current = true, capability;
+        int dispatched, disposed;
+        Runnable update;
+        public boolean current() { return current; }
+        public boolean allowed(Action a) { return capability && (a == Action.VOICE || a == Action.VIDEO); }
+        public boolean video() { return false; }
+        public boolean muted() { return false; }
+        public boolean speaker() { return false; }
+        public boolean cameraOn() { return false; }
+        public State state() { return null; }
+        public String identity() { return ""; }
+        public long connectedElapsedRealtime() { return 0; }
+        public java.util.List<View> tiles() { return java.util.Collections.emptyList(); }
+        public void dispatch(Action a) { dispatched++; }
+        public void observe(Runnable r) { update = r; }
+        public void detach() { disposed++; }
+    }
+
+    @Test public void noCapabilityNoButtonsAndRetiredClickCannotPromptOrDispatch() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(host -> {
+                var row = new LinearLayout(host);
+                var scope = new Scope();
+                var panel = new CallPanel(host,row,scope);
+                var slot = (LinearLayout)row.getChildAt(0);
+                assertEquals(0,slot.getChildCount());
+                scope.capability = true;
+                scope.update.run();
+                assertEquals(2,slot.getChildCount());
+                View stale = slot.getChildAt(1);
+                assertTrue(stale.getLayoutParams().width >= Math.round(48*host.getResources().getDisplayMetrics().density));
+                scope.current = false;
+                scope.update.run();
+                stale.performClick();
+                scope.update.run();
+                panel.close();
+                assertEquals(0,row.getChildCount());
+                assertEquals(0,scope.dispatched);
+                assertEquals(1,scope.disposed);
+            });
+        }
+    }
+}

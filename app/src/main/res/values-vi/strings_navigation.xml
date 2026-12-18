@@ -1,0 +1,24 @@
+<resources>
+    <string name="nav_menu">Menu</string>
+    <string name="nav_connections">Kết nối</string>
+    <string name="nav_groups">Nhóm của bạn</string>
+    <string name="nav_create">Tạo nhóm mới</string>
+    <string name="nav_invites">Lời mời kết bạn</string>
+    <string name="nav_settings">Cài đặt</string>
+    <string name="nav_theme">Giao diện</string>
+    <string name="nav_light">Sáng</string>
+    <string name="nav_dark">Tối</string>
+    <string name="nav_system">Theo hệ thống</string>
+    <string name="nav_language">Ngôn ngữ</string>
+    <string name="nav_privacy">Quyền riêng tư và bảo mật</string>
+    <string name="nav_info">Thông tin</string>
+    <string name="nav_about">Giới thiệu NEXA Chat</string>
+    <string name="nav_account">Tài khoản</string>
+    <string name="nav_confirm">Đăng xuất khỏi NEXA Chat?</string>
+    <string name="nav_edit">Xem và chỉnh sửa hồ sơ</string>
+    <string name="nav_empty">Bạn chưa có nhóm nào</string>
+    <string name="nav_user">Người dùng NEXA</string>
+    <string name="nav_version">Phiên bản %1$s</string>
+    <string name="nav_blocked">Quản lý liên hệ bị chặn</string>
+    <string name="nav_description">Trò chuyện riêng tư với bạn bè và nhóm.</string>
+</resources>

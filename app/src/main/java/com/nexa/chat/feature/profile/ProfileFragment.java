@@ -122,6 +122,7 @@ public final class ProfileFragment extends Fragment {
         androidx.lifecycle.ViewModelStoreOwner owner = sessionStore == null ? this : () -> sessionStore;
         ProfileViewModel model = (factory == null ? new ViewModelProvider(owner)
                 : new ViewModelProvider(this, factory)).get(ProfileViewModel.class);
+        menuProfile = model;
         boolean mock = verified == null && serverName == null;
         if (mock) {
             model.initialize(getString(R.string.profile_mock_name), "");
@@ -141,7 +142,9 @@ public final class ProfileFragment extends Fragment {
         ViewCompat.setOnApplyWindowInsetsListener(view, (root, insets) -> {
             Insets safeArea = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
-            root.setPadding(safeArea.left, safeArea.top, safeArea.right, safeArea.bottom);
+            boolean embedded = getParentFragment() instanceof com.nexa.chat.feature.home.HomeFragment;
+            root.setPadding(safeArea.left, embedded ? 0 : safeArea.top, safeArea.right,
+                    embedded ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : safeArea.bottom);
             return insets;
         });
         ViewCompat.requestApplyInsets(view);
@@ -290,7 +293,22 @@ public final class ProfileFragment extends Fragment {
         });
     }
 
-    androidx.appcompat.app.AlertDialog showLanguageSettings() {
+    private ProfileViewModel menuProfile;
+
+    public void bindMenuIdentity(TextView name, android.widget.ImageView image) {
+        if (menuProfile == null || verified == null) return;
+        var info = menuProfile.selfProfile();
+        if (info != null && info.displayName != null && !info.displayName.trim().isEmpty())
+            name.setText(info.displayName);
+        var avatar = menuProfile.storedAvatar();
+        if (avatar != null && !avatar.isRecycled()) {
+            image.setImageTintList(null);
+            image.setPadding(0, 0, 0, 0);
+            image.setImageBitmap(avatar);
+        }
+    }
+
+    public androidx.appcompat.app.AlertDialog showLanguageSettings() {
         var labels = new CharSequence[] {getText(R.string.profile_language_en),
                 getText(R.string.profile_language_vi), getText(R.string.profile_language_system)};
         var locales = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales();

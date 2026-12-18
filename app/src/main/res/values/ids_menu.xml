@@ -1,0 +1,6 @@
+<resources>
+    <item type="id" name="home_tab_groups"/>
+    <item type="id" name="home_tab_profile"/>
+    <item type="id" name="menu_logout"/>
+    <item type="id" name="menu_theme_summary"/>
+</resources>

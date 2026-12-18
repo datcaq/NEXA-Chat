@@ -206,6 +206,14 @@
                     app:cornerRadius="16dp" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/auth_forgot"
+                    style="@style/NexaTextAction"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/v4_forgot"
+                    android:textAllCaps="false" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/auth_switch"
                     android:textColor="@color/home_accent"
                     style="@style/NexaTextAction"

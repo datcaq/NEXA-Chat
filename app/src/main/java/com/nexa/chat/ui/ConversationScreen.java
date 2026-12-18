@@ -90,6 +90,7 @@ public final class ConversationScreen {
         avatar.setOnClickListener(v -> details());
         labels.setOnClickListener(v -> details());
         header.addView(labels, new LinearLayout.LayoutParams(0,-2,1));
+        callHeader = header;
         chat.addView(header);
         var divider = new View(host);
         divider.setBackgroundResource(R.color.nx_divider);
@@ -325,7 +326,17 @@ public final class ConversationScreen {
         });
     }
 
+    private LinearLayout callHeader;
+    private CallPanel calls;
+
+    /** No runtime caller until the media owner supplies a negotiated, scoped port. */
+    public void bindCalls(CallPanel.Port port) {
+        if (calls != null) calls.close();
+        calls = port == null || !isShowing() ? null : new CallPanel(host, callHeader, port);
+    }
+
     public void clearTitle() {
+        bindCalls(null);
         if (emoji != null) emoji.dismiss();
         resetPages();
         count.setVisibility(View.GONE);
@@ -364,6 +375,7 @@ public final class ConversationScreen {
     }
 
     public void dismiss() {
+        bindCalls(null);
         if (!mounted) return;
         mounted = false;
         resetPages();
