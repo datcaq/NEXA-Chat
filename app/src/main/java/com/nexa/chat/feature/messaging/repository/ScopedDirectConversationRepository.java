@@ -78,7 +78,9 @@ public final class ScopedDirectConversationRepository implements ConversationRep
                         var peer = uuid(row, "peerUserId");
                         rows.putIfAbsent(id, new Conversation(id, ConversationType.DIRECT,
                                 string(row, "title"), null, string(row, "createdAt"),
-                                string(row, "updatedAt"), peer));
+                                string(row, "updatedAt"), peer,
+                                !row.has("directAuthorityId") || row.get("directAuthorityId").isJsonNull()
+                                        ? null : UUID.fromString(uuid(row, "directAuthorityId"))));
                     }
                     if (!current.getAsBoolean()) throw new IOException("DIRECT scope retired");
                     if (document.get("nextCursor").isJsonNull()) {

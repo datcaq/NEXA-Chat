@@ -124,6 +124,10 @@ public final class PremiumInboxState {
     private boolean valid;
 
     public PremiumInboxState(Scope scope) { this.scope = Objects.requireNonNull(scope); }
+    /** Identity includes the current grant/period and visibility revision. */
+    public synchronized boolean owns(Scope supplied, Summary row) {
+        return valid && scope.equals(supplied) && items.get(row.conversationId()) == row;
+    }
     public synchronized boolean valid() { return valid; }
     public synchronized String snapshotRevision() { return snapshotRevision; }
 
@@ -193,7 +197,7 @@ public final class PremiumInboxState {
 
     public synchronized List<Summary> rows(Filter filter) {
         Objects.requireNonNull(filter);
-        if (!valid) return List.of();
+        if (!valid) return Collections.emptyList();
         List<Summary> result = new ArrayList<>();
         for (Summary row : items.values()) {
             if (filter == Filter.GROUP && row.type() != Type.GROUP) continue;

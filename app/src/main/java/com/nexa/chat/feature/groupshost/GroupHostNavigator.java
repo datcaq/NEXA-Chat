@@ -21,12 +21,13 @@ import com.nexa.chat.R;
 import com.nexa.chat.feature.groups.GroupsAccountScope;
 import com.nexa.chat.feature.groups.GroupsIntegration;
 import com.nexa.chat.feature.groups.ui.GroupsActivity;
+import androidx.appcompat.app.AppCompatActivity;
 import com.nexa.chat.feature.messaging.realtime.GroupChatWire;
 
 import java.util.List;
 import java.util.UUID;
 
-/** Account-scoped entry point. The dialog belongs to the foreground GroupsActivity. */
+/** Account-scoped entry point. The dialog belongs to the foreground host. */
 public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator, AutoCloseable {
     private final GroupsAccountScope scope;
     private final Function<UUID, GroupHostAdapter> adapters;
@@ -90,9 +91,11 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
     }
 
     @Override public void open(Activity activity, String conversationId) {
-        if (!(activity instanceof GroupsActivity) || !installed()) return;
-        var host = (GroupsActivity) activity;
-        if (!resumed(host)) return;
+        if (activity instanceof GroupsActivity) openInbox((GroupsActivity) activity, conversationId, null, () -> {});
+    }
+
+    public void openInbox(AppCompatActivity host, String conversationId, UUID expectedPeriod, Runnable onDismiss) {
+        if (!installed() || !resumed(host)) return;
         if (window != null) window.dismiss();
         UUID group = GroupHostSession.parseId(conversationId);
         if (group == null) {
@@ -100,11 +103,11 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                     android.widget.Toast.LENGTH_SHORT).show();
             return;
         }
-        window = new Window(host, group);
+        window = new Window(host, group, expectedPeriod, onDismiss);
         window.show();
     }
 
-    private static boolean resumed(GroupsActivity activity) {
+    private static boolean resumed(AppCompatActivity activity) {
         return !activity.isFinishing() && !activity.isDestroyed()
                 && activity.getLifecycle().getCurrentState() == Lifecycle.State.RESUMED;
     }
@@ -116,7 +119,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
     }
 
     private final class Window implements LifecycleEventObserver, GroupHostSession.Screen {
-        final GroupsActivity activity;
+        final AppCompatActivity activity;
         final AlertDialog dialog;
         final com.nexa.chat.ui.MessageColumn content;
         final UUID group;
@@ -132,7 +135,16 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
         GroupsAccountScope.Registration access;
         boolean opened;
 
-        Window(GroupsActivity activity, UUID group) {
+        final Runnable onDismiss;
+        final UUID expectedPeriod;
+
+        @Override public boolean acceptsPeriod(UUID actual) {
+            return expectedPeriod == null || expectedPeriod.equals(actual);
+        }
+
+        Window(AppCompatActivity activity, UUID group, UUID expectedPeriod, Runnable onDismiss) {
+            this.expectedPeriod = expectedPeriod;
+            this.onDismiss = onDismiss;
             this.activity = activity;
             content = new com.nexa.chat.ui.MessageColumn(activity);
             content.setSaveEnabled(false);
@@ -312,6 +324,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             dialog.setOnDismissListener(null);
             dialog.setOnCancelListener(null);
             dialog.dismiss();
+            if (installed()) onDismiss.run();
         }
 
         @Override public void checking() { content.setText(R.string.group_host_checking); }

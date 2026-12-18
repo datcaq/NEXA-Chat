@@ -17,11 +17,11 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * Main-thread presentation only. Not mounted by the legacy DIRECT host.
+ * Main-thread presentation only. Mounted only for complete authorized snapshots.
  * The owner must serialize admission, updates and retirement with this binding.
  * No subscription or grant is established here. Use a fresh instance per scope.
  */
-final class InboxProjectionBinding implements AutoCloseable {
+public final class InboxProjectionBinding implements AutoCloseable {
     private final LinearLayout list;
     private final Scope expected;
     private final PremiumInboxState state;
@@ -32,7 +32,7 @@ final class InboxProjectionBinding implements AutoCloseable {
     private long generation;
     private boolean closed;
 
-    InboxProjectionBinding(LinearLayout list, Scope expected, PremiumInboxState state,
+    public InboxProjectionBinding(LinearLayout list, Scope expected, PremiumInboxState state,
             Supplier<Scope> current, BiPredicate<Scope, PremiumInboxState> owns,
             Predicate<Summary> authorized, Consumer<UUID> open) {
         checkThread();
@@ -66,7 +66,7 @@ final class InboxProjectionBinding implements AutoCloseable {
     }
 
     /** A queued callback carries a ticket, never a snapshot or preview. */
-    Runnable prepare(Filter filter) {
+    public Runnable prepare(Filter filter) {
         checkThread();
         Objects.requireNonNull(filter);
         long ticket = ++generation;

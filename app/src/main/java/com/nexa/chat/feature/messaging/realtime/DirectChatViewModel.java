@@ -91,6 +91,14 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
 
     public DirectChatViewModel(ForegroundAuthSession auth, String origin, UUID user, UUID epoch,
             UUID peer, UUID expectedConversation) {
+        this(auth, origin, user, epoch, peer, expectedConversation, null);
+    }
+
+    private final UUID expectedGrant;
+
+    public DirectChatViewModel(ForegroundAuthSession auth, String origin, UUID user, UUID epoch,
+            UUID peer, UUID expectedConversation, UUID expectedGrant) {
+        this.expectedGrant = expectedGrant;
         this.auth = auth;
         chat = new DirectChatScope(user, epoch, expectedConversation, () -> auth.isCurrentScope(user, epoch));
         presentation = chat.presentation;
@@ -175,6 +183,10 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             var opened = new JSONObject(body);
             UUID conversation = UUID.fromString(opened.getString("id"));
             UUID authority = UUID.fromString(opened.getString("directAuthorityId"));
+            if (expectedGrant != null && !expectedGrant.equals(authority)) {
+                close();
+                return;
+            }
             var accepted = chat.admit(conversation, authority);
             if (accepted == null) {
                 close();

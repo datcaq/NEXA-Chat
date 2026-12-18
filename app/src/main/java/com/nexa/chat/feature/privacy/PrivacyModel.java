@@ -40,7 +40,16 @@ public final class PrivacyModel extends ViewModel {
         return () -> { if (listener == registration) listener = null; };
     }
 
+    private Runnable invalidateInbox;
+
+    /** Independent of the active DIRECT chat guard. Cleared by the Home owner. */
+    @androidx.annotation.MainThread
+    public void observeInbox(@androidx.annotation.Nullable Runnable listener) {
+        invalidateInbox = listener;
+    }
+
     private void notifyOwner(UUID peer, Kind kind) {
+        if (invalidateInbox != null && active()) invalidateInbox.run();
         if (listener != null && active()) listener.accept(new Notice(user, epoch, peer, kind));
     }
 
@@ -222,6 +231,7 @@ public final class PrivacyModel extends ViewModel {
     @Override protected void onCleared() {
         closed = true;
         listener = null;
+        invalidateInbox = null;
         discovery.retire();
         for (Setting setting : peers.values()) setting.retire();
         peers.clear();

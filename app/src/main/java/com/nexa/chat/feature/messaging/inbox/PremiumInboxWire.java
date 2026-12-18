@@ -1,0 +1,123 @@
+package com.nexa.chat.feature.messaging.inbox;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/** Strict V3.1 candidate decoder. No credentials, HTTP, UI, or guessed unread state. */
+public final class PremiumInboxWire {
+    private PremiumInboxWire() {}
+    public static final class Page {
+        public final String revision, nextCursor;
+        public final List<PremiumInboxState.Summary> rows;
+        private Page(String revision, String cursor, List<PremiumInboxState.Summary> rows) {
+            this.revision = revision; this.nextCursor = cursor; this.rows = java.util.Collections.unmodifiableList(new ArrayList<>(rows));
+        }
+    }
+    private static JsonObject object(JsonElement element) throws IOException {
+        if (element == null || !element.isJsonObject()) throw new IOException("Invalid object");
+        return element.getAsJsonObject();
+    }
+    private static JsonElement field(JsonObject obj, String name) throws IOException {
+        if (!obj.has(name)) throw new IOException("Missing " + name);
+        return obj.get(name);
+    }
+    private static String string(JsonElement e) throws IOException {
+        if (e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isString())
+            throw new IOException("Expected string");
+        return e.getAsString();
+    }
+    private static String nullableString(JsonElement e) throws IOException {
+        return e.isJsonNull() ? null : string(e);
+    }
+    private static String decimal(JsonElement e) throws IOException {
+        String s = string(e);
+        if (!s.matches("0|[1-9][0-9]*") || s.length() > 256) throw new IOException("Invalid decimal");
+        return s;
+    }
+    private static UUID uuid(JsonElement e) throws IOException {
+        try {
+            String s = string(e);
+            UUID id = UUID.fromString(s);
+            if (!id.toString().equals(s)) throw new IOException("Noncanonical UUID");
+            return id;
+        } catch (IllegalArgumentException ex) { throw new IOException("Invalid UUID", ex); }
+    }
+    private static UUID nullableUuid(JsonElement e) throws IOException {
+        return e.isJsonNull() ? null : uuid(e);
+    }
+    private static boolean bool(JsonElement e) throws IOException {
+        if (e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isBoolean())
+            throw new IOException("Expected boolean");
+        return e.getAsBoolean();
+    }
+    private static PremiumInboxState.Preview preview(JsonElement e) throws IOException {
+        if (e.isJsonNull()) return null;
+        JsonObject p = object(e);
+        String kind = string(field(p, "kind"));
+        if (!java.util.Arrays.asList("TEXT", "IMAGE", "VIDEO", "FILE").contains(kind)) throw new IOException("Invalid kind");
+        String sender = nullableString(field(p,"senderDisplayName"));
+        // V3.1 has no authorized sender name projection yet.
+        if (sender != null) throw new IOException("Unapproved sender disclosure");
+        String excerpt = nullableString(field(p,"excerpt"));
+        if (!"TEXT".equals(kind) && excerpt != null) throw new IOException("Invalid media excerpt");
+        return new PremiumInboxState.Preview(uuid(field(p,"id")), decimal(field(p,"sequence")),
+                bool(field(p,"own")), sender, kind, excerpt);
+    }
+    public static boolean inboxCapability(String json) throws IOException {
+        try {
+            JsonObject root = object(JsonParser.parseString(json));
+            if (!root.has("capabilities")) return false;
+            JsonObject caps = object(root.get("capabilities"));
+            JsonElement enabled = caps.get("inbox.v1");
+            return enabled != null && bool(enabled);
+        } catch (RuntimeException invalid) { throw new IOException("Invalid capabilities", invalid); }
+    }
+    public static Page page(String json) throws IOException {
+        try {
+            JsonObject root = object(JsonParser.parseString(json));
+            String rev = decimal(field(root,"snapshotRevision"));
+            String cursor = nullableString(field(root,"nextCursor"));
+            if (cursor != null && !cursor.matches("[A-Za-z0-9_-]{102}")) throw new IOException("Invalid cursor");
+            JsonElement items = field(root,"items");
+            if (!items.isJsonArray()) throw new IOException("Invalid items");
+            JsonArray array = items.getAsJsonArray();
+            if (array.size() > 100) throw new IOException("Page overflow");
+            List<PremiumInboxState.Summary> rows = new ArrayList<>();
+            Set<UUID> seen = new HashSet<>();
+            for (JsonElement element : array) {
+                JsonObject row = object(element);
+                UUID id = uuid(field(row,"conversationId"));
+                if (!seen.add(id)) throw new IOException("Duplicate conversation");
+                PremiumInboxState.Type type;
+                try { type = PremiumInboxState.Type.valueOf(string(field(row,"type"))); }
+                catch (IllegalArgumentException ex) { throw new IOException("Invalid type", ex); }
+                String title = nullableString(field(row,"title"));
+                JsonElement avatar = field(row,"avatarRef");
+                if (!avatar.isJsonNull()) throw new IOException("Avatar disclosure unavailable");
+                Instant updated = Instant.parse(string(field(row,"visibleUpdatedAt")));
+                String revision = decimal(field(row,"revision"));
+                String visibility = decimal(field(row,"visibilityRevision"));
+                UUID direct = nullableUuid(field(row,"directAuthorityId"));
+                UUID member = nullableUuid(field(row,"membershipPeriod"));
+                if ((type == PremiumInboxState.Type.DIRECT && (direct == null || member != null))
+                        || (type == PremiumInboxState.Type.GROUP && (member == null || direct != null)))
+                    throw new IOException("Invalid lineage");
+                PremiumInboxState.Preview last = preview(field(row,"lastVisibleMessage"));
+                if (!field(row,"unreadCount").isJsonNull() || !field(row,"readThrough").isJsonNull())
+                    throw new IOException("V3.1 reads not enabled");
+                rows.add(new PremiumInboxState.Summary(id, type, title, null, updated,
+                        revision, visibility, direct, member, last, null, null));
+            }
+            return new Page(rev,cursor,rows);
+        } catch (RuntimeException invalid) { throw new IOException("Invalid Inbox DTO", invalid); }
+    }
+}

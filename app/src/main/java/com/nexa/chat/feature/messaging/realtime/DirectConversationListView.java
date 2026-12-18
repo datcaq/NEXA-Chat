@@ -1,6 +1,17 @@
 package com.nexa.chat.feature.messaging.realtime;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxRestController;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Filter;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope;
+import com.nexa.chat.ui.InboxProjectionBinding;
+import java.util.UUID;
+import java.util.function.Supplier;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Button;
@@ -80,10 +91,167 @@ public final class DirectConversationListView extends ScrollView implements Auto
             if (show) matches++;
             item.setVisibility(show ? VISIBLE : GONE);
         }
-        noMatch.setVisibility(total > 0 && matches == 0 ? VISIBLE : GONE);
+        noMatch.setVisibility(matches == 0 && (total > 0 || (rest != null && rest.projection().valid())) ? VISIBLE : GONE);
+    }
+
+    private PremiumInboxRestController rest;
+    private InboxProjectionBinding binding;
+    private Filter selected = Filter.ALL;
+    private LinearLayout filters;
+    private boolean foreground;
+    private boolean visible;
+
+    @Override public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (visible == isVisible) return;
+        visible = isVisible;
+        if (rest == null || !foreground || closed) return;
+        if (visible) refresh();
+        else rest.invalidate();
+    }
+    private LifecycleOwner lifecycleOwner;
+    private ConnectivityManager connectivity;
+    private ConnectivityManager.NetworkCallback network;
+    private Scope expected;
+    private Supplier<Scope> scope;
+    private java.util.function.BiConsumer<UUID, UUID> openGroup;
+
+    /** Install after withSearch so legacy and snapshot rows share TV1 search and styling. */
+    public void connect(LifecycleOwner lifecycle, okhttp3.Call.Factory client, okhttp3.HttpUrl origin,
+            Scope expected, Supplier<Scope> scope, java.util.function.BiConsumer<UUID, UUID> openGroup) {
+        this.expected = expected;
+        this.scope = scope;
+        this.openGroup = openGroup;
+        rest = new PremiumInboxRestController(client, origin, expected, scope, this::onInbox);
+        filters = new LinearLayout(getContext());
+        filters.setVisibility(GONE);
+        ((LinearLayout) getParent()).addView(filters, 1);
+        addFilter(Filter.ALL, R.string.inbox_all);
+        addFilter(Filter.GROUP, R.string.home_groups);
+        connectivity = getContext().getSystemService(ConnectivityManager.class);
+        lifecycleOwner = lifecycle;
+        lifecycle.getLifecycle().addObserver(observer);
+    }
+
+    private void addFilter(Filter value, int label) {
+        Button button = new Button(getContext());
+        button.setText(label);
+        button.setOnClickListener(v -> {
+            selected = value;
+            refresh();
+        });
+        filters.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
+    }
+
+    private final DefaultLifecycleObserver observer = new DefaultLifecycleObserver() {
+        @Override public void onResume(LifecycleOwner ownerActivity) {
+            foreground = true;
+            network = new ConnectivityManager.NetworkCallback() {
+                private Network currentNetwork = connectivity.getActiveNetwork();
+                @Override public void onAvailable(Network next) {
+                    if (network != this || next.equals(currentNetwork)) return;
+                    currentNetwork = next;
+                    refresh();
+                }
+                @Override public void onLost(Network lost) {
+                    if (network != this || !lost.equals(currentNetwork)) return;
+                    currentNetwork = null;
+                    rest.invalidate();
+                    status(R.string.messaging_direct_list_error, true);
+                }
+            };
+            connectivity.registerDefaultNetworkCallback(network, owner);
+            refresh();
+        }
+        @Override public void onPause(LifecycleOwner ownerActivity) { pauseInbox(); }
+        @Override public void onDestroy(LifecycleOwner ownerActivity) { close(); }
+    };
+
+    private void pauseInbox() {
+        foreground = false;
+        if (network != null) connectivity.unregisterNetworkCallback(network);
+        network = null;
+        rest.invalidate();
+    }
+
+    private void onInbox(PremiumInboxRestController.Event event) {
+        switch (event) {
+            case INVALIDATED:
+                generation++;
+                if (binding != null) binding.close();
+                binding = null;
+                clearRows();
+                filters.setVisibility(GONE);
+                noMatch.setVisibility(GONE);
+                break;
+            case LOADING:
+                status(R.string.messaging_direct_list_loading, false);
+                break;
+            case UNSUPPORTED:
+                selected = Filter.ALL;
+                legacy();
+                break;
+            case FAILED:
+                status(R.string.messaging_direct_list_error, true);
+                break;
+            case READY:
+                clearRows();
+                filters.setVisibility(VISIBLE);
+                filters.getChildAt(0).setEnabled(selected != Filter.ALL);
+                filters.getChildAt(1).setEnabled(selected != Filter.GROUP);
+                var state = rest.projection();
+                if (state.rows(selected).isEmpty()) {
+                    noMatch.setVisibility(VISIBLE);
+                    return;
+                }
+                binding = new InboxProjectionBinding(content, expected, state, scope,
+                        (s, projection) -> active() && foreground && expected.equals(s)
+                                && projection == rest.projection(),
+                        row -> state.owns(expected, row), this::openSnapshot);
+                binding.prepare(selected).run();
+                filter();
+                break;
+        }
+    }
+
+    private void openSnapshot(UUID id) {
+        var state = rest.projection();
+        for (var row : state.rows(selected)) {
+            if (!id.equals(row.conversationId())) continue;
+            if (row.type() == PremiumInboxState.Type.GROUP) {
+                openGroup.accept(id, row.membershipPeriod());
+                return;
+            }
+            // The grant UUID is not a peer ID. Resolve only on tap, without retaining metadata.
+            long ticket = ++generation;
+            repository.listConversations().whenComplete((rows, error) -> owner.post(() -> {
+                if (ticket != generation || !foreground || !active() || !expected.equals(scope.get())
+                        || !state.owns(expected, row)) return;
+                if (error == null) {
+                    for (var direct : rows) {
+                        if (id.toString().equals(direct.getId())
+                                && row.directAuthorityId().equals(direct.getDirectAuthorityId())) {
+                            open.accept(direct);
+                            return;
+                        }
+                    }
+                }
+                refresh();
+            }));
+            return;
+        }
+    }
+
+    public void invalidateSnapshot() {
+        if (rest != null && rest.projection().valid()) rest.invalidate();
     }
 
     public void refresh() {
+        if (rest == null) legacy();
+        else if (foreground && visible && !closed) rest.refresh(selected);
+    }
+
+    private void legacy() {
         if (!active()) return;
         long request = ++generation;
         status(R.string.messaging_direct_list_loading, false);
@@ -159,7 +327,15 @@ public final class DirectConversationListView extends ScrollView implements Auto
     }
 
     @Override public void close() {
+        if (closed) return;
         closed = true;
+        if (rest != null) {
+            lifecycleOwner.getLifecycle().removeObserver(observer);
+            if (network != null) connectivity.unregisterNetworkCallback(network);
+            network = null;
+            foreground = false;
+            rest.close();
+        }
         if (search != null) search.setText("");
         generation++;
         clearRows();

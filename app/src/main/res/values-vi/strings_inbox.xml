@@ -10,4 +10,5 @@
     <string name="inbox_unread_number">%1$d chưa đọc</string>
     <string name="inbox_own">Bạn</string>
     <string name="inbox_short_hint">Tìm kiếm</string>
+    <string name="inbox_all">Tất cả</string>
 </resources>

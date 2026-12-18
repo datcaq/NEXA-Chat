@@ -40,6 +40,17 @@ public class ScopedDirectConversationRepositoryTest {
         }
     }
 
+    @Test public void preservesDirectGrantForInboxAndLeavesLegacyUnknown() throws Exception {
+        try (var server = new MockWebServer()) {
+            String granted = row(FIRST).replace(":null", ":\"" + SECOND + "\"");
+            server.enqueue(page("null", granted + "," + row(SECOND)));
+            var adapter = new ScopedDirectConversationRepository(new OkHttpClient(), server.url("/"), () -> true);
+            var result = adapter.listConversations().toCompletableFuture().get(5, TimeUnit.SECONDS);
+            assertEquals(java.util.UUID.fromString(SECOND), result.get(0).getDirectAuthorityId());
+            assertNull(result.get(1).getDirectAuthorityId());
+        }
+    }
+
     @Test public void repeatedCursorFailsWithoutPublishingPartialRows() throws Exception {
         try (var server = new MockWebServer()) {
             server.enqueue(page("\"same\"", row(FIRST)));

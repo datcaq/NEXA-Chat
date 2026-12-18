@@ -3,6 +3,7 @@ package com.nexa.chat;
 import android.os.Bundle;
 import com.nexa.chat.feature.privacy.DirectPrivacyGuard;
 import com.nexa.chat.feature.privacy.PrivacyModel;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope;
 import androidx.lifecycle.ViewModelStore;
 import android.view.View;
 import android.widget.Button;
@@ -72,6 +73,7 @@ public class MainActivity extends AppCompatActivity {
     private PrivacyModel privacy;
     private DirectPrivacyGuard guard;
     private DirectConversationListView messages;
+    private com.nexa.chat.feature.auth.session.SessionRepository.Subscription inboxSession;
     private final OkHttpClient messagingHttp = new OkHttpClient();
 
     @Override
@@ -233,7 +235,7 @@ public class MainActivity extends AppCompatActivity {
                     : ContactsRepositoryProvider.create(BuildConfig.CONTACTS_DEMO, admitted.getCurrentUserId());
             java.util.function.Consumer<UUID> messageFriend = remoteContacts
                     && BuildConfig.AUTH_BASE_URL.startsWith("https://")
-                    ? peer -> openDirectChat(admitted, peer, null) : null;
+                    ? peer -> openDirectChat(admitted, peer, null, null) : null;
             var contacts = new ContactsFragment(repository, admitted.getCurrentUserId(),
                     () -> !bindingClosed && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch()),
                     BuildConfig.CONTACTS_DEMO, messageFriend);
@@ -257,7 +259,8 @@ public class MainActivity extends AppCompatActivity {
                 var direct = new ScopedDirectConversationRepository(auth.scopedHttpClient(messagingHttp, user, epoch),
                         HttpUrl.get(BuildConfig.AUTH_BASE_URL), current);
                 messages = new DirectConversationListView(this, direct, current,
-                        row -> openDirectChat(admitted, UUID.fromString(row.getPeerUserId()), UUID.fromString(row.getId())));
+                        row -> openDirectChat(admitted, UUID.fromString(row.getPeerUserId()),
+                                UUID.fromString(row.getId()), row.getDirectAuthorityId()));
             }
             Runnable openGroups = null;
             if (BuildConfig.AUTH_BASE_URL.startsWith("https://")) {
@@ -269,7 +272,30 @@ public class MainActivity extends AppCompatActivity {
                     }
                 };
             }
-            var home = new HomeFragment(contacts, profile, messages == null ? null : messages.withSearch(), openGroups);
+            View inbox = messages == null ? null : messages.withSearch();
+            UUID account = admitted.getCurrentUserId();
+            UUID localEpoch = admitted.getSessionEpoch();
+            var sid = auth.serverSessionId(account, localEpoch);
+            boolean scopedInbox = inbox != null && sid.isPresent();
+            if (scopedInbox) {
+                var expected = new Scope(account, localEpoch, sid.get());
+                var navigator = groupHost;
+                var list = messages;
+                list.connect(this, auth.scopedHttpClient(messagingHttp, account, localEpoch),
+                        HttpUrl.get(BuildConfig.AUTH_BASE_URL), expected,
+                        () -> !bindingClosed && !handedOff && auth.serverSessionId(account, localEpoch)
+                                .filter(expected.sessionId()::equals).isPresent() ? expected : null,
+                        (id, period) -> {
+                            navigator.openInbox(this, id.toString(), period, list::refresh);
+                            if (navigator.hasWindow()) list.invalidateSnapshot();
+                        });
+                privacy.observeInbox(list::refresh);
+                inboxSession = auth.sessions().observe(this::runOnUiThread, ignored -> {
+                    if (messages == list && !auth.serverSessionId(account, localEpoch)
+                            .filter(expected.sessionId()::equals).isPresent()) list.close();
+                });
+            }
+            var home = new HomeFragment(contacts, profile, inbox, openGroups);
             if (sameScope) {
                 home.selectInitialTab(previousBinding.tab);
             }
@@ -303,22 +329,23 @@ public class MainActivity extends AppCompatActivity {
                         });
                     }
                 }
-                if (messages != null) messages.refresh();
+                if (messages != null && !scopedInbox) messages.refresh();
             } finally {
                 discardRetainedChat();
             }
         }
     }
 
-    private void openDirectChat(SessionSnapshot scope, UUID peer, UUID conversation) {
+    private void openDirectChat(SessionSnapshot scope, UUID peer, UUID conversation, UUID expectedGrant) {
         if (bindingClosed || mountedScope != scope || peer.equals(scope.getCurrentUserId())
                 || !auth.isCurrentScope(scope.getCurrentUserId(), scope.getSessionEpoch())) return;
         if (privacy == null || !privacy.permitsOpenAttempt(scope.getCurrentUserId(),
                 scope.getSessionEpoch(), peer) || (groupHost != null && groupHost.hasWindow())) return;
         var opened = new DirectChatViewModel(auth, BuildConfig.AUTH_BASE_URL,
-                scope.getCurrentUserId(), scope.getSessionEpoch(), peer, conversation);
+                scope.getCurrentUserId(), scope.getSessionEpoch(), peer, conversation, expectedGrant);
         reattachMessaging(scope, opened);
         if (chat == opened) {
+            if (messages != null) messages.invalidateSnapshot();
             guard = new DirectPrivacyGuard(privacy, scope.getCurrentUserId(),
                     scope.getSessionEpoch(), peer, opened::close);
         }
@@ -382,6 +409,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void clearMessaging() {
         closeChat();
+        if (inboxSession != null) inboxSession.close();
+        inboxSession = null;
+        if (privacy != null) privacy.observeInbox(null);
         if (messages != null) messages.close();
         messages = null;
         messagingHttp.dispatcher().cancelAll();

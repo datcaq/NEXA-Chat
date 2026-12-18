@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 /** One screen on the UI thread. The host never creates or retains membership facts. */
 final class GroupHostSession implements AutoCloseable {
     interface Screen extends GroupPresentation.View {
+        default boolean acceptsPeriod(UUID actual) { return true; }
         void checking();
         void denied();
     }
@@ -84,6 +85,11 @@ final class GroupHostSession implements AutoCloseable {
             generation++; // Consume this result before any synchronous view callback.
             long admitted = generation;
             if (!result.isPresent()) {
+                screen.denied();
+                return;
+            }
+            if (!screen.acceptsPeriod(period().orElse(null))) {
+                result.get().invalidate();
                 screen.denied();
                 return;
             }

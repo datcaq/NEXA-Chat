@@ -10,4 +10,5 @@
     <string name="inbox_unread_number">%1$d unread</string>
     <string name="inbox_own">You</string>
     <string name="inbox_short_hint">Search</string>
+    <string name="inbox_all">All</string>
 </resources>
