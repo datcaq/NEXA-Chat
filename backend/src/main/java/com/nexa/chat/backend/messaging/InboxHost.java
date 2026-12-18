@@ -43,10 +43,38 @@ final class InboxHost {
     pages = new InboxPages(new InboxProjection(jdbc), clock, key, ttl);
   }
 
+  JdbcTemplate storage() { return jdbc; }
+
   Result page(Authentication authentication, InboxPages.Filter filter, int limit, String token) {
+    if (filter == null || limit < 1 || limit > 100) throw new IllegalArgumentException();
+    return admitted(authentication, filter, (actor, scopes) -> {
+      var page = pages.page(actor, scopes, filter, limit, token);
+      var titles = new HashMap<UUID,String>();
+      scopes.forEach(scope -> titles.put(scope.conversation(), scope.title()));
+      return new Result(page.items().stream().map(row -> new Item(row.conversation(), row.type(),
+          titles.get(row.conversation()), row.visibleUpdatedAt(), row.lineage(), row.visibilityRevision(),
+          row.last(), null, null, null)).toList(), page.next(), page.snapshotRevision());
+    });
+  }
+
+  // Internal receipt candidate uses the same discovery, admission and final session check.
+  <T> T withScope(Authentication auth, UUID conversation, UUID lineage, long revision,
+                  java.util.function.BiFunction<UUID, InboxProjection.Row, T> operation) {
+    return admitted(auth, InboxPages.Filter.ALL, (actor, scopes) -> {
+      var matching = scopes.stream().filter(scope -> scope.conversation().equals(conversation)
+          && scope.lineage().equals(lineage)).toList();
+      var rows = new InboxProjection(jdbc).load(actor, matching);
+      if (rows.size() != 1) throw DirectRestErrors.NOT_FOUND.failure();
+      var row = rows.getFirst();
+      if (row.visibilityRevision() != revision) throw DirectRestErrors.MEMBERSHIP_CHANGED.failure();
+      return operation.apply(actor.userId(), row);
+    });
+  }
+
+  private <T> T admitted(Authentication authentication, InboxPages.Filter filter,
+      java.util.function.BiFunction<CombinedDirectBackend.VerifiedCaller, List<InboxProjection.Scope>, T> work) {
     var principal = DirectVerifiedPrincipal.from(authentication);
     if (TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException();
-    if (filter == null || limit < 1 || limit > 100) throw new IllegalArgumentException();
     return tx.execute(status -> {
       var actor = principal.ownerCaller();
       var id = policy.authenticate(principal);
@@ -71,7 +99,6 @@ final class InboxHost {
       store.lockAuthority(direct);
       policy.requireCurrentSession(principal, id);
       if (!direct.isEmpty()) policy.lockAccounts(direct.stream().map(DirectMessageStore.DirectRow::pair).toList());
-      var titles = new HashMap<UUID,String>();
       var scopes = new ArrayList<InboxProjection.Scope>();
       for (var row : direct) {
         var metadata = policy.metadata(principal, row.pair(), row.id());
@@ -80,9 +107,8 @@ final class InboxHost {
         var history = policy.history(principal, row.pair(), row.id(), watermark);
         if (history.isEmpty()) continue;
         var title = metadata.get().visiblePeerTitle();
-        titles.put(row.id(), title == null || title.isBlank() ? "Direct chat" : title);
         scopes.add(new InboxProjection.Scope(row.id(), metadata.get().activeGrant(), watermark,
-            history.get().revision(), titles.get(row.id())));
+            history.get().revision(), title == null || title.isBlank() ? null : title));
       }
       for (UUID room : rooms) {
         groups.requireActive(actor, room);
@@ -93,14 +119,12 @@ final class InboxHost {
             join nexa_relationship_candidate.account_eligibility e on e.user_id=p.user_id and e.eligible
             where c.id=? and p.user_id=? and p.ended_at is null for share of p,e
             """, (rs, n) -> {
-              titles.put(room, rs.getString(1));
               return new InboxProjection.Scope(room, rs.getObject(2, UUID.class), rs.getLong(4), rs.getLong(3), rs.getString(1));
             }, room, id));
       }
-      var page = pages.page(actor, scopes, filter, limit, token);
+      T result = work.apply(actor, List.copyOf(scopes));
       policy.requireCurrentSession(principal, id);
-      return new Result(page.items().stream().map(row -> new Item(row.conversation(), row.type(),
-          titles.get(row.conversation()), row.visibleUpdatedAt(), row.lineage(), row.visibilityRevision(), row.last(), null, null, null)).toList(), page.next(), page.snapshotRevision());
+      return result;
     });
   }
 }

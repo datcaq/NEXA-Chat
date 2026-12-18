@@ -127,7 +127,7 @@ final class InboxCandidateController {
   record Preview(UUID id, String sequence, boolean own, String senderDisplayName, String kind, String excerpt) {}
 
   @JsonInclude(JsonInclude.Include.ALWAYS)
-  record Item(UUID conversationId, String type, String title, String avatarRef, Instant visibleUpdatedAt,
+  record Item(UUID conversationId, String type, @org.springframework.lang.Nullable String title, String avatarRef, Instant visibleUpdatedAt,
               String revision, String visibilityRevision, UUID directAuthorityId, UUID membershipPeriod,
               Preview lastVisibleMessage, Long unreadCount, Long readThrough) {
     static Item from(InboxHost.Item row) {

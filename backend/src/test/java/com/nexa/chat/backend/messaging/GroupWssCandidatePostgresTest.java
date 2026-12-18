@@ -96,6 +96,8 @@ class GroupWssCandidatePostgresTest {
       jdbc.execute(new org.springframework.core.io.ClassPathResource(sql)
           .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     }
+    jdbc.execute(new org.springframework.core.io.ClassPathResource("db/premium-candidate/read-state.sql")
+        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     var lifecycle = new org.springframework.core.io.ClassPathResource("db/groups-candidate/lifecycle.sql");
     new TransactionTemplate(manager).executeWithoutResult(status -> {
       try {
@@ -1013,6 +1015,10 @@ class GroupWssCandidatePostgresTest {
     jdbc.update("insert into nexa_auth_candidate.accounts(user_id,phone_e164,password_hash,enabled) values (?,?,?,true)",
         id, phone, PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(password));
     assertTrue(relationships.registerAccountEligibility(id, true));
+    return loginExisting(id, phone, password);
+  }
+
+  private Actor loginExisting(UUID id, String phone, String password) {
     var result = http.postForEntity("/api/v1/auth/login", Map.of("phoneE164", phone, "password", password), JsonNode.class);
     assertEquals(200, result.getStatusCode().value()); var auth = result.getBody(); assertNotNull(auth);
     String bearer = auth.required("accessToken").asText();
@@ -1086,6 +1092,64 @@ class GroupWssCandidatePostgresTest {
     }
     @Override public void close() { socket.abort(); }
   }
+  @Test
+  void recipientProgressSurvivesFreshHostAndConcurrentSessionsWithoutDisclosure() throws Exception {
+    Actor owner = actor(), outsider = actor();
+    UUID id = UUID.randomUUID();
+    String phone = "+1202555" + phones.incrementAndGet(), password = UUID.randomUUID().toString();
+    jdbc.update("insert into users(id) values (?)", id);
+    jdbc.update("insert into nexa_auth_candidate.accounts(user_id,phone_e164,password_hash,enabled) values (?,?,?,true)",
+        id, phone, PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(password));
+    assertTrue(relationships.registerAccountEligibility(id, true));
+    Actor b = loginExisting(id,phone,password), second = loginExisting(id,phone,password);
+    assertNotEquals(b.caller().sessionId(), second.caller().sessionId());
+    var auth = new JwtAuthenticationToken(decoder.decode(b.bearer()), List.of());
+    var another = new JwtAuthenticationToken(decoder.decode(second.bearer()), List.of());
+    var denied = new JwtAuthenticationToken(decoder.decode(outsider.bearer()), List.of());
+    UUID room = group(owner,b);
+    var first = operations.send(owner.caller(),room,UUID.randomUUID(),"first").message().messageId();
+    var own = operations.send(b.caller(),room,UUID.randomUUID(),"own").message().messageId();
+    var last = operations.send(owner.caller(),room,UUID.randomUUID(),"last").message().messageId();
+    var host = inbox();
+    var row = host.page(auth,InboxPages.Filter.GROUP,1,null).items().getFirst();
+    var target = new RecipientProgress.Target(room,row.lineage(),row.visibilityRevision());
+    var progress = new RecipientProgress(host);
+    assertNull(progress.current(auth,target));
+    assertThrows(DirectRestErrors.Failure.class, () -> progress.current(denied,target));
+    assertThrows(DirectRestErrors.Failure.class, () -> progress.advance(auth,target,last,List.of(last)));
+    assertThrows(DirectRestErrors.Failure.class, () -> progress.advance(auth,target,UUID.randomUUID(),List.of()));
+    assertThrows(DirectRestErrors.Failure.class, () -> progress.acknowledgeDelivery(auth,target,own));
+    assertNull(progress.current(auth,target));
+    progress.acknowledgeDelivery(auth,target,first);
+    progress.acknowledgeDelivery(another,target,first);
+    assertEquals(1, jdbc.queryForObject("select count(*) from premium_recipient_receipt where actor_id=? and kind='DELIVERED'",
+        Integer.class,id));
+    assertNull(progress.current(auth,target));
+    var initial = progress.advance(auth,target,first,List.of(first));
+    assertEquals(1L,initial.unread());
+    assertEquals(1L,initial.revision());
+    var fresh = new RecipientProgress(inbox());
+    assertEquals(initial,fresh.current(another,target));
+    var start = new CountDownLatch(1);
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var x = workers.submit(() -> { start.await(); return fresh.advance(another,target,last,List.of(own,last)); });
+      var y = workers.submit(() -> { start.await(); return progress.advance(auth,target,last,List.of(own,last)); });
+      start.countDown();
+      assertEquals(x.get(15,TimeUnit.SECONDS), y.get(15,TimeUnit.SECONDS));
+    }
+    var state = progress.advance(auth,target,first,List.of(first));
+    assertEquals(3L,state.sequence());
+    assertEquals(2L,state.revision());
+    assertEquals(0L,state.unread());
+    assertEquals(2, jdbc.queryForObject("select count(*) from premium_recipient_receipt where actor_id=? and kind='READ'",
+        Integer.class,id));
+    assertEquals(204,lifecycle(HttpMethod.DELETE,room,"/members/"+id+"/periods/"+row.lineage(),owner,null));
+    assertThrows(DirectRestErrors.Failure.class, () -> fresh.current(another,target));
+    var hidden = request(HttpMethod.GET,"/api/v1/inbox",b,null);
+    assertTrue(hidden.getBody().required("items").isEmpty());
+    assertFalse(hidden.getBody().toString().contains(row.title()));
+  }
+
   @Test
   void inboxAndDiscoveryRejectExpiredDatabaseSessionBeforeJwtExpiry() {
     Actor expired = actor();
@@ -1241,6 +1305,8 @@ class GroupWssCandidatePostgresTest {
       assertTrue(entry.required("avatarRef").isNull());
       assertTrue(entry.required("lastVisibleMessage").required("senderDisplayName").isNull());
       boolean isDirect = entry.required("type").asText().equals("DIRECT");
+      assertEquals(isDirect, entry.required("title").isNull());
+      if (!isDirect) assertEquals("GROUP shared WSS candidate",entry.required("title").asText());
       assertEquals(isDirect, entry.required("membershipPeriod").isNull());
       assertEquals(!isDirect, entry.required("directAuthorityId").isNull());
       assertEquals(isDirect ? "Visible" : "Group message",
@@ -1264,6 +1330,14 @@ class GroupWssCandidatePostgresTest {
     assertEquals(DirectRestErrors.CURSOR_EXPIRED, assertThrows(InboxPages.CursorFailure.class,
         () -> at.apply(300).page(auth, all, 1, timed)).error);
     var current = new ObservedReadWindow.Scope(a.id(), conversation, grant, dm.visibilityRevision());
+    var persisted = new RecipientProgress(host);
+    var directTarget = new RecipientProgress.Target(conversation,grant,dm.visibilityRevision());
+    UUID hiddenMessage = jdbc.queryForObject("select id from direct_text_messages where conversation_id=? and server_sequence=2",
+        UUID.class,conversation);
+    assertThrows(DirectRestErrors.Failure.class, () ->
+        persisted.advance(auth,directTarget,hiddenMessage,List.of(dm.last().id(),hiddenMessage)));
+    assertNull(persisted.current(auth,directTarget));
+    assertEquals(0L,persisted.advance(auth,directTarget,dm.last().id(),List.of(dm.last().id())).unread());
     var initial = new ObservedReadWindow.Progress(current, 0);
     var messages = List.of(new ObservedReadWindow.Persisted(dm.last().id(), dm.last().sequence()));
     assertEquals(1L, ObservedReadWindow.resolve(initial, current, messages, List.of(dm.last().id()), dm.last().id()));
@@ -1343,7 +1417,17 @@ class GroupWssCandidatePostgresTest {
     assertEquals("FILE", preview.kind());
     assertNull(preview.excerpt());
     assertEquals(3, preview.sequence());
+    var refreshed = request(HttpMethod.GET,path,a,null).getBody().required("items");
+    assertEquals(2, refreshed.size());
+    for (var item : refreshed) {
+      if (item.required("type").asText().equals("DIRECT")) assertTrue(item.required("title").isNull());
+    }
     relationships.block(pair, b.id());
+    var concealed = request(HttpMethod.GET,path,a,null).getBody().required("items");
+    assertEquals(1,concealed.size());
+    assertEquals(group.toString(),concealed.required(0).required("conversationId").asText());
+    assertFalse(concealed.toString().contains(conversation.toString()));
+    assertThrows(DirectRestErrors.Failure.class, () -> persisted.current(auth,directTarget));
     assertEquals(List.of(group), host.page(auth, all, 10, null).items().stream()
         .map(InboxHost.Item::conversation).toList());
     assertEquals(List.of(room), tx.execute(s -> projection.load(a.caller(), scopes)));

@@ -1,0 +1,129 @@
+package com.nexa.chat.backend.messaging;
+
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.security.core.Authentication;
+
+/** Internal disposable persistence. No public read/receipt binding or peer disclosure. */
+final class RecipientProgress {
+  record Target(UUID conversation, UUID lineage, long visibility) {}
+  record State(UUID throughMessageId, long sequence, long revision, long unread) {}
+  private final InboxHost host;
+  private final NamedParameterJdbcTemplate sql;
+
+  RecipientProgress(InboxHost host) {
+    this.host = host;
+    this.sql = new NamedParameterJdbcTemplate(host.storage());
+  }
+
+  private static final String KEY = """
+      actor_id=:actor and conversation_type=:type and conversation_id=:conversation
+      and authority_lineage_id=:lineage and visibility_revision=:visibility
+      """;
+  private static final String VALUES = ":actor,:type,:conversation,:lineage,:visibility";
+
+  private static MapSqlParameterSource params(UUID actor, InboxProjection.Row row) {
+    return new MapSqlParameterSource("actor", actor).addValue("type", row.type())
+        .addValue("conversation", row.conversation()).addValue("lineage", row.lineage())
+        .addValue("visibility", row.visibilityRevision())
+        .addValue("maximum", row.last() == null ? 0 : row.last().sequence());
+  }
+
+  private static String visible(InboxProjection.Row row) {
+    return row.type().equals("GROUP") ? """
+        select m.id,m.server_sequence,m.sender_id from group_candidate_text_messages m
+        join group_candidate_membership_periods p on p.conversation_id=m.conversation_id
+        where m.conversation_id=:conversation and p.user_id=:actor and p.id=:lineage
+          and p.ended_at is null and m.server_sequence between p.first_visible_sequence and :maximum
+        """ : """
+        select m.id,m.server_sequence,m.sender_id from direct_text_messages m
+        where m.conversation_id=:conversation and m.server_sequence<=:maximum and exists (
+          select 1 from nexa_relationship_candidate.direct_authority_grants g
+          join nexa_relationship_candidate.direct_history_intervals i
+            on i.pair_id=g.pair_id and i.actor_is_low=g.actor_is_low and i.conversation_id=g.conversation_id
+          where g.id=:lineage and g.lifecycle='ACTIVE' and g.conversation_id=m.conversation_id
+            and i.closed_revision is null and m.server_sequence between i.first_sequence and i.last_sequence)
+        """;
+  }
+
+  private void lock(MapSqlParameterSource p) {
+    sql.update("""
+        insert into premium_actor_lineage values (:actor,:type,:conversation,:lineage,
+          case when :type='DIRECT' then :lineage end, case when :type='GROUP' then :lineage end)
+        on conflict do nothing
+        """, p);
+    sql.queryForObject("""
+        select actor_id from premium_actor_lineage where actor_id=:actor and conversation_id=:conversation
+          and conversation_type=:type and authority_lineage_id=:lineage for update
+        """, p, UUID.class);
+  }
+
+  private State read(MapSqlParameterSource p, InboxProjection.Row row) {
+    var states = sql.query("with visible as (" + visible(row) + ") " + """
+        select through_message_id,read_through_sequence,revision,
+          (select count(*) from visible where sender_id<>:actor and server_sequence>read_through_sequence)
+        from premium_read_cursor where
+        """ + KEY + " and exists(select 1 from visible where id=through_message_id and server_sequence=read_through_sequence)",
+        p, (rs,n) -> new State(rs.getObject(1,UUID.class),rs.getLong(2),rs.getLong(3),rs.getLong(4)));
+    return states.isEmpty() ? null : states.getFirst();
+  }
+
+  State current(Authentication auth, Target target) {
+    return host.withScope(auth, target.conversation(), target.lineage(), target.visibility(),
+        (actor,row) -> read(params(actor,row), row));
+  }
+
+  State advance(Authentication auth, Target target, UUID through, List<UUID> observations) {
+    var evidence = List.copyOf(observations);
+    return host.withScope(auth, target.conversation(), target.lineage(), target.visibility(), (actor,row) -> {
+      var p = params(actor,row).addValue("through", through);
+      lock(p);
+      State previous = read(p,row);
+      long start = previous == null ? 0 : previous.sequence();
+      p.addValue("start", start);
+      String view = "with visible as (" + visible(row) + ") ";
+      var messages = sql.query(view + """
+          select id,server_sequence from visible
+          where (server_sequence>:start or id=:through)
+            and server_sequence <= (select server_sequence from visible where id=:through)
+          order by server_sequence
+          """, p, (rs,n) -> new ObservedReadWindow.Persisted(rs.getObject(1,UUID.class),rs.getLong(2)));
+      var scope = new ObservedReadWindow.Scope(actor, row.conversation(), row.lineage(), target.visibility());
+      long next = ObservedReadWindow.resolve(new ObservedReadWindow.Progress(scope,start),scope,messages, evidence,through);
+      if (next == start) return previous;
+      p.addValue("next",next);
+      int written = sql.update("insert into premium_read_cursor (actor_id,conversation_type,conversation_id,"
+          + "authority_lineage_id,visibility_revision,read_through_sequence,through_message_id) values ("
+          + VALUES + ",:next,:through) " + """
+          on conflict (actor_id,conversation_type,conversation_id,authority_lineage_id,visibility_revision)
+          do update set read_through_sequence=excluded.read_through_sequence,
+            through_message_id=excluded.through_message_id,revision=premium_read_cursor.revision+1,
+            updated_at=clock_timestamp()
+          where premium_read_cursor.read_through_sequence=:start
+          """, p);
+      if (written != 1) throw DirectRestErrors.MEMBERSHIP_CHANGED.failure();
+      sql.update(view + "insert into premium_recipient_receipt (actor_id,conversation_type,conversation_id,"
+          + "authority_lineage_id,visibility_revision,message_id,kind) select " + VALUES
+          + ",id,'READ' from visible where sender_id<>:actor and server_sequence>:start"
+          + " and server_sequence<=:next on conflict do nothing", p);
+      return read(p,row);
+    });
+  }
+
+  // A recipient must explicitly acknowledge a persisted, visible, incoming message.
+  void acknowledgeDelivery(Authentication auth, Target target, UUID messageId) {
+    host.withScope(auth, target.conversation(), target.lineage(), target.visibility(), (actor,row) -> {
+      var p = params(actor,row).addValue("message",messageId);
+      lock(p);
+      Boolean incoming = sql.queryForObject("with visible as (" + visible(row)
+          + ") select exists(select 1 from visible where id=:message and sender_id<>:actor)",p,Boolean.class);
+      if (!Boolean.TRUE.equals(incoming)) throw DirectRestErrors.NOT_FOUND.failure();
+      sql.update("insert into premium_recipient_receipt (actor_id,conversation_type,conversation_id,"
+          + "authority_lineage_id,visibility_revision,message_id,kind) values (" + VALUES
+          + ",:message,'DELIVERED') on conflict do nothing",p);
+      return null;
+    });
+  }
+}
