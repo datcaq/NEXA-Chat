@@ -70,6 +70,45 @@ final class RecipientProgress {
     return states.isEmpty() ? null : states.getFirst();
   }
 
+  State projected(UUID actor, InboxProjection.Row row) {
+    return read(params(actor,row),row);
+  }
+
+  // Recipient's own authorized observations only. No peer or GROUP reader list.
+  record Receipt(UUID message, String kind) {}
+  List<Receipt> reconcile(Authentication auth, Target target, List<UUID> ids) {
+    if (ids.isEmpty() || ids.size() > 256) throw DirectRestErrors.INVALID_REQUEST.failure();
+    return host.withScope(auth,target.conversation(),target.lineage(),target.visibility(),(actor,row) ->
+        sql.query("with visible as (" + visible(row) + ") select message_id,kind from premium_recipient_receipt where "
+            + KEY + " and message_id in (:ids) and message_id in (select id from visible where sender_id<>:actor)"
+            + " order by message_id,kind",params(actor,row).addValue("ids",List.copyOf(ids)),
+            (rs,n) -> new Receipt(rs.getObject(1,UUID.class),rs.getString(2))));
+  }
+
+  // Poll only committed changes. A second call at delivery rechecks session and scope.
+  record Change(UUID eventId, String kind, long revision) {}
+  List<Change> changes(Authentication auth, Target target, long after) {
+    return host.withScope(auth,target.conversation(),target.lineage(),target.visibility(),(actor,row) ->
+        sql.query("select event_id,kind,revision from premium_invalidation where " + KEY
+            + " and revision>:after order by revision,kind limit 256",
+            params(actor,row).addValue("after",after),
+            (rs,n) -> new Change(rs.getObject(1,UUID.class),rs.getString(2),rs.getLong(3))));
+  }
+
+  boolean dispatch(Authentication auth, Target target, Change queued, java.util.function.Consumer<Change> sink) {
+    return host.withScope(auth,target.conversation(),target.lineage(),target.visibility(),(actor,row) -> {
+      var p = params(actor,row).addValue("event",queued.eventId());
+      var current = read(p,row);
+      if (current == null || current.revision() != queued.revision()) return false;
+      var matches = sql.query("select event_id,kind,revision from premium_invalidation where "
+          + KEY + " and event_id=:event",p,
+          (rs,n) -> new Change(rs.getObject(1,UUID.class),rs.getString(2),rs.getLong(3)));
+      if (!matches.equals(List.of(queued))) return false;
+      sink.accept(queued);
+      return true;
+    });
+  }
+
   State current(Authentication auth, Target target) {
     return host.withScope(auth, target.conversation(), target.lineage(), target.visibility(),
         (actor,row) -> read(params(actor,row), row));
@@ -77,6 +116,8 @@ final class RecipientProgress {
 
   State advance(Authentication auth, Target target, UUID through, List<UUID> observations) {
     var evidence = List.copyOf(observations);
+    if (evidence.isEmpty() || evidence.size() > 256 || !evidence.getLast().equals(through)
+        || new java.util.HashSet<>(evidence).size() != evidence.size()) throw DirectRestErrors.INVALID_REQUEST.failure();
     return host.withScope(auth, target.conversation(), target.lineage(), target.visibility(), (actor,row) -> {
       var p = params(actor,row).addValue("through", through);
       lock(p);
@@ -88,8 +129,9 @@ final class RecipientProgress {
           select id,server_sequence from visible
           where (server_sequence>:start or id=:through)
             and server_sequence <= (select server_sequence from visible where id=:through)
-          order by server_sequence
+          order by server_sequence limit 257
           """, p, (rs,n) -> new ObservedReadWindow.Persisted(rs.getObject(1,UUID.class),rs.getLong(2)));
+      if (messages.size() > 256) throw DirectRestErrors.INVALID_REQUEST.failure();
       var scope = new ObservedReadWindow.Scope(actor, row.conversation(), row.lineage(), target.visibility());
       long next = ObservedReadWindow.resolve(new ObservedReadWindow.Progress(scope,start),scope,messages, evidence,through);
       if (next == start) return previous;
@@ -108,6 +150,10 @@ final class RecipientProgress {
           + "authority_lineage_id,visibility_revision,message_id,kind) select " + VALUES
           + ",id,'READ' from visible where sender_id<>:actor and server_sequence>:start"
           + " and server_sequence<=:next on conflict do nothing", p);
+      sql.update("insert into premium_invalidation (actor_id,conversation_type,conversation_id,"
+          + "authority_lineage_id,visibility_revision,kind,revision) select " + VALUES
+          + ",k,revision from premium_read_cursor cross join (values ('READ_ADVANCED'),('SUMMARY_CHANGED')) events(k)"
+          + " where " + KEY, p);
       return read(p,row);
     });
   }

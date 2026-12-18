@@ -46,7 +46,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Proposed GROUP framing executed on the existing TLS WSS host; owner wire acceptance is separate. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "nexa.premium.discovery.enabled=true", "nexa.premium.inbox.enabled=true",
+    "nexa.test.progress.enabled=true", "nexa.premium.discovery.enabled=true", "nexa.premium.inbox.enabled=true",
     "server.address=127.0.0.1", "nexa.auth.postgres-candidate.enabled=true",
     "nexa.privacy.postgres-candidate.enabled=true", "nexa.groups.postgres-directory-candidate.enabled=true",
     "nexa.groups.membership-period-candidate.enabled=true", "nexa.messaging.group-candidate.enabled=true",
@@ -96,8 +96,17 @@ class GroupWssCandidatePostgresTest {
       jdbc.execute(new org.springframework.core.io.ClassPathResource(sql)
           .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     }
-    jdbc.execute(new org.springframework.core.io.ClassPathResource("db/premium-candidate/read-state.sql")
-        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+    var migrations = org.flywaydb.core.Flyway.configure().dataSource(jdbc.getDataSource())
+        .locations("classpath:premium-candidate").table("premium_candidate_history")
+        .baselineVersion("0").baselineOnMigrate(true).load();
+    var before = jdbc.queryForList("select id from conversations order by id");
+    assertFalse(before.isEmpty());
+    assertEquals(1, migrations.migrate().migrationsExecuted);
+    migrations.validate();
+    assertEquals(0, migrations.migrate().migrationsExecuted);
+    assertEquals(before,jdbc.queryForList("select id from conversations order by id"));
+    System.out.println("PREMIUM migration=" + migrations.info().current().getVersion()
+        + " preserved=" + before.size() + " repeat=0");
     var lifecycle = new org.springframework.core.io.ClassPathResource("db/groups-candidate/lifecycle.sql");
     new TransactionTemplate(manager).executeWithoutResult(status -> {
       try {
@@ -1120,16 +1129,53 @@ class GroupWssCandidatePostgresTest {
     assertThrows(DirectRestErrors.Failure.class, () -> progress.advance(auth,target,UUID.randomUUID(),List.of()));
     assertThrows(DirectRestErrors.Failure.class, () -> progress.acknowledgeDelivery(auth,target,own));
     assertNull(progress.current(auth,target));
+    String harness = "/__test/progress/"+room+"/"+row.lineage()+"/"+row.visibilityRevision();
+    String readPath = "/api/v1/groups/"+room+"/read-cursor";
+    String snapshot = "/__test/progress/inbox?filter=";
+    assertTrue(request(HttpMethod.GET,snapshot+"ALL",b,null).getBody().required("items")
+        .required(0).required("unreadCount").isNull());
+    assertEquals(204,request(HttpMethod.PUT,harness+"/delivery/"+first,b,null).getStatusCode().value());
+    assertEquals(404,request(HttpMethod.PUT,harness+"/delivery/"+own,b,null).getStatusCode().value());
+    assertEquals(404,request(HttpMethod.GET,harness+"/history/"+first,outsider,null).getStatusCode().value());
+    var body = new java.util.HashMap<String,Object>();
+    body.put("membershipPeriodId",row.lineage());
+    body.put("visibilityRevision",Long.toString(row.visibilityRevision()));
+    body.put("throughMessageId",first);
+    assertEquals(400,request(HttpMethod.PUT,readPath,b,body).getStatusCode().value());
+    for (var bad : List.of(List.of(first,first), List.of(last,first),List.of(own),List.of())) {
+      body.put("observedMessageIds",bad);
+      assertEquals(400,request(HttpMethod.PUT,readPath,b,body).getStatusCode().value());
+    }
+    assertTrue(progress.changes(auth,target,0).isEmpty());
+    body.put("observedMessageIds",List.of(first));
+    assertEquals(404,request(HttpMethod.PUT,readPath,outsider,body).getStatusCode().value());
     progress.acknowledgeDelivery(auth,target,first);
     progress.acknowledgeDelivery(another,target,first);
     assertEquals(1, jdbc.queryForObject("select count(*) from premium_recipient_receipt where actor_id=? and kind='DELIVERED'",
         Integer.class,id));
     assertNull(progress.current(auth,target));
+    var committedRead = request(HttpMethod.PUT,readPath,b,body);
+    assertEquals(200,committedRead.getStatusCode().value());
+    assertEquals("1",committedRead.getBody().required("serverSequence").textValue());
+    assertEquals(committedRead.getBody(),request(HttpMethod.PUT,readPath,second,body).getBody());
+    var unread = request(HttpMethod.GET,snapshot+"UNREAD",second,null).getBody().required("items").required(0);
+    assertEquals(1,unread.required("unreadCount").intValue());
+    assertEquals("1",unread.required("readThrough").textValue());
+    var receipts = request(HttpMethod.GET,harness+"/history/"+first,second,null).getBody();
+    assertEquals(2,receipts.size());
+    assertEquals("DELIVERED",receipts.required(0).required("kind").asText());
+    assertEquals("READ",receipts.required(1).required("kind").asText());
+    System.out.println("C1 GROUP accepted=200 replay=200 unknownToUnread=1 outsider=404 delivery=204 own=404");
     var initial = progress.advance(auth,target,first,List.of(first));
     assertEquals(1L,initial.unread());
     assertEquals(1L,initial.revision());
     var fresh = new RecipientProgress(inbox());
     assertEquals(initial,fresh.current(another,target));
+    var changes = fresh.changes(another,target,0);
+    assertEquals(2,changes.size());
+    assertEquals(changes,progress.changes(auth,target,0));
+    var dispatched = new java.util.ArrayList<RecipientProgress.Change>();
+    assertTrue(fresh.dispatch(another,target,changes.getFirst(),dispatched::add));
     var start = new CountDownLatch(1);
     try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
       var x = workers.submit(() -> { start.await(); return fresh.advance(another,target,last,List.of(own,last)); });
@@ -1143,7 +1189,15 @@ class GroupWssCandidatePostgresTest {
     assertEquals(0L,state.unread());
     assertEquals(2, jdbc.queryForObject("select count(*) from premium_recipient_receipt where actor_id=? and kind='READ'",
         Integer.class,id));
+    assertFalse(fresh.dispatch(another,target,changes.getFirst(),dispatched::add));
+    assertEquals(0,request(HttpMethod.GET,snapshot+"ALL",b,null).getBody().required("items")
+        .required(0).required("unreadCount").intValue());
+    assertTrue(request(HttpMethod.GET,snapshot+"UNREAD",b,null).getBody().required("items").isEmpty());
+    var queued = fresh.changes(another,target,1).getFirst();
     assertEquals(204,lifecycle(HttpMethod.DELETE,room,"/members/"+id+"/periods/"+row.lineage(),owner,null));
+    assertThrows(DirectRestErrors.Failure.class, () -> fresh.dispatch(another,target,queued,dispatched::add));
+    assertEquals(1,dispatched.size());
+    assertEquals(404,request(HttpMethod.GET,harness+"/history/"+first,second,null).getStatusCode().value());
     assertThrows(DirectRestErrors.Failure.class, () -> fresh.current(another,target));
     var hidden = request(HttpMethod.GET,"/api/v1/inbox",b,null);
     assertTrue(hidden.getBody().required("items").isEmpty());
@@ -1337,6 +1391,18 @@ class GroupWssCandidatePostgresTest {
     assertThrows(DirectRestErrors.Failure.class, () ->
         persisted.advance(auth,directTarget,hiddenMessage,List.of(dm.last().id(),hiddenMessage)));
     assertNull(persisted.current(auth,directTarget));
+    String directRead = base+"/"+conversation+"/read-cursor";
+    var evidence = Map.of("throughMessageId",dm.last().id(),"visibilityRevision",Long.toString(dm.visibilityRevision()),
+        "observedMessageIds",List.of(dm.last().id()));
+    assertEquals(400,request(HttpMethod.PUT,directRead,a,evidence).getStatusCode().value());
+    var response = http.exchange(directRead,HttpMethod.PUT,new HttpEntity<>(evidence,headers),JsonNode.class);
+    assertEquals(200,response.getStatusCode().value());
+    assertEquals("1",response.getBody().required("serverSequence").textValue());
+    assertEquals("no-store",response.getHeaders().getCacheControl());
+    var rotated = inbox();
+    assertEquals(DirectRestErrors.INVALID_CURSOR, assertThrows(InboxPages.CursorFailure.class,
+        () -> rotated.page(auth,all,1,start.next())).error);
+    System.out.println("C1 DIRECT accepted=200 missingAuthority=400 rotated=INVALID_CURSOR");
     assertEquals(0L,persisted.advance(auth,directTarget,dm.last().id(),List.of(dm.last().id())).unread());
     var initial = new ObservedReadWindow.Progress(current, 0);
     var messages = List.of(new ObservedReadWindow.Persisted(dm.last().id(), dm.last().sequence()));
@@ -1423,6 +1489,8 @@ class GroupWssCandidatePostgresTest {
       if (item.required("type").asText().equals("DIRECT")) assertTrue(item.required("title").isNull());
     }
     relationships.block(pair, b.id());
+    assertEquals(404,http.exchange(directRead,HttpMethod.PUT,new HttpEntity<>(evidence,headers),
+        JsonNode.class).getStatusCode().value());
     var concealed = request(HttpMethod.GET,path,a,null).getBody().required("items");
     assertEquals(1,concealed.size());
     assertEquals(group.toString(),concealed.required(0).required("conversationId").asText());

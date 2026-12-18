@@ -46,14 +46,27 @@ final class InboxHost {
   JdbcTemplate storage() { return jdbc; }
 
   Result page(Authentication authentication, InboxPages.Filter filter, int limit, String token) {
+    return page(authentication, filter, limit, token, false);
+  }
+
+  Result progressPage(Authentication authentication, InboxPages.Filter filter, int limit, String token) {
+    return page(authentication, filter, limit, token, true);
+  }
+
+  private Result page(Authentication authentication, InboxPages.Filter filter, int limit, String token, boolean enabled) {
     if (filter == null || limit < 1 || limit > 100) throw new IllegalArgumentException();
     return admitted(authentication, filter, (actor, scopes) -> {
-      var page = pages.page(actor, scopes, filter, limit, token);
+      var states = new HashMap<UUID,RecipientProgress.State>();
+      var page = pages.page(actor, scopes, filter, limit, token,
+          enabled ? new RecipientProgress(this) : null, states);
       var titles = new HashMap<UUID,String>();
       scopes.forEach(scope -> titles.put(scope.conversation(), scope.title()));
-      return new Result(page.items().stream().map(row -> new Item(row.conversation(), row.type(),
+      return new Result(page.items().stream().map(row -> {
+        var state = states.get(row.conversation());
+        return new Item(row.conversation(), row.type(),
           titles.get(row.conversation()), row.visibleUpdatedAt(), row.lineage(), row.visibilityRevision(),
-          row.last(), null, null, null)).toList(), page.next(), page.snapshotRevision());
+          row.last(), null, state == null ? null : state.unread(), state == null ? null : state.sequence());
+      }).toList(), page.next(), page.snapshotRevision());
     });
   }
 
@@ -86,7 +99,7 @@ final class InboxHost {
           order by c.id for update of c
           """, UUID.class, id);
       var direct = new ArrayList<DirectMessageStore.DirectRow>();
-      if (filter == InboxPages.Filter.ALL) {
+      if (filter != InboxPages.Filter.GROUP) {
         UUID after = null;
         while (true) {
           var batch = store.directCandidates(id, after, 1024);

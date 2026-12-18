@@ -1,4 +1,13 @@
--- Isolated combined test schema only. No allocation in a shared migration history.
+-- Dedicated premium_candidate_history on a fully bootstrapped combined candidate only.
+DO $$
+BEGIN
+  IF to_regclass('public.direct_text_messages') IS NULL
+     OR to_regclass('public.group_candidate_text_messages') IS NULL
+     OR to_regclass('nexa_relationship_candidate.direct_history_intervals') IS NULL
+     OR to_regclass('nexa_auth_candidate.sessions') IS NULL THEN
+    RAISE EXCEPTION 'combined candidate prerequisites missing';
+  END IF;
+END $$;
 CREATE TABLE premium_actor_lineage (
   actor_id uuid NOT NULL,
   conversation_type text NOT NULL CHECK (conversation_type IN ('DIRECT','GROUP')),
@@ -49,4 +58,15 @@ CREATE TABLE premium_recipient_receipt (
   PRIMARY KEY (actor_id,conversation_type,conversation_id,authority_lineage_id,visibility_revision,message_id,kind),
   FOREIGN KEY (actor_id,conversation_type,conversation_id,authority_lineage_id)
     REFERENCES premium_actor_lineage
+);
+
+CREATE TABLE premium_invalidation (
+  event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id uuid NOT NULL, conversation_type text NOT NULL, conversation_id uuid NOT NULL,
+  authority_lineage_id uuid NOT NULL, visibility_revision bigint NOT NULL,
+  kind text NOT NULL CHECK(kind IN ('READ_ADVANCED','SUMMARY_CHANGED')),
+  revision bigint NOT NULL CHECK(revision>0),
+  FOREIGN KEY (actor_id,conversation_type,conversation_id,authority_lineage_id,visibility_revision)
+    REFERENCES premium_read_cursor,
+  UNIQUE (actor_id,conversation_type,conversation_id,authority_lineage_id,visibility_revision,kind,revision)
 );

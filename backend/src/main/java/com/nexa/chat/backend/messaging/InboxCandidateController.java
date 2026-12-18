@@ -72,6 +72,8 @@ final class InboxCandidateController {
     return env.getProperty("nexa." + path + ".enabled", Boolean.class, false);
   }
 
+  InboxHost host() { return host; }
+
   @GetMapping("/api/v1/capabilities")
   ResponseEntity<?> discovery(Authentication auth, @RequestParam MultiValueMap<String,String> query) {
     if (!query.isEmpty()) return INVALID_REQUEST.response();
@@ -129,7 +131,7 @@ final class InboxCandidateController {
   @JsonInclude(JsonInclude.Include.ALWAYS)
   record Item(UUID conversationId, String type, @org.springframework.lang.Nullable String title, String avatarRef, Instant visibleUpdatedAt,
               String revision, String visibilityRevision, UUID directAuthorityId, UUID membershipPeriod,
-              Preview lastVisibleMessage, Long unreadCount, Long readThrough) {
+              Preview lastVisibleMessage, Integer unreadCount, String readThrough) {
     static Item from(InboxHost.Item row) {
       var message = row.preview();
       boolean direct = row.type().equals("DIRECT");
@@ -137,7 +139,8 @@ final class InboxCandidateController {
           Long.toString(message == null ? 0 : message.sequence()), Long.toString(row.visibilityRevision()),
           direct ? row.lineage() : null, direct ? null : row.lineage(), message == null ? null :
           new Preview(message.id(), Long.toString(message.sequence()), message.own(), null,
-              message.kind(), message.excerpt()), row.unreadCount(), row.readThrough());
+              message.kind(), message.excerpt()), row.unreadCount() == null || row.unreadCount() > Integer.MAX_VALUE ? null : row.unreadCount().intValue(),
+              row.readThrough() == null ? null : row.readThrough().toString());
     }
   }
 }

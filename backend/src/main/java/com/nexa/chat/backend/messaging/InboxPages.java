@@ -14,7 +14,7 @@ import javax.crypto.SecretKey;
 
 /** Internal continuation for a complete, re-admitted batch. No HTTP token format is registered. */
 final class InboxPages {
-  enum Filter { ALL, GROUP }
+  enum Filter { ALL, GROUP, UNREAD }
   record Page(List<InboxProjection.Row> items, String next, String snapshotRevision) {
     Page { items = List.copyOf(items); }
   }
@@ -33,13 +33,39 @@ final class InboxPages {
   }
 
   Page page(VerifiedCaller actor, List<InboxProjection.Scope> admitted, Filter filter, int limit, String token) {
+    return page(actor, admitted, filter, limit, token, null, new java.util.HashMap<>());
+  }
+
+  Page page(VerifiedCaller actor, List<InboxProjection.Scope> admitted, Filter filter, int limit, String token,
+            RecipientProgress progress, java.util.Map<java.util.UUID,RecipientProgress.State> states) {
     Objects.requireNonNull(filter);
+    if (filter == Filter.UNREAD && progress == null) throw new IllegalArgumentException();
     if (limit < 1 || limit > 100) throw new IllegalArgumentException();
     var scopes = List.copyOf(admitted);
-    var rows = projection.load(actor, scopes).stream()
-        .filter(row -> filter == Filter.ALL || row.type().equals("GROUP")).toList();
+    var authorized = projection.load(actor, scopes);
+    if (progress != null) {
+      for (var row : authorized) {
+        var state = progress.projected(actor.userId(),row);
+        if (state != null) states.put(row.conversation(),state);
+      }
+    }
+    var rows = authorized.stream().filter(row -> switch (filter) {
+      case ALL -> true;
+      case GROUP -> row.type().equals("GROUP");
+      case UNREAD -> states.containsKey(row.conversation()) && states.get(row.conversation()).unread() > 0;
+    }).toList();
     long now = clock.instant().getEpochSecond();
     byte[] snapshot = snapshot(actor, scopes, rows);
+    if (progress != null) {
+      var mac = signer();
+      mac.update(snapshot);
+      for (var row : authorized) {
+        var state = states.get(row.conversation());
+        mac.update(ByteBuffer.allocate(24).putLong(state == null ? -1 : state.revision())
+            .putLong(state == null ? -1 : state.sequence()).putLong(state == null ? -1 : state.unread()).array());
+      }
+      snapshot = mac.doFinal();
+    }
     String revision = new java.math.BigInteger(1, snapshot).toString();
     int start = 0;
     long expiry = Math.addExact(now, lifetime);
