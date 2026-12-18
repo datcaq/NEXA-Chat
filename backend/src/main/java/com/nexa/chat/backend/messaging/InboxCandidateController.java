@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.*;
     name = "nexa.premium.discovery.enabled", havingValue = "true")
 final class InboxCandidateController {
   private final InboxHost host;
+  private final JdbcTemplate database;
   private final TransactionTemplate tx;
   private final TransactionSessionFence sessions;
   private final Map<String,Boolean> capabilities;
@@ -40,6 +41,7 @@ final class InboxCandidateController {
   InboxCandidateController(JdbcTemplate jdbc, PlatformTransactionManager manager,
       TransactionSessionFence sessions, GroupMessageMembershipFence groups, Environment env) {
     this.sessions = sessions;
+    database = jdbc;
     tx = new TransactionTemplate(manager);
     capabilities = capabilities(env);
     if (capabilities.get("inbox.v1")) {
@@ -56,8 +58,8 @@ final class InboxCandidateController {
     boolean inbox = enabled(env, "premium.inbox");
     boolean read = enabled(env, "premium.read-cursor");
     boolean receipt = enabled(env, "premium.read-receipt");
-    if (receipt && !read) throw new IllegalStateException("Receipts require a read cursor");
-    if (read) throw new IllegalStateException("Durable read provider not installed");
+    if (receipt) throw new IllegalStateException("Receipt transport unavailable");
+    if (read && !inbox) throw new IllegalStateException("Progress requires Inbox");
     if (inbox) {
       for (String dependency : List.of("auth.postgres-candidate", "privacy.postgres-candidate",
           "groups.postgres-directory-candidate", "groups.membership-period-candidate",
@@ -78,10 +80,15 @@ final class InboxCandidateController {
   ResponseEntity<?> discovery(Authentication auth, @RequestParam MultiValueMap<String,String> query) {
     if (!query.isEmpty()) return INVALID_REQUEST.response();
     var actor = DirectVerifiedPrincipal.from(auth).ownerCaller();
-    return tx.execute(status -> actor.withinTokenLifetime() &&
+    return tx.execute(status -> {
+      if (capabilities.get("read-cursor.v1"))
+        database.queryForList("select c.revision, r.kind, e.event_id from premium_read_cursor c, "
+            + "premium_recipient_receipt r, premium_invalidation e where false");
+      return actor.withinTokenLifetime() &&
         sessions.lockCurrentSession(actor.userId(), actor.sessionId())
         ? ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("capabilities", capabilities))
-        : UNAUTHENTICATED.response());
+        : UNAUTHENTICATED.response();
+    });
   }
 
   @GetMapping("/api/v1/inbox")
@@ -92,10 +99,14 @@ final class InboxCandidateController {
     String limit = query.getFirst("limit");
     if (limit != null && !limit.matches("[1-9][0-9]?|100")) return INVALID_REQUEST.response();
     String filter = query.getFirst("filter");
-    if (filter != null && !Set.of("ALL", "GROUP").contains(filter)) return INVALID_REQUEST.response();
+    boolean progress = capabilities.get("read-cursor.v1");
+    if (filter != null && !Set.of("ALL", "GROUP").contains(filter)
+        && !(progress && "UNREAD".equals(filter))) return INVALID_REQUEST.response();
     try {
-      var result = host.page(auth, filter == null ? InboxPages.Filter.ALL : InboxPages.Filter.valueOf(filter),
-          limit == null ? 20 : Integer.parseInt(limit), query.getFirst("cursor"));
+      var selected = filter == null ? InboxPages.Filter.ALL : InboxPages.Filter.valueOf(filter);
+      int size = limit == null ? 20 : Integer.parseInt(limit);
+      String token = query.getFirst("cursor");
+      var result = progress ? host.progressPage(auth, selected, size, token) : host.page(auth, selected, size, token);
       return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
           new Page(result.items().stream().map(Item::from).toList(), result.next(), result.revision()));
     } catch (InboxPages.CursorFailure bad) {

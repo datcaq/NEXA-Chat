@@ -12,9 +12,11 @@ import org.springframework.web.bind.annotation.*;
 @org.springframework.context.annotation.Profile("direct-disposable-test")
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
     name="nexa.test.progress.enabled", havingValue="true")
-final class DisposableProgressController extends ProgressRoutes {
-  DisposableProgressController(InboxCandidateController controller) { super(controller.host()); }
-  @Override boolean initializeFromFirstVisiblePrefix() { return true; }
+final class DisposableProgressController {
+  private final RecipientProgress service;
+  DisposableProgressController(InboxCandidateController controller) { service = new RecipientProgress(controller.host()); }
+  @ExceptionHandler(DirectRestErrors.Failure.class)
+  ResponseEntity<?> failure(DirectRestErrors.Failure error) { return error.error().response(); }
 
   @PutMapping("/__test/progress/{conversation}/{lineage}/{visibility}/delivery/{message}")
   ResponseEntity<Void> acknowledge(Authentication auth, @PathVariable UUID conversation,
@@ -32,13 +34,5 @@ final class DisposableProgressController extends ProgressRoutes {
     var target = new RecipientProgress.Target(conversation,lineage,visibility);
     return ResponseEntity.ok().cacheControl(CacheControl.noStore())
         .body(service.reconcile(auth,target,List.of(message)));
-  }
-
-  @GetMapping("/__test/progress/inbox")
-  ResponseEntity<?> inbox(Authentication auth, @RequestParam InboxPages.Filter filter) {
-    var page = host.progressPage(auth,filter,20,null);
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
-        new InboxCandidateController.Page(page.items().stream().map(InboxCandidateController.Item::from).toList(),
-            page.next(),page.revision()));
   }
 }

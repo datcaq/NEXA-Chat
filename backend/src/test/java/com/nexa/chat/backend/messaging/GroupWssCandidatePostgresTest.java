@@ -46,7 +46,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Proposed GROUP framing executed on the existing TLS WSS host; owner wire acceptance is separate. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "nexa.test.progress.enabled=true", "nexa.premium.discovery.enabled=true", "nexa.premium.inbox.enabled=true",
+    "nexa.test.progress.enabled=true", "nexa.premium.read-cursor.enabled=true", "nexa.premium.discovery.enabled=true", "nexa.premium.inbox.enabled=true",
     "server.address=127.0.0.1", "nexa.auth.postgres-candidate.enabled=true",
     "nexa.privacy.postgres-candidate.enabled=true", "nexa.groups.postgres-directory-candidate.enabled=true",
     "nexa.groups.membership-period-candidate.enabled=true", "nexa.messaging.group-candidate.enabled=true",
@@ -1131,7 +1131,7 @@ class GroupWssCandidatePostgresTest {
     assertNull(progress.current(auth,target));
     String harness = "/__test/progress/"+room+"/"+row.lineage()+"/"+row.visibilityRevision();
     String readPath = "/api/v1/groups/"+room+"/read-cursor";
-    String snapshot = "/__test/progress/inbox?filter=";
+    String snapshot = "/api/v1/inbox?filter=";
     assertTrue(request(HttpMethod.GET,snapshot+"ALL",b,null).getBody().required("items")
         .required(0).required("unreadCount").isNull());
     assertEquals(204,request(HttpMethod.PUT,harness+"/delivery/"+first,b,null).getStatusCode().value());
@@ -1336,11 +1336,11 @@ class GroupWssCandidatePostgresTest {
     assertEquals("no-store", caps.getHeaders().getCacheControl());
     var features = caps.getBody().required("capabilities");
     assertTrue(features.required("inbox.v1").booleanValue());
-    assertFalse(features.required("read-cursor.v1").booleanValue());
+    assertTrue(features.required("read-cursor.v1").booleanValue());
     assertFalse(features.required("read-receipt.v1").booleanValue());
     String path = "/api/v1/inbox";
     assertEquals(401, http.getForEntity(path, JsonNode.class).getStatusCode().value());
-    for (String bad : List.of("?limit=0", "?limit=101", "?filter=UNREAD", "?actor=a", "?limit=1&limit=2")) {
+    for (String bad : List.of("?limit=0", "?limit=101", "?filter=UNKNOWN", "?actor=a", "?limit=1&limit=2")) {
       var invalid = request(HttpMethod.GET, path + bad, a, null);
       assertEquals(400, invalid.getStatusCode().value());
       assertEquals("INVALID_REQUEST", invalid.getBody().required("code").asText());

@@ -11,8 +11,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-/** No component registration. Only the isolated test host supplies an initialization policy. */
-abstract class ProgressRoutes {
+/** No history is acknowledged until the authenticated actor proves a visible prefix. */
+@RestController
+@org.springframework.context.annotation.Profile("direct-disposable-test")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+    name={"nexa.premium.discovery.enabled","nexa.premium.inbox.enabled","nexa.premium.read-cursor.enabled"},
+    havingValue="true")
+final class ProgressRoutes {
   private static final ObjectReader JSON = new ObjectMapper().readerFor(JsonNode.class)
       .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
       .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -20,12 +25,12 @@ abstract class ProgressRoutes {
   final InboxHost host;
   final RecipientProgress service;
 
-  ProgressRoutes(InboxHost host) {
+  ProgressRoutes(InboxCandidateController controller) {
+    InboxHost host = controller.host();
     this.host = Objects.requireNonNull(host);
     service = new RecipientProgress(host);
   }
 
-  abstract boolean initializeFromFirstVisiblePrefix();
 
   record Threshold(UUID throughMessageId, String serverSequence, String visibilityRevision, String revision) {}
 
@@ -81,8 +86,6 @@ abstract class ProgressRoutes {
       if (group != row.type().equals("GROUP")) throw NOT_FOUND.failure();
       return true;
     });
-    if (!initializeFromFirstVisiblePrefix() && service.current(auth,target) == null)
-      throw MEMBERSHIP_CHANGED.failure();
     var committed = service.advance(auth,target,through,ids);
     var current = service.current(auth,target);
     if (current == null || current.sequence() < committed.sequence()) throw MEMBERSHIP_CHANGED.failure();
