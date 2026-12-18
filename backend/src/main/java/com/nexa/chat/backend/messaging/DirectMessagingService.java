@@ -174,7 +174,10 @@ public final class DirectMessagingService {
   }
 
   private SendProof sendOutcome(Caller caller, Send operation, RestAuthority rest) {
-    return sendOutcome(caller, operation, rest, proof -> {});
+    return sendOutcome(caller, operation, rest, proof -> {
+      if(proof.kind()==SendKind.REPLAYED && store.isLabReply(proof.original().message().id()))
+        throw new Rejected(Failure.DENIED);
+    });
   }
 
   // Internal candidate seam. The extension cannot authorize a send or change its outcome.

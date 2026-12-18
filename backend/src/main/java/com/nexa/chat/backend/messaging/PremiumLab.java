@@ -24,6 +24,7 @@ import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
 @RequestMapping("/api/lab/v3/{room}/{lineage}/{revision}")
 final class PremiumLab {
 
+  private final ReplyCandidate replies;
   private final InboxHost host;
   private final RecipientProgress progress;
   private final PremiumEvents events;
@@ -53,6 +54,7 @@ final class PremiumLab {
     progress=new RecipientProgress(host);
     events=new PremiumEvents(host);
     lookup=new NamedLookup(host);
+    replies=new ReplyCandidate(host,groups,manager,sessions);
 
   }
 
@@ -206,4 +208,29 @@ final class PremiumLab {
       return true;
     });
   }
+  record Sent(UUID messageId,UUID clientMessageId,UUID replyToMessageId) {}
+  @PostMapping(value="/reply",consumes="application/json")
+  ResponseEntity<?> reply(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,HttpServletRequest request) {
+    var scope=target(room,lineage,revision);
+    var input=body(request,"clientMessageId","body","replyToMessageId");
+    UUID op=id(input.path("clientMessageId").textValue()),parent=id(input.path("replyToMessageId").textValue());
+    String text=input.path("body").textValue();
+    if(text==null || text.isBlank()) throw INVALID_REQUEST.failure();
+    var type=host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->row.type());
+    UUID mid=type.equals("GROUP") ? replies.group(auth,scope,op,text,parent) : replies.direct(auth,scope,op,text,parent);
+    lookup.visible(auth,scope,mid,true);
+    var link=replies.project(auth,scope,mid);
+    return ok(new Sent(mid,op,link.map(ReplyCandidate.Link::replyToMessageId).orElse(null)));
+  }
+  @GetMapping("/history/{message}/reply")
+  ResponseEntity<?> quote(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String message) {
+    var scope=target(room,lineage,revision);
+    var mid=id(message);
+    lookup.visible(auth,scope,mid,false);
+    return ok(replies.project(auth,scope,mid).orElse(new ReplyCandidate.Link(null)));
+  }
+  @ExceptionHandler({ReplyCandidate.Changed.class,Reactions.Conflict.class})
+  ResponseEntity<?> conflict(){return IDEMPOTENCY_CONFLICT.response();}
 }

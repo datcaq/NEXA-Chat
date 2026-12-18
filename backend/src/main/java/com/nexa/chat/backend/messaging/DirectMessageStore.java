@@ -128,6 +128,11 @@ final class DirectMessageStore {
         rs.getObject("authority_binding", UUID.class)), sender, clientKey).stream().findFirst();
   }
 
+  boolean isLabReply(UUID id) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass('candidate_direct_reply') is not null",Boolean.class))
+        && Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from candidate_direct_reply where child=?)",Boolean.class,id));
+  }
+
   Optional<Long> allocateSequence(UUID conversationId) {
     return jdbc.query("""
         update direct_pairs set last_sequence = last_sequence + 1

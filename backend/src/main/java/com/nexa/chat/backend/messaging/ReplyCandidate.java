@@ -29,10 +29,12 @@ final class ReplyCandidate {
   record Link(UUID replyToMessageId) {}
   static final class Changed extends RuntimeException {}
 
-  void direct(Authentication auth,Target scope,UUID key,String body,UUID replyTo) {
+  UUID direct(Authentication auth,Target scope,UUID key,String body,UUID replyTo) {
     var actor=DirectVerifiedPrincipal.from(auth);
     var store=new DirectMessageStore(jdbc);
-    var result=direct.sendAtomic(actor,new DirectMessagingService.Send(scope.conversation(),key,scope.lineage(),body),
+    var operation=new DirectMessagingService.Send(scope.conversation(),key,scope.lineage(),body);
+    boolean[] changed={false};
+    var result=direct.sendAtomic(actor,operation,
         proof -> {
           var message=proof.original().message();
           var pair=store.findPair(scope.conversation()).orElseThrow();
@@ -44,14 +46,23 @@ final class ReplyCandidate {
           if (sequence.size()!=1 || sequence.getFirst()>=message.serverSequence() ||
               history.intervals().stream().noneMatch(i -> i.first()<=sequence.getFirst() && i.last()>=sequence.getFirst()))
             throw NOT_FOUND.failure();
-          link("direct",scope,message.id(),replyTo,proof.kind()==DirectMessagingService.SendKind.CREATED);
+          try { link("direct",scope,message.id(),replyTo,proof.kind()==DirectMessagingService.SendKind.CREATED); }
+          catch (Changed mismatch) { changed[0]=true; }
         });
-    // No outcome or original message is exposed. Wire conflict requires final A10 admission.
-    if (result.kind()==DirectMessagingService.SendKind.CONFLICT) throw NOT_FOUND.failure();
+    if(changed[0]) result=new DirectMessagingService.SendProof(DirectMessagingService.SendKind.CONFLICT,
+        result.original(),result.evidence());
+    switch(policy.admit(actor,operation,result)) {
+      case DENIED -> throw NOT_FOUND.failure();
+      case UNAUTHENTICATED -> throw UNAUTHENTICATED.failure();
+      case UNAVAILABLE -> throw AUTHORITY_UNAVAILABLE.failure();
+      case ALLOWED -> {}
+    }
+    if(result.kind()==DirectMessagingService.SendKind.CONFLICT) throw new Changed();
+    return result.original().message().id();
   }
 
-  void group(Authentication auth,Target scope,UUID key,String body,UUID replyTo) {
-    CandidateGroupSend.apply(groups,DirectVerifiedPrincipal.from(auth).ownerCaller(),scope.conversation(),
+  UUID group(Authentication auth,Target scope,UUID key,String body,UUID replyTo) {
+    return CandidateGroupSend.apply(groups,DirectVerifiedPrincipal.from(auth).ownerCaller(),scope.conversation(),
         scope.lineage(),key,body,result -> {
           var membership=result.membership();
           if (membership.visibilityRevision()!=scope.visibility()) throw MEMBERSHIP_CHANGED.failure();
@@ -62,7 +73,7 @@ final class ReplyCandidate {
               Long.parseLong(result.message().serverSequence()));
           if (sequence.size()!=1) throw NOT_FOUND.failure();
           link("group",scope,result.message().messageId(),replyTo,result.created());
-        });
+        }).message().messageId();
   }
 
   private void link(String type,Target scope,UUID child,UUID parent,boolean created) {

@@ -90,7 +90,15 @@ public final class GroupCandidateOperations {
 
   private SendResult send(VerifiedCaller caller, UUID conversationId, UUID expectedPeriod,
       UUID clientMessageId, String body, Consumer<Membership> checkAdmission) {
-    return sendAtomic(caller,conversationId,expectedPeriod,clientMessageId,body,checkAdmission, result -> {});
+    return sendAtomic(caller,conversationId,expectedPeriod,clientMessageId,body,checkAdmission, result -> {
+      if (!result.created() && Boolean.TRUE.equals(jdbc.queryForObject(
+          "select to_regclass('candidate_group_reply') is not null",Boolean.class))) {
+        UUID id=result.message().messageId();
+        if (Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from candidate_group_reply where child=?)",
+            Boolean.class,id)) || Boolean.TRUE.equals(jdbc.queryForObject(
+            "select exists(select 1 from candidate_group_upload where message_id=?)",Boolean.class,id))) throw concealed();
+      }
+    });
   }
 
   SendResult sendAtomic(VerifiedCaller caller, UUID conversationId, UUID expectedPeriod,
