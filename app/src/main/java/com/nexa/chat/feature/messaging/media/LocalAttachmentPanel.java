@@ -15,11 +15,11 @@ import android.widget.TextView;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import com.nexa.chat.R;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
@@ -41,7 +41,7 @@ public final class LocalAttachmentPanel extends LinearLayout
     private final Button remove;
     private final ImageView preview;
     private final TextView summary;
-    private AlertDialog chooser;
+    private BottomSheetDialog chooser;
     private LocalAttachment.Kind picking;
     private CancellationSignal cancellation;
     private Future<?> task;
@@ -113,7 +113,39 @@ public final class LocalAttachmentPanel extends LinearLayout
         render();
     }
 
-    private void choose() {
+    private Runnable selectionListener;
+
+    public void inline(Runnable listener) {
+        add.setVisibility(GONE);
+        selectionListener = listener;
+        int gap = getResources().getDimensionPixelSize(R.dimen.nx_8);
+        setOrientation(HORIZONTAL);
+        setGravity(android.view.Gravity.CENTER_VERTICAL);
+        removeView(preview);
+        addView(preview, 0, new LayoutParams(6 * gap, 6 * gap));
+        summary.setLayoutParams(new LayoutParams(0, -2, 1));
+        summary.setPadding(gap, 0, gap, 0);
+        summary.setTextAppearance(R.style.NexaCaption);
+        remove.setContentDescription(host.getString(R.string.messaging_media_remove));
+        remove.setText("\u00D7");
+        remove.setTextSize(24);
+        remove.setTextColor(host.getColor(R.color.home_text));
+        remove.setBackgroundResource(R.drawable.nx_circle);
+        remove.setBackgroundTintList(null);
+        remove.setPadding(0,0,0,0);
+        remove.setLayoutParams(new LayoutParams(6 * gap, 6 * gap));
+        summary.setMaxLines(3);
+        summary.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        render();
+    }
+
+    public boolean hasSelection() { return selection.selected() != null; }
+
+    public void photo() {
+        if (!closed && !frozen && chooser == null && add.isEnabled()) launch(LocalAttachment.Kind.IMAGE);
+    }
+
+    public void choose() {
         if (!selection.active() || picking != null) return;
         if (chooser != null || frozen) return;
         var ime = host.getSystemService(android.view.inputmethod.InputMethodManager.class);
@@ -123,10 +155,8 @@ public final class LocalAttachmentPanel extends LinearLayout
             chooser.dismiss();
             launch(LocalAttachment.Kind.values()[index]);
         });
-        chooser = new MaterialAlertDialogBuilder(host).setTitle(R.string.inbox_choose)
-                .setView(panel)
-                .setNegativeButton(android.R.string.cancel, null)
-                .create();
+        chooser = new BottomSheetDialog(host);
+        chooser.setContentView(panel);
         chooser.setOnDismissListener(ignored -> chooser = null);
         chooser.show();
     }
@@ -207,6 +237,7 @@ public final class LocalAttachmentPanel extends LinearLayout
         add.setEnabled(!frozen && selection.active() && picking == null
                 && selection.status() != LocalAttachmentSelection.Status.PREPARING);
         var result = selection.selected();
+        if (selectionListener != null) selectionListener.run();
         Bitmap bitmap = result == null ? null : result.thumbnail;
         preview.setImageBitmap(bitmap);
         preview.setVisibility(bitmap == null ? GONE : VISIBLE);
@@ -249,6 +280,7 @@ public final class LocalAttachmentPanel extends LinearLayout
     @Override public void close() {
         if (closed) return;
         closed = true;
+        selectionListener = null;
         selection.close();
         picking = null;
         cancelPreparation();

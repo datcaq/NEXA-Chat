@@ -120,6 +120,7 @@ public final class MessageColumn extends LinearLayout {
         dismissMenu();
         removeAllViews();
         lastDay = null;
+
     }
 
     public void setText(int status) {
@@ -158,6 +159,7 @@ public final class MessageColumn extends LinearLayout {
         int gap = getResources().getDimensionPixelSize(R.dimen.nx_4);
         TextView text = new TextView(getContext());
         text.setTextAppearance(R.style.NexaBody);
+        text.setTextSize(16);
         text.setBackgroundResource(mine ? R.drawable.nx_out : R.drawable.nx_in);
         text.setTextColor(getContext().getColor(mine ? R.color.nx_on_primary : R.color.home_text));
         text.setPadding(4 * gap, 2 * gap, 4 * gap, 2 * gap);
@@ -176,6 +178,7 @@ public final class MessageColumn extends LinearLayout {
         addView(text, row);
         if (local != null) {
             TextView time = new TextView(getContext());
+
             time.setTextAppearance(R.style.NexaTime);
             time.setPadding(gap, 0, gap, gap);
             time.setGravity(row.gravity);
@@ -183,5 +186,45 @@ public final class MessageColumn extends LinearLayout {
             addView(time, new LayoutParams(-1, -2));
         }
         return text;
+    }
+    public TextView decorate(TextView bubble, boolean mine, boolean start, boolean end, Runnable member) {
+        if (bubble == null) return null;
+        float scale = getResources().getDisplayMetrics().density;
+        int gap = Math.round(4 * scale);
+        int index = indexOfChild(bubble);
+        int inset = member == null ? 0 : gap * 12;
+        var lp = (LayoutParams) bubble.getLayoutParams();
+        lp.topMargin = start ? gap * 2 : gap / 2;
+        if (!mine) lp.setMarginStart(inset);
+        if (inset > 0) bubble.setMaxWidth(Math.min(bubble.getMaxWidth(),
+                Math.round((getResources().getConfiguration().screenWidthDp - 88) * scale)));
+        var shape = (android.graphics.drawable.GradientDrawable) bubble.getBackground().mutate();
+        float round = 18 * scale, small = 5 * scale;
+        float leftTop = !mine && !start ? small : round, rightTop = mine && !start ? small : round;
+        float leftBottom = !mine && !end ? small : round, rightBottom = mine && !end ? small : round;
+        shape.setCornerRadii(new float[]{leftTop,leftTop,rightTop,rightTop,rightBottom,rightBottom,leftBottom,leftBottom});
+        if (inset == 0) return null;
+        var time = getChildAt(index + 1);
+        if (time != null) time.setPaddingRelative(inset+gap,0,gap,gap);
+        if (end) {
+            var icon = new android.widget.ImageButton(getContext());
+            icon.setContentDescription(getContext().getString(R.string.chat_profile));
+            icon.setImageResource(R.drawable.nx_person);
+            icon.setBackground(null);
+            icon.setPadding(gap*2,gap*2,gap*2,gap*2);
+            icon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            icon.setOnClickListener(v -> member.run());
+            var pos = new LayoutParams(inset,inset);
+            pos.topMargin = -inset;
+            addView(icon,index+1,pos);
+        }
+        if (!start) return null;
+        var label = new TextView(getContext());
+        label.setTextAppearance(R.style.NexaCaption);
+        label.setTextColor(getContext().getColor(R.color.home_accent));
+        label.setPaddingRelative(inset+gap,gap*2,0,0);
+        label.setOnClickListener(v -> member.run());
+        addView(label,index,new LayoutParams(-2,-2));
+        return label;
     }
 }
