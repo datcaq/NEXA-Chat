@@ -17,6 +17,7 @@ public final class InboxExtensions implements AutoCloseable {
     private final Supplier<Scope> live;
     private final MessagingContractAdapter adapter;
     private final WorkClassification work;
+    private final WorkSyncAdapter sync;
     private final Runnable redraw;
     private final Button requests, archive, classified;
     private AlertDialog dialog;
@@ -31,6 +32,9 @@ public final class InboxExtensions implements AutoCloseable {
         this.redraw = redraw;
         adapter = new MessagingContractAdapter(owner,live,source);
         work = new WorkClassification(owner,live);
+        sync = new WorkSyncAdapter(owner,live,work,
+                source instanceof WorkSyncAdapter.Source ? (WorkSyncAdapter.Source)source : null,
+                () -> strip.post(this::render));
         requests = button(strip,R.string.v4_requests,this::requests);
         archive = button(strip,R.string.v4_archived,() -> {
             if (!ready()) { unavailable(); return; }
@@ -67,7 +71,7 @@ public final class InboxExtensions implements AutoCloseable {
         generation++;
         if (dialog != null) dialog.dismiss();
         dialog = null;
-        work.invalidate();
+        sync.invalidate();
         workOnly = false;
     }
 
@@ -97,6 +101,7 @@ public final class InboxExtensions implements AutoCloseable {
     }
 
     public void bind(InboxProjectionBinding binding, PremiumInboxState state) {
+        sync.bind(state);
         archive.setSelected(archived);
         classified.setSelected(workOnly);
         archive.setAlpha(archived ? 1f : .7f);
@@ -146,6 +151,7 @@ public final class InboxExtensions implements AutoCloseable {
         invalidate();
         requests.setText(R.string.v4_requests);
         adapter.close();
+        sync.close();
         work.close();
     }
 }

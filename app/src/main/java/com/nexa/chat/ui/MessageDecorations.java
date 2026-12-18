@@ -1,6 +1,7 @@
 package com.nexa.chat.ui;
 
 import android.graphics.Rect;
+import com.nexa.chat.feature.translation.TranslationSession;
 import android.view.Menu;
 import android.view.View;
 import android.widget.TextView;
@@ -32,6 +33,14 @@ public final class MessageDecorations implements AutoCloseable {
         draft.setOnClickListener(v -> actions.select(null));
         column.decorations = this;
         actions.observe(this::render);
+    }
+
+    private TranslationSession translations;
+
+    public void translations(TranslationSession.Engine engine) {
+        if (closed || translations != null) { engine.close(); return; }
+        // MessageActions fences by exact ChatAdmission instance, including visibility and grant/period.
+        translations = new TranslationSession(engine, actions::current, actions::contains);
     }
 
     public TextView draft() { return draft; }
@@ -70,11 +79,28 @@ public final class MessageDecorations implements AutoCloseable {
             menu.add(0, 1, 1, R.string.message_reply);
             handlers.put(1, () -> actions.select(id));
         }
+        if (translations != null) {
+            menu.add(0, 100, 100, R.string.v4_translate_vi);
+            menu.add(0, 101, 101, R.string.v4_translate_en);
+            handlers.put(100, () -> translate(id,bubble,TranslationSession.Direction.EN_TO_VI));
+            handlers.put(101, () -> translate(id,bubble,TranslationSession.Direction.VI_TO_EN));
+        }
         int index = 2;
         for (String emoji : actions.reactions.choices(id)) {
             menu.add(0, index, index, emoji);
             handlers.put(index++, () -> actions.reactions.toggle(id, emoji));
         }
+    }
+
+    private void translate(UUID id, TextView bubble, TranslationSession.Direction direction) {
+        if (closed || bubbles.get(id) != bubble || !bubble.isShown() || !actions.contains(id)) return;
+        translations.request(id,bubble.getText().toString(),direction,success -> {
+            if (closed || bubbles.get(id) != bubble || !actions.contains(id)) return;
+            render();
+            if (!success && bubble.isShown()) android.widget.Toast.makeText(column.getContext(),
+                    R.string.v4_translation_failed,android.widget.Toast.LENGTH_SHORT).show();
+        });
+        render();
     }
 
     private String preview(UUID id) {
@@ -127,6 +153,7 @@ public final class MessageDecorations implements AutoCloseable {
             UUID id = entry.getKey();
             var bubble = entry.getValue();
             if (!actions.contains(id)) {
+                if (translations != null) translations.remove(id);
                 scrub(bubble);
                 continue;
             }
@@ -139,6 +166,15 @@ public final class MessageDecorations implements AutoCloseable {
                 });
                 labels.add(quote);
                 column.addView(quote, column.indexOfChild(bubble));
+            }
+            if (translations != null) {
+                String translated = translations.result(id,bubble.getText().toString());
+                if (translated != null) {
+                    var translation = label();
+                    translation.setText(column.getContext().getString(R.string.v4_translation,translated));
+                    labels.add(translation);
+                    column.addView(translation,column.indexOfChild(bubble) + 1);
+                }
             }
             var summary = new StringBuilder();
             var reactions = actions.reactions.get(id);
@@ -168,6 +204,7 @@ public final class MessageDecorations implements AutoCloseable {
     }
 
     void reset() {
+        if (translations != null) translations.clear();
         clearLabels();
         for (var bubble : bubbles.values()) scrub(bubble);
         evidence.clear();
@@ -182,6 +219,7 @@ public final class MessageDecorations implements AutoCloseable {
         column.decorations = null;
         draft.setOnClickListener(null);
         reset();
+        if (translations != null) translations.close();
         actions.close();
         if (receipts != null) receipts.close();
     }

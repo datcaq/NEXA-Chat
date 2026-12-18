@@ -317,10 +317,10 @@ public class LabTransportTest {
 
     @Test public void servingAndLabAreDifferentLocalOrigins() {
         for (String name : List.of("localhost","10.0.2.2","127.0.0.1")) {
-            for (int port : new int[]{30443,30444,30445,31443,31444,31445})
+            for (int port : new int[]{30443,30444,30445,31443,31444,31445,33443,33444,33445})
                 assertEquals(LabTransport.Environment.ISOLATED,
                         LabTransport.environment(HttpUrl.get("https://" + name + ":" + port)));
-            for (int port : new int[]{32443,32444,32445})
+            for (int port : new int[]{32443,32444,32445,34443,34444,34445})
                 assertEquals(LabTransport.Environment.SERVING,
                         LabTransport.environment(HttpUrl.get("https://" + name + ":" + port)));
         }
@@ -364,6 +364,29 @@ public class LabTransportTest {
         assertFalse(lab.current());
         assertThrows(IllegalArgumentException.class, socket::sync);
         assertEquals(1, frames.size());
+    }
+
+    @Test public void attachmentOnlyFreezesOrderWithoutSyntheticCaption() throws Exception {
+        bind(Type.GROUP);
+        var media = new LabMedia(lab);
+        UUID first = randomUUID(), second = randomUUID(), client = randomUUID();
+        for (UUID id : List.of(first, second)) {
+            server.enqueue(json(obj("attachmentId", id)));
+            media.upload(randomUUID(), "application/pdf", "%PDF-1.7".getBytes());
+            server.takeRequest();
+        }
+        var order = List.of(second, first);
+        server.enqueue(new MockResponse().setResponseCode(503));
+        assertThrows(IOException.class, () -> media.settle(client,null,order));
+        var payload = take("POST",prefix + "media").getBody().readUtf8();
+        assertEquals(obj("clientMessageId",client,"attachmentIds",order), JsonParser.parseString(payload));
+        assertThrows(IllegalArgumentException.class, () -> media.settle(client,null,List.of(first,second)));
+        assertThrows(IllegalArgumentException.class, () -> media.settle(client,"📎",order));
+        server.enqueue(json(obj("messageId",message)));
+        assertEquals(message,media.settle(client,"",order));
+        assertEquals(payload,take("POST",prefix + "media").getBody().readUtf8());
+        assertThrows(IllegalArgumentException.class, () -> media.cancel(first));
+        assertEquals(4,server.getRequestCount());
     }
 
     @Test public void orderedSettlementAndVerifiedChunks() throws Exception {

@@ -40,4 +40,8 @@
     <string name="v4_work">Công việc</string>
     <string name="v4_qr">Lời mời QR</string>
     <string name="v4_no_requests">Không có tin nhắn chờ</string>
+    <string name="v4_translate_vi">Anh → Việt (tải mô hình qua Wi-Fi)</string>
+    <string name="v4_translate_en">Việt → Anh (tải mô hình qua Wi-Fi)</string>
+    <string name="v4_translation">Bản dịch · %1$s</string>
+    <string name="v4_translation_failed">Không thể dịch tin nhắn</string>
 </resources>

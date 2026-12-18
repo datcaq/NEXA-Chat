@@ -22,8 +22,12 @@ public class IdentityProjectionTest {
             public QrInvitationAdapter.Identity verify(Scope session,String value) {
                 return value.equals("fixture") ? new QrInvitationAdapter.Identity(id,10) : null;
             }
-            public boolean invite(Scope session,QrInvitationAdapter.Identity peer,UUID operation) {
-                assertEquals(owner,session);
+            public boolean identityEnabled(Scope viewer) { return true; }
+            public boolean invitationsEnabled(Scope viewer) { return true; }
+            public boolean invite(QrInvitationAdapter.Invitation request) {
+                assertEquals(owner,request.viewer);
+                assertEquals(id,request.verified.peer);
+                assertNotNull(request.operation);
                 invitations++;
                 return true;
             }
@@ -41,6 +45,52 @@ public class IdentityProjectionTest {
         current = new Scope(owner.account(),randomUUID(),randomUUID());
         assertFalse(qr.confirm(stale));
         assertEquals(1,invitations);
+    }
+
+    @Test public void verifierAloneDoesNotEnableQr() {
+        var qr = new QrInvitationAdapter(owner,() -> current,new QrInvitationAdapter.Verifier() {
+            public QrInvitationAdapter.Identity verify(Scope viewer,String opaque) { fail(); return null; }
+            public boolean invite(QrInvitationAdapter.Invitation command) { fail(); return false; }
+        },() -> now);
+        assertFalse(qr.available());
+        assertNull(qr.inspect("fixture"));
+    }
+
+    @Test public void workSnapshotDoesNotCrossEpochOrMutateMessageProgress() {
+        var inbox = new PremiumInboxState(owner);
+        var first = row();
+        inbox.snapshot(owner,"7",Collections.singletonList(first));
+        var work = new WorkClassification(owner, () -> current);
+        var events = new ArrayList<java.util.function.Consumer<WorkSyncAdapter.Snapshot>>();
+        int[] stops = {0};
+        var source = new WorkSyncAdapter.Source() {
+            public boolean enabled(Scope scope) { return owner.equals(scope); }
+            public Runnable subscribe(Scope scope,String revision,
+                    java.util.function.Consumer<WorkSyncAdapter.Snapshot> receive) {
+                events.add(receive);
+                return () -> stops[0]++;
+            }
+        };
+        var sync = new WorkSyncAdapter(owner,() -> current,work,source,() -> {});
+        sync.bind(inbox);
+        var callback = events.get(0);
+        var ids = Collections.singletonList(id);
+        callback.accept(new WorkSyncAdapter.Snapshot(owner,"6",2,ids));
+        assertFalse(work.available());
+        callback.accept(new WorkSyncAdapter.Snapshot(owner,"7",4,ids));
+        assertTrue(work.contains(inbox,first));
+        assertEquals(Integer.valueOf(1),first.unreadCount());
+        assertNull(first.readThrough());
+        assertSame(first,inbox.rows(Filter.ALL).get(0));
+        sync.invalidate();
+        sync.bind(inbox);
+        callback.accept(new WorkSyncAdapter.Snapshot(owner,"7",5,ids));
+        assertFalse(work.available());
+        current = new Scope(owner.account(),randomUUID(),randomUUID());
+        events.get(1).accept(new WorkSyncAdapter.Snapshot(owner,"7",6,ids));
+        assertFalse(work.available());
+        assertEquals(2,stops[0]);
+        assertTrue(inbox.owns(owner,first));
     }
 
     private Summary row() {

@@ -103,6 +103,7 @@ public final class ChatHost implements ChatTools {
             BooleanSupplier ready) {
         this.ready = ready;
         this.decorations = decorations;
+        if (decorations != null) decorations.translations(new com.nexa.chat.feature.translation.OnDeviceTranslation());
         controls = new LabControls(this, input);
         parent.addView(controls);
     }

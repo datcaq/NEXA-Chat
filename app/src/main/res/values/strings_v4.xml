@@ -40,4 +40,8 @@
     <string name="v4_work">Work</string>
     <string name="v4_qr">QR invitation</string>
     <string name="v4_no_requests">No pending requests</string>
+    <string name="v4_translate_vi">English → Vietnamese (Wi-Fi model download)</string>
+    <string name="v4_translate_en">Vietnamese → English (Wi-Fi model download)</string>
+    <string name="v4_translation">Translation · %1$s</string>
+    <string name="v4_translation_failed">Translation unavailable</string>
 </resources>

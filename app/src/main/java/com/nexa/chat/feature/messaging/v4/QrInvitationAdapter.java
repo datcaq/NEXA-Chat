@@ -8,7 +8,21 @@ import java.util.function.Supplier;
 public final class QrInvitationAdapter implements AutoCloseable {
     public interface Verifier {
         Identity verify(Scope viewer, String opaque);
-        boolean invite(Scope viewer, Identity verified, UUID operation);
+        // Both capabilities must come from the authenticated issuer. No public codec is registered.
+        default boolean identityEnabled(Scope viewer) { return false; }
+        default boolean invitationsEnabled(Scope viewer) { return false; }
+        boolean invite(Invitation invitation);
+    }
+
+    public static final class Invitation {
+        public final Scope viewer;
+        public final Identity verified;
+        // Client idempotency key only. No invitation token is generated locally.
+        public final UUID operation = UUID.randomUUID();
+        private Invitation(Scope viewer, Identity verified) {
+            this.viewer = viewer;
+            this.verified = verified;
+        }
     }
 
     public static final class Identity {
@@ -37,7 +51,11 @@ public final class QrInvitationAdapter implements AutoCloseable {
 
     public boolean available() {
         if (!owner.equals(live.get())) close();
-        return !closed && verifier != null;
+        if (closed || verifier == null || !verifier.identityEnabled(owner)) {
+            pending = null;
+            return false;
+        }
+        return true;
     }
 
     public Identity inspect(String opaque) {
@@ -52,7 +70,9 @@ public final class QrInvitationAdapter implements AutoCloseable {
     public boolean confirm(Identity identity) {
         if (!available() || identity == null || identity != pending) return false;
         pending = null;
-        return identity.expiresAt > clock.getAsLong() && verifier.invite(owner,identity,UUID.randomUUID());
+        if (!verifier.invitationsEnabled(owner) || !available() || identity.expiresAt <= clock.getAsLong())
+            return false;
+        return verifier.invite(new Invitation(owner,identity)) && available();
     }
     @Override public void close() { closed = true; pending = null; }
 }

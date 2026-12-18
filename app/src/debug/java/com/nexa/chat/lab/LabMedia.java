@@ -124,7 +124,7 @@ public final class LabMedia {
 
     public synchronized UUID settle(UUID clientId, String caption, List<UUID> attachments) throws IOException {
         List<UUID> order = new ArrayList<>(attachments);
-        require(clientId != null && caption != null && !caption.trim().isEmpty()
+        require(clientId != null
                 && order.size() >= 1 && order.size() <= 8 && new HashSet<>(order).size() == order.size()
                 && !order.contains(null));
         synchronized (staged) {
@@ -133,7 +133,7 @@ public final class LabMedia {
         }
         JsonObject body = new JsonObject();
         body.addProperty("clientMessageId", clientId.toString());
-        body.addProperty("body", caption);
+        if (caption != null && !caption.trim().isEmpty()) body.addProperty("body", caption);
         JsonArray ids = new JsonArray();
         for (UUID file : order) ids.add(file.toString());
         body.add("attachmentIds", ids);

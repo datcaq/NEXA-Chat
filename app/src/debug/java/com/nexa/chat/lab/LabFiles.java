@@ -99,7 +99,7 @@ final class LabFiles {
     void options(Map<String,Runnable> menu) {
         if (selected.isEmpty()) menu.put("Chọn 1–8 tệp", () -> new Selection(host, false));
         else {
-            menu.put(caption == null ? "Gửi tệp · " + (controls.input.getText().toString().trim().isEmpty() ? "📎" : "kèm chú thích") : "Thử lại cùng thao tác", this::send);
+            menu.put(operation == null ? "Gửi tệp · " + (controls.input.getText().toString().trim().isEmpty() ? "không chú thích" : "kèm chú thích") : "Thử lại cùng thao tác", this::send);
             menu.put("Hủy tệp", this::cancel);
         }
         if (images != null) menu.put(host.activity.getString(R.string.chat_media), this::gallery);
@@ -131,9 +131,9 @@ final class LabFiles {
     private final List<UUID> keys = new ArrayList<>();
     private void send() {
         if (controls.busy || host.actions().selected() != null || host.actions().pending() != null) return;
-        if (caption == null) {
+        if (operation == null) {
             String text = controls.input.getText().toString();
-            caption = text.trim().isEmpty() ? "📎" : text;
+            caption = text;
             operation = UUID.randomUUID();
             for (Uri ignored : selected) keys.add(UUID.randomUUID());
         }

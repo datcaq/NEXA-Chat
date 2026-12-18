@@ -58,6 +58,50 @@ public class MessageDecorationsTest {
         fail("Popup selection did not reach its current message");
     }
 
+    @Test public void translationIsSeparateAndRevocationClearsIt() {
+        var scope = new ChatAdmission(new Scope(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()),
+                Type.DIRECT, UUID.randomUUID(), UUID.randomUUID(), 9);
+        var actions = new MessageActions(scope, () -> scope, null, null, Collections.emptyList());
+        var column = new AtomicReference<MessageColumn>();
+        var source = UUID.randomUUID();
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(host -> {
+                var timeline = new MessageColumn(host);
+                timeline.setPadding(0,220,0,0);
+                column.set(timeline);
+                host.addContentView(timeline,new ViewGroup.LayoutParams(-1,-1));
+                var binding = new MessageDecorations(timeline, actions, null);
+                binding.translations(new com.nexa.chat.feature.translation.TranslationSession.Engine() {
+                    public void translate(com.nexa.chat.feature.translation.TranslationSession.Direction direction,
+                            java.util.function.Supplier<String> original, java.util.function.Consumer<String> done) {
+                        assertEquals("hello",original.get());
+                        done.accept("xin chào");
+                    }
+                    public void close() {}
+                });
+                var first = timeline.message("hello",false,null,"hello",actions::current);
+                binding.bind(first,source,null,null);
+                binding.publish();
+            });
+            onView(withText("hello")).check(matches(isDisplayed()));
+            scenario.onActivity(host -> assertTrue(column.get().getChildAt(0).performLongClick()));
+            onView(withText(R.string.v4_translate_vi))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()).perform(chooseRow());
+            await(scenario, () -> column.get().getChildCount() == 2);
+            scenario.onActivity(host -> {
+                var original = (TextView) column.get().getChildAt(0);
+                var label = (TextView) column.get().getChildAt(1);
+                assertEquals("hello",original.getText().toString());
+                assertEquals(host.getString(R.string.v4_translation,"xin chào"),label.getText().toString());
+                actions.hide(scope,source);
+                assertEquals("",label.getText().toString());
+                assertNull(label.getParent());
+                assertEquals("",original.getText().toString());
+                actions.close();
+            });
+        }
+    }
+
     @Test public void replyMenuScrollReactionAndRevocationScrubExistingViews() {
         UUID source = UUID.randomUUID(), reply = UUID.randomUUID();
         var scope = new ChatAdmission(new Scope(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()),

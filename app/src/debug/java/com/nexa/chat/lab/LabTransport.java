@@ -45,8 +45,10 @@ public final class LabTransport implements AutoCloseable {
             return Environment.UNSUPPORTED;
         switch (origin.port()) {
             case 30443: case 30444: case 30445:
-            case 31443: case 31444: case 31445: return Environment.ISOLATED;
-            case 32443: case 32444: case 32445: return Environment.SERVING;
+            case 31443: case 31444: case 31445:
+            case 33443: case 33444: case 33445: return Environment.ISOLATED;
+            case 32443: case 32444: case 32445:
+            case 34443: case 34444: case 34445: return Environment.SERVING;
             default: return Environment.UNSUPPORTED;
         }
     }

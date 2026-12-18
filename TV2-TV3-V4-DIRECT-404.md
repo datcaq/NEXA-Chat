@@ -2,9 +2,13 @@
 
 Android parents `87fdd699fc2d2777d89781c5f2d24a67840d0c62` and `e8ea221508d19c2955f842d1abfabd7e23e833fb`. TV3 reference `532055fdb9c9b89713ea37e159f414f9b24f6fab`.
 
+## TV3 follow-up at 1f3bd8e4a0fcf47115b42818bbca781478c6fbea
+
+TV3 reproduced concealed OPEN 404 in both directions on a newly accepted pair. Friendship alone does not create directional disclosure rows. The relationship authority checks eligibility, openPermit and metadataVisible before issuing a grant. Preserve the denial until the server verifies those permissions. No client-side grant creation or fallback. The original handset trace is still unavailable. See [TV3 evidence](https://github.com/datcaq/NEXA-Chat/blob/1f3bd8e4a0fcf47115b42818bbca781478c6fbea/docs/architecture/tv3/v4-p1-readiness/TV3_P0_DIRECT_ADMISSION_ROOT_CAUSE.md).
+
 ## Reproduction and limits
 
-Run `gradlew.bat :app:testDebugUnitTest --tests "*DirectAdmissionHttpTest"`. MockWebServer supplies synthetic responses. This verifies client behavior. No live server status or backend root cause has been established.
+Run `gradlew.bat :app:testDebugUnitTest --tests "*DirectAdmissionHttpTest"`. MockWebServer supplies synthetic responses. This verifies client behavior. These client fixtures alone cannot determine the cause of a live denial.
 
 | Step | Request | Fixture response |
 |---|---|---|
