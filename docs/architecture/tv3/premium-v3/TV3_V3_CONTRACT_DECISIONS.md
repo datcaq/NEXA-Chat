@@ -1,5 +1,9 @@
 # Owner decisions • Premium V3.1/V3.2
 
+## Runtime update from TV1
+
+TV1 approved no implicit marking, authenticated recipient acknowledgment for Delivered, committed progress for Seen, DIRECT-only initial disclosure and opt-in nexa.premium.v1 over the existing exclusive /realtime socket. The 500 ms proposal remains client policy only. No TV2 approval was inferred for acknowledgment format, peer receipt transport or bilateral socket negotiation. Those gates remain closed. These decisions supersede earlier status rows.
+
 ## TV2 accepted isolated REST Inbox
 
 TV3 candidate always includes title as string or null. Null means no authorized title is available. Exclude denied conversations completely. Never cache a title across scope changes or infer participant information. Use a neutral localized fallback only after checking current access. title and avatarRef are required nullable fields. SUMMARY_CHANGED only invalidates cached projections.
@@ -14,7 +18,7 @@ The owner update supplied by Phuc supersedes the original queue below. TV1 repor
 |---|---|---|---|
 |I1|Approved with conditions|Approved|Disposable Inbox. Immutable projection, visible persisted preview, nullable unsupported fields.|
 |I2|Agreed|Approved|Absolute 300 seconds. Signed session-bound snapshot with invalidation.|
-|R1|Approved with conditions|Approved with C1 clarification|Foreground rendered visible prefix only. [C1](TV3_V3_C1_READ_THRESHOLD_CONTRACT.md) fields accepted. Initialization remains pending.|
+|R1|Approved with conditions|Approved with C1 clarification|Foreground rendered visible prefix only. [C1](TV3_V3_C1_READ_THRESHOLD_CONTRACT.md) fields accepted. TV1 approves a valid observed prefix only.|
 |R2|Agreed|Approved|Recipient proof and privacy remain mandatory. No receipt provider yet.|
 |D1|Agreed|Approved|TV3 has not certified migration lineage, initialization or restart. No version allocated.|
 |C2|REST agreed|Discovery accepted|[Discovery](TV3_V3_C2_CAPABILITY_CONTRACT.md) accepted. [Socket negotiation](TV3_V3_WSS_EVENTS.md) remains pending.|

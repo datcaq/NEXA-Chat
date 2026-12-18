@@ -19,10 +19,10 @@ Requires direct-disposable-test profile and nexa.premium.discovery.enabled=true.
 |Capability|Property under nexa.premium|Additional dependencies|
 |---|---|---|
 |inbox.v1|inbox.enabled|Independent of reads. Dedicated inbox.cursor-key as base64 of 32 secret random bytes shared by candidate instances. Auth and privacy postgres-candidate, GROUP postgres-directory-candidate and membership-period-candidate, messaging group-candidate, group-history-candidate and direct-rest enabled.|
-|read-cursor.v1|read-cursor.enabled|Independent of Inbox. R1/C1, approved lineage, durable provider and initialization required. Startup rejects activation today. The isolated RecipientProgress tests do not install a runtime provider.|
+|read-cursor.v1|read-cursor.enabled|Requires enabled Inbox and migrated isolated storage. Use only with a progress-aware decoder. Android 399dc958 rejects populated progress.|
 |read-receipt.v1|read-receipt.enabled|Requires read-cursor.v1, R2 persistence and disclosure policy. Startup rejects inconsistent flags. No delivery or socket support implied.|
 
-Disabled discovery has no route. With discovery enabled and Inbox disabled, the authenticated Inbox route returns 404 NOT_FOUND. Never translate unavailability into an empty Inbox. With Inbox enabled GET /api/v1/inbox accepts only filter ALL (default) or GROUP, limit 1–100 (default 20), and optional cursor. Each parameter may occur once. Omit cursor initially. UNREAD is unavailable. Preserve filter and limit. Absolute TTL 300 seconds from initial snapshot issuance in epoch seconds. Reuse does not extend expiry. Invalid signature or scope is rejected before revealing expiry. Key replacement invalidates outstanding tokens. No prior-key overlap claimed.
+Disabled discovery has no route. With discovery enabled and Inbox disabled, the authenticated Inbox route returns 404 NOT_FOUND. Never translate unavailability into an empty Inbox. With Inbox enabled GET /api/v1/inbox accepts only filter ALL (default) or GROUP, limit 1–100 (default 20), and optional cursor. Each parameter may occur once. Omit cursor initially. With read-cursor.v1 also allow UNREAD and nullable progress fields. Unknown state does not qualify for UNREAD. Preserve filter and limit. Absolute TTL 300 seconds from initial snapshot issuance in epoch seconds. Reuse does not extend expiry. Invalid signature or scope is rejected before revealing expiry. Key replacement invalidates outstanding tokens. No prior-key overlap claimed.
 
 ## C2 compatibility vectors
 

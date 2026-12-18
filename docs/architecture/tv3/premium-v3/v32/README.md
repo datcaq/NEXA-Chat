@@ -1,55 +1,51 @@
-# TV3 Premium V3.2 executable candidate
+# Premium V3.2 isolated runtime
 
-**Partial.** This release supersedes 27a51f2 for TV3. TV2 accepted isolated REST Inbox per the owner update. No shared staging or production deployment. R08 stays default deny and R05 remains rejected.
+Tested source `bd4caa221503ee6d81e4fca4e23dd9c83a31465e` on codex/tv3-premium-v32-final-closure, base 6dea44333f93f0e369a07597a6d6017e6d308133. Tested tree e01c28f497bbdadf5f1696abbb10356a11071ba2. The handoff commit changes evidence and launcher files only. Run `git rev-parse HEAD HEAD^{tree} HEAD:backend` on the pinned publication. Backend subtree 84b1668904838f30daf9f3890c251e141d4641b7.
 
-## Source and reproduction
+Tested JAR SHA-256 `f693e15595ec83aa5cbd97b765a5d45ad997b771b08aca1a7166735e1e42099e`. Matching hashes in app, replica and legacy. Java 21, Maven 3.9.16, PostgreSQL 16.16. [26 focused cases included in 365 clean verify passes](test-totals.csv), exit 0, no failures, errors or skips. [Runtime results](runtime/results.txt) include a separate Android shell probe. No APK installation, peer device or Combined Acceptance claim.
 
-|Pin|Value|
-|---|---|
-|Branch|codex/tv3-premium-v32-final-closure|
-|Base|27a51f2e00994e2b43d483d2650e3071c24d0071|
-|Tested source|74d994730f7ca274106824d572c52d9980338a9c|
-|Tested tree|0b9916da38b27ef6dc74b8d57dad65b30d513a36|
-|Backend subtree|01b9dd69fe170a51c0e440c4c1ec48281e8222e0|
+## Client endpoints
 
-Resolve the publication with `git log -1 --format=%H -- docs/architecture/tv3/premium-v3/v32/README.md`. The publication changes documentation and evidence only. Verify that publication:backend matches the tested subtree. [Exact SQL checksums](SQL.sha256) cover all SQL inputs, including fixtures. [Lineage](../TV3_V3_MIGRATION_PLAN.md) separates default V1, test-local V2 and candidate V3–V6.
+The lab listens on Windows 127.0.0.1 only. Android Emulator on the same PC uses 10.0.2.2. No LAN ingress, tunnel or shared host. The original host and the public CA are temporary. Other laptops can reproduce locally, with their own CA. For remote access use an approved private VPN and reissue for the selected DNS name before connecting.
 
-From a clean tested checkout on Windows with PowerShell, JDK 21, Maven 3.9.16 offline cache, Docker and both postgres:16.16-alpine and postgres:16-alpine verified as PostgreSQL 16.16, run the following once per unused run name. The runner isolates disposable credentials and TLS. Test properties in GroupWssCandidatePostgresTest provision the candidate flags and a random per-context signing key.
+|HTTPS port|Use|inbox.v1|read-cursor.v1|read-receipt.v1|
+|---|---|---|---|---|
+|29443|TV1 APK and TV2 399dc958e5f70c8f2f70436d0a408b0d3eb3dbf1|true|false|false|
+|29444 and 29445|Progress-aware clients and two separate JVMs|true|true|false|
+
+Use https://10.0.2.2:29443 and wss://10.0.2.2:29443/realtime on the emulator. Android PremiumInboxWire.java at line 115 rejects non-null unreadCount or readThrough. Keep that client on 29443. All instances share the same isolated data. The emulator probe used a process-local trust store, verified the IP SAN, authenticated, parsed capabilities and a nonempty Inbox, verified the WSS upgrade response and logged out. Host HTTPS exercised legacy socket persistence and REST progress, not negotiated V3.
+
+- GET /api/v1/capabilities and GET /api/v1/inbox on all three instances. Absolute TTL 300 seconds. ALL/GROUP with authorized preview and visibleUpdatedAt. UNREAD only when progress is advertised.
+- PUT /api/v1/conversations/{conversationId}/read-cursor and PUT /api/v1/groups/{conversationId}/read-cursor on 29444/29445. [C1](../TV3_V3_C1_READ_THRESHOLD_CONTRACT.md) requires a valid observed prefix. Unknown until observed, no automatic marking. [OpenAPI](../TV3_V3_OPENAPI.yaml) and [C2](../TV3_V3_C2_CAPABILITY_CONTRACT.md).
+- TV1 approved recipient acknowledgment, committed Seen, DIRECT-only disclosure and opt-in nexa.premium.v1. TV2 transport confirmation still needed for wire ACK, peer disclosure mapping and bilateral negotiation. No public receipt route, sender HISTORY projection or V3 frame dispatch. DB invalidation rows and REST revalidation across JVMs do not prove socket delivery. Android 500 ms remains proposed. R08 default deny, R05 production rejected. No production flags enabled.
+
+## Host certificate and database
+
+Local CA SHA-256 43BD6406B76A90748DBCD8AB1DB1E3CEBA4A051B1AA39D2B31CD591ECFDD6F03 valid 2026-12-18 05:58:36 to 2026-12-25 05:58:36 UTC. Leaf 984DB8D76E814164487D64058E1C90F1162B96913ED2B61E8AB15338922A9181 valid one second later at each boundary. SAN nexa-stage.test, localhost, 127.0.0.1, 10.0.2.2. Verify public ca.pem fingerprint through a trusted channel. Never distribute private keys or reuse this CA for production.
+
+Project nexa-day7-premium-f3cb6c1dc8af. DB nexa_day7_android_disposable on the project's internal db service, no published DB port. Named pgdata volume. Candidate bootstrap from backend/staging/compose.yaml and compose.closure.yaml using init-db.sh in sorted mount order. No shared Flyway history. The probe took an in-memory pg_dump of this isolated target after the first message, restored restore_5c2484992d, verified DDL rollback there and applied V20261218_1__recipient_progress.sql transactionally on both. [SQL checksums](SQL.sha256). No migration of existing shared staging. Migration validated via isolated Flyway in focused tests. Standalone bootstrap uses SQL directly. Recovered pre-restart bearer and count after restarting the DB and three JVMs. Two-node duplicate advancement, GROUP removal and rejoin, C isolation and cross-JVM session revocation verified.
+
+## Reproduction
+
+Start in the published repository root on Windows with PowerShell 7, JAVA_HOME set to JDK 21, OpenSSL on PATH, Python 3.14 with PyYAML, bcrypt, websocket-client and jsonschema, Docker Compose v2 and the pinned images. Use the exact JAR from the collaborator draft. Supply an unused path on private NTFS outside Git. The startup script generates a dedicated CA, TLS leaf, RSA signer, JWK, trust store, DB password and separate random cursor keys. No external secrets are required. See [configuration](runtime/stack.py) and [generated environment](runtime/start.ps1). No tunnel profile. Activate the lab only on a trusted development machine.
 
 ```powershell
-./backend/scripts/run-tv3-final-p0.ps1 -ExpectedHead 74d994730f7ca274106824d572c52d9980338a9c -Suite GroupWss,Contacts -Maven (Get-Command mvn.cmd).Source -Jdk $env:JAVA_HOME -EvidenceRoot $env:TEMP -RunName premium-focus
-./backend/scripts/run-tv3-final-p0.ps1 -ExpectedHead 74d994730f7ca274106824d572c52d9980338a9c -Suite Verify -Maven (Get-Command mvn.cmd).Source -Jdk $env:JAVA_HOME -EvidenceRoot $env:TEMP -RunName premium-review
+$v='docs/architecture/tv3/premium-v3/v32'
+$private=Join-Path $env:LOCALAPPDATA ('NexaPremium-'+[guid]::NewGuid().ToString('N'))
+& "$v/runtime/start.ps1" -Artifact $env:NEXA_TESTED_JAR -Directory $private
+python "$v/runtime/probe.py" $private
+docker compose -f "$private/compose.yaml" ps
 ```
 
-Then from the publication checkout with Python 3.10+ and jsonschema installed run the following.
+Run the probe once before handing out credentials. It initializes three accounts on an empty lab, seeds messages and contacts, migrates the isolated schema and restarts services. Until that finishes the read nodes are not ready. Treat accounts.json as private, share only individual credentials separately. To stop use `docker compose -f "$private/compose.yaml" stop`. Resume with `docker compose -f "$private/compose.yaml" up -d --wait`. Preserve the directory and named volumes. For disposal only, confirm the generated project name and approval to destroy its data before using down --volumes on this exact compose file, then securely dispose of the private directory.
+
+To reproduce regressions use an offline Maven cache and the tested checkout for the runner. Run the Python verifier in the publication checkout. Raw logs and XML remain local. storage.txt and projection.txt describe previous isolated probes.
 
 ```powershell
-python docs/architecture/tv3/premium-v3/v32/verify_evidence.py "$env:TEMP/premium-focus" "$env:TEMP/premium-review"
-python docs/architecture/tv3/premium-v3/v32/check_contracts.py
-python docs/architecture/tv3/premium-v3/v32/restart_probe.py
+$head='bd4caa221503ee6d81e4fca4e23dd9c83a31465e'
+foreach($suite in 'GroupWss','Verify'){
+  ./backend/scripts/run-tv3-final-p0.ps1 -ExpectedHead $head -Suite $suite -Maven (Get-Command mvn.cmd).Source -Jdk $env:JAVA_HOME -EvidenceRoot $env:TEMP -RunName "runtime-$suite"
+}
+python "$v/verify_evidence.py" "$env:TEMP/runtime-GroupWss" "$env:TEMP/runtime-Verify"
+python "$v/check_contracts.py"
 ```
-
-## Verification
-
-[Totals](test-totals.csv) show 26 GroupWss and 44 Contacts cases included in 365 Maven Verify passes. Both exits 0, no failures, errors or skips. JAR SHA-256 `f8038f134f8179c838753331a7e661e6cad5f417d433a697b94f28391bb80eef`. The JAR checksum identifies the tested bytes. Independent builds may differ. [Full evidence manifest](EVIDENCE.sha256) and [focused manifest](FOCUSED.sha256) identify local logs and XML without publishing sensitive runtime output.
-
-## Executable scope
-
-The Spring Boot JAR offers authenticated GET /api/v1/capabilities and GET /api/v1/inbox on the disposable combined host only. Enable profile direct-disposable-test and nexa.premium.discovery.enabled and nexa.premium.inbox.enabled. Supply nexa.premium.inbox.cursor-key as a dedicated Base64-encoded 32-byte random value shared by the intended replicas. Use the existing JWT and session authority. The following nexa.*.enabled prerequisites must also be true on that isolated host.
-
-- auth.postgres-candidate and privacy.postgres-candidate
-- groups.postgres-directory-candidate and groups.membership-period-candidate
-- messaging.group-candidate, messaging.group-history-candidate and messaging.direct-rest
-
-The harness supplies additional isolated host configuration. The JAR alone does not bootstrap the combined candidate schema. Leave nexa.premium.read-cursor.enabled and nexa.premium.read-receipt.enabled off. Discovery advertises inbox.v1 only when configured. Both progress capabilities remain false. The [OpenAPI](../TV3_V3_OPENAPI.yaml) and [vectors](../TV3_V3_VECTORS.json) cover ALL/GROUP, required nullable title and avatarRef, authorized previews and timestamps. Map lastVisibleMessage.id to Preview.messageId. Null unread is unknown. Use equality for snapshots, discard pagination on invalidation, refetch on reconnect and never reuse rows across account or authority changes. Cursor lifetime is 300 seconds absolute. See [C2](../TV3_V3_C2_CAPABILITY_CONTRACT.md) for errors.
-
-## Verified boundaries
-
-- GroupWssCandidatePostgresTest uses real authenticated HTTP against disposable PostgreSQL. Its test-only controller requires nexa.test.progress.enabled and is excluded from the JAR. [C1](../TV3_V3_C1_READ_THRESHOLD_CONTRACT.md) PUT /api/v1/conversations/{conversation}/read-cursor and PUT /api/v1/groups/{conversation}/read-cursor validate persisted visible observations. TV2 accepted the fields. Prefix initialization is experimental. The proposed Android 500 ms threshold has no server role.
-- GET /__test/progress/inbox projects visible unread counts and supports UNREAD in that harness. PUT /__test/progress/{conversation}/{lineage}/{visibility}/delivery/{message} and GET /__test/progress/{conversation}/{lineage}/{visibility}/history/{message} cover the recipient's own durable evidence. No sender-facing Seen/Delivered or public HISTORY enrichment. Persistence ACK never implies delivery.
-- Progress writes persist READ_ADVANCED and SUMMARY_CHANGED together with the cursor. Dispatch rechecks scope before the internal sink. SUMMARY_CHANGED only invalidates. No negotiated V3 frames or guaranteed contiguous socket sequence. [Existing WSS](../TV3_V3_WSS_EVENTS.md) stays unchanged. Offline contract checks do not prove live transport.
-- The isolated Flyway location premium-candidate installs V20261218_1__recipient_progress.sql into premium_candidate_history once, then reapplication executes zero migrations. [Storage probe](storage.txt) compares pre-existing message rows before and after DDL and verifies sequence, revision, delivered, read and unread after PostgreSQL restart. Synthetic storage rows only. Concurrent sessions and a fresh service instance share state. Existing H06 cross-process revocation tests do not prove a V3 socket rollout.
-
-## Remaining gates
-
-TV1/TV2 must settle initial read state and recipient acknowledgment, device and disclosure rules. TV2/TV3 must agree bilateral WSS negotiation. TV3 must validate the target migration lineage, restored sessions and multi-instance event delivery before activation. Android reference 3bdb48b1d5c93d0ebc340e482322c59dede57a59 is owner-reported. No TV3 Android parser, physical-device or combined acceptance claim.

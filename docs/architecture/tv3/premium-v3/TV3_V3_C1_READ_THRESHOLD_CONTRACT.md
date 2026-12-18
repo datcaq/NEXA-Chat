@@ -1,6 +1,6 @@
 # C1 • TV3 read threshold specification
 
-C1 request fields accepted by TV2. The first visible prefix is a test-only initialization policy pending owner decision. The disposable controller executes both routes against isolated Flyway storage. There is no public mutation route or renderer signal. TV1 proposed an Android observation threshold of 500 ms. This remains unapproved and supplies no server evidence. No timing field is accepted.
+TV2 accepted C1 fields. TV1 approved initialization only on a complete observed prefix in current visible order. Never mark history automatically. The two runtime PUT routes require read-cursor.v1 on the isolated host. Android 500 ms remains a proposal and supplies no server evidence. No timing field is accepted.
 
 ## Identity and observation
 
@@ -52,8 +52,8 @@ Unknown or foreign message vector
 
 ## Required storage behavior before activation
 
-1. Fence current session, account, conversation and authority using existing owner order. Resolve actor only from authentication. Scope storage by actor, conversation type and ID, and current lineage. Start unknown on rejoin or replacement. Require approved initialization before mutation. Never copy retired progress.
+1. Fence current session, account, conversation and authority using existing owner order. Resolve actor only from authentication. Scope storage by actor, conversation type and ID, and current lineage. Start unknown on rejoin or replacement. Initialize only from a valid observed prefix. Never copy retired progress.
 2. Unknown, future, unpersisted, hidden, cross-conversation or old-authority-only targets return identical 404 NOT_FOUND. Check access before revision. Changed visibility on an otherwise current scope returns 409 MEMBERSHIP_CHANGED. Clear observations, re-fetch and reauthorize. Missing auth returns 401 UNAUTHENTICATED and authority failure returns 503 AUTHORITY_UNAVAILABLE.
 3. Lock the scoped cursor and compare against current persisted visible rows. For forward progress require a nonempty unique observed list ending at the target, in ascending visible order covering every visible message above current progress through target. A hidden interval creates no obligation. Any visible gap, duplicate ID or out-of-order evidence returns 400 INVALID_REQUEST. Split long prefixes into consecutive requests. Never count a hidden target.
 4. Valid duplicate or lower target is a no-op without revision bump. For simultaneous devices serialize writes. Re-evaluate against committed progress, retry stale overlapping forward evidence after refetch. Never regress. Increment revision only for committed advancement. Return no retired threshold if access changes before disclosure.
-5. ObservedReadWindow tests the prefix calculation with scoped server inputs only. It does not initialize state, perform persistence or enforce transport validation. The separate RecipientProgress disposable test adapter treats the first complete visible prefix as initialization. This is a test policy only. It cannot authorize application activation.
+5. ObservedReadWindow tests the prefix calculation with scoped server inputs only. It does not initialize state, perform persistence or enforce transport validation. RecipientProgress persists the first complete visible prefix inside the authenticated runtime transaction.

@@ -1,6 +1,6 @@
 # TV2 targeted C1/C2 confirmation
 
-Use [tested executable and evidence](v32/README.md) for current scope. TV2 accepted isolated discovery, Inbox, C1 fields and C2 names. Android reference 3bdb48b1d5c93d0ebc340e482322c59dede57a59. Treat SUMMARY_CHANGED as invalidation only. Keep unread unknown and Seen/Delivered hidden when discovery disables progress. No new Android transport acceptance is implied.
+[Runtime and verified endpoints](v32/README.md). Use port 29443 for Android 399dc958. Read-aware clients only on 29444/29445. Receipt and Premium socket negotiation remain off.
 
 ## Earlier handoff superseded where different
 

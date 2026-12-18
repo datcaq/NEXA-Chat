@@ -36,7 +36,7 @@ def verify(run, suite_expected):
         validator.validate(item)
     for item in examples["invalid"]:
         check(not validator.is_valid(item), "Invalid example was accepted")
-    head = "74d994730f7ca274106824d572c52d9980338a9c"
+    head = "bd4caa221503ee6d81e4fca4e23dd9c83a31465e"
     archive = subprocess.check_output(["git", "archive", "--format=zip", head, "backend"])
     with zipfile.ZipFile(io.BytesIO(archive)) as source:
         files = {f.filename for f in source.infolist() if not f.is_dir()}
@@ -65,14 +65,14 @@ def verify(run, suite_expected):
             check(row["ExitCode"] == "0" and "exit=0" in (run / (suite + ".exit")).read_text(), suite)
             results[suite] = {(c.get("classname"), c.get("name")) for r in reports for c in r.findall("testcase")}
             print(suite, counts)
-    check(set(results) == ({"GroupWss", "Contacts"} if suite_expected == "GroupWss" else {"Verify"}), "Wrong suite")
+    check(set(results) == ({"GroupWss"} if suite_expected == "GroupWss" else {"Verify"}), "Wrong suite")
     return results
 
 
 def compare(focus, full):
     results = verify(focus, "GroupWss") | verify(full, "Verify")
-    check((results["GroupWss"] | results["Contacts"]) <= results["Verify"], "Focused cases missing")
-    check(len(results) == 3, "Missing suite")
+    check(results["GroupWss"] <= results["Verify"], "Focused cases missing")
+    check(len(results) == 2, "Missing suite")
     for method in ("recipientProgressSurvivesFreshHostAndConcurrentSessionsWithoutDisclosure",
                    "inboxAndDiscoveryRejectExpiredDatabaseSessionBeforeJwtExpiry",
                    "inboxDiscoveryRequiresBothDisposableProfileAndExplicitFlag",

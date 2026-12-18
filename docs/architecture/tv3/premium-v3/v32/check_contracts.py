@@ -123,3 +123,6 @@ for step in data["receipts"]:
 
 print("Offline candidate checks passed: Inbox, C1, C2,", len(data["cases"]),
       "event cases and", len(data["receipts"]), "receipt transitions")
+
+check(accepts(spec, "ProgressSummary", {**item, "readThrough": "1", "unreadCount": 1}), "known read")
+check(not accepts(spec, "ProgressSummary", {**item, "unreadCount": -1}), "negative unread")
