@@ -109,7 +109,7 @@ public class MessageActionsTest {
 
     @Test public void invalidAggregateAndCapabilityOff() {
         var repo = actions.reactions;
-        for (String count : List.of("0", "-1", "01", "2147483648"))
+        for (String count : List.of("0", "-1", "01", "1.0"))
             assertThrows(IllegalArgumentException.class, () -> repo.decode(original, "1", Map.of("👍", count), null));
         assertThrows(IllegalArgumentException.class, () -> repo.decode(original, "1", Map.of("🚀", "1"), null));
         assertThrows(IllegalArgumentException.class, () -> repo.decode(original, "01", Map.of(), null));

@@ -1,0 +1,201 @@
+package com.nexa.chat.lab;
+
+import com.google.gson.*;
+import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
+import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Type;
+
+import java.io.IOException;
+import java.math.BigInteger;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import okhttp3.*;
+
+/** Debug only. One disposable admission. Run blocking methods on a worker and close on retirement. */
+public final class LabTransport implements AutoCloseable {
+    final ChatAdmission scope;
+    final HttpUrl origin;
+    final OkHttpClient client;
+    private final BooleanSupplier active;
+    private final Set<Call> calls = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private volatile boolean closed;
+    private LabSocket socket;
+    private final List<Runnable> retirement = new ArrayList<>();
+
+    void onClose(Runnable action) {
+        synchronized (this) {
+            if (!closed) {
+                retirement.add(action);
+                return;
+            }
+        }
+        action.run();
+    }
+
+    public static LabTransport disposable(boolean optedIn, HttpUrl origin, ForegroundAuthSession auth,
+            ChatAdmission scope, Supplier<ChatAdmission> current) {
+        require(com.nexa.chat.BuildConfig.STAGE_DISPOSABLE_LAB && optedIn && origin.isHttps() && origin.encodedPath().equals("/")
+                && origin.username().isEmpty() && origin.password().isEmpty()
+                && origin.query() == null && origin.fragment() == null
+                && Arrays.asList("10.0.2.2", "127.0.0.1", "localhost").contains(origin.host())
+                && origin.port() >= 30443 && origin.port() <= 30445);
+        var session = scope.session;
+        BooleanSupplier active = () -> current.get() == scope && auth.serverSessionId(
+                session.account(), session.epoch()).filter(session.sessionId()::equals).isPresent();
+        require(active.getAsBoolean());
+        var transport = new LabTransport(origin, auth.scopedHttpClient(new OkHttpClient(),
+                session.account(), session.epoch()), scope, active);
+        var subscription = auth.sessions().observe(Runnable::run, ignored -> {
+            if (!active.getAsBoolean()) transport.close();
+        });
+        transport.onClose(subscription::close);
+        return transport;
+    }
+
+    LabTransport(HttpUrl origin, OkHttpClient client, ChatAdmission scope, BooleanSupplier active) {
+        this.origin = origin;
+        this.scope = scope;
+        this.active = active;
+        this.client = client.newBuilder().followRedirects(false).followSslRedirects(false)
+                .retryOnConnectionFailure(false).addInterceptor(chain -> {
+                    check();
+                    return chain.proceed(chain.request());
+                }).addNetworkInterceptor(chain -> {
+                    check();
+                    return chain.proceed(chain.request());
+                }).build();
+    }
+
+    public synchronized LabSocket realtime(Runnable refetchInbox) {
+        require(current() && socket == null);
+        return socket = new LabSocket(this, refetchInbox);
+    }
+
+    public boolean current() { return !closed && active.getAsBoolean(); }
+
+    void check() throws IOException {
+        if (!current()) {
+            close();
+            throw new IOException("Lab admission retired");
+        }
+    }
+
+    @Override public void close() {
+        List<Runnable> cleanup;
+        synchronized (this) {
+            if (closed) return;
+            closed = true;
+            cleanup = new ArrayList<>(retirement);
+            retirement.clear();
+        }
+        for (Call call : calls) call.cancel();
+        if (socket != null) socket.close();
+        for (Runnable action : cleanup) action.run();
+    }
+
+    static void require(boolean ok) {
+        if (!ok) throw new IllegalArgumentException("Invalid lab data");
+    }
+
+    static String string(JsonObject obj, String key) {
+        var v = obj.get(key);
+        require(v != null && v.isJsonPrimitive() && v.getAsJsonPrimitive().isString());
+        return v.getAsString();
+    }
+
+    static void fields(JsonObject obj, String... names) {
+        require(obj.size() == names.length);
+        for (String key : names) require(obj.has(key));
+    }
+
+    static UUID id(JsonObject obj, String key) {
+        String raw = string(obj, key);
+        UUID value = UUID.fromString(raw);
+        require(value.toString().equalsIgnoreCase(raw));
+        return value;
+    }
+
+    static BigInteger decimal(JsonObject obj, String key) {
+        String value = string(obj, key);
+        require(value.matches("0|[1-9][0-9]*"));
+        return new BigInteger(value);
+    }
+
+    static Instant timestamp(JsonObject obj, String key) {
+        return obj.get(key).isJsonNull() ? null : Instant.parse(string(obj, key));
+    }
+
+    Request.Builder route(String suffix) {
+        return new Request.Builder().url(origin + "api/lab/v3/" + scope.conversation + "/"
+                + scope.lineage + "/" + scope.visibility + "/" + suffix);
+    }
+
+    static RequestBody json(JsonObject obj) {
+        return RequestBody.create(obj.toString(), MediaType.get("application/json"));
+    }
+
+    static final RequestBody EMPTY = RequestBody.create(new byte[0], null);
+
+    public static final class Failure extends IOException {
+        public final int status;
+        Failure(int code) { super("Lab HTTP " + code); status = code; }
+    }
+
+    byte[] execute(Request.Builder request, int status, String mime, int limit) throws IOException {
+        Call call = client.newCall(request.build());
+        calls.add(call);
+        try {
+            check();
+            try (Response response = call.execute()) {
+                check();
+                if (response.code() != status) throw new Failure(response.code());
+                if (status == 204) return new byte[0];
+                ResponseBody body = response.body();
+                MediaType type = body.contentType();
+                if (type == null || !mime.equals(type.type() + "/" + type.subtype())
+                        || body.contentLength() > limit || body.source().request(limit + 1L))
+                    throw new IOException("Unexpected lab response");
+                byte[] bytes = body.bytes();
+                check();
+                return bytes;
+            }
+        } finally {
+            calls.remove(call);
+        }
+    }
+
+    JsonElement result(Request.Builder request, int status) throws IOException {
+        return JsonParser.parseString(new String(execute(request, status, "application/json", 65536),
+                java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    JsonObject object(Request.Builder request) throws IOException {
+        return result(request, 200).getAsJsonObject();
+    }
+
+    public void acknowledgeReceived(UUID message) throws IOException {
+        require(scope.type == Type.DIRECT && message != null);
+        execute(route("delivery/" + message).put(EMPTY), 204, null, 0);
+    }
+
+    public static final class Receipt {
+        public final UUID messageId;
+        public final Instant deliveredAt, readAt;
+
+        Receipt(UUID message, JsonObject obj) {
+            fields(obj, "messageId", "deliveredAt", "readAt");
+            messageId = id(obj, "messageId");
+            require(messageId.equals(message));
+            deliveredAt = timestamp(obj, "deliveredAt");
+            readAt = timestamp(obj, "readAt");
+        }
+    }
+
+    public Receipt senderReceipt(UUID message) throws IOException {
+        require(scope.type == Type.DIRECT && message != null);
+        return new Receipt(message, object(route("history/" + message + "/receipt")));
+    }
+}

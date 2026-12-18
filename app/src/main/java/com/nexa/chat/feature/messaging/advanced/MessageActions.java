@@ -8,7 +8,11 @@ import java.util.function.Supplier;
  * authorized rendering, never a saved copy. Null ports mean the feature is unavailable.
  */
 public final class MessageActions implements AutoCloseable {
-    public interface Replies { boolean submit(Pending operation); }
+    public interface Replies {
+        boolean submit(Pending operation);
+        default void published(Row row) {}
+        default boolean requiresLookup() { return false; }
+    }
 
     public static final class Pending {
         public final ChatAdmission scope;
@@ -62,7 +66,7 @@ public final class MessageActions implements AutoCloseable {
     public ChatAdmission admission() { return scope; }
 
     public Row row(UUID message, UUID replyToMessageId, UUID operation) {
-        return new Row(scope, message, replyToMessageId, operation);
+        return new Row(scope, message, replies != null && replies.requiresLookup() ? null : replyToMessageId, operation);
     }
 
     public void replaceVisible(List<Row> rows) {
@@ -90,6 +94,7 @@ public final class MessageActions implements AutoCloseable {
             if (!removed.contains(row.messageId)) {
                 visible.put(row.messageId, row);
                 settle(row);
+                if (replies != null) replies.published(row);
             }
         }
         redraw.run();
@@ -100,8 +105,32 @@ public final class MessageActions implements AutoCloseable {
         if (!current() || row.scope != scope || removed.contains(row.messageId)
                 || visible.putIfAbsent(row.messageId, row) != null) return false;
         settle(row);
+        if (replies != null) replies.published(row);
         redraw.run();
         return true;
+    }
+
+    /** Apply only to the exact rendering for which authorization was requested. */
+    public void authorizeQuote(Row source, UUID target) {
+        if (!current() || visible.get(source.messageId) != source) return;
+        Row row = new Row(scope, source.messageId, target, source.clientMessageId);
+        visible.put(row.messageId, row);
+        settle(row);
+        redraw.run();
+    }
+
+    public void replyResult(Pending request, UUID message, UUID target) {
+        if (!current() || pending != request || request.scope != scope) return;
+        Row existing = visible.get(message);
+        if (existing != null && existing.clientMessageId != null
+                && !existing.clientMessageId.equals(request.clientMessageId)) return;
+        if (target == null || message == null) {
+            if (existing != null) authorizeQuote(existing, null);
+            clearPending();
+            redraw.run();
+        } else if (target.equals(request.replyToMessageId)) {
+            ack(scope, request.clientMessageId, message);
+        }
     }
 
     public void hide(ChatAdmission owner, UUID id) {

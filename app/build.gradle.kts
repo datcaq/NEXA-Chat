@@ -7,7 +7,8 @@ val stagingPrefix = "nexaStage"
 val stagingGates = mapOf(
     "Group" to "GROUP",
     "DirectRetirement" to "DIRECT_RETIREMENT",
-    "Media" to "MEDIA"
+    "Media" to "MEDIA",
+    "DisposableLab" to "DISPOSABLE_LAB"
 )
 val stagingArguments = gradle.startParameter.projectProperties.filterKeys {
     it.startsWith(stagingPrefix, ignoreCase = true)

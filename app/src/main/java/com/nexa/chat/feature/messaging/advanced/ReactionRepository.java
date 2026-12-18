@@ -1,6 +1,7 @@
 package com.nexa.chat.feature.messaging.advanced;
 
 import java.util.*;
+import java.math.BigInteger;
 import java.util.function.Predicate;
 
 /** Normalized authorized aggregates for both HISTORY and LIVE. No actor roster or HTTP schema. */
@@ -13,10 +14,10 @@ public final class ReactionRepository {
         private final ChatAdmission owner;
         public final UUID messageId;
         public final long revision;
-        public final Map<String, Integer> counts;
+        public final Map<String, BigInteger> counts;
         public final String mine;
 
-        private Aggregate(ChatAdmission owner, UUID messageId, long revision, Map<String, Integer> counts, String mine) {
+        private Aggregate(ChatAdmission owner, UUID messageId, long revision, Map<String, BigInteger> counts, String mine) {
             this.owner = owner;
             this.messageId = Objects.requireNonNull(messageId);
             this.revision = revision;
@@ -46,11 +47,11 @@ public final class ReactionRepository {
     /** Decode only normalized scalar fields supplied by a negotiated adapter. */
     public Aggregate decode(UUID message, String revision, Map<String, String> counts, String mine) {
         if (revision == null || !revision.matches("0|[1-9][0-9]{0,18}")) throw new IllegalArgumentException();
-        Map<String, Integer> result = new LinkedHashMap<>();
+        Map<String, BigInteger> result = new LinkedHashMap<>();
         for (var item : counts.entrySet()) {
-            if (!allowed.contains(item.getKey()) || !item.getValue().matches("[1-9][0-9]{0,9}"))
+            if (!allowed.contains(item.getKey()) || !item.getValue().matches("[1-9][0-9]*"))
                 throw new IllegalArgumentException();
-            result.put(item.getKey(), Integer.parseInt(item.getValue()));
+            result.put(item.getKey(), new BigInteger(item.getValue()));
         }
         if (mine != null && !result.containsKey(mine)) throw new IllegalArgumentException();
         return new Aggregate(scope, message, Long.parseLong(revision), result, mine);
@@ -64,6 +65,18 @@ public final class ReactionRepository {
         if (previous != null && previous.revision >= update.revision) return false;
         rows.put(update.messageId, update);
         pending.remove(update.messageId);
+        redraw.run();
+        return true;
+    }
+
+    /** Serialized authorized reads may change peer counts at the same actor revision. */
+    public boolean refresh(ChatAdmission owner, Aggregate update) {
+        if (owner != scope || update.owner != scope || !visible.test(update.messageId)
+                || port == null || !allowed.containsAll(update.counts.keySet())) return false;
+        Aggregate previous = rows.get(update.messageId);
+        if (previous == null || previous.revision != update.revision) return merge(owner, null, update);
+        if (!Objects.equals(previous.mine, update.mine) || previous.counts.equals(update.counts)) return false;
+        rows.put(update.messageId, update);
         redraw.run();
         return true;
     }
