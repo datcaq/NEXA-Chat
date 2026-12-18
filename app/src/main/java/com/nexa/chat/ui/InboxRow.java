@@ -98,6 +98,8 @@ public final class InboxRow extends Button {
     public void retire() {
         setVisibility(GONE);
         setOnClickListener(null);
+        setOnLongClickListener(null);
+        setLongClickable(false);
         setTag(null);
         setText("");
         setContentDescription(null);

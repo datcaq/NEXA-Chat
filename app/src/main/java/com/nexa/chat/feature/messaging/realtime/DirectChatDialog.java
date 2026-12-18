@@ -249,6 +249,7 @@ public final class DirectChatDialog {
         retry.setOnClickListener(ignored -> { if (binding.active()) model.retry(); });
         host.getLifecycle().addObserver(binding);
         screen.show();
+        screen.bindCalls(model.callPanel(host, title));
         model.changes().observe(host, observer);
         model.startIfNeeded();
     }

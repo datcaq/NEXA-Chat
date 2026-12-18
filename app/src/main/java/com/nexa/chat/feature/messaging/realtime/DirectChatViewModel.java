@@ -18,19 +18,16 @@ import java.util.UUID;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.HttpUrl;
-import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.RequestBody;
 import okhttp3.Response;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /** Foreground DIRECT chat state. Auth owns the credential and publishes epoch invalidation. */
 public final class DirectChatViewModel extends ViewModel implements AutoCloseable {
-    private static final MediaType JSON = MediaType.get("application/json");
     private final Handler owner = new Handler(Looper.getMainLooper());
     private final ForegroundAuthSession auth;
+    private final com.nexa.chat.feature.calling.CallController calls;
     private final UUID user;
     private final UUID epoch;
     private final UUID peer;
@@ -142,6 +139,12 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         this.user = user;
         this.epoch = epoch;
         this.peer = peer;
+        // No TV3 public signaling capability yet. A missing factory never requests device permissions.
+        calls = new com.nexa.chat.feature.calling.CallController(this::current,
+                proposed -> presentationReady() && admission.permitsCall(proposed.chat)
+                        && proposed.participants.contains(peer)
+                        && auth.serverSessionId(user, epoch).filter(proposed.chat.session.sessionId()::equals).isPresent(),
+                null, auth);
         base = HttpUrl.get(origin);
         if (!base.isHttps() || base.query() != null || base.fragment() != null
                 || !base.username().isEmpty() || !base.password().isEmpty()) {
@@ -150,6 +153,10 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         scope = auth.sessions().observe(owner::post, ignored -> {
             if (!current()) close();
         });
+    }
+
+    com.nexa.chat.ui.CallPanel.Port callPanel(androidx.appcompat.app.AppCompatActivity host, String title) {
+        return calls.bind(host, title);
     }
 
     void refreshPresentation() { if (current()) publish(); }
@@ -186,9 +193,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         admission = null;
         rows.clear();
         state = DirectRealtimeClient.State.CONNECTING;
-        var url = base.newBuilder().addPathSegments("api/v1/conversations/direct").build();
-        var request = new Request.Builder().url(url).post(RequestBody.create(
-                "{\"peerUserId\":\"" + peer + "\"}", JSON)).build();
+        var request = DirectAdmissionHttp.open(base, peer);
         opening = auth.scopedHttpClient(template, user, epoch).newCall(request);
         var requestCall = opening;
         publish();
@@ -200,7 +205,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
 
             @Override public void onResponse(Call call, Response response) {
                 try (Response owned = response) {
-                    String body = owned.isSuccessful() && owned.body() != null ? owned.body().string() : null;
+                    String body = DirectAdmissionHttp.success(owned);
                     owner.post(() -> finishOpen(call, body));
                 } catch (IOException failed) {
                     onFailure(call, failed);
@@ -218,9 +223,9 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             return;
         }
         try {
-            var opened = new JSONObject(body);
-            UUID conversation = UUID.fromString(opened.getString("id"));
-            UUID authority = UUID.fromString(opened.getString("directAuthorityId"));
+            var opened = new DirectAdmissionHttp(body, peer);
+            UUID conversation = opened.id;
+            UUID authority = opened.authority;
             if (expectedGrant != null && !expectedGrant.equals(authority)) {
                 close();
                 return;
@@ -286,7 +291,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             accepted.own(transport::close);
             transport.tools = tools();
             transport.connect();
-        } catch (JSONException | IllegalArgumentException malformed) {
+        } catch (IllegalArgumentException malformed) {
             state = DirectRealtimeClient.State.RECOVERY_REQUIRED;
             publish();
         }
@@ -406,6 +411,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     @Override public void close() {
         if (closed) return;
         closed = true;
+        calls.close();
         retireReader();
         scope.close();
         owner.removeCallbacks(reconnect);

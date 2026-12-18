@@ -149,6 +149,15 @@ public class MainActivity extends AppCompatActivity {
         shell.start();
     }
 
+    // Resizing preserves the admitted screen and its sole socket. Locale and
+    // theme changes still recreate the Activity through the normal admission path.
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        var content = findViewById(android.R.id.content);
+        content.requestLayout();
+        ViewCompat.requestApplyInsets(content);
+    }
+
     @Override protected void onPostResume() {
         super.onPostResume();
         if (auth != null) {
@@ -192,6 +201,7 @@ public class MainActivity extends AppCompatActivity {
                 body.setVisibility(View.GONE);
                 bar.setVisibility(View.VISIBLE);
                 logout.setVisibility(View.VISIBLE);
+                recovery.setVisibility(View.VISIBLE);
                 recovery.removeAllViews();
                 int space = getResources().getDimensionPixelSize(R.dimen.nx_24);
                 recovery.setPadding(space, space, space, space);
@@ -212,7 +222,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return;
             }
-            if (recovery != null) recovery.removeAllViews();
+            if (recovery != null) { recovery.removeAllViews(); recovery.setVisibility(View.GONE); }
             body.setVisibility(View.VISIBLE);
             if (!showingAuth) {
                 showingAuth = true;
@@ -226,11 +236,12 @@ public class MainActivity extends AppCompatActivity {
                 || !mountedScope.getSessionEpoch().equals(admitted.getSessionEpoch())
                 || !mountedScope.getCurrentUserId().equals(admitted.getCurrentUserId())) {
             showingAuth = false;
-            if (recovery != null) recovery.removeAllViews();
+            if (recovery != null) { recovery.removeAllViews(); recovery.setVisibility(View.GONE); }
             findViewById(R.id.main_content).setVisibility(View.VISIBLE);
             mountedScope = admitted;
             bar.setVisibility(View.VISIBLE);
-            logout.setVisibility(View.VISIBLE);
+            bar.setMinimumHeight(getResources().getDimensionPixelSize(R.dimen.nx_24) * 2);
+            logout.setVisibility(View.GONE);
             boolean remoteContacts = BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
                     && auth.isCurrentScope(admitted.getCurrentUserId(), admitted.getSessionEpoch());
             var repository = remoteContacts
@@ -300,6 +311,19 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
             var home = new HomeFragment(contacts, profile, inbox, openGroups);
+            if (scopedInbox) home.bindUnread(messages::selectUnread);
+            home.bindMenu(() -> {
+                if (!bindingClosed && mountedScope == admitted && auth.isCurrentScope(account, localEpoch)) {
+                    shell.logout();
+                    renderSession();
+                }
+            }, () -> {
+                if (groups != null && groups == GroupsIntegration.get() && groups.scope.hasAccess()
+                        && !bindingClosed && auth.isCurrentScope(account, localEpoch)) {
+                    startActivity(new android.content.Intent(this,
+                            com.nexa.chat.feature.groups.ui.GroupsActivity.class).putExtra("openCreate", true));
+                }
+            });
             if (sameScope) {
                 home.selectInitialTab(previousBinding.tab);
             }

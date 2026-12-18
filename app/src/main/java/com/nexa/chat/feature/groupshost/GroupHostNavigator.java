@@ -219,6 +219,9 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             input.setBackgroundResource(R.drawable.nx_entry);
             input.setTextSize(16);
             input.setPadding(padding / 2, padding / 2, padding / 2, padding / 2);
+            input.setImeOptions(input.getImeOptions()
+                    | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
             input.setMinHeight(2 * padding);
             feedback.setTextAppearance(R.style.NexaCaption);
             input.setHint(R.string.group_host_input);
@@ -435,6 +438,10 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 if (members != null) members.close();
                 screen.resetPages();
                 rosterPeriod = period;
+                var calls = new com.nexa.chat.feature.calling.CallController(
+                        () -> window == this && period.equals(session.period().orElse(null)),
+                        ignored -> false, null, null);
+                screen.bindCalls(calls.bind(activity, null));
                 members = new ChatMembers(screen,group.toString(),selfName.get(),
                         () -> current() && period.equals(session.period().orElse(null)));
                 members.start();

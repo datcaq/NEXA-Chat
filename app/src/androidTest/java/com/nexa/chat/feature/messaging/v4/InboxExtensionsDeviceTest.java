@@ -1,0 +1,53 @@
+package com.nexa.chat.feature.messaging.v4;
+
+import android.widget.LinearLayout;
+import android.widget.Button;
+import androidx.test.core.app.ActivityScenario;
+import com.nexa.chat.MainActivity;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.*;
+import java.time.Instant;
+import java.util.*;
+import org.junit.Test;
+import static org.junit.Assert.*;
+import static java.util.UUID.randomUUID;
+
+public class InboxExtensionsDeviceTest {
+    @Test public void archivedFilterUsesOnlyConfirmedSnapshotAndRejectsStaleCallbacks() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                var scope = new Scope(randomUUID(),randomUUID(),randomUUID());
+                var state = new PremiumInboxState(scope);
+                var row = new Summary(randomUUID(),Type.GROUP,null,null,Instant.EPOCH,"1","2",
+                        null,randomUUID(),null,6,"3");
+                state.snapshot(scope,"1",Collections.singletonList(row));
+                var strip = new LinearLayout(activity);
+                var callbacks = new ArrayList<MessagingContractAdapter.Receiver>();
+                var source = new MessagingContractAdapter.Source() {
+                    public Runnable subscribe(Scope s, MessagingContractAdapter.Receiver receiver) {
+                        callbacks.add(receiver);
+                        return () -> {};
+                    }
+                    public boolean submit(MessagingContract.Command command) { fail(); return false; }
+                };
+                var tools = new InboxExtensions(strip,scope,() -> scope,source,() -> {});
+                tools.resume();
+                var pending = new MessagingContract.Request(randomUUID(),randomUUID(),
+                        MessagingContract.Status.PENDING,true);
+                callbacks.get(0).snapshot(scope,1,Collections.singletonList(pending),
+                        Collections.singleton(row.conversationId()));
+                assertTrue(((Button)strip.getChildAt(0)).getText().toString().endsWith("(1)"));
+                assertFalse(tools.includes(state,row));
+                strip.getChildAt(1).performClick();
+                assertTrue(tools.includes(state,row));
+                assertEquals(Integer.valueOf(6),row.unreadCount());
+                tools.pause();
+                tools.resume();
+                callbacks.get(0).snapshot(scope,2,Collections.singletonList(pending),Collections.emptySet());
+                assertFalse(((Button)strip.getChildAt(0)).getText().toString().endsWith("(1)"));
+                tools.close();
+                assertFalse(tools.includes(state,row));
+            });
+        }
+    }
+}

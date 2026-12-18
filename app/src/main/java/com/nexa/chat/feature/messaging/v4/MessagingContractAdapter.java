@@ -32,18 +32,26 @@ public final class MessagingContractAdapter implements AutoCloseable {
 
     public MessagingRepository repository() { return repository; }
 
+    private Runnable changed = () -> {};
+    public void observe(Runnable listener) { changed = Objects.requireNonNull(listener); }
+
+    public void disconnect() {
+        repository.reconnect();
+        Runnable cancel = unsubscribe;
+        unsubscribe = () -> {};
+        cancel.run();
+    }
+
     public boolean connect() {
         if (closed || source == null) return false;
         if (!session.equals(current.get())) { close(); return false; }
-        repository.reconnect();
-        unsubscribe.run();
-        unsubscribe = () -> {};
+        disconnect();
         Object ticket = repository.generation();
         Runnable cancel = source.subscribe(session, new Receiver() {
             @Override public void snapshot(Scope owner, long revision,
                     List<MessagingContract.Request> requests, Set<UUID> archive) {
                 if (!session.equals(current.get())) close();
-                else repository.replace(ticket, owner, revision, requests, archive);
+                else if (repository.replace(ticket, owner, revision, requests, archive)) changed.run();
             }
             @Override public void rejected(MessagingContract.Command command) {
                 repository.rejected(ticket, command);
@@ -57,6 +65,7 @@ public final class MessagingContractAdapter implements AutoCloseable {
     @Override public void close() {
         if (closed) return;
         closed = true;
+        changed = () -> {};
         repository.close();
         unsubscribe.run();
         unsubscribe = () -> {};

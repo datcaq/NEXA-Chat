@@ -2,7 +2,7 @@
     <item><selector>
         <item android:state_checked="true">
             <inset android:insetLeft="5dp" android:insetRight="5dp" android:insetTop="7dp" android:insetBottom="7dp">
-                <shape><solid android:color="@color/home_accent_container"/><corners android:radius="18dp"/></shape>
+                <shape><solid android:color="@color/home_accent_container"/><corners android:radius="32dp"/></shape>
             </inset>
         </item>
         <item android:drawable="@android:color/transparent"/>

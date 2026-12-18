@@ -22,6 +22,14 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
     private final Timer timer;
     private final IceCandidateQueue local = new IceCandidateQueue(), remote = new IceCandidateQueue();
     private final Set<UUID> events = new HashSet<>();
+    private Runnable changed = () -> {};
+    private boolean micOn;
+    private long connectedAt;
+    void observe(Runnable listener) { changed = listener; }
+    boolean muted() { return !micOn; }
+    boolean videoEnabled() { return videoOn; }
+    long connectedAt() { return connectedAt; }
+
     private long sequence = -1, deadline;
     private Runnable cancel = () -> {};
     private boolean started, applying, remoteSet, localSet, connected, videoOn, foreground = true;
@@ -53,11 +61,13 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
 
     private boolean move(State next) {
         if (!active() || !machine.move(next)) return false;
+        if (next == CONNECTED && connectedAt == 0) connectedAt = System.nanoTime();
         long token = ++deadline;
         cancel.run();
         if (next != CONNECTED) cancel = timer.schedule(() -> {
             if (token == deadline && active()) finish(FAILED, exitKind());
         });
+        changed.run();
         return true;
     }
 
@@ -180,14 +190,18 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
         return foreground && (state() == CONNECTED || state() == CONNECTING);
     }
     @Override public boolean microphone(boolean enabled) {
-        return active() && started && (!enabled || canCapture() && micGranted.getAsBoolean())
-                && audio.microphone(enabled);
+        if (!active() || !started || enabled && (!canCapture() || !micGranted.getAsBoolean())
+                || !audio.microphone(enabled)) return false;
+        micOn = enabled;
+        changed.run();
+        return true;
     }
     @Override public boolean camera(boolean enabled) {
         if (!active() || !started || !scope.video
                 || enabled && (!canCapture() || !cameraGranted.getAsBoolean())) return false;
         if (!camera.camera(enabled)) return false;
         videoOn = enabled;
+        changed.run();
         return true;
     }
     @Override public boolean switchCamera() {
@@ -222,7 +236,7 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
             try { if (started) audio.microphone(false); }
             finally {
                 try { if (started && scope.video) camera.camera(false); }
-                finally { peer.close(); }
+                finally { micOn = videoOn = false; peer.close(); changed.run(); }
             }
         }
     }

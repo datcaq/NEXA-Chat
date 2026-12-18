@@ -57,6 +57,7 @@ public final class ForegroundAuthE2eTest {
             assertFalse(sid.equals(epoch));
             assertFalse(auth.serverSessionId(id, UUID.randomUUID()).isPresent());
             assertFalse(auth.serverSessionId(UUID.randomUUID(), epoch).isPresent());
+            onView(withId(R.id.home_tab_menu)).perform(click());
             onView(withId(R.id.home_tab_profile)).perform(click());
             for (int rotation = 0; rotation < 2; rotation++) {
                 scenario.recreate();
@@ -66,7 +67,9 @@ public final class ForegroundAuthE2eTest {
                 scenario.onActivity(activity ->
                         assertEquals(View.VISIBLE, activity.findViewById(R.id.home_panel_profile).getVisibility()));
             }
-            onView(withText(R.string.auth_logout)).perform(click());
+            onView(withId(R.id.home_tab_menu)).perform(click());
+            onView(withId(R.id.menu_logout)).perform(androidx.test.espresso.action.ViewActions.scrollTo(), click());
+            onView(withId(android.R.id.button1)).perform(click());
             assertFalse(auth.serverSessionId(id, epoch).isPresent());
             scenario.onActivity(activity -> {
                 assertNull(activity.currentForegroundHome());
@@ -100,6 +103,7 @@ public final class ForegroundAuthE2eTest {
             SessionSnapshot first = login(scenario, fixture("authPhoneA"), fixture("authPasswordA"));
             String draft = UUID.randomUUID().toString();
             scenario.onActivity(activity -> {
+                activity.findViewById(R.id.home_tab_menu).performClick();
                 activity.findViewById(R.id.home_tab_profile).performClick();
                 assertTrue(activity.findViewById(R.id.profile_edit).performClick());
                 ((EditText) activity.findViewById(R.id.profile_name)).setText(draft);
@@ -117,6 +121,7 @@ public final class ForegroundAuthE2eTest {
             assertNotEquals(first.getCurrentUserId(), next.getCurrentUserId());
             assertNotEquals(first.getSessionEpoch(), next.getSessionEpoch());
             scenario.onActivity(activity -> {
+                activity.findViewById(R.id.home_tab_menu).performClick();
                 activity.findViewById(R.id.home_tab_profile).performClick();
                 var name = (EditText) activity.findViewById(R.id.profile_name);
                 assertNotEquals(draft, name.getText().toString());
@@ -250,7 +255,9 @@ public final class ForegroundAuthE2eTest {
             scenario.onActivity(activity ->
                     assertFalse(activity.findViewById(R.id.contacts_send_invitation).isEnabled()));
 
-            onView(withText(R.string.auth_logout)).perform(click());
+            onView(withId(R.id.home_tab_menu)).perform(click());
+            onView(withId(R.id.menu_logout)).perform(androidx.test.espresso.action.ViewActions.scrollTo(), click());
+            onView(withId(android.R.id.button1)).perform(click());
             login(scenario, fixture("authPhoneB"), fixture("authPasswordB"));
             onView(withId(R.id.home_tab_contacts)).perform(click());
             scenario.onActivity(activity ->

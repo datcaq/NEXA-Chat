@@ -53,11 +53,20 @@ public class CallingDeviceTest {
                 coordinator.attach(activity);
                 assertSame(retained.get(),coordinator.session());
                 assertEquals(CallStateMachine.State.OUTGOING,coordinator.session().state());
+                var controller = new CallController(() -> true, scope -> scope == admission,null,null);
+                controller.restore(coordinator);
+                var panel = controller.bind(activity, "Fixture");
+                assertEquals(com.nexa.chat.ui.CallPanel.State.OUTGOING,panel.state());
+                assertTrue(panel.allowed(com.nexa.chat.ui.CallPanel.Action.CANCEL));
+                assertFalse(panel.allowed(com.nexa.chat.ui.CallPanel.Action.CAMERA));
                 coordinator.revoke(new CallAdmission(chat, () -> chat, randomUUID(), me,
                         admission.participants,false,false));
                 assertSame(retained.get(),coordinator.session());
                 coordinator.revoke(admission);
                 assertNull(coordinator.session());
+                assertEquals(com.nexa.chat.ui.CallPanel.State.ENDED,panel.state());
+                controller.close();
+                panel.detach();
                 assertEquals(CallStateMachine.State.ENDED,retained.get().state());
             });
         }

@@ -165,6 +165,10 @@ public final class AuthFragment extends Fragment {
         password.setOnEditorActionListener((field, action, event) -> submitFromKeyboard(submit, action));
         otp.setOnEditorActionListener((field, action, event) -> submitFromKeyboard(submit, action));
 
+        view.findViewById(R.id.auth_forgot).setOnClickListener(v ->
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.v4_forgot).setMessage(R.string.v4_recovery)
+                        .setPositiveButton(android.R.string.ok, null).show());
         view.findViewById(R.id.auth_switch).setOnClickListener(v -> {
             countryField.setError(null);
             phoneField.setError(null);
@@ -356,6 +360,7 @@ public final class AuthFragment extends Fragment {
         view.findViewById(R.id.auth_phone_field).setEnabled(canChangeInput);
         otpField.setEnabled(!state.loading);
         View passwordField = view.findViewById(R.id.auth_password_field);
+        view.findViewById(R.id.auth_forgot).setVisibility(signIn ? View.VISIBLE : View.GONE);
         passwordField.setVisibility(signIn ? View.VISIBLE : View.GONE);
         passwordField.setEnabled(!state.loading);
         submit.setEnabled(!state.loading && !challengeReady);

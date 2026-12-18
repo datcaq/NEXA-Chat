@@ -116,17 +116,20 @@ public class GroupsFlowTest {
           .perform(replaceText("+84912345678"), closeSoftKeyboard());
       onView(withText(R.string.groups_search)).perform(click());
       onView(withText(R.string.groups_select)).perform(click());
-      onView(withText("Xem người đã chọn (2)")).check(matches(isDisplayed()));
+      onView(withText(InstrumentationRegistry.getInstrumentation().getTargetContext()
+          .getString(R.string.groups_review, 2))).check(matches(isDisplayed()));
       scenario.recreate();
       onView(withId(R.id.groups_name_input)).check(matches(withText("NEXA Study")));
-      onView(withText("Xem người đã chọn (2)")).check(matches(isDisplayed()));
+      onView(withText(InstrumentationRegistry.getInstrumentation().getTargetContext()
+          .getString(R.string.groups_review, 2))).check(matches(isDisplayed()));
       capture("02-create-selected");
       onView(withText(R.string.groups_submit)).perform(click());
       onView(withId(android.R.id.button1)).perform(click());
       onView(withText("NEXA Study")).check(matches(isDisplayed()));
       capture("03-group-details");
       onView(withText(R.string.groups_pending)).perform(click());
-      onView(withSubstring("Đang chờ")).check(matches(isDisplayed()));
+      onView(withSubstring(InstrumentationRegistry.getInstrumentation().getTargetContext()
+          .getString(R.string.groups_status_pending))).check(matches(isDisplayed()));
       capture("04-pending-invitations");
       Assert.assertEquals(List.of("friend", "phone-user"), groups.request.inviteeUserIds);
     }
@@ -320,7 +323,8 @@ public class GroupsFlowTest {
     try (ActivityScenario<GroupsActivity> next = ActivityScenario.launch(GroupsActivity.class)) {
       onView(withText(R.string.groups_create)).perform(click());
       onView(withId(R.id.groups_name_input)).check(matches(withText("")));
-      onView(withText("Xem người đã chọn (0)")).check(matches(isDisplayed()));
+      onView(withText(InstrumentationRegistry.getInstrumentation().getTargetContext()
+          .getString(R.string.groups_review, 0))).check(matches(isDisplayed()));
     }
   }
 

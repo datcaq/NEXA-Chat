@@ -29,6 +29,9 @@ public final class InboxProjectionBinding implements AutoCloseable {
     private final BiPredicate<Scope, PremiumInboxState> owns;
     private final Predicate<Summary> authorized;
     private final Consumer<UUID> open;
+    private Consumer<Summary> hold;
+
+    public void onHold(Consumer<Summary> action) { hold = action; }
     private long generation;
     private boolean closed;
 
@@ -91,6 +94,11 @@ public final class InboxProjectionBinding implements AutoCloseable {
             if (!authorized.test(row)) continue;
             var button = new InboxRow(list.getContext());
             bind(button, row, clock, ticket, revision);
+            if (hold != null) button.setOnLongClickListener(v -> {
+                if (hold == null || !currentRow(ticket,revision,row) || button.getParent() != list) return false;
+                hold.accept(row);
+                return true;
+            });
             list.addView(button);
         }
         if (!live() || ticket != generation || !revision.equals(state.snapshotRevision())) clear();
@@ -144,6 +152,7 @@ public final class InboxProjectionBinding implements AutoCloseable {
 
     /** Owner calls synchronously on invalidation, before recycling the container. */
     @Override public void close() {
+        hold = null;
         checkThread();
         if (closed) return;
         closed = true;

@@ -104,6 +104,9 @@ public class GroupsActivity extends AppCompatActivity {
               status.setText(R.string.groups_session_ended);
               finish();
             });
+    // Select the initial screen before the list can start a competing load.
+    if (state == null && getIntent().getBooleanExtra("openCreate", false)
+        && dependencies.scope.hasAccess()) vm.show("create");
     vm.changed.observe(this, v -> render());
     scopeAccess =
         dependencies.scope.onAccessChanged(
@@ -312,6 +315,8 @@ public class GroupsActivity extends AppCompatActivity {
               rememberListScroll();
               vm.show("incoming");
             });
+        if (!vm.busy && vm.error.isEmpty() && vm.groups.isEmpty())
+          status.setText(R.string.nav_empty);
         for (Summary g : vm.groups)
           rows.add(
               new GroupRowsAdapter.Row(
