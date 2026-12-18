@@ -180,6 +180,12 @@ def extended(owner,viewer,original,grouped):
     require(raw("GET",audioPath,b,200)==wav,"audio integrity")
     raw("GET",audioPath,c,404)
     require(two.request("GET",viewer+"/typed",200,b)[0]["id"]==voice["id"],"timeline")
+    snapshot=two.request("GET",viewer+"/snapshot",200,b)
+    by_id={x["id"]:x for x in snapshot}
+    require(by_id[msg]["quote"]==original and by_id[point["id"]]["kind"]=="LOCATION"
+            and by_id[voice["id"]]["kind"]=="VOICE" and not any("latitude" in x for x in snapshot),"merged projection")
+    two.request("GET",viewer+"/snapshot",404,c)
+    print("PASS fenced snapshot identity and quote")
     print("PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial")
     return audioPath
 
@@ -187,6 +193,9 @@ own=scope(next(x for x in one.request("GET",inbox,200,a)["items"] if x["conversa
 view=scope(row(two))
 message=row(two)["lastVisibleMessage"]["id"]
 ack=view+"/delivery/"+message
+second=one.request("POST","/api/v1/auth/login",200,body={"phoneE164":list(credentials)[1],"password":list(credentials.values())[1]})
+with ThreadPoolExecutor(2) as pool:
+    list(pool.map(lambda pair:pair[0].request("PUT",ack,204,pair[1]),[(one,b),(two,second["accessToken"])]))
 two.request("PUT",ack,204,b)
 one.request("PUT",ack,204,b)
 one.request("PUT",ack,404,c)

@@ -443,4 +443,34 @@ final class PremiumLab {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("audio/wav"))
         .body((byte[])read(auth,target(room,lineage,revision),id(message),true));
   }
+
+  // Internal only. Merge authorized lanes for display, never allocate a second canonical sequence.
+  @GetMapping("/snapshot")
+  ResponseEntity<?> snapshot(Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision) {
+    var scope=target(room,lineage,revision);
+    return ok(host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      var sql=new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(host.storage());
+      boolean group=row.type().equals("GROUP");
+      String table=group?"group_candidate_text_messages":"direct_text_messages";
+      String links=group?"candidate_group_reply":"candidate_direct_reply";
+      String mediaKind=group?
+          "(select case when u.media_type like 'image/%' then 'IMAGE' when u.media_type like 'video/%' then 'VIDEO' else 'FILE' end from candidate_group_upload u where u.message_id=m.id order by ordinal limit 1)":
+          "to_jsonb(m)->'media_items'->0->>'mediaType'";
+      String query="with visible as ("+RecipientProgress.visible(row)+"), timeline as ("+
+          "select m.id,m.server_sequence seq,m.created_at,m.sender_id=:actor own,coalesce("+mediaKind+",'TEXT') kind,"+
+          "parent.id quote,'legacy' lane from visible v join "+table+" m on m.id=v.id "+
+          "left join "+links+" l on l.child=m.id left join visible parent on parent.id=l.parent "+
+          """
+          union all select x.id,x.seq,x.created_at,x.actor=:actor,o.kind,null,'typed'
+          from lab_typed x join lab_audience a on a.message=x.id
+          join candidate_typed_operation o on o.actor=x.actor and o.operation=x.operation
+          where x.conversation_id=:conversation and a.viewer=:actor and a.lineage=:lineage
+            and a.visibility=:snapshotRevision)
+          select id,seq::text as sequence,created_at,own,kind,quote,lane from timeline
+          order by created_at desc,timeline.seq desc,id desc limit 50
+          """;
+      return sql.queryForList(query,RecipientProgress.params(actor,row).addValue("snapshotRevision",scope.visibility()));
+    }));
+  }
 }
