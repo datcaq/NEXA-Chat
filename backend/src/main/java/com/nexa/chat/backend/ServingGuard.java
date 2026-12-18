@@ -75,6 +75,7 @@ final class ServingGuard extends OncePerRequestFilter {
       return false;
     } finally { connection.disconnect(); }
   }
+  String retrySeconds(){return Integer.toString(window);}
   static String classify(String path,String method){
     if(path.startsWith("/api/v1/auth/")) return "auth";
     if(path.equals("/realtime")) return "socket";
@@ -89,7 +90,7 @@ final class ServingGuard extends OncePerRequestFilter {
     return "other";
   }
   private void count(String key){counters.computeIfAbsent(key,k->new LongAdder()).increment();}
-  private boolean allow(String operation,String identity)throws Exception{
+  boolean allow(String operation,String identity)throws Exception{
     byte[] digest=MessageDigest.getInstance("SHA-256").digest(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     return !db.queryForList("""
       insert into serving_rate(subject,action,bucket,hits)
@@ -109,7 +110,7 @@ final class ServingGuard extends OncePerRequestFilter {
     try {
       if(path.startsWith("/internal/")){
         res.setHeader("Cache-Control","no-store");
-        if(!"GET".equals(req.getMethod()) || !InetAddress.getByName(req.getRemoteAddr()).isLoopbackAddress()){
+        if(req.getHeader("Forwarded")!=null || req.getHeader("X-Forwarded-For")!=null || req.getHeader("X-Nexa-Source")!=null || !"GET".equals(req.getMethod()) || !InetAddress.getByName(req.getRemoteAddr()).isLoopbackAddress()){
           res.setStatus(404);return;
         }
         if(path.equals("/internal/ready")){
@@ -133,7 +134,7 @@ final class ServingGuard extends OncePerRequestFilter {
         source=req.getHeader("X-Nexa-Source");
         if(source==null || !source.matches("[0-9a-fA-F:.]{2,45}")) {res.setStatus(403);return;}
       }
-      if(!allow(op,source)){
+      if(!allow(op,"source:"+source)){
         res.setStatus(429);
         res.setHeader("Retry-After",Integer.toString(window));
         res.setHeader("Cache-Control","no-store");
