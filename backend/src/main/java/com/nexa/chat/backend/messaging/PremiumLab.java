@@ -31,6 +31,7 @@ final class PremiumLab {
   private final PersistentDirectRestPolicy policy;
   private final TypedDrafts drafts;
   private final VoiceCandidate.Policy codec;
+  private final TransferBudget budget;
   private final InboxHost host;
   private final RecipientProgress progress;
   private final PremiumEvents events;
@@ -57,6 +58,8 @@ final class PremiumLab {
     migrations.validate();
     if (migrations.info().pending().length!=0) throw new IllegalStateException("Uninstalled lab schema");
     host.storage().queryForList("select * from premium_read_cursor where false");
+    budget=new TransferBudget(host,new org.springframework.transaction.support.TransactionTemplate(manager),
+        env.getRequiredProperty("nexa.premium.lab.budget"));
     progress=new RecipientProgress(host);
     events=new PremiumEvents(host);
     lookup=new NamedLookup(host);
@@ -168,7 +171,18 @@ final class PremiumLab {
   @ExceptionHandler({IllegalArgumentException.class,IOException.class})
   ResponseEntity<?> bad(){return INVALID_REQUEST.response();}
   @ExceptionHandler({org.springframework.dao.DataAccessException.class,org.springframework.transaction.TransactionException.class})
-  ResponseEntity<?> unavailable(){return AUTHORITY_UNAVAILABLE.response();}
+  ResponseEntity<?> unavailable(RuntimeException e){
+    for(Throwable x=e;x!=null;x=x.getCause())
+      if(x instanceof java.sql.SQLException sql && "P4201".equals(sql.getSQLState())) return exhausted();
+    return AUTHORITY_UNAVAILABLE.response();
+  }
+  @ExceptionHandler(TransferBudget.Exhausted.class)
+  ResponseEntity<?> exhausted(){
+    return ResponseEntity.status(429).cacheControl(CacheControl.noStore()).body(Map.of("code","STORAGE_BUDGET"));
+  }
+  @org.springframework.scheduling.annotation.Scheduled(fixedDelay=30000)
+  void expire(){budget.sweep();}
+
   static final String PROTOCOL="nexa.premium.lab.v1";
   record Frame(UUID eventId,String kind,String conversationType,UUID conversationId,UUID lineage,
                String visibilityRevision,String revision,Map<String,Object> payload) {}
@@ -274,8 +288,10 @@ final class PremiumLab {
       @PathVariable String revision,@PathVariable String op,HttpServletRequest req,
       @RequestHeader("X-Content-SHA256") String sha) throws IOException {
     try {
-      return ok(Map.of("attachmentId",media.upload(auth,target(room,lineage,revision),id(op),
-          req.getContentType(),sha,req.getInputStream(),ttl)));
+      var scope=target(room,lineage,revision);
+      return ok(Map.of("attachmentId",budget.transfer(auth,scope,req.getContentLengthLong(),req.getInputStream(),
+          in->media.upload(auth,scope,id(op),
+          req.getContentType(),sha,in,ttl))));
     } catch (com.nexa.chat.backend.media.LocalMediaStaging.Rejected invalid) { throw INVALID_REQUEST.failure(); }
   }
 
@@ -332,8 +348,9 @@ final class PremiumLab {
       requireSend(auth,scope,row);
       return true;
     });
-    return ok(drafts.stage(auth,scope,id(operation),req.getContentType(),
-        req.getInputStream().readNBytes(codec.maxBytes()+1),sha,codec,ttl));
+    return ok(budget.transfer(auth,scope,req.getContentLengthLong(),req.getInputStream(),
+        in->drafts.stage(auth,scope,id(operation),req.getContentType(),
+        in.readNBytes(codec.maxBytes()+1),sha,codec,ttl)));
   }
 
   @DeleteMapping("/voice/{operation}")
@@ -472,5 +489,27 @@ final class PremiumLab {
           """;
       return sql.queryForList(query,RecipientProgress.params(actor,row).addValue("snapshotRevision",scope.visibility()));
     }));
+  }
+
+  @GetMapping("/history/{message}/stream/{upload}")
+  ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody> stream(
+      Authentication auth,@PathVariable String room,@PathVariable String lineage,
+      @PathVariable String revision,@PathVariable String message,@PathVariable String upload){
+    var scope=target(room,lineage,revision);
+    var mid=id(message);
+    var file=id(upload);
+    var info=media.projection(auth,scope,mid).stream().filter(f->file.equals(f.id())).findFirst()
+        .orElseThrow(NOT_FOUND::failure);
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentLength(info.length())
+        .contentType(MediaType.APPLICATION_OCTET_STREAM).body(out->{
+          for(int offset=0;offset<info.length();offset+=65536){
+            byte[] data;
+            try {data=media.chunk(auth,scope,mid,file,offset);}
+            catch(RuntimeException denied){return;}
+            if(data.length!=Math.min(65536,info.length()-offset)) return;
+            out.write(data);
+            out.flush();
+          }
+        });
   }
 }

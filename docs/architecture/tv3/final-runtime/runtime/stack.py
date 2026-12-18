@@ -32,7 +32,7 @@ for key in ("replica","legacy"):
     services[key] = copy.deepcopy(app)
 services["legacy"]["environment"]["NEXA_PREMIUM_READ_CURSOR_ENABLED"]="false"
 for name in ("app","replica"):
-    services[name]["environment"].update(NEXA_PREMIUM_LAB_ENABLED="true",NEXA_PREMIUM_LAB_MIGRATE="true",NEXA_PREMIUM_LAB_TTL="900",NEXA_PREMIUM_LAB_MAXBYTES="2000000",NEXA_PREMIUM_LAB_MAXMILLIS="60000")
+    services[name]["environment"].update(NEXA_PREMIUM_LAB_ENABLED="true",NEXA_PREMIUM_LAB_MIGRATE="true",NEXA_PREMIUM_LAB_BUDGET="40000000,80000000,33554432,3,12,200000000,20000000",NEXA_PREMIUM_LAB_TTL="900",NEXA_PREMIUM_LAB_MAXBYTES="2000000",NEXA_PREMIUM_LAB_MAXMILLIS="60000")
 services["replica"]["depends_on"]["app"]={"condition":"service_healthy"}
 (root/"marker.sql").write_text("create table premium_lab_opt_in(id integer primary key);")
 progress=Path("backend/src/main/resources/premium-candidate/V20261218_1__recipient_progress.sql").resolve()

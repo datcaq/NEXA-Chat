@@ -106,9 +106,10 @@ class GroupWssCandidatePostgresTest {
     var lab = org.flywaydb.core.Flyway.configure().dataSource(jdbc.getDataSource())
         .locations("classpath:premium-lab").table("premium_lab_history")
         .baselineVersion("0").baselineOnMigrate(true).load();
-    assertEquals(6,lab.migrate().migrationsExecuted);
+    assertEquals(7,lab.migrate().migrationsExecuted);
     lab.validate();
     assertEquals(0,lab.migrate().migrationsExecuted);
+    jdbc.update("insert into premium_storage_policy values(true,50000000,100000000,33554432,8,100,500000000,1000000) on conflict do nothing");
     assertEquals(0, migrations.migrate().migrationsExecuted);
     assertEquals(before,jdbc.queryForList("select id from conversations order by id"));
     System.out.println("PREMIUM migration=" + migrations.info().current().getVersion()
