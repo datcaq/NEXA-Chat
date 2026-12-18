@@ -1,5 +1,5 @@
 {
-  "status": "PROPOSED, synthetic review only",
+  "status": "Synthetic Inbox candidate. WSS pending TV2.",
   "valid": [
     {
       "items": [
@@ -30,7 +30,7 @@
           "title": "Nhóm",
           "avatarRef": null,
           "visibleUpdatedAt": "2026-12-18T00:00:00Z",
-          "revision": "1",
+          "revision": "0",
           "visibilityRevision": "2",
           "directAuthorityId": null,
           "membershipPeriod": "00000000-0000-4000-8000-000000000005",
@@ -46,6 +46,33 @@
       "items": [],
       "nextCursor": null,
       "snapshotRevision": "2"
+    },
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": "Example",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "FILE",
+            "excerpt": null
+          },
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "1"
     }
   ],
   "invalid": [
@@ -124,14 +151,5 @@
       "snapshotRevision": "1"
     }
   ],
-  "proposedEvent": {
-    "eventId": "00000000-0000-4000-8000-000000000006",
-    "kind": "SUMMARY_CHANGED",
-    "conversationId": "00000000-0000-4000-8000-000000000001",
-    "conversationType": "DIRECT",
-    "lineage": "00000000-0000-4000-8000-000000000002",
-    "revision": "1",
-    "visibilityRevision": "2",
-    "payload": {}
-  }
+  "eventVectors": "TV3_V3_WSS_VECTORS.json"
 }

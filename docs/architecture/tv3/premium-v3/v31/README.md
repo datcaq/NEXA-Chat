@@ -1,12 +1,14 @@
 # TV3 Premium V3.1 and V3.2 candidate
 
+Historical evidence. See [current executable results](../v32/README.md) for the owner addendum and latest acceptance.
+
 Partial. Internal Inbox runs inside the combined disposable backend. No public Inbox capability is registered. No migration, production setting, Android code or staging environment changed. R08 remains default deny and R05 production remains rejected.
 
 ## Source
 
 - Successor branch `codex/tv3-premium-v3-inbox-read-receipts` from `4981b91231dcbddcea0e7ca3839832504a184b14`.
 - Tested source `5bea3fbc659ac7e601ca588b91c2095db19713f2`, tree `3dfa12f2275da8f75cfd3e1caa8c31baa8295701`, backend subtree `0ee072e68868d16c614d793c2526c230c883a9f4`.
-- Resolve the documentation commit using `git log -1 --format=%H -- docs/architecture/tv3/premium-v3/v31/README.md`. Compare its backend subtree to the tested source. The publication record outside Git contains the verified remote SHA.
+- Resolve the documentation commit using `git log -1 --format=%H -- docs/architecture/tv3/premium-v3/v31/README.md`. Compare its backend subtree to the tested source. This is an intermediate checkpoint only.
 
 ## Executable boundary
 

@@ -1,5 +1,7 @@
 # Premium V3 • PARTIAL
 
+Historical evidence. See [current executable results](v32/README.md) for the owner addendum and latest acceptance.
+
 Backend candidate a8dedcd932b85e8983debe9057bad21802d90f7e, tree 035e182c897f3a0d64aea427ea6fc484955b8a27. Publication adds only this documentation directory. Resolve publication with git rev-parse HEAD after checkout and compare HEAD:backend with the candidate. No staging deployment. R05 production rejected. R08 default deny.
 
 |Feature|Contract|Implementation|PostgreSQL|HTTP/WSS|Owner review|Verdict|

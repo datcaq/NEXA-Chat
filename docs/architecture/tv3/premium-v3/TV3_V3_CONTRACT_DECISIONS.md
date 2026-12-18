@@ -1,6 +1,18 @@
-# Owner decision queue
+# Owner decisions • Premium V3.1/V3.2
 
-EXISTING covers current R1 and GROUP v2. APPROVED CONTRACT applies only to their existing behavior. IMPLEMENTED for the internal batch and continuation does not imply approval of the V3 wire. No V3 owner acceptance recorded.
+The owner update supplied by Phuc supersedes the original queue below. TV1 reports 625/625 Android JVM presentation tests. TV3 has not repeated that run or verified live binding.
+
+|ID|TV1|TV2|TV3 action|
+|---|---|---|---|
+|I1|Approved with conditions|Approved|Disposable Inbox. Immutable projection, visible persisted preview, nullable unsupported fields.|
+|I2|Agreed|Approved|Absolute 300 seconds. Signed session-bound snapshot with invalidation.|
+|R1|Approved with conditions|Approved with C1 clarification|Foreground rendered visible prefix only. [C1](TV3_V3_C1_READ_THRESHOLD_CONTRACT.md) needs TV2 field and observation evidence confirmation.|
+|R2|Agreed|Approved|Recipient proof and privacy remain mandatory. No receipt provider yet.|
+|D1|Agreed|Approved|TV3 has not certified migration lineage, initialization or restart. No version allocated.|
+|C2|Agreed with TV2 pending exact specification|Exact discovery and WSS requested|[Discovery](TV3_V3_C2_CAPABILITY_CONTRACT.md) candidate and [event contract](TV3_V3_WSS_EVENTS.md) awaiting targeted TV2 confirmation.|
+|W1|No additional verdict supplied|Exact contract requested|No new frames or negotiated transport binding.|
+
+## Historical proposals, superseded where updated above
 
 |ID|Owner|PROPOSED decision to accept or amend|
 |---|---|---|
@@ -17,5 +29,3 @@ EXISTING covers current R1 and GROUP v2. APPROVED CONTRACT applies only to their
 |V1|TV1 + TV2|Choose voice MIME, codec, duration, byte cap, server decoding, cancellation and playback ACL. No FILE alias.|
 |T1|TV1 + TV3|Approve provider, languages, per-request consent, retention and costs. Disabled today with zero requests, zero budget, no languages and no external retention. Target locale only. Load authorized content server-side and revalidate before response.|
 |D1|DB owners|Confirm supported lineage, backfill, migration allocation and rollback rehearsal.|
-
-Do not infer owner signoff from proposed vectors. No request was sent externally.
