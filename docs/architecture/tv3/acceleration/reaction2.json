@@ -1,0 +1,19 @@
+{
+  "head": "8dc42753846ee4c6d820b6beaec1d3f9e0d3bf0a",
+  "tree": "8befe6ebe269dc864343d6848647131ca09ab70a",
+  "tests": [
+    "\"Suite\",\"Head\",\"DatabaseVersion\",\"Tests\",\"Pass\",\"Fail\",\"Error\",\"Skipped\",\"ExitCode\",\"Status\",\"StartedUtc\",\"FinishedUtc\"",
+    "\"GroupWss\",\"8dc42753846ee4c6d820b6beaec1d3f9e0d3bf0a\",\"16.16\",\"27\",\"27\",\"0\",\"0\",\"0\",\"0\",\"PASS\",\"2026-12-18T06:53:20.0258772Z\",\"2026-12-18T06:55:09.2882937Z\""
+  ],
+  "candidate": {
+    "status": "CANDIDATE_TESTED",
+    "scope": "Own reaction only. Old operation returns its original event, never rolls current state back. No peer aggregates or push.",
+    "change": {
+      "operationId": "00000000-0000-4000-8000-000000000001",
+      "messageId": "00000000-0000-4000-8000-000000000002",
+      "expectedRevision": "1",
+      "reaction": null
+    },
+    "event": "REACTION_CHANGED"
+  }
+}
