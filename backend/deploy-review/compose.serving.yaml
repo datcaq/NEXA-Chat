@@ -1,0 +1,183 @@
+name: nexa-serving-review
+x-safe:
+  restart: 'no'
+  logging: &id001
+    driver: local
+    options:
+      max-size: 8m
+      max-file: '3'
+  security_opt: &id002
+  - no-new-privileges:true
+services:
+  db:
+    restart: 'no'
+    logging: *id001
+    security_opt: *id002
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    networks:
+    - storage
+    mem_limit: 768m
+    cpus: 1
+    environment:
+      POSTGRES_DB: nexa
+      POSTGRES_USER: bootstrap
+      POSTGRES_PASSWORD_FILE: /run/secrets/bootstrap
+    secrets:
+    - bootstrap
+    volumes:
+    - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+      - CMD
+      - pg_isready
+      - -U
+      - bootstrap
+      - -d
+      - nexa
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  api:
+    restart: 'no'
+    logging: *id001
+    security_opt: *id002
+    build:
+      context: .
+      args:
+        EXPECTED_SHA256: ${EXPECTED_SHA256:?provide verified artifact hash}
+    networks:
+    - storage
+    - front
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 768m
+    cpus: 1
+    cap_drop:
+    - ALL
+    read_only: true
+    volumes:
+    - media:/var/lib/nexa/media
+    tmpfs:
+    - /tmp:size=64m,mode=1777,noexec,nosuid
+    environment:
+      NEXA_PREMIUM_LAB_ENABLED: 'false'
+      NEXA_PREMIUM_LAB_MIGRATE: 'false'
+      SPRING_SERVLET_MULTIPART_ENABLED: "true"
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 3MB
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 4MB
+      SPRING_PROFILES_ACTIVE: serving-candidate
+      SPRING_FLYWAY_ENABLED: 'false'
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      DATABASE_URL: jdbc:postgresql://db:5432/nexa
+      DATABASE_USER: nexa_app
+      LOGGING_LEVEL_ROOT: WARN
+      NEXA_SERVING_MEDIA: /var/lib/nexa/media
+      NEXA_SERVING_TRUST_PROXY: 'true'
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '8'
+      SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT: '3000'
+      SERVER_SHUTDOWN: graceful
+      SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 30s
+      SERVER_TOMCAT_CONNECTION_TIMEOUT: 20s
+      NEXA_AUTH_PRIVATE_KEY_FILE: /run/secrets/signing
+      NEXA_AUTH_PUBLIC_KEY_FILE: /run/secrets/verification
+      NEXA_PREMIUM_READ_RECEIPT_ENABLED: 'false'
+      NEXA_PREMIUM_INBOX_ENABLED: 'false'
+      NEXA_PREMIUM_DISCOVERY_ENABLED: 'false'
+      NEXA_PREMIUM_READ_CURSOR_ENABLED: 'false'
+      NEXA_MESSAGING_DIRECT_REST_ENABLED: 'false'
+      NEXA_MESSAGING_DIRECT_WSS_ENABLED: 'false'
+      NEXA_AUTH_ISSUER: ${NEXA_AUTH_ISSUER:?approved value required}
+      NEXA_AUTH_SIGNING_KID: ${NEXA_AUTH_SIGNING_KID:?approved value required}
+      NEXA_AUTH_JWK_SET_URI: ${NEXA_AUTH_JWK_SET_URI:?approved value required}
+      NEXA_SERVING_WINDOW: ${NEXA_SERVING_WINDOW:?approved value required}
+      NEXA_SERVING_RESERVE: ${NEXA_SERVING_RESERVE:?approved value required}
+      NEXA_SERVING_LIMIT_AUTH: ${NEXA_SERVING_LIMIT_AUTH:?approved value required}
+      NEXA_SERVING_LIMIT_INBOX: ${NEXA_SERVING_LIMIT_INBOX:?approved value required}
+      NEXA_SERVING_LIMIT_HISTORY: ${NEXA_SERVING_LIMIT_HISTORY:?approved value required}
+      NEXA_SERVING_LIMIT_SEND: ${NEXA_SERVING_LIMIT_SEND:?approved value required}
+      NEXA_SERVING_LIMIT_PROGRESS: ${NEXA_SERVING_LIMIT_PROGRESS:?approved value required}
+      NEXA_SERVING_LIMIT_REACTION: ${NEXA_SERVING_LIMIT_REACTION:?approved value required}
+      NEXA_SERVING_LIMIT_UPLOAD: ${NEXA_SERVING_LIMIT_UPLOAD:?approved value required}
+      NEXA_SERVING_LIMIT_DOWNLOAD: ${NEXA_SERVING_LIMIT_DOWNLOAD:?approved value required}
+      NEXA_SERVING_LIMIT_SOCKET: ${NEXA_SERVING_LIMIT_SOCKET:?approved value required}
+      NEXA_SERVING_LIMIT_SUBSCRIBE: ${NEXA_SERVING_LIMIT_SUBSCRIBE:?approved value
+        required}
+      NEXA_SERVING_LIMIT_OTHER: ${NEXA_SERVING_LIMIT_OTHER:?approved value required}
+    secrets:
+    - source: application
+      target: DATABASE_PASSWORD
+    - signing
+    - verification
+    - NEXA_PREMIUM_INBOX_CURSOR_KEY
+    - NEXA_MESSAGING_DIRECT_REST_CURSOR_KEY
+    - NEXA_MESSAGING_GROUP_CANDIDATE_CURSOR_KEY
+    healthcheck:
+      test:
+      - CMD
+      - bash
+      - -ec
+      - 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /internal/ready HTTP/1.1\r\nHost:
+        localhost\r\nConnection: close\r\n\r\n" >&3; read -r line <&3; [[ "$$line"
+        == HTTP/*\ 204* ]]'
+      interval: 15s
+      timeout: 4s
+      retries: 6
+    stop_grace_period: 45s
+  proxy:
+    restart: 'no'
+    logging: *id001
+    security_opt: *id002
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    networks:
+    - front
+    mem_limit: 192m
+    cpus: 0.5
+    ports:
+    - 127.0.0.1:38443:443
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?provide approved DNS name}
+    volumes:
+    - ./Caddyfile.serving:/etc/caddy/Caddyfile:ro
+    - tls:/data
+    healthcheck:
+      test:
+      - CMD
+      - caddy
+      - validate
+      - --config
+      - /etc/caddy/Caddyfile
+      interval: 60s
+      timeout: 8s
+      retries: 3
+    secrets:
+    - cert
+    - key
+networks:
+  storage:
+    internal: true
+  front:
+    internal: true
+volumes:
+  media: {}
+  pgdata: {}
+  tls: {}
+secrets:
+  bootstrap:
+    file: ${SECRET_ROOT:?set private path}/bootstrap
+  application:
+    file: ${SECRET_ROOT:?set private path}/application
+  signing:
+    file: ${SECRET_ROOT:?set private path}/signing
+  verification:
+    file: ${SECRET_ROOT:?set private path}/verification
+  NEXA_PREMIUM_INBOX_CURSOR_KEY:
+    file: ${SECRET_ROOT:?set private path}/NEXA_PREMIUM_INBOX_CURSOR_KEY
+  NEXA_MESSAGING_DIRECT_REST_CURSOR_KEY:
+    file: ${SECRET_ROOT:?set private path}/NEXA_MESSAGING_DIRECT_REST_CURSOR_KEY
+  NEXA_MESSAGING_GROUP_CANDIDATE_CURSOR_KEY:
+    file: ${SECRET_ROOT:?set private path}/NEXA_MESSAGING_GROUP_CANDIDATE_CURSOR_KEY
+  cert:
+    file: ${SECRET_ROOT:?set private path}/cert
+  key:
+    file: ${SECRET_ROOT:?set private path}/key

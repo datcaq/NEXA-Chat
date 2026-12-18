@@ -14,7 +14,7 @@ root=Path(sys.argv[1]).resolve()
 cfg=root/"compose.yaml"
 config=yaml.safe_load(cfg.read_text())
 project=config["name"]
-require(project.startswith("nexa-day7-final-") and config["services"]["db"]["environment"]["POSTGRES_DB"]==DB,
+require(project.startswith("nexa-day7-unified-") and config["services"]["db"]["environment"]["POSTGRES_DB"]==DB,
         "isolated database only")
 cmd=["docker","compose","-f",str(cfg)]
 def docker(*args,data=None):
@@ -26,7 +26,7 @@ def client(port):
     p=Probe(SimpleNamespace(origin="https://127.0.0.1:"+str(port),ca=str(root/"ca.pem"),connect=None,project=project))
     p.compose=cmd
     return p
-legacy,one,two=map(client,(30443,30444,30445))
+legacy,one,two=map(client,(31443,31444,31445))
 version=sql("show server_version")
 require(version.startswith("16.16"),"PostgreSQL version")
 print(project, DB, version)
@@ -257,6 +257,45 @@ print("PASS GROUP upload/retry/settle/download")
 from PIL import Image
 def staged(mime,data):
     return json.loads(raw("PUT",ga+"/uploads/"+str(uuid4()),a,200,data,mime))["attachmentId"]
+
+# Isolated rehearsal only. Move the policy through limiting states, then restore it.
+def budget(field,value):
+    require(field in ("capacity","pending","stored","active"),"known budget field")
+    sql("update premium_storage_policy set "+field+"="+str(int(value)))
+def upload_on(p,op,status):
+    with contextlib.closing(http.client.HTTPSConnection(p.origin.hostname,p.origin.port)) as conn:
+        conn.sock=p.tls()
+        conn.request("PUT",ga+"/uploads/"+op,pdf,{"Authorization":"Bearer "+a,
+            "Content-Type":"application/pdf","X-Content-SHA256":hashlib.sha256(pdf).hexdigest()})
+        result=conn.getresponse()
+        rawdata=result.read()
+        require(result.status==status,"budget expected "+str(status)+" got "+str(result.status))
+        return json.loads(rawdata)
+same=str(uuid4())
+with ThreadPoolExecutor(2) as pool:
+    twins=list(pool.map(lambda p:upload_on(p,same,200),(one,two)))
+require(twins[0]==twins[1],"owner operation unique across nodes")
+budget("pending",1)
+require(upload_on(one,str(uuid4()),429)["code"]=="STORAGE_BUDGET","pending quota")
+budget("pending",12)
+budget("capacity",20000001)
+upload_on(two,str(uuid4()),429)
+budget("capacity",200000000)
+budget("stored",1)
+two.request("POST",ga+"/media",429,a,{"clientMessageId":str(uuid4()),"body":"budget","attachmentIds":[twins[0]["attachmentId"]]})
+budget("stored",80000000)
+one.request("DELETE",ga+"/uploads/"+twins[0]["attachmentId"],204,a)
+require(sql("select count(*) from premium_upload_lease")=="0","leases released")
+sql("insert into premium_upload_lease values(gen_random_uuid(),gen_random_uuid(),2,now()-interval '1 hour')")
+print("PASS concurrent upload retry, pending/committed/capacity rejection, release")
+blob=b"%PDF-1.7\n"+b"safe "*2200000+b"\n%%EOF\n"
+file_id=staged("application/pdf",blob)
+record=one.request("POST",ga+"/media",200,a,{"body":"large","attachmentIds":[file_id],"clientMessageId":str(uuid4())})
+def stream_path(base):
+    return base+"/history/"+record["messageId"]+"/stream/"+file_id
+require(raw("GET",stream_path(gb),b,200)==blob,"full authorized stream")
+print("PASS full file bytes",len(blob))
+
 for fmt in ("PNG","JPEG"):
     buf=io.BytesIO()
     Image.new("RGB",(3,3)).save(buf,fmt)
@@ -285,7 +324,55 @@ docker("up","-d","--wait","--wait-timeout","200")
 require(raw("GET",download,b,200)==pdf and raw("GET",voicePath,b,200)[:4]==b"RIFF","restart integrity")
 print("PASS voice and media after process restart")
 
-one.request("DELETE",room+"/members/"+ids[1]+"/periods/"+item["membershipPeriod"],204,a)
+
+# Slow the client with an explicit receive window. Confirm admission stops on the next boundary.
+import socket
+def opened_stream(token):
+    conn=http.client.HTTPSConnection(one.origin.hostname,one.origin.port,timeout=12)
+    conn.sock=one.tls()
+    conn.sock.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,65536)
+    conn.request("GET",stream_path(gb),headers={"Authorization":"Bearer "+token})
+    res=conn.getresponse()
+    require(res.status==200 and res.read(65536)==blob[:65536],"first stream block")
+    return conn,res
+def truncated(pair):
+    conn,res=pair
+    n=65536
+    try:
+        while chunk:=res.read(65536): n+=len(chunk)
+    except (OSError,http.client.IncompleteRead): pass
+    finally: conn.close()
+    print("bytes released before cutoff",n)
+    require(n<len(blob),"must cut off transfer")
+cancelled,response=opened_stream(b)
+response.close()
+cancelled.close()
+other=one.request("POST","/api/v1/auth/login",200,body={"phoneE164":list(credentials)[1],"password":list(credentials.values())[1]})
+active=opened_stream(other["accessToken"])
+two.request("POST","/api/v1/auth/logout",204,body={"refreshToken":other["refreshToken"]})
+truncated(active)
+upload=http.client.HTTPSConnection(one.origin.hostname,one.origin.port,timeout=15)
+upload.sock=one.tls()
+upload.putrequest("PUT",gb+"/uploads/"+str(uuid4()))
+for k,v in {"Authorization":"Bearer "+b,"Content-Type":"application/pdf","Content-Length":str(len(blob)),
+            "X-Content-SHA256":hashlib.sha256(blob).hexdigest()}.items(): upload.putheader(k,v)
+upload.endheaders()
+upload.send(blob[:65536])
+deadline=time.monotonic()+10
+while sql("select count(*) from premium_upload_lease where deadline>now()")=="0":
+    require(time.monotonic()<deadline,"upload barrier")
+active=opened_stream(b)
+two.request("DELETE",room+"/members/"+ids[1]+"/periods/"+item["membershipPeriod"],204,a)
+truncated(active)
+try:
+    upload.send(blob[65536:])
+    require(upload.getresponse().status in (404,409),"removed uploader denied")
+except (OSError,http.client.RemoteDisconnected): pass
+finally: upload.close()
+require(sql("select count(*) from candidate_group_upload where actor='"+str(__import__('uuid').UUID(ids[1]))+"' and checksum='"+hashlib.sha256(blob).hexdigest()+"'")=="0","no revoked settlement")
+require(sql("select count(*) from premium_upload_lease where deadline<now()")=="0","expired lease swept")
+print("PASS cancellation, logout and removal during download plus interrupted upload")
+
 two.request("PUT",room+"/read-cursor",404,b,body)
 join()
 raw("GET",voicePath,b,404)
@@ -311,3 +398,11 @@ for table in ("lab_typed","lab_audience","candidate_group_upload","candidate_dir
     check="select md5(string_agg(md5(row_to_json(x)::text),'' order by md5(row_to_json(x)::text))) from "+table+" x"
     require(sql(check) and sql(check)==sql(check,clone),"restore "+table)
 print("PASS restored 9 table digests including Flyway lineage on isolated clone")
+
+# Reread stored bytes in the clone, not just a catalog entry.
+for check in (
+    "select count(*) from candidate_group_upload u join group_candidate_text_messages m on m.id=u.message_id and m.conversation_id=u.conversation_id where u.checksum=encode(sha256(u.content),'hex')",
+    "select count(*) from lab_typed x join candidate_typed_operation o using(actor,operation) where kind='VOICE' and o.fingerprint=encode(sha256(o.content),'hex')"):
+    require(sql(check)==sql(check,clone) and int(sql(check))>0,"restored attachment graph")
+require(sql("select count(*) from candidate_group_upload where encode(sha256(content),'hex')<>checksum",clone)=="0","group file integrity")
+print("PASS clone GROUP and VOICE byte checksums with linkage")
