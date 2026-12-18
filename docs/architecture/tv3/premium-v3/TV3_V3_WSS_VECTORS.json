@@ -1,5 +1,5 @@
 {
-  "status": "PROPOSED C2/W1, synthetic, no runtime frames",
+  "status": "SUMMARY_CHANGED invalidation accepted. W1 negotiation pending. Synthetic frames only.",
   "current": {
     "DIRECT": "00000000-0000-4000-8000-000000000002",
     "GROUP": "00000000-0000-4000-8000-000000000005"

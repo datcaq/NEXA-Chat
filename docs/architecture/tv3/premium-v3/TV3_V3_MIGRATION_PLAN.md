@@ -6,4 +6,4 @@ No migration allocated or applied to shared systems. For D1 collect read-only sc
 
 This batch reader uses existing disposable objects. Repeated fixture creation is not a migration upgrade or restart test.
 
-The isolated read-state.sql test overlay is explicitly unversioned. The V6 candidate history and shared V1 history differ. TV1/TV2 agreement on D1 does not establish the next shared migration or certify an upgrade. Never install the test overlay on a shared host.
+The isolated premium_candidate_history lineage baselines at 0 on the populated disposable host. V20261218_1__recipient_progress.sql applies only after prerequisite DIRECT grants and GROUP periods. The restart probe independently runs the SQL against 20,000 existing messages and checks an ordered row digest. No version is reserved on shared Flyway. Keep this location out of default scanning.

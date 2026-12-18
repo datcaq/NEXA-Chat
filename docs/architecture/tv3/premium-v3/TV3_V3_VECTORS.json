@@ -458,5 +458,57 @@
       }
     }
   ],
-  "projectionOnlyNote": "Zero and positive unread are reducer inputs only. Reject on current V3.1 wire. Never advertise read support from these examples."
+  "projectionOnlyNote": "Zero and positive unread are reducer inputs only. Reject on current V3.1 wire. Never advertise read support from these examples.",
+  "disposableC1": {
+    "direct": {
+      "throughMessageId": "00000000-0000-4000-8000-000000000001",
+      "visibilityRevision": "17",
+      "observedMessageIds": [
+        "00000000-0000-4000-8000-000000000009",
+        "00000000-0000-4000-8000-000000000001"
+      ]
+    },
+    "group": {
+      "membershipPeriodId": "00000000-0000-4000-8000-000000000005",
+      "throughMessageId": "00000000-0000-4000-8000-000000000001",
+      "visibilityRevision": "17",
+      "observedMessageIds": [
+        "00000000-0000-4000-8000-000000000001"
+      ]
+    },
+    "result": {
+      "throughMessageId": "00000000-0000-4000-8000-000000000001",
+      "serverSequence": "9",
+      "visibilityRevision": "17",
+      "revision": "3"
+    },
+    "gap": {
+      "throughMessageId": "00000000-0000-4000-8000-000000000001",
+      "visibilityRevision": "17",
+      "observedMessageIds": [
+        "00000000-0000-4000-8000-000000000001"
+      ]
+    },
+    "rejected": {
+      "code": "INVALID_REQUEST",
+      "message": "Invalid request",
+      "requestId": "00000000-0000-4000-8000-000000000010",
+      "details": null,
+      "retryAfterSeconds": null
+    },
+    "foreign": {
+      "throughMessageId": "00000000-0000-4000-8000-000000000099",
+      "visibilityRevision": "17",
+      "observedMessageIds": [
+        "00000000-0000-4000-8000-000000000099"
+      ]
+    },
+    "hidden": {
+      "code": "NOT_FOUND",
+      "message": "Resource not found",
+      "requestId": "00000000-0000-4000-8000-000000000011",
+      "details": null,
+      "retryAfterSeconds": null
+    }
+  }
 }

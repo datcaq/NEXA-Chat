@@ -430,6 +430,142 @@
             "type": "null"
           }
         }
+      },
+      "C1Direct": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "throughMessageId",
+          "visibilityRevision",
+          "observedMessageIds"
+        ],
+        "properties": {
+          "throughMessageId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "visibilityRevision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Canonical nonnegative signed bigint. Server rejects overflow."
+          },
+          "observedMessageIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "minItems": 1,
+            "maxItems": 256,
+            "uniqueItems": true
+          }
+        }
+      },
+      "C1Group": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "throughMessageId",
+          "visibilityRevision",
+          "observedMessageIds",
+          "membershipPeriodId"
+        ],
+        "properties": {
+          "throughMessageId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "visibilityRevision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Canonical nonnegative signed bigint. Server rejects overflow."
+          },
+          "observedMessageIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "minItems": 1,
+            "maxItems": 256,
+            "uniqueItems": true
+          },
+          "membershipPeriodId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        }
+      },
+      "C1Threshold": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "throughMessageId",
+          "serverSequence",
+          "visibilityRevision",
+          "revision"
+        ],
+        "properties": {
+          "throughMessageId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "serverSequence": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Canonical nonnegative signed bigint. Server rejects overflow."
+          },
+          "visibilityRevision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Canonical nonnegative signed bigint. Server rejects overflow."
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Canonical nonnegative signed bigint. Server rejects overflow."
+          }
+        }
+      }
+    }
+  },
+  "x-disposable-progress": {
+    "public": false,
+    "profile": "direct-disposable-test",
+    "requires": "nexa.test.progress.enabled",
+    "contract": "TV3_V3_C1_READ_THRESHOLD_CONTRACT.md",
+    "direct": {
+      "put": "/api/v1/conversations/{conversationId}/read-cursor",
+      "header": "X-Direct-Authority",
+      "schema": {
+        "$ref": "#/components/schemas/C1Direct"
+      }
+    },
+    "group": {
+      "put": "/api/v1/groups/{conversationId}/read-cursor",
+      "additionalRequired": [
+        "membershipPeriodId"
+      ],
+      "schema": {
+        "$ref": "#/components/schemas/C1Group"
+      }
+    },
+    "required": [
+      "throughMessageId",
+      "visibilityRevision",
+      "observedMessageIds"
+    ],
+    "maxItems": 256,
+    "maxBytes": 16384,
+    "response": {
+      "schema": {
+        "$ref": "#/components/schemas/C1Threshold"
       }
     }
   }

@@ -48,7 +48,7 @@ schema = [
     "test/resources/db/groups-candidate/group-text.sql",
     "test/resources/db/groups-candidate/g14-current-send.sql",
     "test/resources/db/groups-candidate/g14-prospective-cutoff.sql",
-    "test/resources/db/premium-candidate/read-state.sql",
+    "main/resources/premium-candidate/V20261218_1__recipient_progress.sql",
 ]
 
 seed = """
@@ -106,9 +106,17 @@ container = docker("run", "-d", "--network", "none", "--label", "nexa.probe=" + 
                    env={**os.environ, "POSTGRES_PASSWORD": secrets.token_urlsafe(36)})
 try:
     ready()
+    legacy, suffix = seed.split("insert into premium_actor_lineage", 1)
+    signature = "select count(*),md5(string_agg(md5(row_to_json(m)::text),'' order by server_sequence)) from group_candidate_text_messages m"
     for path in schema:
+        if path == schema[-1]:
+            query(legacy + "commit;")
+            baseline = query(signature)
         query("begin;\n" + (root / path).read_text(encoding="utf-8-sig") + "\ncommit;")
-    query(seed)
+    if not baseline.startswith("20000|") or baseline != query(signature):
+        raise ValueError("migration changed existing messages")
+    print("existing messages preserved", baseline)
+    query("begin; insert into premium_actor_lineage" + suffix)
     before = query(proof)
     print("before restart", before)
     if before != "19900|1|1|1|100":

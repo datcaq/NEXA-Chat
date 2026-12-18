@@ -53,6 +53,19 @@ for case in transitions:
     check(outcome == case["expected"], "capability fallback")
 
 direct, group, result, gap, rejected, foreign, hidden = examples("TV3_V3_C1_READ_THRESHOLD_CONTRACT.md")
+cases = read("TV3_V3_VECTORS.json")["disposableC1"]
+check(cases == dict(direct=direct, group=group, result=result, gap=gap, rejected=rejected,
+                    foreign=foreign, hidden=hidden), "C1 published vector parity")
+check(accepts(spec, "C1Threshold", result), "persisted threshold")
+for kind, body in [("C1Group", group), ("C1Direct", direct)]:
+    check(accepts(spec, kind, body), kind)
+    for field in body:
+        check(not accepts(spec, kind, {k: v for k, v in body.items() if k != field}), field)
+    for extra in [{"actorId": body["throughMessageId"]}, {"elapsedMillis": 500},
+                  {"observedMessageIds": []}, {"observedMessageIds": [body["throughMessageId"]] * 2},
+                  {"visibilityRevision": "01"}]:
+        check(not accepts(spec, kind, {**body, **extra}), kind + " invalid fields")
+check(not accepts(spec, "C1Group", direct) and not accepts(spec, "C1Direct", group), "C1 scope")
 check(group["observedMessageIds"] == [group["throughMessageId"]], "GROUP prefix")
 check(result["throughMessageId"] == direct["observedMessageIds"][-1] and result["serverSequence"] == "9",
       "threshold")

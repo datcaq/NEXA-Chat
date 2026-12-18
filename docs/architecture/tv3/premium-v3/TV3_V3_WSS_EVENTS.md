@@ -4,6 +4,10 @@ No V3 frames are emitted. Existing /realtime, connection.ready, authenticated su
 
 See [TV2 alignment](TV3_V31_PROJECTION_ALIGNMENT.md). Treat these events as invalidations. No base or new snapshot ordering is guaranteed.
 
+## Isolated implementation boundary
+
+TV2 accepted SUMMARY_CHANGED as invalidation only. The disposable progress writer inserts stable IDs for SUMMARY_CHANGED and READ_ADVANCED in the same transaction as read progress. An internal, recipient-scoped consumer revalidates revision and lineage on dispatch. These rows are not socket DTOs. Consumers may observe only some revisions. Deduplicate by event identity and refetch on reconnect rather than infer missing events from arithmetic gaps. Peer receipts remain undisclosed.
+
 ## Envelope
 
 See [complete synthetic JSON frames and recovery cases](TV3_V3_WSS_VECTORS.json). Required top-level fields only. eventId is a stable UUID per recipient event across retries. kind is one exact name below. conversationId and lineage are canonical UUIDs. conversationType DIRECT binds lineage to the recipient active directAuthorityId. GROUP binds it to the recipient active membershipPeriodId. visibilityRevision and revision are canonical decimal bigint strings. payload is an object. No user ID, device ID, sender, body, URL, count of GROUP readers or authorization token in an event.

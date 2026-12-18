@@ -1,5 +1,9 @@
 # TV1 immutable rendering handoff
 
+Use [tested executable and evidence](v32/README.md) for current scope. TV2 accepted isolated discovery, Inbox, C1 fields and C2 names. Android reference 3bdb48b1d5c93d0ebc340e482322c59dede57a59. Treat SUMMARY_CHANGED as invalidation only. Keep unread unknown and Seen/Delivered hidden when discovery disables progress. No new Android transport acceptance is implied.
+
+## Earlier handoff superseded where different
+
 ## Nullable title decision requested
 
 TV3 candidate always includes title as string or null. Null means no authorized title is available. Exclude denied conversations completely. Never cache a title across scope changes or infer participant information. Use a neutral localized fallback only after checking current access. Confirm the required nullable field and rendering behavior before binding.

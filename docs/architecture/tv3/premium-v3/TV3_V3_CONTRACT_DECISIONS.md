@@ -1,8 +1,8 @@
 # Owner decisions • Premium V3.1/V3.2
 
-## Nullable title decision requested
+## TV2 accepted isolated REST Inbox
 
-TV3 candidate always includes title as string or null. Null means no authorized title is available. Exclude denied conversations completely. Never cache a title across scope changes or infer participant information. Use a neutral localized fallback only after checking current access. Confirm the required nullable field and rendering behavior before binding.
+TV3 candidate always includes title as string or null. Null means no authorized title is available. Exclude denied conversations completely. Never cache a title across scope changes or infer participant information. Use a neutral localized fallback only after checking current access. title and avatarRef are required nullable fields. SUMMARY_CHANGED only invalidates cached projections.
 
 TV1 reference codex/tv1-premium-v31-inbox-binding at `20f10302ac7498f2e6a735e9a9029730c0c51673`, tree `530da646530032270ae57052317cead137eb46e5`. Existing DirectConversationListView calls getTitle().trim() and InboxRow.bind returns early for null or empty titles. Do not feed the nullable wire value directly to that legacy path. Verify an authorized neutral fallback and revoked-row removal with the immutable projection. Reported TV1 results are 625/625 JVM, 6/6 Inbox, 76/76 device B and 14/14 staging configuration. TV3 verified the branch SHA and tree only. TV2 published [ac39dba](TV3_V31_PROJECTION_ALIGNMENT.md) on that parent. TV3 verified the pin and ran the six published JUnit tests. TV2 reports focused and full Gradle JVM success. Network parser and live acceptance remain pending.
 
@@ -14,10 +14,10 @@ The owner update supplied by Phuc supersedes the original queue below. TV1 repor
 |---|---|---|---|
 |I1|Approved with conditions|Approved|Disposable Inbox. Immutable projection, visible persisted preview, nullable unsupported fields.|
 |I2|Agreed|Approved|Absolute 300 seconds. Signed session-bound snapshot with invalidation.|
-|R1|Approved with conditions|Approved with C1 clarification|Foreground rendered visible prefix only. [C1](TV3_V3_C1_READ_THRESHOLD_CONTRACT.md) needs TV2 field and observation evidence confirmation.|
+|R1|Approved with conditions|Approved with C1 clarification|Foreground rendered visible prefix only. [C1](TV3_V3_C1_READ_THRESHOLD_CONTRACT.md) fields accepted. Initialization remains pending.|
 |R2|Agreed|Approved|Recipient proof and privacy remain mandatory. No receipt provider yet.|
 |D1|Agreed|Approved|TV3 has not certified migration lineage, initialization or restart. No version allocated.|
-|C2|Agreed with TV2 pending exact specification|Exact discovery and WSS requested|[Discovery](TV3_V3_C2_CAPABILITY_CONTRACT.md) candidate and [event contract](TV3_V3_WSS_EVENTS.md) awaiting targeted TV2 confirmation.|
+|C2|REST agreed|Discovery accepted|[Discovery](TV3_V3_C2_CAPABILITY_CONTRACT.md) accepted. [Socket negotiation](TV3_V3_WSS_EVENTS.md) remains pending.|
 |W1|No additional verdict supplied|Exact contract requested|No new frames or negotiated transport binding.|
 
 ## Historical proposals, superseded where updated above

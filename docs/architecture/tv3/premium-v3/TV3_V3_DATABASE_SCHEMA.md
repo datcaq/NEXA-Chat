@@ -13,10 +13,10 @@ Proposed only: conversation_read_state key (actor_id, conversation_type, convers
 
 ## Disposable read-state overlay
 
-Only backend/src/test/resources/db/premium-candidate/read-state.sql is added. GroupWssCandidatePostgresTest installs it after GROUP period keys and candidate DIRECT grants exist. No shared Flyway number is reserved.
+backend/src/main/resources/premium-candidate/V20261218_1__recipient_progress.sql adds scoped progress, receipts and premium_invalidation in a dedicated Flyway location. GroupWssCandidatePostgresTest installs it after GROUP period keys and candidate DIRECT grants exist. No shared Flyway number is reserved.
 
 - premium_actor_lineage anchors user/conversation membership, references the full GROUP period key or DIRECT grant and checks DIRECT actor side and conversation via a database trigger. Access always requires fresh server admission. Existing records cannot confer authority.
 - premium_read_cursor adds visibility revision to the primary key. Missing rows mean unknown. A complete observed prefix initializes from the first visible persisted message in the test policy. Serialize on the scope row. Compare the previous sequence in the upsert and leave duplicates unchanged. Store server sequence, threshold identity, revision and timestamp.
 - premium_recipient_receipt separates READ and DELIVERED with a composite uniqueness constraint. Only incoming visible messages are eligible. The candidate enforces message visibility in the fenced service, without a message FK across both storage tables. No receipt disclosure endpoint exists.
 - The test adapter uses actual COUNT over visible incoming messages after the cursor. The maximum comes from the admitted latest visible row. Re-evaluate against current scope for each action. A new lineage or visibility revision has unknown state. No cursor inheritance or retroactive grant mapping.
-- The two-session test reconstructs the service with a new key while retaining PostgreSQL. This does not simulate machine or database restart. Production needs device proof, approved initialization, supported migration paths, plan and load tests, rollback and restart rehearsal.
+- The two-session test reconstructs the service with a new key while retaining PostgreSQL. See v32/storage.txt for the separate PostgreSQL restart test. Production needs device proof, approved initialization, supported migration paths, plan and load tests, rollback and restart rehearsal.

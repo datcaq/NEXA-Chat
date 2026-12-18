@@ -1,12 +1,12 @@
-# C1 • TV3 read threshold specification for TV2 confirmation
+# C1 • TV3 read threshold specification
 
-R1 is conditionally agreed. Exact DTO, observation evidence and initial baseline require confirmation. Only disposable test tables exist. There is no public mutation route or renderer signal. TV1 proposed an Android observation threshold of 500 ms. This remains unapproved and supplies no server evidence. No timing field is accepted.
+C1 request fields accepted by TV2. The first visible prefix is a test-only initialization policy pending owner decision. The disposable controller executes both routes against isolated Flyway storage. There is no public mutation route or renderer signal. TV1 proposed an Android observation threshold of 500 ms. This remains unapproved and supplies no server evidence. No timing field is accepted.
 
 ## Identity and observation
 
 DIRECT DirectRestContracts.TextMessage and GROUP GroupCandidateOperations.Message both expose messageId and serverSequence. Resolve the persisted messageId from authorized HISTORY in the current scope. Inbox lastVisibleMessage.id represents that same identity. Never send serverMessageId as an alias. Only the database server_sequence (positive bigint, decimal string on the wire) orders progress. UUID ordering, local timestamps, positions, pending items, LIVE alone and persistence ACK confer no read evidence.
 
-The client must have a foreground conversation, the current account/session/authority and actually rendered visible content. Buffer observations until they form a contiguous prefix in **visible order**. The server can verify current visibility, identity, ordering and completeness of a claimed prefix. It cannot attest Android rendering. A highest ID alone does not suffice. TV2 must confirm observedMessageIds as an additional required field. Reject missing evidence rather than inferring it.
+The client must have a foreground conversation, the current account/session/authority and actually rendered visible content. Buffer observations until they form a contiguous prefix in **visible order**. The server can verify current visibility, identity, ordering and completeness of a claimed prefix. It cannot attest Android rendering. A highest ID alone does not suffice. observedMessageIds is required. Reject missing evidence rather than inferring it.
 
 ## Exact candidate requests
 

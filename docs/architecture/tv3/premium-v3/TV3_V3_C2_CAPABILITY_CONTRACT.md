@@ -1,6 +1,6 @@
 # C2 • Candidate discovery and Inbox failures
 
-TV3 confirms the three capability names. TV2 confirmation of exact discovery and WSS semantics remains open. No Android binding or production enablement.
+TV3 confirms the three capability names. TV2 accepted REST discovery and names. Bilateral socket negotiation remains open. No Android binding or production enablement.
 
 ## Authenticated discovery
 
