@@ -1084,16 +1084,47 @@ class GroupWssCandidatePostgresTest {
     var scopes = List.of(member, direct);
     var rows = tx.execute(s -> projection.load(a.caller(), scopes));
     assertEquals(2, rows.size());
-    assertEquals("Visible", rows.getFirst().last().excerpt());
-    assertEquals(1L, rows.getFirst().last().sequence());
-    assertTrue(rows.getFirst().last().own());
-    assertEquals("Group message", rows.getLast().last().excerpt());
-    assertFalse(rows.getLast().last().own());
+    var dm = rows.stream().filter(row -> row.conversation().equals(conversation)).findFirst().orElseThrow();
+    var room = rows.stream().filter(row -> row.conversation().equals(group)).findFirst().orElseThrow();
+    assertEquals("Visible", dm.last().excerpt());
+    assertEquals(1L, dm.last().sequence());
+    assertTrue(dm.last().own());
+    assertEquals("Group message", room.last().excerpt());
+    assertFalse(room.last().own());
+    // Group creation uses JVM time and DIRECT uses database time. Neither clock orders the other.
+    assertEquals(jdbc.queryForObject("""
+        select greatest(c.created_at,m.created_at) from conversations c join direct_text_messages m
+        on m.conversation_id=c.id where c.id=? and m.server_sequence=1
+        """, java.time.OffsetDateTime.class, conversation).toInstant(), dm.visibleUpdatedAt());
+    assertEquals(rows.stream().sorted(java.util.Comparator.comparing(InboxProjection.Row::visibleUpdatedAt)
+        .reversed().thenComparing(row -> row.conversation().toString())).toList(), rows);
+    var key = new byte[32];
+    new java.security.SecureRandom().nextBytes(key);
+    var pages = new InboxPages(projection, java.time.Clock.systemUTC(),
+        new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"), java.time.Duration.ofMinutes(1));
+    var all = InboxPages.Filter.ALL;
+    var first = tx.execute(s -> pages.page(a.caller(), scopes, all, 1, null));
+    assertEquals(List.of(rows.getFirst()), first.items());
+    assertNotNull(first.next());
+    var next = tx.execute(s -> pages.page(a.caller(), scopes, all, 1, first.next()));
+    assertEquals(List.of(rows.getLast()), next.items());
+    assertNull(next.next());
+    assertEquals(List.of(room), tx.execute(s ->
+        pages.page(a.caller(), scopes, InboxPages.Filter.GROUP, 1, null)).items());
+    assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
+        pages.page(a.caller(), scopes, InboxPages.Filter.GROUP, 1, first.next())));
+    assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
+        pages.page(a.caller(), scopes, all, 1, first.next().substring(0, 20) +
+            (first.next().charAt(20) == 'A' ? "B" : "A") + first.next().substring(21))));
+    assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
+        pages.page(a.caller(), List.of(member, new InboxProjection.Scope(conversation, grant, 1)),
+            all, 1, first.next())));
     assertTrue(tx.execute(s -> projection.load(outsider.caller(), scopes)).isEmpty());
     assertTrue(tx.execute(s -> projection.load(a.caller(), List.of(
         new InboxProjection.Scope(group, UUID.randomUUID(), 1)))).isEmpty());
     relationships.block(pair, b.id());
-    assertEquals(List.of(rows.getLast()), tx.execute(s -> projection.load(a.caller(), scopes)));
+    assertEquals(List.of(room), tx.execute(s -> projection.load(a.caller(), scopes)));
+    assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
+        pages.page(a.caller(), scopes, all, 1, first.next())));
   }
-
 }
