@@ -1426,8 +1426,8 @@ class GroupWssCandidatePostgresTest {
     var react=new Reactions(host);
     var directEvent=react.change(inbound,peerTarget,firstId,UUID.randomUUID(),0,"\ud83d\udc4d");
     for (int boot=0;boot<2;boot++) {
-      CombinedPersistentBackendPostgresTest.withRemoteNode(true,(origin,process)->{
-        var witness=origin+"/__test/acceleration/"+conversation+"/"+peerTarget.lineage()+"/"+peerTarget.visibility()+"/"+firstId;
+      CombinedPersistentBackendPostgresTest.withRemoteNode(true,(remoteOrigin,process)->{
+        var witness=remoteOrigin+"/__test/acceleration/"+conversation+"/"+peerTarget.lineage()+"/"+peerTarget.visibility()+"/"+firstId;
         var token=new HttpHeaders();
         token.setBearerAuth(b.bearer());
         var observed=http.exchange(witness,HttpMethod.GET,new HttpEntity<>(token),JsonNode.class);
