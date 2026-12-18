@@ -229,6 +229,35 @@ class GroupWssCandidatePostgresTest {
     return UUID.fromString(response.getBody().required("periodId").asText());
   }
 
+  @Autowired com.nexa.chat.backend.security.TransactionSessionFence inboxSessions;
+  @Autowired com.nexa.chat.backend.groups.GroupMessageMembershipFence inboxFence;
+
+  private InboxHost inbox() throws Exception {
+    return new InboxHost(jdbc, manager, inboxSessions, inboxFence, java.time.Clock.systemUTC(),
+        javax.crypto.KeyGenerator.getInstance("HmacSHA256").generateKey(), java.time.Duration.ofMinutes(1));
+  }
+
+  @Test
+  void inboxDiscoversNewestRoomBeyondFirstThousandAndTwentyFourIds() throws Exception {
+    Actor owner = actor();
+    var auth = new JwtAuthenticationToken(decoder.decode(owner.bearer()), List.of());
+    var prefix = UUID.randomUUID().toString().substring(0, 24);
+    new TransactionTemplate(manager).executeWithoutResult(status -> {
+      assertEquals(1025, jdbc.update("""
+          insert into conversations(id,type,title,created_at,updated_at)
+          select cast(? || lpad(i::text,12,'0') as uuid),'GROUP','Room '||i,
+                 now() - (1025-i)*interval '1 second', now() from generate_series(1,1025) i
+          """, prefix));
+      assertEquals(1025, jdbc.update("""
+          insert into conversation_members(id,conversation_id,user_id,role,status,joined_at)
+          select gen_random_uuid(),id,?,'OWNER','ACTIVE',now() from conversations where left(id::text,24)=?
+          """, owner.id(), prefix));
+    });
+    var page = inbox().page(auth, InboxPages.Filter.ALL, 1, null);
+    assertEquals("Room 1025", page.items().getFirst().title());
+    assertNotNull(page.next());
+  }
+
   @Test
   void staleLeaveAndRemovalCannotRetireConcurrentInvitationAcceptance() throws Exception {
     Actor owner = actor(), member = actor();
@@ -242,13 +271,19 @@ class GroupWssCandidatePostgresTest {
     assertEquals(200, request(HttpMethod.POST, "/api/v1/contacts/friend-requests/" + friendship + "/accept",
         member, null).getStatusCode().value());
     UUID group = group(owner, member);
+    var host = inbox();
+    var auth = new JwtAuthenticationToken(decoder.decode(member.bearer()), List.of());
     for (boolean voluntary : List.of(true, false)) {
+      operations.send(owner.caller(), group, period(group, owner), UUID.randomUUID(), "prior period");
+      assertEquals("prior period", host.page(auth, InboxPages.Filter.GROUP, 1, null)
+          .items().getFirst().preview().excerpt());
       UUID old = period(group, member);
       String path = voluntary ? "/membership-periods/" + old + "/leave"
           : "/members/" + member.id() + "/periods/" + old;
       HttpMethod method = voluntary ? HttpMethod.POST : HttpMethod.DELETE;
       Actor retireBy = voluntary ? member : owner;
       assertEquals(204, lifecycle(method, group, path, retireBy, null));
+      assertTrue(host.page(auth, InboxPages.Filter.GROUP, 1, null).items().isEmpty());
       var invited = request(HttpMethod.POST, "/api/v1/groups/" + group + "/invitations",
           owner, Map.of("inviteeUserIds", List.of(member.id())));
       assertEquals(200, invited.getStatusCode().value());
@@ -264,6 +299,7 @@ class GroupWssCandidatePostgresTest {
         assertEquals(200, fresh.get(10, TimeUnit.SECONDS));
         assertTrue(List.of(204, 404).contains(stale.get(10, TimeUnit.SECONDS)));
       }
+      assertNull(host.page(auth, InboxPages.Filter.GROUP, 1, null).items().getFirst().preview());
       assertNotEquals(old, period(group, member));
       assertEquals(404, lifecycle(method, group, path, retireBy, null));
       assertEquals(voluntary ? "LEFT" : "REMOVED", jdbc.queryForObject(
@@ -1123,6 +1159,11 @@ class GroupWssCandidatePostgresTest {
         new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"), java.time.Duration.ofMinutes(1));
     var all = InboxPages.Filter.ALL;
     var start = host.page(auth, all, 1, null);
+    var later = new InboxHost(jdbc, manager, sessions, fence,
+        java.time.Clock.offset(java.time.Clock.systemUTC(), java.time.Duration.ofMinutes(2)),
+        signer, java.time.Duration.ofMinutes(1));
+    assertThrows(IllegalArgumentException.class, () -> later.page(auth, all, 1, start.next()));
+    assertThrows(IllegalArgumentException.class, () -> host.page(auth, all, 1, start.next() + "a"));
     assertNotNull(start.next());
     var end = host.page(auth, all, 1, start.next());
     assertNull(end.next());
@@ -1185,7 +1226,7 @@ class GroupWssCandidatePostgresTest {
         List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(1, 3)));
     var preview = host.page(auth, all, 10, null).items().stream()
         .filter(i -> i.type().equals("DIRECT")).findFirst().orElseThrow().preview();
-    assertEquals("MEDIA", preview.kind());
+    assertEquals("FILE", preview.kind());
     assertNull(preview.excerpt());
     assertEquals(3, preview.sequence());
     relationships.block(pair, b.id());
@@ -1194,6 +1235,16 @@ class GroupWssCandidatePostgresTest {
     assertEquals(List.of(room), tx.execute(s -> projection.load(a.caller(), scopes)));
     assertThrows(IllegalArgumentException.class, () -> tx.execute(s ->
         pages.page(a.caller(), scopes, all, 1, first.next())));
+    relationships.unblock(pair, b.id());
+    assertEquals(0, jdbc.queryForObject("""
+        select count(*) from nexa_relationship_candidate.user_blocks b
+        join nexa_relationship_candidate.relationship_pairs p on p.id=b.pair_id
+        where p.account_low in (?,?) and p.account_high in (?,?)
+        """, Integer.class, a.id(), b.id(), a.id(), b.id()));
+    assertEquals(tx.execute(s -> projection.load(a.caller(), scopes)).stream()
+        .map(InboxProjection.Row::conversation).collect(java.util.stream.Collectors.toSet()),
+        host.page(auth, all, 10, null).items().stream().map(InboxHost.Item::conversation)
+            .collect(java.util.stream.Collectors.toSet()));
     assertEquals(204, http.postForEntity("/api/v1/auth/logout", Map.of("refreshToken", a.refresh()),
         Void.class).getStatusCode().value());
     assertThrows(DirectMessagingService.Rejected.class, () -> host.page(auth, all, 10, null));

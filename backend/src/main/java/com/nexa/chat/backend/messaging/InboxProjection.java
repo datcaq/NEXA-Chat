@@ -78,7 +78,7 @@ final class InboxProjection {
           from group_candidate_text_messages where conversation_id=a.conversation_id
             and server_sequence between p.first_visible_sequence and a.watermark
           order by server_sequence desc limit 1
-        ) m on true where a.type='GROUP' and p.first_visible_sequence is not null
+        ) m on true where a.type='GROUP'
         union all
         select a.*, d.history_revision, m.* from admitted a
         join nexa_relationship_candidate.direct_authority_grants g on g.id=a.lineage
@@ -98,7 +98,10 @@ final class InboxProjection {
           and d.actor_is_low=g.actor_is_low and d.metadata_visible and d.history_visible
         left join lateral (
           select t.id message, t.server_sequence seq, t.sender_id=a.user_id own,
-                 case when to_jsonb(t)->>'media_items' is null then 'TEXT' else 'MEDIA' end kind,
+                 case when to_jsonb(t)->>'media_items' is null then 'TEXT'
+                      when jsonb_array_length(to_jsonb(t)->'media_items')=1
+                        then to_jsonb(t)->'media_items'->0->>'mediaType'
+                      else 'MEDIA' end kind,
                  case when to_jsonb(t)->>'media_items' is null then left(t.payload,160) end excerpt,
                  t.created_at sent
           from direct_text_messages t where t.conversation_id=a.conversation_id
