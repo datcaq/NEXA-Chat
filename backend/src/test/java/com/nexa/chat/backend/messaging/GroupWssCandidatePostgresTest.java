@@ -1087,6 +1087,35 @@ class GroupWssCandidatePostgresTest {
     @Override public void close() { socket.abort(); }
   }
   @Test
+  void inboxAndDiscoveryRejectExpiredDatabaseSessionBeforeJwtExpiry() {
+    Actor expired = actor();
+    assertEquals(1, jdbc.update("""
+        update nexa_auth_candidate.sessions
+        set created_at=now()-interval '1 day', absolute_expires_at=now()-interval '1 minute'
+        where user_id=? and id=?
+        """, expired.id(), expired.caller().sessionId()));
+    for (String path : List.of("/api/v1/capabilities", "/api/v1/inbox")) {
+      var result = request(HttpMethod.GET, path, expired, null);
+      assertEquals(401, result.getStatusCode().value());
+      assertEquals("UNAUTHENTICATED", result.getBody().required("code").asText());
+      assertEquals("no-store", result.getHeaders().getCacheControl());
+    }
+  }
+
+  @Test
+  void inboxDiscoveryRequiresBothDisposableProfileAndExplicitFlag() {
+    var context = new org.springframework.boot.test.context.runner.ApplicationContextRunner()
+        .withUserConfiguration(InboxCandidateController.class);
+    for (String option : List.of("spring.profiles.active=direct-disposable-test",
+        "nexa.premium.discovery.enabled=true")) {
+      context.withPropertyValues(option).run(app -> {
+        assertNull(app.getStartupFailure());
+        assertTrue(app.getBeansOfType(InboxCandidateController.class).isEmpty());
+      });
+    }
+  }
+
+  @Test
   void capabilitiesFailClosedAndVisibleProgressCannotSkipAnObservedGap() {
     var env = new org.springframework.mock.env.MockEnvironment();
     assertTrue(InboxCandidateController.capabilities(env).values().stream().noneMatch(Boolean::booleanValue));
