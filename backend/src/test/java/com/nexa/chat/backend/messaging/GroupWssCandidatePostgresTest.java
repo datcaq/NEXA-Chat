@@ -1534,6 +1534,22 @@ class GroupWssCandidatePostgresTest {
     for (var item : refreshed) {
       if (item.required("type").asText().equals("DIRECT")) assertTrue(item.required("title").isNull());
     }
+    visibility.replace(pair,a.id(),conversation,
+        List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(1, 4)));
+    var freshDirect = host.page(auth,all,10,null).items().stream()
+        .filter(item -> item.conversation().equals(conversation)).findFirst().orElseThrow();
+    var replyScope = new RecipientProgress.Target(conversation,grant,freshDirect.visibilityRevision());
+    replies.direct(auth,replyScope,replyKey,"reply",firstId);
+    replies.direct(auth,replyScope,replyKey,"reply",firstId);
+    assertEquals(4L,jdbc.queryForObject("select last_sequence from direct_pairs where conversation_id=?",Long.class,conversation));
+    assertThrows(ReplyCandidate.Changed.class,()->replies.direct(auth,replyScope,replyKey,"reply",hiddenMessage));
+    UUID directChild=jdbc.queryForObject("select child from candidate_direct_reply where conversation_id=?",UUID.class,conversation);
+    assertEquals(firstId,replies.project(auth,replyScope,directChild).orElseThrow().replyToMessageId());
+    visibility.replace(pair,a.id(),conversation,
+        List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(2, 4)));
+    var restricted = host.page(auth,all,10,null).items().stream()
+        .filter(item -> item.conversation().equals(conversation)).findFirst().orElseThrow();
+    assertTrue(replies.project(auth,new RecipientProgress.Target(conversation,grant,restricted.visibilityRevision()),directChild).isEmpty());
     relationships.block(pair, b.id());
     assertEquals(404,http.exchange(directRead,HttpMethod.PUT,new HttpEntity<>(evidence,headers),
         JsonNode.class).getStatusCode().value());
@@ -1557,14 +1573,6 @@ class GroupWssCandidatePostgresTest {
         .map(InboxProjection.Row::conversation).collect(java.util.stream.Collectors.toSet()),
         host.page(auth, all, 10, null).items().stream().map(InboxHost.Item::conversation)
             .collect(java.util.stream.Collectors.toSet()));
-    visibility.replace(pair,a.id(),conversation,
-        List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(1, 4)));
-    var freshDirect = host.page(auth,all,10,null).items().stream()
-        .filter(item -> item.conversation().equals(conversation)).findFirst().orElseThrow();
-    var replyScope = new RecipientProgress.Target(conversation,grant,freshDirect.visibilityRevision());
-    replies.direct(auth,replyScope,replyKey,"reply",firstId);
-    replies.direct(auth,replyScope,replyKey,"reply",firstId);
-    assertEquals(4L,jdbc.queryForObject("select last_sequence from direct_pairs where conversation_id=?",Long.class,conversation));
     var groupTarget = new RecipientProgress.Target(group,room.lineage(),room.visibilityRevision());
     assertThrows(DirectRestErrors.Failure.class,()->replies.group(auth,groupTarget,replyKey,"reply",firstId));
     replies.group(auth,groupTarget,replyKey,"reply",room.last().id());
@@ -1572,14 +1580,6 @@ class GroupWssCandidatePostgresTest {
     UUID child=jdbc.queryForObject("select child from candidate_group_reply where conversation_id=?",UUID.class,group);
     assertEquals(room.last().id(),replies.project(auth,groupTarget,child).orElseThrow().replyToMessageId());
     assertThrows(DirectRestErrors.Failure.class,()->replies.project(other,groupTarget,child));
-    assertThrows(ReplyCandidate.Changed.class,()->replies.direct(auth,replyScope,replyKey,"reply",hiddenMessage));
-    UUID directChild=jdbc.queryForObject("select child from candidate_direct_reply where conversation_id=?",UUID.class,conversation);
-    assertEquals(firstId,replies.project(auth,replyScope,directChild).orElseThrow().replyToMessageId());
-    visibility.replace(pair,a.id(),conversation,
-        List.of(new com.nexa.chat.backend.privacy.PostgresHistoryVisibility.Interval(2, 4)));
-    var restricted = host.page(auth,all,10,null).items().stream()
-        .filter(item -> item.conversation().equals(conversation)).findFirst().orElseThrow();
-    assertTrue(replies.project(auth,new RecipientProgress.Target(conversation,grant,restricted.visibilityRevision()),directChild).isEmpty());
     assertEquals(204, http.postForEntity("/api/v1/auth/logout", Map.of("refreshToken", a.refresh()),
         Void.class).getStatusCode().value());
     assertEquals(401, request(HttpMethod.GET, path, a, null).getStatusCode().value());
