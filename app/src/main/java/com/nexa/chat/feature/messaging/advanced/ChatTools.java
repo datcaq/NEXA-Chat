@@ -14,6 +14,11 @@ public interface ChatTools extends AutoCloseable {
     void subscribed(Predicate<String> send);
     void event(String text);
     void mount(LinearLayout parent, EditText input, MessageDecorations decorations, BooleanSupplier ready);
+    default void groupScreen(com.nexa.chat.ui.ConversationScreen screen, LinearLayout composer) {}
+    default void groupBubble(UUID message, android.widget.TextView bubble, Runnable visible) {
+        if (bubble != null && bubble.getParent() instanceof com.nexa.chat.ui.MessageColumn)
+            ((com.nexa.chat.ui.MessageColumn) bubble.getParent()).observeBubble(bubble, visible);
+    }
     void row(UUID message, boolean own);
     @Override void close();
 }

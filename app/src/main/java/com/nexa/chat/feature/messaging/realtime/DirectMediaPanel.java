@@ -20,16 +20,35 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
     private final java.util.concurrent.ExecutorService worker = Executors.newSingleThreadExecutor();
     private final TextView status;
     private final Button send;
-    private final Button files;
-    private androidx.appcompat.app.AlertDialog chooser;
+    private final LinearLayout strip;
+    private final android.view.View plus, photo;
+
     private java.util.List<AttachmentMetadata> visible = java.util.Collections.emptyList();
     private DirectMediaComposer composer;
+    private ConversationImages images;
+
+    void showDetails(com.nexa.chat.ui.ConversationScreen screen, LinearLayout list) {
+        var current = images;
+        if (current != null && !visible.isEmpty()) {
+            screen.line(list,host.getText(R.string.chat_media),() -> {
+                if (images == current) current.gallery(visible);
+            });
+        }
+    }
+
+    boolean image(com.nexa.chat.ui.MessageColumn timeline, TextView stub, AttachmentMetadata file,
+                  Runnable visibleRow) {
+        if (file.mediaType != AttachmentMetadata.Kind.IMAGE) return false;
+        if (images != null) images.inline(timeline,stub,file,visibleRow);
+        else stub.setText(R.string.chat_loading);
+        return true;
+    }
     private LocalAttachmentPanel picker;
     private ActivityResultLauncher<String> save;
     private AttachmentMetadata target;
     private boolean closed;
 
-    DirectMediaPanel(AppCompatActivity host, DirectChatViewModel model) {
+    DirectMediaPanel(AppCompatActivity host, DirectChatViewModel model, android.view.View plus, android.view.View photo) {
         super(host);
         this.host = host;
         this.model = model;
@@ -37,25 +56,32 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
         status = new TextView(host);
         send = new Button(host);
         com.nexa.chat.ui.ChatStyle.action(send, R.drawable.nx_send, true);
-        send.setText(R.string.messaging_attachment_send);
+        com.nexa.chat.ui.ConversationScreen.sendIcon(host, send, R.string.messaging_attachment_send);
         send.setOnClickListener(view -> send());
-        files = new Button(host);
-        com.nexa.chat.ui.ChatStyle.action(files, R.drawable.nx_clip, false);
-        files.setText(R.string.messaging_attachment_browse);
-        files.setOnClickListener(view -> choose());
+        this.plus = plus;
+        this.photo = photo;
+        plus.setOnClickListener(v -> { if (picker != null) picker.choose(); });
+        photo.setOnClickListener(v -> { if (picker != null) picker.photo(); });
+        plus.setEnabled(false);
+        photo.setEnabled(false);
+        send.setVisibility(GONE);
         int pad = getResources().getDimensionPixelSize(R.dimen.nx_8);
-        setPadding(0, pad, 0, pad);
+        setPadding(pad, 0, pad, 0);
         status.setTextAppearance(R.style.NexaCaption);
         status.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        files.setAllCaps(false);
+
         send.setAllCaps(false);
-        addView(send);
+        strip = new LinearLayout(host);
+        strip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        strip.addView(send);
+        addView(strip);
+        status.setVisibility(GONE);
         addView(status);
-        addView(files);
+
         setVisibility(GONE);
     }
 
-    void update(DirectChatViewModel.Snapshot snapshot) {
+    void update(DirectChatViewModel.Snapshot snapshot, com.nexa.chat.ui.ConversationScreen screen) {
         if (closed) return;
         if (snapshot.state != DirectRealtimeClient.State.READY) {
             detachAdmission();
@@ -66,10 +92,14 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
             var bound = model.composer(host.getCacheDir().toPath(), worker);
             if (bound == null) return;
             composer = bound;
+            images = new ConversationImages(host,model,bound,worker,screen,this::save);
             picker = new LocalAttachmentPanel(host, bound::current);
-            addView(picker, 0);
+            strip.addView(picker, 0, new LayoutParams(0, -2, 1));
+            plus.setEnabled(true);
+            photo.setEnabled(true);
+            picker.inline(() -> send.setVisibility(picker.hasSelection() ? VISIBLE : GONE));
             send.setEnabled(true);
-            send.setText(R.string.messaging_attachment_send);
+            send.setContentDescription(host.getString(R.string.messaging_attachment_send));
             save = host.getActivityResultRegistry().register("direct-save-" + UUID.randomUUID(),
                     new ActivityResultContracts.CreateDocument("*/*"), uri -> {
                         if (!bound.current()) return;
@@ -94,30 +124,22 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
         }
         var items = new java.util.ArrayList<AttachmentMetadata>();
         for (var row : snapshot.messages) items.addAll(row.attachments);
+        if (images != null && !items.containsAll(visible)) {
+            images.close();
+            images = new ConversationImages(host,model,composer,worker,screen,this::save);
+        }
         visible = items;
-        files.setVisibility(items.isEmpty() ? GONE : VISIBLE);
+
     }
 
-    private void choose() {
-        if (target != null || composer == null || !composer.current()) return;
-        var owner = composer;
-        var items = visible;
-        String[] labels = new String[items.size()];
-        for (int i = 0; i < items.size(); i++)
-            labels[i] = host.getString(R.string.messaging_attachment_save, items.get(i).originalFileName);
-        chooser = new com.google.android.material.dialog.MaterialAlertDialogBuilder(host)
-                .setItems(labels, (dialog, index) -> {
-                    var file = items.get(index);
-                    if (composer != owner || !owner.current() || !visible.contains(file)) return;
-                    target = file;
-                    try { save.launch(file.originalFileName); }
-                    catch (android.content.ActivityNotFoundException unavailable) {
-                        target = null;
-                        report(composer, R.string.messaging_media_error);
-                    }
-                }).create();
-        chooser.setOnDismissListener(ignored -> chooser = null);
-        chooser.show();
+    void save(AttachmentMetadata file) {
+        if (target != null || composer == null || !composer.current() || !visible.contains(file)) return;
+        target = file;
+        try { save.launch(file.originalFileName); }
+        catch (android.content.ActivityNotFoundException unavailable) {
+            target = null;
+            report(composer, R.string.messaging_media_error);
+        }
     }
 
     private void send() {
@@ -126,13 +148,14 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
         var source = bound.canRetry() ? null : picker.freezeSelection();
         if (source == null && !bound.canRetry()) { report(bound, R.string.messaging_media_error); return; }
         send.setEnabled(false);
-        status.setText(R.string.messaging_attachment_sending);
+        report(bound, R.string.messaging_attachment_sending);
         if (!bound.submit(source, outcome -> {
             if (!bound.current()) return;
             send.setEnabled(true);
             boolean sent = outcome == DirectMediaRest.Outcome.PERSISTED;
             if (!bound.canRetry()) picker.releaseSelection(sent);
-            send.setText(bound.canRetry() ? R.string.messaging_realtime_retry : R.string.messaging_attachment_send);
+            send.setContentDescription(host.getString(bound.canRetry()
+                    ? R.string.messaging_realtime_retry : R.string.messaging_attachment_send));
             report(bound, sent ? R.string.messaging_realtime_sent : bound.canRetry()
                     ? R.string.messaging_realtime_ambiguous : R.string.messaging_media_error);
         })) {
@@ -143,20 +166,28 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
     }
 
     private void report(DirectMediaComposer bound, int message) {
-        if (bound.current()) status.setText(message);
+        if (bound.current()) {
+            status.setVisibility(VISIBLE);
+            status.setText(message);
+        }
     }
 
     private void detachAdmission() {
+        if (images != null) images.close();
+        images = null;
         if (composer != null) composer.close();
         composer = null;
         target = null;
         if (save != null) save.unregister();
         save = null;
-        if (picker != null) { picker.close(); removeView(picker); }
+        if (picker != null) { picker.close(); strip.removeView(picker); }
         picker = null;
-        if (chooser != null) chooser.dismiss();
+        plus.setEnabled(false);
+        photo.setEnabled(false);
+        send.setVisibility(GONE);
         visible = java.util.Collections.emptyList();
         status.setText("");
+        status.setVisibility(GONE);
         setVisibility(GONE);
     }
 

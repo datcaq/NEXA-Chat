@@ -1,0 +1,20 @@
+<resources>
+    <string name="chat_info">Chi tiết cuộc trò chuyện</string>
+    <string name="chat_scope">Chỉ từ tin nhắn đã tải</string>
+    <string name="chat_media">Ảnh và tệp đã chia sẻ</string>
+    <string name="chat_links">Liên kết</string>
+    <string name="chat_find">Tìm trong tin nhắn đã tải</string>
+    <string name="chat_members">Thành viên</string>
+    <string name="chat_owner">Chủ nhóm</string>
+    <string name="chat_member">Thành viên</string>
+    <string name="chat_count">%1$d thành viên</string>
+    <string name="chat_latest">Đến tin mới nhất</string>
+    <string name="chat_image">Ảnh</string>
+    <string name="chat_loading">Đang tải…</string>
+    <string name="chat_error">Ảnh không khả dụng</string>
+    <string name="chat_share">Chia sẻ ảnh</string>
+    <string name="chat_save">Lưu ảnh</string>
+    <string name="chat_more">Thêm thành viên trong danh sách</string>
+    <string name="chat_empty">Chưa có nội dung</string>
+    <string name="chat_profile">Hồ sơ thành viên</string>
+</resources>

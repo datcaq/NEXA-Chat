@@ -28,7 +28,6 @@ public final class ChatHost implements ChatTools {
     final ExecutorService io = Executors.newSingleThreadExecutor();
     final Set<UUID> incoming = new HashSet<>();
     final Set<UUID> outgoing = new HashSet<>();
-    final Set<UUID> groupRows = new LinkedHashSet<>();
     private BooleanSupplier ready = () -> false;
     private MessageDecorations decorations;
     private LabControls controls;
@@ -108,12 +107,19 @@ public final class ChatHost implements ChatTools {
         parent.addView(controls);
     }
 
+    @Override public void groupScreen(com.nexa.chat.ui.ConversationScreen screen, LinearLayout composer) {
+        if (!closed && controls.files != null) controls.files.mount(screen, composer);
+    }
+
+    @Override public void groupBubble(UUID message, TextView bubble, Runnable observed) {
+        if (!closed && actions().current() && controls.files != null)
+            controls.files.bind(message, bubble, observed);
+        else ChatTools.super.groupBubble(message, bubble, observed);
+    }
+
     @Override public void row(UUID message, boolean own) {
         if (closed || !lab.current()) return;
-        if (lab.scope.type == Type.GROUP) {
-            groupRows.add(message);
-            return;
-        }
+        if (lab.scope.type == Type.GROUP) return;
         // Wait until the authorized row batch has been published.
         main.post(() -> {
             if (!active() || !actions().contains(message)) return;
@@ -180,6 +186,5 @@ public final class ChatHost implements ChatTools {
         messages.close();
         incoming.clear();
         outgoing.clear();
-        groupRows.clear();
     }
 }

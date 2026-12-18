@@ -1,10 +1,11 @@
 package com.nexa.chat.lab;
 
 import android.net.Uri;
-import android.widget.Toast;
-import android.widget.ImageView;
-import android.graphics.BitmapFactory;
-import androidx.appcompat.app.AlertDialog;
+import android.widget.*;
+import com.nexa.chat.R;
+import com.nexa.chat.ui.ConversationScreen;
+import com.nexa.chat.ui.MessageColumn;
+import com.nexa.chat.feature.messaging.realtime.ConversationImages;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
@@ -38,7 +39,7 @@ final class LabFiles {
         SessionRepository.Subscription watch;
         ActivityResultLauncher<String[]> launcher;
 
-        Selection(ChatHost host) {
+        Selection(ChatHost host, boolean photos) {
             activity = host.activity;
             scope = host.lab.scope;
             main = host.main;
@@ -68,7 +69,7 @@ final class LabFiles {
                         uris.addAll(result);
                         Toast.makeText(activity, "Mở lại cùng nhóm để xác nhận gửi", Toast.LENGTH_LONG).show();
                     });
-            try { launcher.launch(new String[]{"image/jpeg","image/png","video/mp4","application/pdf"}); }
+            try { launcher.launch(photos ? new String[]{"image/jpeg","image/png"} : new String[]{"image/jpeg","image/png","video/mp4","application/pdf"}); }
             catch (RuntimeException unavailable) { run(); host.status("Không mở được bộ chọn"); }
         }
 
@@ -92,16 +93,16 @@ final class LabFiles {
             if (matches(choice.scope, host.lab.scope)) selected.addAll(choice.uris);
             choice.run();
         }
-        if (!selected.isEmpty()) controls.feedback.setText(selected.size() + " tệp · nhập chú thích rồi mở Lab");
+        if (!selected.isEmpty()) controls.feedback.setText(selected.size() + " tệp · chú thích tùy chọn");
     }
 
     void options(Map<String,Runnable> menu) {
-        if (selected.isEmpty()) menu.put("Chọn 1–8 tệp", () -> new Selection(host));
+        if (selected.isEmpty()) menu.put("Chọn 1–8 tệp", () -> new Selection(host, false));
         else {
-            menu.put(caption == null ? "Gửi tệp với chú thích" : "Thử lại cùng thao tác", this::send);
+            menu.put(caption == null ? "Gửi tệp · " + (controls.input.getText().toString().trim().isEmpty() ? "📎" : "kèm chú thích") : "Thử lại cùng thao tác", this::send);
             menu.put("Hủy tệp", this::cancel);
         }
-        menu.put("Tải tệp theo tin nhắn", this::list);
+        if (images != null) menu.put(host.activity.getString(R.string.chat_media), this::gallery);
     }
 
     private byte[] read(Uri uri, String mime) throws IOException {
@@ -132,8 +133,7 @@ final class LabFiles {
         if (controls.busy || host.actions().selected() != null || host.actions().pending() != null) return;
         if (caption == null) {
             String text = controls.input.getText().toString();
-            if (text.trim().isEmpty()) { host.status("Cần chú thích"); return; }
-            caption = text;
+            caption = text.trim().isEmpty() ? "📎" : text;
             operation = UUID.randomUUID();
             for (Uri ignored : selected) keys.add(UUID.randomUUID());
         }
@@ -175,68 +175,150 @@ final class LabFiles {
         }, this::clear);
     }
 
-    private void list() {
-        var options = new LinkedHashMap<String,Runnable>();
-        for (UUID message : host.groupRows) {
-            if (host.actions().contains(message))
-                options.put("Tin " + message, () -> metadata(message));
+    private ConversationImages images;
+    private ConversationScreen screen;
+    private final Map<UUID, List<ConversationImages.Entry>> rows = new LinkedHashMap<>();
+    private final Map<UUID, TextView> bound = new HashMap<>();
+    private final List<android.view.View> shortcuts = new ArrayList<>();
+
+    void mount(ConversationScreen screen, LinearLayout composer) {
+        this.screen = screen;
+        images = new ConversationImages(host.activity, screen, host.lab::current);
+        screen.gallery(this::gallery);
+        for (boolean photos : new boolean[]{true, false}) {
+            var icon = ConversationScreen.icon(host.activity, photos ? R.drawable.nx_photo : R.drawable.nx_plus,
+                    photos ? R.string.inbox_photo : R.string.messaging_media_add);
+            composer.addView(icon, 0);
+            shortcuts.add(icon);
+            icon.setOnClickListener(v -> {
+                if (!host.active() || controls.busy || controls.audio != null) return;
+                if (selected.isEmpty()) new Selection(host, photos);
+                else controls.menu();
+            });
         }
-        controls.choose(options);
     }
 
-    private void metadata(UUID message) {
-        if (!host.actions().contains(message)) return;
-        var options = new LinkedHashMap<String,Runnable>();
-        controls.task(() -> {
-            for (var file : media.metadata(message)) {
-                String label = (options.size() + 1) + " · " + file.mime + " · " + file.length + " B";
-                options.put(label, () -> download(message, file));
-            }
-        }, () -> {
-            if (!host.actions().contains(message)) return;
-            if (options.isEmpty()) host.status("Không có tệp");
-            else controls.choose(options);
+    void bind(UUID message, TextView bubble, Runnable observed) {
+        if (images == null || bubble == null || !(bubble.getParent() instanceof MessageColumn)) return;
+        MessageColumn column = (MessageColumn) bubble.getParent();
+        // A new HISTORY batch detaches the previous column children.
+        if (!bound.isEmpty() && bound.values().iterator().next().getParent() != column) {
+            bound.clear();
+            rows.clear();
+        }
+        bound.put(message, bubble);
+        rows.putIfAbsent(message, Collections.emptyList());
+        // Publish the TV1 bubble batch first. The server alone identifies linked media.
+        column.post(() -> {
+            if (!owns(message, bubble, column)) return;
+            host.io.execute(() -> {
+                try {
+                    List<LabMedia.File> metadata = media.metadata(message);
+                    host.main.post(() -> {
+                        if (!owns(message, bubble, column)) return;
+                        var entries = new ArrayList<ConversationImages.Entry>();
+                        int[] remaining = {1 + metadata.size()};
+                        Runnable visible = () -> {
+                            if (owns(message, bubble, column) && --remaining[0] == 0) observed.run();
+                        };
+                        column.observeBubble(bubble, visible);
+                        int index = column.indexOfChild(bubble) + 1;
+                        for (var file : metadata) {
+                            var item = entry(message, file);
+                            entries.add(item);
+                            var stub = new TextView(host.activity);
+                            stub.setText(item.label());
+                            stub.setMinHeight(Math.round(48 * stub.getResources().getDisplayMetrics().density));
+                            column.addView(stub, index++, new LinearLayout.LayoutParams(
+                                    (LinearLayout.LayoutParams) bubble.getLayoutParams()));
+                            if (file.mime.startsWith("image/")) images.inline(column, stub, item, visible);
+                            else {
+                                stub.setOnClickListener(v -> save(message, file));
+                                column.observeBubble(stub, visible);
+                            }
+                        }
+                        rows.put(message, entries);
+                        column.invalidate();
+                    });
+                } catch (IOException | RuntimeException rejected) {
+                    host.main.post(() -> {
+                        if (owns(message, bubble, column)) rows.remove(message);
+                    });
+                }
+            });
         });
     }
 
-    private void download(UUID message, LabMedia.File file) {
-        if (!host.actions().contains(message)) return;
+    private boolean owns(UUID message, TextView bubble, MessageColumn column) {
+        return host.active() && bound.get(message) == bubble && bubble.getParent() == column
+                && host.actions().contains(message);
+    }
+
+    private ConversationImages.Entry entry(UUID message, LabMedia.File file) {
+        String name = file.mime + " · " + android.text.format.Formatter.formatShortFileSize(host.activity, file.length);
+        return new ConversationImages.Entry(file.attachment, file.mime, name, callback -> {
+            if (!host.active() || !host.actions().contains(message)) return;
+            host.io.execute(() -> {
+                byte[] data;
+                try { data = media.download(message, file.attachment); }
+                catch (IOException | RuntimeException denied) { data = null; }
+                callback.accept(data);
+            });
+        }, () -> save(message, file));
+    }
+
+    private void gallery() {
+        if (!host.active() || images == null) return;
+        List<ConversationImages.Entry> visible = new ArrayList<>();
+        for (var row : rows.entrySet()) {
+            if (host.actions().contains(row.getKey())) visible.addAll(row.getValue());
+        }
+        if (visible.isEmpty()) Toast.makeText(host.activity, "Chưa có tệp", Toast.LENGTH_SHORT).show();
+        else images.showGallery(visible);
+    }
+
+    private void save(UUID message, LabMedia.File file) {
+        if (!host.active() || !host.actions().contains(message)) return;
+        if (android.os.Build.VERSION.SDK_INT < 29) {
+            host.status("Lưu tệp nhóm cần Android 10 trở lên");
+            return;
+        }
         controls.task(() -> {
-            byte[] verified = media.download(message, file.attachment);
+            byte[] bytes = media.download(message, file.attachment);
+            var resolver = host.activity.getContentResolver();
+            Uri uri = null;
             try {
-                if (file.mime.startsWith("image/")) preview(message, verified);
-            } finally { Arrays.fill(verified, (byte) 0); }
-        }, () -> {
-            if (host.actions().contains(message)) host.status("Đã tải và kiểm tra SHA-256 · " + file.length + " B");
-        });
+                String ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(file.mime);
+                var values = new android.content.ContentValues();
+                values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "NEXA-" + UUID.randomUUID() + "." + ext);
+                values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, file.mime);
+                values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                host.lab.check();
+                uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) throw new IOException();
+                try (var output = resolver.openOutputStream(uri, "w")) {
+                    if (output == null) throw new IOException();
+                    output.write(bytes);
+                }
+                values.clear();
+                values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                host.lab.check();
+                if (resolver.update(uri, values, null, null) != 1) throw new IOException();
+                uri = null;
+            } finally {
+                Arrays.fill(bytes, (byte) 0);
+                if (uri != null) resolver.delete(uri, null, null);
+            }
+        }, () -> Toast.makeText(host.activity, R.string.messaging_attachment_saved, Toast.LENGTH_SHORT).show());
     }
 
-    private void preview(UUID message, byte[] verified) {
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(verified, 0, verified.length, options);
-        if (options.outWidth <= 0 || options.outHeight <= 0) return;
-        options.inJustDecodeBounds = false;
-        options.inSampleSize = 1;
-        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 1024)
-            options.inSampleSize *= 2;
-        var bitmap = BitmapFactory.decodeByteArray(verified, 0, verified.length, options);
-        if (bitmap == null) return;
-        host.main.post(() -> {
-            if (!host.active() || !host.actions().contains(message)) {
-                bitmap.recycle();
-                return;
-            }
-            ImageView image = new ImageView(host.activity);
-            image.setSaveEnabled(false);
-            image.setAdjustViewBounds(true);
-            image.setImageBitmap(bitmap);
-            controls.dialog = new AlertDialog.Builder(host.activity).setView(image)
-                    .setPositiveButton(android.R.string.ok, null).create();
-            controls.dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-            controls.dialog.setOnDismissListener(d -> image.setImageDrawable(null));
-            controls.dialog.show();
-        });
+    void dispose() {
+        clear();
+        if (screen != null) screen.gallery(null);
+        if (images != null) images.close();
+        for (var icon : shortcuts) icon.setVisibility(android.view.View.GONE);
+        rows.clear();
+        bound.clear();
     }
 
     void clear() {

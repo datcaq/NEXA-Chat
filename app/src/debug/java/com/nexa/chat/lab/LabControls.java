@@ -23,6 +23,13 @@ final class LabControls extends LinearLayout {
     volatile LabAudio audio;
     AtomicBoolean pressed;
     UUID voice;
+    private volatile byte[] draft;
+
+    private synchronized void clearDraft() {
+        if (draft != null) Arrays.fill(draft, (byte) 0);
+        draft = null;
+        voice = null;
+    }
     boolean busy;
 
     LabControls(ChatHost host, EditText input) {
@@ -52,10 +59,12 @@ final class LabControls extends LinearLayout {
         } else if (!busy) {
             if (voice == null) items.put("Ghi âm", this::record);
             else {
+                items.put("Nghe thử", () -> play(null));
                 items.put("Gửi ghi âm", () -> voice(true));
                 items.put("Xóa ghi âm", () -> voice(false));
             }
-            items.put("Nghe ghi âm", this::playback);
+            items.put("Nghe ghi âm", () -> playback(false));
+            items.put("Xem vị trí bằng bản đồ…", () -> playback(true));
             items.put("Gửi tọa độ…", this::location);
             if (files != null) files.options(items);
             items.put("Cập nhật", host::refresh);
@@ -109,9 +118,9 @@ final class LabControls extends LinearLayout {
         host.run(() -> {
             byte[] data = session.record(host.activity, hold);
             try {
-                if (audio != session) return;
-                typed.stage(operation, data);
-                if (audio != session) typed.cancel(operation);
+                synchronized (this) {
+                    if (audio == session) draft = data.clone();
+                }
             } finally { Arrays.fill(data, (byte) 0); }
         }, () -> {
             if (audio != session) return;
@@ -121,7 +130,8 @@ final class LabControls extends LinearLayout {
         }, () -> { if (audio == session) { cancelAudio(); host.status("Không thể ghi âm"); } });
     }
 
-    private void cancelAudio() {
+    private synchronized void cancelAudio() {
+        if (voice == null) clearDraft();
         if (audio != null) audio.close();
         audio = null;
         pressed = null;
@@ -130,31 +140,55 @@ final class LabControls extends LinearLayout {
 
     private void voice(boolean send) {
         UUID operation = voice;
+        if (!send) {
+            clearDraft();
+            host.status("");
+            return;
+        }
         task(() -> {
-            if (send) typed.sendVoice(operation);
-            else typed.cancel(operation);
-        }, () -> voice = null);
+            typed.stage(operation, draft);
+            typed.sendVoice(operation);
+        }, this::clearDraft);
     }
 
-    private void playback() {
+    private void play(UUID message) {
+        LabAudio playing = audio = new LabAudio(typed);
+        host.status("Đang phát");
+        host.run(() -> {
+            if (message == null) playing.preview(draft);
+            else playing.play(message);
+        }, () -> {
+            if (audio == playing) cancelAudio();
+        }, () -> {
+            if (audio == playing) { cancelAudio(); host.status("Không thể phát"); }
+        });
+    }
+
+    private void map(UUID message) {
+        String[] uri = new String[1];
+        task(() -> uri[0] = typed.mapUri(message), () -> {
+            if (!host.active()) return;
+            try {
+                host.activity.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(uri[0])));
+            } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                host.status("Không mở được bản đồ");
+            }
+        });
+    }
+
+    private void playback(boolean location) {
         Map<String,Runnable> options = new LinkedHashMap<>();
         task(() -> {
             for (var element : host.lab.result(host.lab.route("typed"), 200).getAsJsonArray()) {
                 var entry = element.getAsJsonObject();
-                if (!"VOICE".equals(string(entry, "kind"))) continue;
+                if (!(location ? "LOCATION" : "VOICE").equals(string(entry, "kind"))) continue;
                 UUID message = id(entry, "id");
-                options.put("Ghi âm #" + decimal(entry, "sequence"), () -> {
-                    LabAudio playing = audio = new LabAudio(typed);
-                    host.status("Đang phát");
-                    host.run(() -> playing.play(message), () -> {
-                        if (audio == playing) cancelAudio();
-                    }, () -> {
-                        if (audio == playing) { cancelAudio(); host.status("Không thể phát"); }
-                    });
-                });
+                options.put((location ? "Mở bản đồ #" : "Ghi âm #") + decimal(entry, "sequence"),
+                        () -> { if (location) map(message); else play(message); });
             }
         }, () -> {
-            if (options.isEmpty()) host.status("Chưa có ghi âm trong trang gần nhất");
+            if (options.isEmpty()) host.status(location ? "Chưa có vị trí" : "Chưa có ghi âm trong trang gần nhất");
             else choose(options);
         });
     }
@@ -195,9 +229,9 @@ final class LabControls extends LinearLayout {
     void dispose() {
         if (dialog != null) dialog.dismiss();
         cancelAudio();
-        voice = null;
+        clearDraft();
         feedback.setText("");
         setVisibility(GONE);
-        if (files != null) files.clear();
+        if (files != null) files.dispose();
     }
 }

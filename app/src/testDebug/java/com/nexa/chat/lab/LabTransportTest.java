@@ -440,6 +440,12 @@ public class LabTransportTest {
         assertEquals(1, server.getRequestCount());
         assertEquals(obj("consent",true,"point",obj("latitude",0,"longitude",0)),
                 JsonParser.parseString(server.takeRequest().getBody().readUtf8()));
+        for (Object lat : new Object[]{12, "12", 91}) {
+            server.enqueue(json(obj("id", message, "seq", "31", "created_at", "2026-01-01T00:00:00Z",
+                    "kind", "LOCATION", "latitude", lat, "longitude", -1, "accuracy", null, "sha256", null)));
+            if (lat.equals(12)) assertEquals("geo:12.0,-1.0?q=12.0,-1.0", typed.mapUri(message));
+            else assertThrows(IllegalArgumentException.class, () -> typed.mapUri(message));
+        }
     }
 
     final UUID subscription = randomUUID();

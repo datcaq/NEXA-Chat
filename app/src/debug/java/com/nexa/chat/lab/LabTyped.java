@@ -96,6 +96,24 @@ public final class LabTyped {
         return audio;
     }
 
+    String mapUri(UUID message) throws IOException {
+        JsonObject data = lab.object(lab.route("typed/" + message));
+        require(message.equals(detail(data, "LOCATION")) && data.get("sha256").isJsonNull());
+        double lat = coordinate(data, "latitude"), lon = coordinate(data, "longitude");
+        require(Math.abs(lat) <= 90 && Math.abs(lon) <= 180);
+        require(data.get("accuracy").isJsonNull() || coordinate(data, "accuracy") >= 0);
+        lab.check();
+        String point = lat + "," + lon;
+        return "geo:" + point + "?q=" + point;
+    }
+
+    private static double coordinate(JsonObject obj, String key) {
+        require(obj.get(key).isJsonPrimitive() && obj.getAsJsonPrimitive(key).isNumber());
+        double value = obj.get(key).getAsDouble();
+        require(Double.isFinite(value));
+        return value;
+    }
+
     /** No stored permission. The caller presents a fresh consent decision for this exact send. */
     public UUID sendLocation(double latitude, double longitude, Double accuracy,
             BooleanSupplier confirmOnce) throws IOException {

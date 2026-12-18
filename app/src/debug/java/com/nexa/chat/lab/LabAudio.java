@@ -63,7 +63,17 @@ public final class LabAudio implements AutoCloseable {
     public void play(UUID message) throws IOException {
         check();
         require(used.compareAndSet(false, true));
-        byte[] audio = typed.playback(message);
+        playBytes(typed.playback(message));
+    }
+
+    void preview(byte[] wav) throws IOException {
+        check();
+        require(used.compareAndSet(false, true));
+        LabTyped.validate(wav);
+        playBytes(wav.clone());
+    }
+
+    private void playBytes(byte[] audio) throws IOException {
         AudioTrack track = new AudioTrack.Builder().setAudioFormat(new AudioFormat.Builder()
                 .setSampleRate(16000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())

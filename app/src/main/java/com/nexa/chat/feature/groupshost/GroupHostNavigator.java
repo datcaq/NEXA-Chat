@@ -12,11 +12,11 @@ import android.widget.EditText;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.view.View;
-import androidx.appcompat.app.AlertDialog;
+import com.nexa.chat.ui.ConversationScreen;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleEventObserver;
 import androidx.lifecycle.LifecycleOwner;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import com.nexa.chat.R;
 import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
 import com.nexa.chat.feature.messaging.advanced.MessageActions;
@@ -33,12 +33,13 @@ import com.nexa.chat.feature.messaging.realtime.GroupChatWire;
 import java.util.List;
 import java.util.UUID;
 
-/** Account-scoped entry point. The dialog belongs to the foreground host. */
+/** Account-scoped entry point. The screen belongs to the foreground host. */
 public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator, AutoCloseable {
     private final GroupsAccountScope scope;
     private final Function<UUID, GroupHostAdapter> adapters;
     private final BooleanSupplier sendScope;
     private java.util.function.Predicate<ChatAdmission> verified = ignored -> false;
+    private java.util.function.Supplier<String> selfName = () -> null;
     private Window window;
     private boolean closed;
     // Only unsent text can cross GroupsActivity recreation within this navigator.
@@ -80,6 +81,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
         verified = admission -> admission.type == com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Type.GROUP
                 && scope.userId().equals(admission.session.account()) && scope.epoch().equals(admission.session.epoch())
                 && auth.serverSessionId(scope.userId(), scope.epoch()).filter(admission.session.sessionId()::equals).isPresent();
+        selfName = () -> auth.selfProfile(scope.userId(),scope.epoch()).map(profile -> profile.displayName).orElse(null);
         sendScope = () -> exclusive.getAsBoolean() && origin.isHttps()
                 && auth.serverSessionId(scope.userId(), scope.epoch()).isPresent();
         var ui = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -105,14 +107,25 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
     }
 
     public void openInbox(AppCompatActivity host, String conversationId, UUID expectedPeriod, Runnable onDismiss, ReadCursorClient reader) {
+        openInbox(host, conversationId, expectedPeriod, onDismiss, reader, null);
+    }
+
+    public void openInbox(AppCompatActivity host, String conversationId, UUID expectedPeriod,
+                          Runnable onDismiss, ReadCursorClient reader, String title) {
         var tools = reader == null ? null : reader.tools();
-        openAdvanced(host, conversationId, expectedPeriod, onDismiss, reader,
-                tools == null ? null : tools.actions(), null);
+        openScoped(host,conversationId,expectedPeriod,onDismiss,reader,
+                tools == null ? null : tools.actions(),null,title);
     }
 
     /** No advanced ports are installed by the legacy or V3.2 capability set. */
     void openAdvanced(AppCompatActivity host, String conversationId, UUID expectedPeriod, Runnable onDismiss,
             ReadCursorClient reader, MessageActions actions, GroupMediaTransfer transfer) {
+        openScoped(host,conversationId,expectedPeriod,onDismiss,reader,actions,transfer,null);
+    }
+
+    private void openScoped(AppCompatActivity host, String conversationId, UUID expectedPeriod,
+            Runnable onDismiss, ReadCursorClient reader, MessageActions actions,
+            GroupMediaTransfer transfer, String title) {
         if (!installed() || !resumed(host)) return;
         if (window != null) window.dismiss();
         UUID group = GroupHostSession.parseId(conversationId);
@@ -126,7 +139,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 || !group.equals(transfer.admission().conversation)
                 || !transfer.admission().lineage.equals(expectedPeriod)
                 || actions != null && actions.admission() != transfer.admission())) return;
-        window = new Window(host, group, expectedPeriod, onDismiss, reader, actions, transfer);
+        window = new Window(host, group, expectedPeriod, onDismiss, reader, actions, transfer, title);
         window.show();
     }
 
@@ -143,7 +156,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
 
     private final class Window implements LifecycleEventObserver, GroupHostSession.Screen {
         final AppCompatActivity activity;
-        final AlertDialog dialog;
+        final ConversationScreen screen;
+        final android.widget.ScrollView scroll;
         final com.nexa.chat.ui.MessageColumn content;
         final UUID group;
         final LinearLayout controls;
@@ -157,6 +171,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
         GroupsAccountScope.Registration closure;
         GroupsAccountScope.Registration access;
         boolean opened;
+        ChatMembers members;
+        UUID rosterPeriod;
 
         final Runnable onDismiss;
         final MessageDecorations extras;
@@ -169,7 +185,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
         }
 
         Window(AppCompatActivity activity, UUID group, UUID expectedPeriod, Runnable onDismiss,
-                ReadCursorClient reader, MessageActions actions, GroupMediaTransfer transfer) {
+                ReadCursorClient reader, MessageActions actions, GroupMediaTransfer transfer, String title) {
             this.reader = reader;
             this.expectedPeriod = expectedPeriod;
             this.onDismiss = onDismiss;
@@ -179,14 +195,14 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             content.setSaveFromParentEnabled(false);
             int padding = Math.round(24 * activity.getResources().getDisplayMetrics().density);
             content.setPadding(padding / 2, padding / 2, padding / 2, padding / 2);
-            var scroll = new android.widget.ScrollView(activity);
+            scroll = new android.widget.ScrollView(activity);
             scroll.setSaveFromParentEnabled(false);
             scroll.addView(content);
             this.group = group;
             var body = new LinearLayout(activity);
             body.setOrientation(LinearLayout.VERTICAL);
             body.setSaveFromParentEnabled(false);
-            body.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
+            body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
             feedback = new TextView(activity);
             feedback.setSaveEnabled(false);
             feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -194,7 +210,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             body.addView(feedback);
             controls = new LinearLayout(activity);
             controls.setOrientation(LinearLayout.VERTICAL);
-            controls.setPadding(padding, 0, padding, 0);
+            controls.setPadding(padding / 2, padding / 3, padding / 2, padding / 3);
             controls.setVisibility(View.GONE);
             input = new EditText(activity);
             input.setSaveEnabled(false);
@@ -230,21 +246,14 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             controls.addView(restore);
             var composeRow = new LinearLayout(activity);
             composeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            var metrics = activity.getResources().getConfiguration();
-            boolean stacked = metrics.screenWidthDp < 360 || metrics.fontScale > 1.2f;
-            composeRow.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
-            composeRow.addView(input, stacked ? new LinearLayout.LayoutParams(-1, -2)
-                    : new LinearLayout.LayoutParams(0, -2, 1));
-            var sendLayout = new LinearLayout.LayoutParams(stacked ? -1 : -2, -2);
-            if (!stacked) sendLayout.setMarginStart(padding / 3);
-            composeRow.addView(send, sendLayout);
+            composeRow.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+            ConversationScreen.sendIcon(activity, send, R.string.group_host_send);
+            composeRow.addView(send);
             controls.addView(composeRow);
             body.addView(controls);
-            dialog = new MaterialAlertDialogBuilder(activity)
-                    .setTitle(R.string.group_host_title)
-                    .setView(body)
-                    .setPositiveButton(android.R.string.ok, (d, which) -> dismiss())
-                    .create();
+            screen = new ConversationScreen(activity, true, title, scroll, body, null);
+            screen.addEmoji(composeRow, input);
+            if (reader != null && reader.tools() != null) reader.tools().groupScreen(screen, composeRow);
             session = new GroupHostSession(scope, group, this::current, this, id -> {
                 var adapter = adapters.apply(id);
                 if (adapter != null && reader != null) adapter.bindReader(reader);
@@ -307,7 +316,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
         }
 
         boolean current() {
-            return window == this && dialog.isShowing() && resumed(activity) && installed();
+            return window == this && screen.isShowing() && resumed(activity) && installed();
         }
 
         void show() {
@@ -316,12 +325,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 access = scope.onAccessChanged(() -> {
                     if (!installed()) dismiss();
                 });
-                dialog.setOnDismissListener(d -> dismiss());
-                dialog.setOnCancelListener(d -> dismiss());
-                dialog.show();
-                if (dialog.getWindow() != null) {
-                    dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-                }
+                screen.setExit(this::dismiss);
+                screen.show();
                 // Registering a resumed owner emits ON_RESUME synchronously.
                 activity.getLifecycle().addObserver(this);
             } catch (java.util.concurrent.RejectedExecutionException | android.view.WindowManager.BadTokenException e) {
@@ -375,23 +380,35 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             activity.getLifecycle().removeObserver(this);
             if (access != null) access.close();
             if (closure != null) closure.close();
-            dialog.setOnDismissListener(null);
-            dialog.setOnCancelListener(null);
-            dialog.dismiss();
+            screen.setExit(null);
+            screen.dismiss();
             if (installed()) onDismiss.run();
         }
 
         @Override public void checking() { content.setText(R.string.group_host_checking); }
+        private void retireTools() {
+            if (reader != null && reader.tools() != null) reader.tools().close();
+        }
+
         @Override public void denied() {
+            retireTools();
             if (extras != null) extras.close();
             if (attachments != null) attachments.close();
+            screen.clearTitle();
             forget();
             clear();
         }
 
         @Override public void clear() {
             if (attachments != null) attachments.reset();
-            if (extras != null && opened) extras.close();
+            if (opened) {
+                retireTools();
+                if (extras != null) extras.close();
+            }
+            if (members != null) members.close();
+            members = null;
+            rosterPeriod = null;
+            if (opened || suspending) screen.clearTitle();
             boolean interrupted = composer.busy();
             if (composer.visible() && !suspending && window == this) forget();
             composer.clear();
@@ -405,12 +422,36 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
         @Override public void replace(List<GroupChatWire.Message> rows, boolean historyAvailable,
                                       boolean messagingAllowed, int pendingCount) {
             if (!current()) { clear(); return; }
+            boolean follow = !scroll.canScrollVertically(1);
+            UUID period = session.period().orElse(null);
+            if (period == null || !historyAvailable) {
+                retireTools();
+                screen.resetPages();
+                if (members != null) members.close();
+                members = null;
+                rosterPeriod = null;
+            }
+            if (period != null && historyAvailable && !period.equals(rosterPeriod)) {
+                if (members != null) members.close();
+                screen.resetPages();
+                rosterPeriod = period;
+                members = new ChatMembers(screen,group.toString(),selfName.get(),
+                        () -> current() && period.equals(session.period().orElse(null)));
+                members.start();
+            }
+            if (members != null) members.newRows();
+            screen.beginRows();
             content.reset();
             StringBuilder text = new StringBuilder();
             if (!historyAvailable) text.append(activity.getString(R.string.group_host_no_history));
             else if (rows.isEmpty()) text.append(activity.getString(R.string.group_host_empty));
-            else for (var row : rows) {
-                UUID period = session.period().orElse(null);
+            else for (int i=0; i<rows.size(); i++) {
+                var row = rows.get(i);
+                screen.record(row.body);
+                boolean start = i == 0 || !com.nexa.chat.ui.MessageRun.adjacent(rows.get(i-1).senderUserId,
+                        rows.get(i-1).createdAt,row.senderUserId,row.createdAt);
+                boolean end = i+1 == rows.size() || !com.nexa.chat.ui.MessageRun.adjacent(row.senderUserId,
+                        row.createdAt,rows.get(i+1).senderUserId,rows.get(i+1).createdAt);
                 var bubble = content.message(row.body, scope.userId().equals(row.senderUserId), row.createdAt, row.body,
                         () -> current() && period != null && period.equals(session.period().orElse(null)));
                 if (extras != null && period != null && period.equals(expectedPeriod))
@@ -418,10 +459,21 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                             scope.userId().equals(row.senderUserId) ? row.clientMessageId : null);
                 if (reader != null && reader.tools() != null && period != null && period.equals(expectedPeriod))
                     reader.tools().row(row.messageId, scope.userId().equals(row.senderUserId));
-                if (reader != null && reader.active()) content.observeBubble(bubble, () -> {
-                    if (current() && period != null && period.equals(session.period().orElse(null)))
-                        reader.visible(row.messageId);
-                });
+                boolean own = scope.userId().equals(row.senderUserId);
+                var directory = members;
+                String sender = row.senderUserId.toString();
+                var label = content.decorate(bubble,own,start,end,
+                        own || directory == null ? null : () -> directory.profile(sender));
+                if (label != null) directory.label(label,sender);
+                if (reader != null && reader.active()) {
+                    Runnable observed = () -> {
+                        if (current() && period != null && period.equals(session.period().orElse(null)))
+                            reader.visible(row.messageId);
+                    };
+                    if (reader.tools() != null && period != null && period.equals(expectedPeriod))
+                        reader.tools().groupBubble(row.messageId, bubble, observed);
+                    else content.observeBubble(bubble, observed);
+                }
             }
             if (extras != null) extras.publish();
             if (pendingCount > 0) text.append('\n').append(
@@ -435,6 +487,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             }
             renderControls();
             content.note(text.toString());
+            if (follow) screen.bottom();
         }
     }
 }

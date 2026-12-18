@@ -18,8 +18,121 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class HostDeviceTest {
+    @Test public void sharedInlineViewerGalleryAndRetirement() throws Exception {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            for (boolean group : new boolean[]{false, true}) {
+                var loaded = new CountDownLatch(1);
+                var verify = new AtomicReference<Runnable>();
+                scenario.onActivity(activity -> {
+                    var scroll = new ScrollView(activity);
+                    var column = new MessageColumn(activity);
+                    scroll.addView(column);
+                    var body = new LinearLayout(activity);
+                    body.setOrientation(LinearLayout.VERTICAL);
+                    body.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
+                    var screen = new com.nexa.chat.ui.ConversationScreen(activity, group, "Fixture", scroll, body, null);
+                    screen.bind(() -> true, list -> {});
+                    screen.show();
+                    var images = new com.nexa.chat.feature.messaging.realtime.ConversationImages(activity, screen, () -> true);
+                    var bitmap = android.graphics.Bitmap.createBitmap(100,100,android.graphics.Bitmap.Config.ARGB_8888);
+                    var output = new java.io.ByteArrayOutputStream();
+                    bitmap.compress(group ? android.graphics.Bitmap.CompressFormat.PNG :
+                            android.graphics.Bitmap.CompressFormat.JPEG, 95, output);
+                    bitmap.recycle();
+                    var file = new com.nexa.chat.feature.messaging.realtime.ConversationImages.Entry(
+                            UUID.randomUUID(), group ? "image/png" : "image/jpeg", "Fixture",
+                            sink -> sink.accept(output.toByteArray()), () -> {});
+                    var stub = new TextView(activity);
+                    column.addView(stub, -2, -2);
+                    images.inline(column, stub, file, loaded::countDown);
+                    verify.set(() -> {
+                        var tile = column.getChildAt(0);
+                        assertTrue(tile.performClick());
+                        screen.pop();
+                        assertTrue(screen.isShowing());
+                        images.showGallery(Collections.singletonList(file));
+                        screen.pop();
+                        assertTrue(screen.isShowing());
+                        images.close();
+                        assertFalse(tile.hasOnClickListeners());
+                        screen.dismiss();
+                    });
+                });
+                assertTrue(loaded.await(10, TimeUnit.SECONDS));
+                scenario.onActivity(activity -> verify.get().run());
+            }
+        }
+    }
+
     final UUID room = UUID.randomUUID(), lineage = UUID.randomUUID(), id = UUID.randomUUID();
     final Scope scope = new Scope(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+
+    @Test public void groupFirstDownloadRendersVerifiedBytesOnceBeforeObservation() throws Exception {
+        var bitmap = android.graphics.Bitmap.createBitmap(90, 90, android.graphics.Bitmap.Config.ARGB_8888);
+        var output = new java.io.ByteArrayOutputStream();
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
+        bitmap.recycle();
+        byte[] png = output.toByteArray();
+        UUID attachment = UUID.randomUUID();
+        var metadata = new com.google.gson.JsonObject();
+        metadata.addProperty("id", attachment.toString());
+        metadata.addProperty("mime", "image/png");
+        metadata.addProperty("length", png.length);
+        metadata.addProperty("sha", LabMedia.sha(png));
+        String path = "/api/lab/v3/" + room + "/" + lineage + "/4/history/" + id + "/media";
+        var downloads = new AtomicInteger();
+        var checks = new AtomicInteger();
+        var http = new OkHttpClient.Builder().addInterceptor(chain -> {
+            var request = chain.request();
+            var url = request.url();
+            var response = new Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK");
+            if (url.encodedPath().equals(path + "/" + attachment) && "offset=0".equals(url.query())) {
+                downloads.incrementAndGet();
+                return response.body(ResponseBody.create(png, MediaType.get("application/octet-stream"))).build();
+            }
+            String json = aggregate(false);
+            if (url.encodedPath().equals(path)) {
+                checks.incrementAndGet();
+                json = "[" + metadata + "]";
+            }
+            return response.body(ResponseBody.create(json, MediaType.get("application/json"))).build();
+        }).build();
+        var observed = new CountDownLatch(1);
+        var close = new AtomicReference<Runnable>();
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                var lab = new LabTransport(HttpUrl.get("https://localhost/"), http,
+                        new ChatAdmission(scope, Type.GROUP, room, lineage, 4), () -> true);
+                var host = new ChatHost(activity, lab, () -> {});
+                var scroll = new ScrollView(activity);
+                var column = new MessageColumn(activity);
+                scroll.addView(column);
+                var body = new LinearLayout(activity);
+                body.setOrientation(LinearLayout.VERTICAL);
+                body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+                var extras = new MessageDecorations(column, host.actions(), null);
+                host.mount(body, new EditText(activity), extras, () -> true);
+                var screen = new com.nexa.chat.ui.ConversationScreen(activity, true, "Fixture", scroll, body, null);
+                host.groupScreen(screen, new LinearLayout(activity));
+                screen.bind(() -> true, list -> {});
+                screen.show();
+                var bubble = column.message("📎", false, null, "📎", host::active);
+                extras.bind(bubble, id, null, null);
+                host.groupBubble(id, bubble, observed::countDown);
+                extras.publish();
+                close.set(() -> {
+                    host.close();
+                    assertFalse(host.active());
+                    screen.dismiss();
+                });
+            });
+            try {
+                assertTrue(observed.await(10, TimeUnit.SECONDS));
+                assertEquals(2, checks.get());
+                assertEquals(1, downloads.get());
+            } finally { scenario.onActivity(activity -> close.get().run()); }
+        }
+    }
 
     @Test public void androidCancelUsesOperationAndAmbiguousSettlementBlocksDeletion() throws Exception {
         UUID attachment = UUID.randomUUID(), op = UUID.randomUUID(), client = UUID.randomUUID();
