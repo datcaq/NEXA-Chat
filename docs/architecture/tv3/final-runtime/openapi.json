@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "TV3 isolated lab only",
-    "version": "0.2"
+    "version": "0.3"
   },
   "paths": {
     "/api/lab/v3/{room}/{lineage}/{revision}/delivery/{message}": {
@@ -647,8 +647,15 @@
           },
           "204": {
             "description": "Success"
+          },
+          "404": {
+            "description": "Unknown operation or unauthorized"
+          },
+          "409": {
+            "description": "Already settled"
           }
-        }
+        },
+        "description": "Cancel by actor-scoped upload operation UUID only. Repeat returns 204."
       }
     },
     "/api/lab/v3/{room}/{lineage}/{revision}/media": {
@@ -726,7 +733,6 @@
                 "additionalProperties": false,
                 "required": [
                   "clientMessageId",
-                  "body",
                   "attachmentIds"
                 ],
                 "properties": {
@@ -735,14 +741,18 @@
                     "format": "uuid"
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "nullable": true
                   },
                   "attachmentIds": {
                     "type": "array",
                     "items": {
                       "type": "string",
                       "format": "uuid"
-                    }
+                    },
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "uniqueItems": true
                   }
                 }
               }
@@ -1721,7 +1731,7 @@
             }
           }
         },
-        "description": "At most 50 authorized entries. Identity is UUID, sequence is lane-local. No cross-lane cursor."
+        "description": "Canonical lab only. Up to 50 visible rows ordered by decreasing server sequence."
       }
     }
   },

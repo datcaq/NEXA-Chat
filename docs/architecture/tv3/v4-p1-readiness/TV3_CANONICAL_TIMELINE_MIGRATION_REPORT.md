@@ -1,0 +1,7 @@
+# Private canonical timeline
+
+Previously typed messages had a separate counter and timestamp merge. In the disposable canonical profile ReplyCandidate uses the existing DIRECT or GROUP allocator and settles the typed operation with the message. premium_canonical binds one typed ID to exactly one real conversation/message foreign key. premium_kinds supplies typed or first GROUP media kind to Inbox without disclosing an excerpt. Legacy text retries cannot claim a typed row. Snapshot orders by server sequence and typed paging uses an exclusive before. Without canonical mode the mixed snapshot fails closed.
+
+V20261219_1__cancel.sql stores cancellation tombstones by scoped actor and operation. V20261219_2__canonical.sql runs only with premium-unified under the private history table. It refuses pre-existing typed data. Neither changes V1. No automatic conversion of legacy typed counters. Do not enable on populated deployments.
+
+Before an upgrade, freeze writers, back up bytes and metadata, inventory orphaned uploads, duplicate operation IDs and collisions per conversation, require an approved mapping for legacy sequence and visibility periods, then validate linkage, digests, read bounds and stale cursors on a clone. Abort on ambiguity. Restore the original snapshot in isolation and revoke restored sessions before traffic. The separate serving rehearsal does not prove legacy typed conversion. Public HISTORY, LIVE, exact caption placeholder distinction and full migration of old data remain open.

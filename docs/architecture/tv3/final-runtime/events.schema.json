@@ -187,5 +187,6 @@
         }
       }
     }
-  ]
+  ],
+  "description": "Isolated nexa.premium.lab.v1 replay only. No official signaling or public Premium event registration."
 }

@@ -1,7 +1,7 @@
-# TV3 serving candidate · 9363770
+# TV3 candidate 681e45f
 
-[Source, runtime, transport matrix and launch commands](TV3_FINAL_SERVING_READINESS.md) · [Storage](TV3_FINAL_STORAGE_RUNBOOK.md) · [Deployment gates](TV3_VPS_DEPLOYMENT_RUNBOOK.md)
+[Current test evidence](../v4-p1-readiness/TV3_FINAL_RUNTIME_TEST_MATRIX.md) · [Start and stop](TV3_FINAL_SERVING_READINESS.md) · [Remaining gates](../v4-p1-readiness/TV3_FINAL_P0_CLOSURE_REPORT.md)
 
-JAR SHA-256 48498b9bb256537e7baf530bd3309fd33a38ee9c1dfc5bd7cfbe9ed27ea53ff1
+Serving 34443–34445 and lab 33443–33445 are separate disposable loopback runs. Production OFF.
 
-Serving rehearsal and lab are separate. No deployment or Android acceptance. See runtime-evidence.txt for actual measurements.
+JAR SHA-256 86aca0d0eecfe87a7078f331d24bb127c62154943888798072025b9c4a6aab6a

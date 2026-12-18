@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TV3 serving rehearsal - enabled Inbox and progress routes",
-    "version": "3.2.0-candidate"
+    "version": "3.2.0-candidate",
+    "description": "Loopback only. 34443 legacy, 34444 and 34445 progress. No public receipt or Premium WSS capability."
   },
   "paths": {
     "/api/v1/inbox": {

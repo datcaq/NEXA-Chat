@@ -1,0 +1,3 @@
+# TV2
+
+Tested 681e45f2d7445a48ec63a0bc77825ecd9ad6dfeb · JAR 86aca0d0eecfe87a7078f331d24bb127c62154943888798072025b9c4a6aab6a. [Serving contract](../final-runtime/serving-openapi.json). Test Inbox, observed prefix and reconnect on 34444/34445. Keep public read receipts OFF. Private 33444 uses nexa.premium.lab.v1 only. Verify cancellation sends the original upload operation UUID, inspect captionless ordered settlement and canonical sequence vectors before public transport work. Cross-check official receipt, reply and typed LIVE payloads against [matrix](TV3_PUBLIC_CONTRACT_FINAL_MATRIX.md). No official Premium negotiation or Android A/B acceptance claimed.

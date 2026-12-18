@@ -1,0 +1,23 @@
+{
+  "source": "681e45f2d7445a48ec63a0bc77825ecd9ad6dfeb",
+  "backend": "e9ed5f5fcaff51a3ad9e5961d99cd26b94c42b9d",
+  "tree": "239a4671dd1bd9b211a4f04d3929b61fc8b02db3",
+  "artifact": "nexa-tv3-681e45f.jar",
+  "size": 61667641,
+  "sha256": "86aca0d0eecfe87a7078f331d24bb127c62154943888798072025b9c4a6aab6a",
+  "image": "sha256:2d2aa234da6dc7735fdcf550f5c1b418c58756af0dddc9cdf98059d2c582159b",
+  "postgres": "16.16",
+  "database": "nexa_day7_android_disposable",
+  "serving": [
+    34443,
+    34444,
+    34445
+  ],
+  "lab": [
+    33443,
+    33444,
+    33445
+  ],
+  "bind": "127.0.0.1",
+  "production": false
+}
