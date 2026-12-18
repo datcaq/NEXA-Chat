@@ -100,6 +100,7 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
 
     private void choose() {
         if (target != null || composer == null || !composer.current()) return;
+        var owner = composer;
         var items = visible;
         String[] labels = new String[items.size()];
         for (int i = 0; i < items.size(); i++)
@@ -107,7 +108,7 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
         chooser = new com.google.android.material.dialog.MaterialAlertDialogBuilder(host)
                 .setItems(labels, (dialog, index) -> {
                     var file = items.get(index);
-                    if (composer == null || !composer.current() || !visible.contains(file)) return;
+                    if (composer != owner || !owner.current() || !visible.contains(file)) return;
                     target = file;
                     try { save.launch(file.originalFileName); }
                     catch (android.content.ActivityNotFoundException unavailable) {

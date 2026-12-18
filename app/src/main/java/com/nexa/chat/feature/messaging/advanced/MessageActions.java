@@ -69,6 +69,14 @@ public final class MessageActions implements AutoCloseable {
         return new Row(scope, message, replies != null && replies.requiresLookup() ? null : replyToMessageId, operation);
     }
 
+    public void reload() {
+        if (!current() || replies == null || !replies.requiresLookup()) return;
+        List<Row> fresh = new ArrayList<>();
+        for (Row existing : visible.values())
+            fresh.add(row(existing.messageId, null, existing.clientMessageId));
+        replaceVisible(fresh);
+    }
+
     public void replaceVisible(List<Row> rows) {
         if (!history(scope, rows)) close();
     }
@@ -129,7 +137,11 @@ public final class MessageActions implements AutoCloseable {
             clearPending();
             redraw.run();
         } else if (target.equals(request.replyToMessageId)) {
-            ack(scope, request.clientMessageId, message);
+            // A confirmed REST reply is complete even when the lab emits no LIVE row.
+            // HISTORY still needs its own authorized lookup. Never synthesize a bubble.
+            if (acknowledged != null && !acknowledged.equals(message)) return;
+            clearPending();
+            redraw.run();
         }
     }
 

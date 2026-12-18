@@ -371,6 +371,27 @@ public class LabTransportTest {
         assertFalse(lab.current());
     }
 
+    @Test public void borrowedSocketNeverDialsAndDropsCallbacksAfterClose() {
+        List<String> frames = new ArrayList<>();
+        AtomicInteger summaries = new AtomicInteger();
+        var socket = lab.realtime(summaries::incrementAndGet);
+        String changed = event("SUMMARY_CHANGED", "4", obj());
+        socket.replay(changed);
+        assertEquals(0, summaries.get());
+        socket.bindSubscribed(frames::add);
+        assertEquals(1, frames.size());
+        assertThrows(IllegalArgumentException.class, socket::connect);
+        socket.replay(changed);
+        socket.replay(changed);
+        socket.replay(event("READ_ADVANCED", "4", obj("throughMessageId",message,"serverSequence","5")));
+        socket.bindSubscribed(frames::add);
+        assertEquals("4", JsonParser.parseString(frames.get(1)).getAsJsonObject().get("afterRead").getAsString());
+        lab.close();
+        socket.replay(event("SUMMARY_CHANGED", "7", obj()));
+        assertEquals(1, summaries.get());
+        assertEquals(0, server.getRequestCount());
+    }
+
     @Test public void negotiatedReplayPairAndReconnect() throws Exception {
         UUID generation = randomUUID();
         upgrade(LabSocket.PROTOCOL, generation);

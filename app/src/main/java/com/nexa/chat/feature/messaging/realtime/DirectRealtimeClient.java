@@ -88,6 +88,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private final java.util.HashSet<UUID> seen = new java.util.HashSet<>();
     private final java.util.Map<UUID, UUID> acknowledged = new java.util.HashMap<>();
     private WebSocket socket;
+    com.nexa.chat.feature.messaging.advanced.ChatTools tools;
+    private boolean labEcho;
     private Call request;
     private UUID generation;
     private UUID subscription;
@@ -143,7 +145,10 @@ public final class DirectRealtimeClient implements AutoCloseable {
                 .authenticator(okhttp3.Authenticator.NONE).proxyAuthenticator(okhttp3.Authenticator.NONE)
                 .build();
         if (!active(current)) return;
-        socket = http.newWebSocket(request(url("realtime")).build(), new Frames(current));
+        var upgrade = request(url("realtime"));
+        labEcho = false;
+        if (tools != null) upgrade.header("Sec-WebSocket-Protocol", tools.protocol());
+        socket = http.newWebSocket(upgrade.build(), new Frames(current));
     }
 
     public boolean send(Operation operation) {
@@ -174,6 +179,9 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
         @Override public void onOpen(WebSocket source, Response response) {
             negotiated = com.nexa.chat.feature.messaging.inbox.PremiumEvents.negotiated(response);
+            boolean echo = tools != null && tools.protocol().equals(source.request().header("Sec-WebSocket-Protocol"))
+                    && response.headers("Sec-WebSocket-Protocol").equals(java.util.Collections.singletonList(tools.protocol()));
+            serial.execute(() -> { if (active(current) && source == socket) labEcho = echo; });
         }
 
         @Override public void onMessage(WebSocket source, String text) {
@@ -191,7 +199,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
                     if (active(current) && socket == source && !overloaded.get()) {
                         var frame = new JSONObject(text);
                         if (!frame.has("type") && frame.has("kind")) {
-                            if (negotiated && state == State.READY) observer.onPremiumEvent(text);
+                            if (labEcho && state == State.READY) tools.event(text);
+                            else if (negotiated && state == State.READY) observer.onPremiumEvent(text);
                         } else receive(current, frame);
                     }
                 } catch (JSONException | IllegalArgumentException invalid) {
@@ -221,7 +230,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
             generation = id(frame, "connectionGeneration");
             change(State.RECOVERING);
             if (active(current)) subscribe(current);
-        } else if ("subscription.retired".equals(type) && MessagingFeatures.DIRECT_RETIREMENT && admission != null) {
+        } else if ("subscription.retired".equals(type) && (MessagingFeatures.DIRECT_RETIREMENT || tools != null) && admission != null) {
             var event = com.google.gson.JsonParser.parseString(frame.toString()).getAsJsonObject();
             if (retirement != null) retirement.receive(event);
         } else if ("message.live".equals(type)) {
@@ -274,7 +283,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         var body = RequestBody.create(object("conversationId", conversation.toString()).toString(), JSON);
         var subscribe = request(url("realtime", "subscriptions"))
                 .header("X-Realtime-Connection", generation.toString());
-        if (MessagingFeatures.DIRECT_RETIREMENT && admission != null) {
+        if ((MessagingFeatures.DIRECT_RETIREMENT || tools != null) && admission != null) {
             retirement = new DirectRetirementBinding(admission, generation, conversation, observer::onRetired);
             subscribe.header("X-Nexa-Retirement", "1");
         }
@@ -323,7 +332,12 @@ public final class DirectRealtimeClient implements AutoCloseable {
                 while (!buffered.isEmpty() && active(current) && state == State.RECOVERING) {
                     deliverLive(buffered.removeFirst());
                 }
-                if (active(current) && state == State.RECOVERING) change(State.READY);
+                if (active(current) && state == State.RECOVERING) {
+                    if (tools != null && !labEcho) tools.close();
+                    change(State.READY);
+                    if (labEcho && active(current)) tools.subscribed(text -> active(current)
+                            && state == State.READY && socket.send(text));
+                }
             } else {
                 page(current, response.getString("nextCursor"), pages + 1);
             }

@@ -102,6 +102,16 @@ public final class MessageDecorations implements AutoCloseable {
         labels.clear();
     }
 
+    private final Map<UUID, Integer> evidence = new HashMap<>();
+
+    public void receipt(UUID id, boolean delivered, boolean seen) {
+        if (closed || !actions.contains(id) || !bubbles.containsKey(id)) return;
+        if (seen || delivered) evidence.put(id, seen ? R.string.messaging_receipt_read
+                : R.string.messaging_receipt_delivered);
+        else evidence.remove(id);
+        render();
+    }
+
     public void render() {
         if (closed) return;
         clearLabels();
@@ -135,7 +145,8 @@ public final class MessageDecorations implements AutoCloseable {
             var reactions = actions.reactions.get(id);
             if (reactions != null) reactions.counts.forEach((emoji, count) ->
                     summary.append(emoji).append(' ').append(count).append("  "));
-            if (receipts != null && Boolean.TRUE.equals(receipts.seen(id)))
+            if (evidence.containsKey(id)) summary.append(column.getContext().getString(evidence.get(id)));
+            else if (receipts != null && Boolean.TRUE.equals(receipts.seen(id)))
                 summary.append(column.getContext().getString(R.string.messaging_receipt_read));
             else if (receipts != null && receipts.deliveredAt(id) != null)
                 summary.append(column.getContext().getString(R.string.messaging_receipt_delivered));
@@ -157,6 +168,7 @@ public final class MessageDecorations implements AutoCloseable {
     void reset() {
         clearLabels();
         for (var bubble : bubbles.values()) scrub(bubble);
+        evidence.clear();
         rows.clear();
         bubbles.clear();
         ids.clear();

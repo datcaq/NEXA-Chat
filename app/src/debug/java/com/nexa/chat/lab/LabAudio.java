@@ -31,7 +31,7 @@ public final class LabAudio implements AutoCloseable {
     }
 
     /** Worker thread. Release the button to finish. Cancel discards the recording. */
-    public byte[] record(Activity activity, AtomicBoolean pressed) throws IOException {
+    public byte[] record(android.content.Context activity, AtomicBoolean pressed) throws IOException {
         check();
         require(used.compareAndSet(false, true) && activity.checkSelfPermission(
                 Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED);

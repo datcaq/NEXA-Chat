@@ -19,6 +19,20 @@ public final class LabSocket extends WebSocketListener implements AutoCloseable 
     private UUID boundGeneration, subscription;
     private boolean negotiated, subscribed, closed;
     private int batch;
+    private java.util.function.Predicate<String> borrowed;
+
+    synchronized void bindSubscribed(java.util.function.Predicate<String> send) {
+        require(socket == null && !closed && lab.current());
+        borrowed = send;
+        negotiated = subscribed = true;
+        batch = 0;
+        sync();
+    }
+
+    synchronized void replay(String text) {
+        if (!closed && borrowed != null && lab.current() && text.length() <= 65536)
+            accept(JsonParser.parseString(text).getAsJsonObject());
+    }
 
     LabSocket(LabTransport lab, Runnable refetch) {
         this.lab = lab;
@@ -27,7 +41,7 @@ public final class LabSocket extends WebSocketListener implements AutoCloseable 
 
     /** Explicit reconnect keeps only this admission's offsets. */
     public synchronized void connect() {
-        require(!closed && lab.current());
+        require(!closed && borrowed == null && lab.current());
         if (socket != null) socket.cancel();
         negotiated = subscribed = false;
         batch = 0;
@@ -89,7 +103,7 @@ public final class LabSocket extends WebSocketListener implements AutoCloseable 
         body.addProperty("visibilityRevision", Long.toString(lab.scope.visibility));
         body.addProperty("afterRead", read.toString());
         body.addProperty("afterDelivery", delivery.toString());
-        require(socket.send(body.toString()));
+        require(borrowed == null ? socket.send(body.toString()) : borrowed.test(body.toString()));
     }
 
     // Events invalidate projections only. Never synthesize sender receipts here.
@@ -168,6 +182,7 @@ public final class LabSocket extends WebSocketListener implements AutoCloseable 
 
     @Override public synchronized void close() {
         closed = true;
+        borrowed = null;
         if (socket != null) socket.cancel();
         socket = null;
         negotiated = subscribed = false;

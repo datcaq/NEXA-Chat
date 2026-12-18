@@ -83,6 +83,33 @@ public class DirectMediaRestTest {
         return op.submit(admission,client,Runnable::run,Runnable::run,outcomes::add,messages::add);
     }
 
+    @Test public void firstDownloadSurvivesDuplicateProjectionDuringDocumentPicker() throws Exception {
+        metadata("item.png");
+        var settled = message(UUID.randomUUID().toString());
+        var selected = DirectMediaRest.projection(thread, settled).get(0);
+        // Same row reprojected while CreateDocument owns the screen.
+        var latest = DirectMediaRest.projection(thread, settled.deepCopy());
+        assertNotSame(selected, latest.get(0));
+        assertTrue(latest.contains(latest.get(0)));
+        assertTrue("First selection must still resolve", latest.contains(selected));
+        server.enqueue(new MockResponse().setHeader("Content-Type","image/png").setChunkedBody("abc",1));
+        var sink = new okio.Buffer();
+        assertTrue(DirectMediaRest.download(admission, client, selected, Runnable::run, Runnable::run,
+                bytes -> {
+                    try (bytes) { bytes.writeTo(sink); }
+                    catch (IOException failure) { throw new AssertionError(failure); }
+                }, failure -> { throw new AssertionError(failure); }));
+        assertEquals("abc", sink.readUtf8());
+        assertEquals(1, server.getRequestCount());
+        assertFalse(DirectMediaRest.projection(thread, message("other")).contains(selected));
+        items.get(0).getAsJsonObject().addProperty("checksum", "0".repeat(64));
+        assertFalse(DirectMediaRest.projection(thread, settled).contains(selected));
+        owner.close();
+        assertFalse(DirectMediaRest.download(admission, client, selected, Runnable::run, Runnable::run,
+                bytes -> fail(), failure -> fail()));
+        assertEquals(1, server.getRequestCount());
+    }
+
     @Test public void orderedUploadAmbiguousReplayAckHistoryLiveAndDownload() throws Exception {
         var op = upload();
         server.enqueue(new MockResponse().setResponseCode(503));

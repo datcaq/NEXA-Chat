@@ -12,7 +12,8 @@ import org.junit.*;
 public class GroupIntegrationTest implements GroupPresentation.View {
     final UUID user = UUID.randomUUID(), session = UUID.randomUUID(), group = UUID.randomUUID();
     UUID period = UUID.randomUUID(), generation = UUID.randomUUID(), sub = UUID.randomUUID();
-    boolean current = true, allowed, rejectDispatch;
+    boolean current = true, allowed, rejectDispatch, echo;
+    String offered;
     int pending, cancelled;
     final Queue<Runnable> ui = new java.util.concurrent.ConcurrentLinkedQueue<>();
     final Queue<Request> requests = new ArrayDeque<>();
@@ -29,9 +30,11 @@ public class GroupIntegrationTest implements GroupPresentation.View {
                 callbacks.add(callback);
                 return () -> cancelled++;
             },
-            ui::add, receive -> {
+            ui::add, (GroupIntegration.ScopedDial) (receive, protocol) -> {
+                offered = protocol;
                 sockets.add(receive);
                 return new GroupIntegration.Socket() {
+                    public boolean labEcho() { return echo; }
                     public boolean send(String text) {
                         if (rejectDispatch) throw new IllegalStateException("Socket closed");
                         return writes.add(text);
@@ -100,6 +103,41 @@ public class GroupIntegrationTest implements GroupPresentation.View {
     void start() {
         host.open(render); ready(); subscribed(); history(JsonNull.INSTANCE); reply(200,authority());
         assertTrue(allowed);
+    }
+
+    @Test public void labUsesSingleSocketAndOnlyWritesAfterEchoAndHistory() throws Exception {
+        for (boolean negotiated : new boolean[]{false,true}) {
+            echo = negotiated;
+            var reader = com.nexa.chat.feature.messaging.inbox.HostReaderFixture.group(
+                    user, account.epoch(), session, group, period);
+            var admission = reader.admission();
+            var actions = new com.nexa.chat.feature.messaging.advanced.MessageActions(
+                    admission, () -> admission, null, null, Collections.emptyList());
+            reader.bindTools(new com.nexa.chat.feature.messaging.advanced.ChatTools() {
+                public com.nexa.chat.feature.messaging.advanced.MessageActions actions() { return actions; }
+                public String protocol() { return "nexa.premium.lab.v1"; }
+                public void subscribed(java.util.function.Predicate<String> send) { assertTrue(send.test("fixture")); }
+                public void event(String text) { fail(); }
+                public void mount(android.widget.LinearLayout parent, android.widget.EditText input,
+                        com.nexa.chat.ui.MessageDecorations decorations, java.util.function.BooleanSupplier ready) {}
+                public void row(UUID message, boolean own) {}
+                public void close() { actions.close(); }
+            });
+            host.bindReader(reader);
+            int before = sockets.size();
+            host.open(render);
+            ready();
+            assertEquals("nexa.premium.lab.v1", offered);
+            subscribed();
+            assertTrue(writes.isEmpty());
+            history(JsonNull.INSTANCE);
+            reply(200,authority());
+            assertEquals(before + 1, sockets.size());
+            assertEquals(negotiated ? 1 : 0, writes.size());
+            assertEquals(negotiated, actions.current());
+            integration.stop();
+            assertFalse(actions.current());
+        }
     }
 
     @Test public void concurrentSendAroundRegistrationReconcilesAndAcks() {
@@ -228,7 +266,8 @@ public class GroupIntegrationTest implements GroupPresentation.View {
         var results = new ArrayList<Optional<GroupPresentation>>();
         var failed = new GroupIntegration(account, session, HttpUrl.get("https://example.invalid/"),
                 (request, callback) -> { requests.add(request); callbacks.add(callback); return () -> cancelled++; },
-                ui::add, receive -> { throw new IllegalStateException("unavailable"); });
+                ui::add, (GroupIntegration.ScopedDial) (receive, protocol) -> {
+                offered = protocol; throw new IllegalStateException("unavailable"); });
         var other = new GroupHostAdapter(account, group, failed);
         try {
             other.open(results::add);

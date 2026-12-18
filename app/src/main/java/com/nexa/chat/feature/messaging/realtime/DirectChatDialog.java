@@ -21,7 +21,8 @@ public final class DirectChatDialog {
     private DirectChatDialog() {}
 
     public static void show(AppCompatActivity host, DirectChatViewModel model, Runnable onDismiss) {
-        show(host, model, onDismiss, null, null);
+        var tools = model.tools();
+        show(host, model, onDismiss, tools == null ? null : tools.actions(), null);
     }
 
     /** Ports are supplied only after contract negotiation. Legacy callers never advertise support. */
@@ -70,6 +71,8 @@ public final class DirectChatDialog {
         composer.addView(send, action);
         var extras = actions == null ? null : new com.nexa.chat.ui.MessageDecorations(timeline, actions, receipts);
         if (extras != null) content.addView(extras.draft());
+        var tools = model.tools();
+        if (tools != null) tools.mount(content, input, extras, () -> model.reader() != null && model.reader().active());
         content.addView(composer);
         content.addView(retry);
         var attachments = MessagingFeatures.MEDIA ? null : new LocalAttachmentPanel(host, model::current);
@@ -100,6 +103,8 @@ public final class DirectChatDialog {
                                     && host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED));
                     if (extras != null && snapshot.state == DirectRealtimeClient.State.READY)
                         extras.bind(bubble, row.id, row.replyToMessageId, row.clientMessageId);
+                    if (tools != null && snapshot.state == DirectRealtimeClient.State.READY)
+                        tools.row(row.id, row.own);
                     var reader = model.reader();
                     if (reader != null && reader.active()) timeline.observeBubble(bubble, () -> {
                         if (model.reader() == reader && dialog.isShowing()
@@ -141,6 +146,7 @@ public final class DirectChatDialog {
 
             @Override public void run() {
                 if (extras != null) extras.close();
+                if (tools != null) tools.close();
                 model.releasePresentation(this);
                 if (media != null) media.close(); else attachments.close();
                 host.getLifecycle().removeObserver(this);
@@ -154,6 +160,9 @@ public final class DirectChatDialog {
                 dialog.dismiss();
             }
 
+            @Override public void onResume(LifecycleOwner owner) {
+                if (tools != null && !actions.current() && active()) model.refreshPresentation();
+            }
             @Override public void onDestroy(LifecycleOwner owner) { run(); }
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {

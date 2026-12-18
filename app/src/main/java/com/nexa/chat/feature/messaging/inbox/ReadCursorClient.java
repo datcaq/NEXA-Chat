@@ -66,6 +66,28 @@ public final class ReadCursorClient implements AutoCloseable {
         }
     }
 
+    private com.nexa.chat.feature.messaging.advanced.ChatTools tools;
+    private volatile com.nexa.chat.feature.messaging.advanced.ChatAdmission admission;
+
+    /** Worker-safe identity check. Only the UI owner creates or retires this admission. */
+    public com.nexa.chat.feature.messaging.advanced.ChatAdmission currentAdmission() { return admission; }
+
+    public com.nexa.chat.feature.messaging.advanced.ChatAdmission admission() {
+        if (!active() || !capabilities.inbox || !capabilities.cursor) return null;
+        if (admission == null) admission = new com.nexa.chat.feature.messaging.advanced.ChatAdmission(
+                expected, group ? Type.GROUP : Type.DIRECT, conversation, lineage, PremiumInboxWire.bigint(visibility));
+        return admission;
+    }
+
+    public void bindTools(com.nexa.chat.feature.messaging.advanced.ChatTools extension) {
+        if (tools != null || !active() || admission == null || extension.actions().admission() != admission)
+            extension.close();
+        else tools = extension;
+    }
+
+    public com.nexa.chat.feature.messaging.advanced.ChatTools tools() { return tools; }
+    public void refreshSummary() { if (active()) committed.run(); }
+
     public void onCommitted(Runnable callback) { committed = callback; }
 
     public boolean matches(Summary row) {
@@ -197,6 +219,10 @@ public final class ReadCursorClient implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        admission = null;
+        var bound = tools;
+        tools = null;
+        if (bound != null) bound.close();
         invalidate = ignored -> {};
         committed = () -> {};
         if (pending != null) pending.cancel();

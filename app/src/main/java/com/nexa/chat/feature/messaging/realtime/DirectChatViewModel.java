@@ -108,6 +108,10 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     }
     private com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader;
 
+    com.nexa.chat.feature.messaging.advanced.ChatTools tools() {
+        return reader == null ? null : reader.tools();
+    }
+
     public void bindReader(com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader) {
         this.reader = reader;
     }
@@ -142,6 +146,8 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             if (!current()) close();
         });
     }
+
+    void refreshPresentation() { if (current()) publish(); }
 
     public LiveData<Snapshot> changes() { return changes; }
 
@@ -273,6 +279,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                 }
             }, conversation, accepted, pending.operation());
             accepted.own(transport::close);
+            transport.tools = tools();
             transport.connect();
         } catch (JSONException | IllegalArgumentException malformed) {
             state = DirectRealtimeClient.State.RECOVERY_REQUIRED;

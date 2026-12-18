@@ -18,6 +18,7 @@ public final class LabMessages implements MessageActions.Replies, ReactionReposi
     private final IntConsumer failure;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private volatile boolean closed;
+    Runnable onReply = () -> {};
 
     public LabMessages(LabTransport lab, Executor ui, IntConsumer failure) {
         this.lab = lab;
@@ -57,7 +58,10 @@ public final class LabMessages implements MessageActions.Replies, ReactionReposi
                 require(request.clientMessageId.equals(id(response, "clientMessageId"))
                         && !message.equals(request.replyToMessageId)
                         && (target == null || target.equals(request.replyToMessageId)));
-                post(() -> actions.replyResult(request, message, target));
+                post(() -> {
+                    actions.replyResult(request, message, target);
+                    onReply.run();
+                });
             } catch (IOException | RuntimeException ex) {
                 failed(ex, () -> {
                     if (ex instanceof Failure && ((Failure) ex).status < 500) {
@@ -93,6 +97,10 @@ public final class LabMessages implements MessageActions.Replies, ReactionReposi
             }
             refresh(row.messageId);
         });
+    }
+
+    void reload() {
+        if (!closed) actions.reload();
     }
 
     private void refresh(UUID message) {

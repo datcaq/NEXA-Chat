@@ -56,6 +56,25 @@ public final class AttachmentMetadata {
         }
     }
 
+    // Settlement and LIVE may reproject the same file while CreateDocument is open.
+    // The caller still checks the original admission and its dedicated media client.
+    @Override public boolean equals(Object other) {
+        if (this == other) return true;
+        if (!(other instanceof AttachmentMetadata)) return false;
+        AttachmentMetadata file = (AttachmentMetadata) other;
+        return attachmentId.equals(file.attachmentId) && conversationId.equals(file.conversationId)
+                && java.util.Objects.equals(messageId, file.messageId) && mediaType == file.mediaType
+                && mimeType.equals(file.mimeType) && originalFileName.equals(file.originalFileName)
+                && sizeBytes == file.sizeBytes && checksum.equals(file.checksum)
+                && uploadState == file.uploadState && createdAt.equals(file.createdAt)
+                && java.util.Objects.equals(expiresAt, file.expiresAt);
+    }
+
+    @Override public int hashCode() {
+        return java.util.Objects.hash(attachmentId, conversationId, messageId, mediaType, mimeType,
+                originalFileName, sizeBytes, checksum, uploadState, createdAt, expiresAt);
+    }
+
     public static AttachmentMetadata parse(String body) throws IOException {
         try {
             return new AttachmentMetadata(JsonParser.parseString(body).getAsJsonObject());

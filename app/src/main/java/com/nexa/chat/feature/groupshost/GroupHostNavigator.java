@@ -105,7 +105,9 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
     }
 
     public void openInbox(AppCompatActivity host, String conversationId, UUID expectedPeriod, Runnable onDismiss, ReadCursorClient reader) {
-        openAdvanced(host, conversationId, expectedPeriod, onDismiss, reader, null, null);
+        var tools = reader == null ? null : reader.tools();
+        openAdvanced(host, conversationId, expectedPeriod, onDismiss, reader,
+                tools == null ? null : tools.actions(), null);
     }
 
     /** No advanced ports are installed by the legacy or V3.2 capability set. */
@@ -223,6 +225,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                     () -> window == this && installed() && verified.test(transfer.admission()),
                     this::mediaAllowed);
             if (attachments != null) controls.addView(attachments);
+            if (reader != null && reader.tools() != null)
+                reader.tools().mount(controls, input, extras, this::mediaAllowed);
             controls.addView(restore);
             var composeRow = new LinearLayout(activity);
             composeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -338,6 +342,10 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                     opened = true;
                     break;
                 case ON_PAUSE:
+                    if (reader != null && reader.tools() != null) {
+                        dismiss();
+                        return;
+                    }
                     UUID period = session.period().orElse(null);
                     suspendedDraft = composer.visible() && !composer.busy() && !session.sending()
                             && period != null && input.length() > 0
@@ -408,6 +416,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 if (extras != null && period != null && period.equals(expectedPeriod))
                     extras.bind(bubble, row.messageId, row.replyToMessageId,
                             scope.userId().equals(row.senderUserId) ? row.clientMessageId : null);
+                if (reader != null && reader.tools() != null && period != null && period.equals(expectedPeriod))
+                    reader.tools().row(row.messageId, scope.userId().equals(row.senderUserId));
                 if (reader != null && reader.active()) content.observeBubble(bubble, () -> {
                     if (current() && period != null && period.equals(session.period().orElse(null)))
                         reader.visible(row.messageId);

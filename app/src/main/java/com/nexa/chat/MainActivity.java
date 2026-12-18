@@ -286,7 +286,8 @@ public class MainActivity extends AppCompatActivity {
                         () -> !bindingClosed && !handedOff && auth.serverSessionId(account, localEpoch)
                                 .filter(expected.sessionId()::equals).isPresent() ? expected : null,
                         (id, period) -> {
-                            navigator.openInbox(this, id.toString(), period, list::refresh, list.readerFor(id, period));
+                            navigator.openInbox(this, id.toString(), period, list::refresh,
+                                    com.nexa.chat.lab.ChatHost.attach(this, auth, list.readerFor(id, period)));
                             if (navigator.hasWindow()) list.invalidateSnapshot();
                         });
                 privacy.observeInbox(list::refresh);
@@ -343,7 +344,8 @@ public class MainActivity extends AppCompatActivity {
                 scope.getSessionEpoch(), peer) || (groupHost != null && groupHost.hasWindow())) return;
         var opened = new DirectChatViewModel(auth, BuildConfig.AUTH_BASE_URL,
                 scope.getCurrentUserId(), scope.getSessionEpoch(), peer, conversation, expectedGrant);
-        if (messages != null) opened.bindReader(messages.readerFor(conversation, expectedGrant));
+        if (messages != null) opened.bindReader(com.nexa.chat.lab.ChatHost.attach(
+                this, auth, messages.readerFor(conversation, expectedGrant)));
         reattachMessaging(scope, opened);
         if (chat == opened) {
             if (messages != null) messages.invalidateSnapshot();

@@ -58,6 +58,20 @@ public class ReadCursorClientTest {
         action.run();
     }
 
+    @Test public void hostAdmissionRequiresCapabilitiesAndLiveVerifiedSession() throws Exception {
+        assertNull(client(row(false), false).admission());
+        var direct = client(row(false), true);
+        assertEquals(row(false).directAuthorityId(), direct.admission().lineage);
+        var group = client(row(true), true);
+        assertEquals(row(true).membershipPeriod(), group.admission().lineage);
+        assertEquals(2L, group.admission().visibility);
+        assertSame(group.admission(), group.currentAdmission());
+        active = new Scope(expected.account(), UUID.randomUUID(), UUID.randomUUID());
+        assertNull(direct.admission());
+        assertNull(group.admission());
+        assertNull(group.currentAdmission());
+    }
+
     @Test public void directAndGroupOnlyContiguousObservedHistory() throws Exception {
         for (boolean group : List.of(false, true)) {
             var row = row(group);

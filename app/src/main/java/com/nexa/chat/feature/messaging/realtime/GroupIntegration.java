@@ -20,20 +20,31 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
     interface Socket {
         boolean send(String text);
         void close();
+        default boolean labEcho() { return false; }
         default boolean premium() { return false; }
     }
     interface Dial { Socket open(Consumer<String> receive); }
+
+    interface ScopedDial extends Dial {
+        Socket open(Consumer<String> receive, String protocol);
+        default Socket open(Consumer<String> receive) { return open(receive, null); }
+    }
 
     // TV1 must supply the verified server session and exclusive socket lease.
     static GroupIntegration scoped(GroupsAccountScope owner, UUID session, ForegroundAuthSession auth,
                                    OkHttpClient template, HttpUrl origin, Executor ui) {
         var client = auth.scopedHttpClient(template, owner.userId(), owner.epoch()).newBuilder()
                 .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
-        return new GroupIntegration(owner, session, origin, GroupAuthorityResolver.scoped(client), ui, receive -> {
-            var request = new Request.Builder().url(origin.newBuilder().encodedPath("/realtime").build()).build();
+        return new GroupIntegration(owner, session, origin, GroupAuthorityResolver.scoped(client), ui, (ScopedDial) (receive, protocol) -> {
+            var upgrade = new Request.Builder().url(origin.newBuilder().encodedPath("/realtime").build());
+            if (protocol != null) upgrade.header("Sec-WebSocket-Protocol", protocol);
+            var request = upgrade.build();
+            var echo = new java.util.concurrent.atomic.AtomicBoolean();
             var negotiated = new java.util.concurrent.atomic.AtomicBoolean();
             WebSocket socket = client.newWebSocket(request, new WebSocketListener() {
                 @Override public void onOpen(WebSocket ws, Response response) {
+                    echo.set(protocol != null && response.headers("Sec-WebSocket-Protocol")
+                            .equals(Collections.singletonList(protocol)));
                     negotiated.set(com.nexa.chat.feature.messaging.inbox.PremiumEvents.negotiated(response));
                 }
                 @Override public void onMessage(WebSocket ws, String text) { receive.accept(text); }
@@ -42,6 +53,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             });
             return new Socket() {
                 public boolean send(String text) { return socket.send(text); }
+                public boolean labEcho() { return echo.get(); }
                 public boolean premium() { return negotiated.get(); }
                 public void close() { socket.cancel(); }
             };
@@ -225,7 +237,15 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (snapshot == null || snapshot.firstVisible == null) { end(); return; }
             authority = snapshot;
             try {
-                Socket opened = dial.open(text -> ui.execute(() -> receive(text)));
+                Consumer<String> inbound = text -> ui.execute(() -> receive(text));
+                var tools = reader == null ? null : reader.tools();
+                if (tools != null && (!authority.period.equals(tools.actions().admission().lineage)
+                        || authority.revision != tools.actions().admission().visibility)) {
+                    reader.close();
+                    tools = null;
+                }
+                Socket opened = tools != null && dial instanceof ScopedDial
+                        ? ((ScopedDial) dial).open(inbound, tools.protocol()) : dial.open(inbound);
                 if (opened == null) end();
                 else if (!active()) opened.close();
                 else socket = opened;
@@ -243,7 +263,9 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             try {
                 var frame = JsonParser.parseString(text).getAsJsonObject();
                 if (!frame.has("type") && frame.has("kind")) {
-                    if (socket != null && socket.premium() && admitted() && reader != null)
+                    if (socket != null && socket.labEcho() && admitted() && reader != null && reader.tools() != null)
+                        reader.tools().event(text);
+                    else if (socket != null && socket.premium() && admitted() && reader != null)
                         reader.event(text, true);
                     return;
                 }
@@ -394,6 +416,10 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (reader != null && admitted()) {
                 reader.history(group, authority.period, Long.toString(authority.revision), persisted);
                 persisted.clear();
+                if (reader.tools() != null) {
+                    if (socket.labEcho()) reader.tools().subscribed(text -> admitted() && socket.send(text));
+                    else reader.tools().close();
+                }
             }
             while (active() && !buffered.isEmpty()) receive(dequeue());
             if (active() && !request.publish()) end();
