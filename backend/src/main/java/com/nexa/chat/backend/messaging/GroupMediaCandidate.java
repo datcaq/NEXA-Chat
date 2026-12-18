@@ -33,10 +33,17 @@ final class GroupMediaCandidate {
     return upload(auth,target,UUID.randomUUID(),mime,sha,stream,ttl);
   }
 
-  void cancel(Authentication auth,Target target,UUID upload) {
+  void cancel(Authentication auth,Target target,UUID op) {
     authorized(auth,target,(actor,row)->{
-      if(host.storage().update("delete from candidate_group_upload where actor=? and id=? and conversation_id=? and period=? and visibility=? and message_id is null",
-          actor,upload,target.conversation(),target.lineage(),target.visibility())!=1) throw NOT_FOUND.failure();
+      var db=host.storage();
+      Object[] key={actor,op,target.conversation(),target.lineage(),target.visibility()};
+      String where=" where actor=? and operation=? and conversation_id=? and period=? and visibility=?";
+      if(!db.queryForList("select actor from premium_cancelled_upload"+where,UUID.class,key).isEmpty()) return true;
+      var linked=db.queryForList("select message_id is not null from candidate_group_upload"+where+" for update",Boolean.class,key);
+      if(linked.isEmpty()) throw NOT_FOUND.failure();
+      if(linked.getFirst()) throw new ReplyCandidate.Changed();
+      db.update("insert into premium_cancelled_upload values(?,?,?,?,?)",key);
+      if(db.update("delete from candidate_group_upload"+where+" and message_id is null",key)!=1) throw NOT_FOUND.failure();
       return true;
     });
   }
@@ -48,6 +55,8 @@ final class GroupMediaCandidate {
       var metadata=staged.metadata();
       var content=in.readAllBytes();
       return authorized(auth,target,(actor,row)->{
+        if(!host.storage().queryForList("select actor from premium_cancelled_upload where actor=? and operation=?",UUID.class,actor,op).isEmpty())
+          throw new ReplyCandidate.Changed();
         host.storage().update("""
             insert into candidate_group_upload(operation,id,conversation_id,actor,period,visibility,media_type,checksum,content,expires_at)
             values(?,?,?,?,?,?,?,?,?,clock_timestamp()+? * interval '1 millisecond')
@@ -66,7 +75,7 @@ final class GroupMediaCandidate {
     if (ordered.isEmpty() || new HashSet<>(ordered).size()!=ordered.size()) throw INVALID_REQUEST.failure();
     var caller=DirectVerifiedPrincipal.from(auth).ownerCaller();
     var db=host.storage();
-    return CandidateGroupSend.apply(groups,caller,target.conversation(),target.lineage(),key,caption,result->{
+    return CandidateGroupSend.apply(groups,caller,target.conversation(),target.lineage(),key,caption==null || caption.isEmpty()?"[Attachment]":caption,result->{
       if (result.membership().visibilityRevision()!=target.visibility()) throw MEMBERSHIP_CHANGED.failure();
       UUID id=result.message().messageId();
       if (!result.created()) {

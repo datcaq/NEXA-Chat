@@ -307,7 +307,7 @@ final class PremiumLab {
       @PathVariable String revision,HttpServletRequest req) {
     var input=body(req,"clientMessageId","body","attachmentIds");
     var ids=input.path("attachmentIds");
-    if (!ids.isArray() || ids.size()>8 || !input.path("body").isTextual()) throw INVALID_REQUEST.failure();
+    if (!ids.isArray() || ids.size()>8 || (!input.path("body").isTextual() && !input.path("body").isNull())) throw INVALID_REQUEST.failure();
     var list=new ArrayList<UUID>();
     ids.forEach(x->list.add(id(x.textValue())));
     var scope=target(room,lineage,revision);
