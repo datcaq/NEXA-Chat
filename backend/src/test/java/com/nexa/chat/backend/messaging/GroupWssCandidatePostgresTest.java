@@ -103,6 +103,8 @@ class GroupWssCandidatePostgresTest {
     assertFalse(before.isEmpty());
     assertEquals(1, migrations.migrate().migrationsExecuted);
     migrations.validate();
+    jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/reaction.sql")
+        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/reply.sql")
         .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     jdbc.execute(new org.springframework.core.io.ClassPathResource("db/acceleration/events.sql")
@@ -1586,5 +1588,39 @@ class GroupWssCandidatePostgresTest {
     assertEquals(401, request(HttpMethod.GET, "/api/v1/capabilities", a, null).getStatusCode().value());
     assertThrows(DirectMessagingService.Rejected.class, () -> host.page(auth, all, 10, null));
     assertTrue(tx.execute(s -> projection.load(a.caller(), scopes)).isEmpty());
+  }
+  @Test
+  void scopedReactionLedgerRetiresWithPeriod() throws Exception {
+    Actor owner=actor(), member=actor(), stranger=actor();
+    var room=group(owner,member);
+    var message=operations.send(owner.caller(),room,UUID.randomUUID(),"react").message().messageId();
+    var auth=new JwtAuthenticationToken(decoder.decode(member.bearer()),List.of());
+    var other=new JwtAuthenticationToken(decoder.decode(stranger.bearer()),List.of());
+    var host=inbox();
+    var row=host.page(auth,InboxPages.Filter.GROUP,10,null).items().getFirst();
+    var target=new RecipientProgress.Target(room,row.lineage(),row.visibilityRevision());
+    var service=new Reactions(host);
+    var peer=new Reactions(inbox());
+    UUID operation=UUID.randomUUID();
+    String heart="\u2764\ufe0f",like="\ud83d\udc4d";
+    assertThrows(DirectRestErrors.Failure.class,()->service.change(other,target,message,operation,0,heart));
+    assertThrows(DirectRestErrors.Failure.class,()->service.change(auth,target,message,operation,0,"invalid"));
+    var add=service.change(auth,target,message,operation,0,heart);
+    assertEquals(java.util.Map.of(heart,1),peer.history(auth,target,message).visibleCounts());
+    assertThrows(Reactions.Conflict.class,()->peer.change(auth,target,message,operation,0,like));
+    var replaceKey=UUID.randomUUID();
+    try(var pool=Executors.newVirtualThreadPerTaskExecutor()) {
+      var concurrent=pool.submit(()->peer.change(auth,target,message,replaceKey,1,like));
+      assertEquals(service.change(auth,target,message,replaceKey,1,like),concurrent.get(15,TimeUnit.SECONDS));
+    }
+    assertEquals(add,service.change(auth,target,message,operation,0,heart));
+    assertEquals(like,peer.history(auth,target,message).mine());
+    assertFalse(service.dispatch(auth,target,message,add,e->fail()));
+    assertThrows(Reactions.Conflict.class,()->peer.change(auth,target,message,UUID.randomUUID(),1,null));
+    var removed=peer.change(auth,target,message,UUID.randomUUID(),2,null);
+    assertTrue(service.history(auth,target,message).visibleCounts().isEmpty());
+    assertTrue(service.dispatch(auth,target,message,removed,e->assertEquals(3L,e.revision())));
+    assertEquals(204,lifecycle(HttpMethod.DELETE,room,"/members/"+member.id()+"/periods/"+row.lineage(),owner,null));
+    assertThrows(DirectRestErrors.Failure.class,()->service.dispatch(auth,target,message,removed,e->fail()));
   }
 }
