@@ -140,6 +140,16 @@ public final class HomeFragment extends Fragment {
         });
     }
 
+    @Override public void onResume() {
+        super.onResume();
+        quick.resume();
+    }
+
+    @Override public void onPause() {
+        quick.pause();
+        super.onPause();
+    }
+
     @Override public void onConfigurationChanged(@NonNull android.content.res.Configuration config) {
         super.onConfigurationChanged(config);
         if (getView() == null) return;
@@ -155,7 +165,7 @@ public final class HomeFragment extends Fragment {
         if (messages != null && messages.getParent() instanceof ViewGroup) {
             ((ViewGroup) messages.getParent()).removeView(messages);
         }
-        quick.clear();
+        quick.release();
         super.onDestroyView();
     }
 

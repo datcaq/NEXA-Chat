@@ -111,6 +111,7 @@ public class MainActivity extends AppCompatActivity {
         var logoutLayout = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bar = new LinearLayout(this);
+        bar.setId(R.id.quick_brand);
         bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
         int gutter = getResources().getDimensionPixelSize(R.dimen.nx_16);
         bar.setPadding(gutter, 0, gutter / 2, 0);

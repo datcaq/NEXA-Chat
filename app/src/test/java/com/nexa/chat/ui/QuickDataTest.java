@@ -16,6 +16,14 @@ public class QuickDataTest {
                 "+12025550102"+"0".repeat(20)}) assertNull(QuickData.phone(s));
     }
 
+    @Test public void mainAndWorkPartitionButOtherFiltersSpanBoth() {
+        for (boolean marked : new boolean[]{true, false}) {
+            assertEquals(!marked, QuickData.include(true,false,marked));
+            assertEquals(marked, QuickData.include(true,true,marked));
+            assertTrue(QuickData.include(false,false,marked));
+        }
+    }
+
     @Test public void workIsPrivateToAccountAndThread() {
         UUID a = UUID.randomUUID(), b = UUID.randomUUID(), thread = UUID.randomUUID();
         String key = QuickData.workKey(a, thread);

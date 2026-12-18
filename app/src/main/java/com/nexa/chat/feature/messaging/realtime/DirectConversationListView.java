@@ -96,7 +96,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
             if (!(item.getTag() instanceof String)) continue;
             total++;
             boolean show = ((String) item.getTag()).contains(query)
-                    && (!workOnly || Boolean.TRUE.equals(item.getTag(R.id.quick_work_mark)));
+                    && com.nexa.chat.ui.QuickData.include(selected == Filter.ALL,
+                        workOnly, Boolean.TRUE.equals(item.getTag(R.id.quick_work_mark)));
             if (show) matches++;
             item.setVisibility(show ? VISIBLE : GONE);
         }
@@ -105,6 +106,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
 
     private PremiumInboxRestController rest;
     private InboxProjectionBinding binding;
+    // Presentation only. Never shared with another list owner or a backend.
+    private final java.util.Set<String> temporaryWork = new java.util.HashSet<>();
     private boolean workOnly;
     private Filter selected = Filter.ALL;
     private LinearLayout filters;
@@ -188,6 +191,13 @@ public final class DirectConversationListView extends ScrollView implements Auto
         chip.setGravity(android.view.Gravity.CENTER);
         chip.setPadding(dp(19), dp(10), dp(19), dp(10));
         chip.setTextColor(active ? 0xffffffff : getContext().getColor(R.color.home_text));
+        if (index == 3) {
+            var icon = getContext().getDrawable(R.drawable.nx_work).mutate();
+            icon.setTint(chip.getCurrentTextColor());
+            icon.setBounds(0,0,dp(16),dp(16));
+            chip.setCompoundDrawablesRelative(icon,null,null,null);
+            chip.setCompoundDrawablePadding(dp(5));
+        }
         chip.setSelected(active);
         chip.setEnabled(!active);
         if (chip.getTag() != null) {
@@ -266,6 +276,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 styleFilter(1, selected == Filter.UNREAD);
                 styleFilter(2, selected == Filter.GROUP);
                 var state = rest.projection();
+                noMatch.setText(workOnly && search.length() == 0 ? R.string.quick_empty : R.string.inbox_none);
                 if (state.rows(selected).isEmpty()) {
                     noMatch.setVisibility(VISIBLE);
                     return;
@@ -274,7 +285,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                         (s, projection) -> active() && foreground && expected.equals(s)
                                 && projection == rest.projection(),
                         row -> state.owns(expected, row), this::openSnapshot);
-                binding.bindWork(workOnly, this::filter);
+                binding.bindWork(temporaryWork, this::filter);
                 binding.prepare(selected).run();
                 filter();
                 int y = returnScroll;
@@ -448,6 +459,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     }
 
     @Override public void close() {
+        temporaryWork.clear();
         if (closed) return;
         closed = true;
         retireReader();
