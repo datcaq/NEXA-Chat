@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TV3 isolated unified V4 candidate",
-    "version": "4.0.0-p1-candidate",
-    "description": "Isolated loopback only. Legacy 36443, V4 36444 and 36445. Public Premium extensions and password change OFF."
+    "version": "4.0.0-policy-candidate",
+    "description": "Local only. Legacy 36443. Isolated policy nodes 36444 and 36445. Public advanced Premium remains OFF."
   },
   "paths": {
     "/api/v1/inbox": {
@@ -1276,6 +1276,174 @@
           }
         }
       }
+    },
+    "/api/v1/auth/reauth": {
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Authentication, authorization or availability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication, authorization or availability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Authentication, authorization or availability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication, authorization or availability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordProblem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Single-use, session-bound proof. Database expiry 300 seconds. Five combined attempts per account per five minutes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReauth"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/password": {
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "All sessions revoked. Sign in again."
+          },
+          "400": {
+            "description": "Authentication, authorization or availability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication, authorization or availability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Authentication, authorization or availability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication, authorization or availability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordProblem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Single-use, session-bound proof. Database expiry 300 seconds. Five combined attempts per account per five minutes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbox/global-unread": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlobalUnread"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication, authorization or availability error"
+          },
+          "404": {
+            "description": "Authentication, authorization or availability error"
+          },
+          "503": {
+            "description": "Authentication, authorization or availability error"
+          }
+        },
+        "description": "Full authorized non-archived set across all pages. Unknown or overflow returns null. Independent snapshot."
+      }
     }
   },
   "components": {
@@ -1520,6 +1688,12 @@
                 "type": "boolean"
               },
               "work-classification.v1": {
+                "type": "boolean"
+              },
+              "global-unread.v1": {
+                "type": "boolean"
+              },
+              "password-change.v1": {
                 "type": "boolean"
               }
             }
@@ -1867,6 +2041,100 @@
             "format": "date-time"
           }
         }
+      },
+      "PasswordReauth": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Nonblank valid UTF-8, maximum 72 bytes. No normalization."
+          },
+          "purpose": {
+            "const": "PASSWORD_CHANGE"
+          }
+        },
+        "required": [
+          "password",
+          "purpose"
+        ]
+      },
+      "PasswordChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proof": {
+            "type": "string",
+            "pattern": "^pc1_[A-Za-z0-9_-]{43}$"
+          },
+          "newPassword": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Nonblank valid UTF-8, maximum 72 bytes. No normalization."
+          }
+        },
+        "required": [
+          "proof",
+          "newPassword"
+        ]
+      },
+      "ProofResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proof": {
+            "type": "string",
+            "pattern": "^pc1_[A-Za-z0-9_-]{43}$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proof",
+          "expiresAt"
+        ]
+      },
+      "PasswordProblem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ]
+      },
+      "GlobalUnread": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "unreadCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          }
+        },
+        "required": [
+          "unreadCount"
+        ]
       }
     }
   },

@@ -1,19 +1,21 @@
 {
-  "source": "308b7d12756c98fc69ebb128b492b082d80c4b64",
-  "tree": "f00b86cc022bae15d58864bb2960a8a30ee02d51",
-  "backend": "323e52a6005864ee724653baf5cc75188b728b62",
+  "source": "1e1147875a3769fb90b7d2eea0eca62bd617f94a",
+  "tree": "4232d140534230e11c7f174b3231eac5e2a6223a",
+  "backend": "b867d87f288d6de34441394adf5ad984c2c1cede",
   "jar": "backend-0.1.0.jar",
-  "bytes": 61689558,
-  "sha256": "f8bad27b00daa2ae54610b927c1fe276955fe72f28dc05870d7abf58890e1e29",
-  "reviewImage": "sha256:2992fb7fdd72bde9d6e45a0879c5b3e80ff1aa67f333939117587146106bf1a8",
+  "bytes": 61701947,
+  "sha256": "297f53fe45f4be47a7e6aa3bee38456bc4c4b6cafc580c184ae3bb5fbdfbc65f",
+  "reviewImage": "sha256:1a0179f104bf13454750ccc21fb1521dfc3463d7f386f982fab2950b963671a0",
   "maven": {
-    "passed": 375,
+    "passed": 376,
     "failed": 0,
     "errors": 0,
     "skipped": 0,
     "exit": 0
   },
   "capabilities": {
+    "global-unread.v1": true,
+    "password-change.v1": true,
     "inbox.v1": true,
     "read-cursor.v1": true,
     "read-receipt.v1": false,
@@ -26,7 +28,7 @@
   "database": "nexa_day7_android_disposable",
   "projects": {
     "serv01": {
-      "project": "nexa-day7-p0serv-66448ead144b",
+      "project": "nexa-day7-p0serv-af11a5cd1bff",
       "runtimeImage": "eclipse-temurin:21-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c",
       "mountedJarVerified": [
         "app",
@@ -35,7 +37,7 @@
       ]
     },
     "lab01": {
-      "project": "nexa-day7-p0lab-b4205b4e96e3",
+      "project": "nexa-day7-p0lab-88cfe0412425",
       "runtimeImage": "eclipse-temurin:21-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c",
       "mountedJarVerified": [
         "app",
@@ -43,8 +45,8 @@
         "legacy"
       ]
     },
-    "p103": {
-      "project": "nexa-day7-p0serv-a02a09ff4bbf",
+    "p101": {
+      "project": "nexa-day7-p0serv-131a847727ac",
       "runtimeImage": "eclipse-temurin:21-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c",
       "mountedJarVerified": [
         "app",
@@ -52,8 +54,8 @@
         "legacy"
       ]
     },
-    "port01": {
-      "project": "nexa-day7-p0serv-509c8086de60",
+    "proof01": {
+      "project": "nexa-day7-p0serv-027bc29dbeaa",
       "runtimeImage": "eclipse-temurin:21-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c",
       "mountedJarVerified": [
         "app",
@@ -63,32 +65,37 @@
     }
   },
   "logDigests": {
-    "v4uni-serv01-start.log": "6ae9c88d2a4bea7c0257215da7b64a299e4e1268b16a8b008610ca329ca0db9c",
-    "v4uni-serv01-serving_probe.log": "6519f5e10ecbd20ce0c751349b3dc733c98d2b5cc5564e2a8a1239dc2c9296ab",
-    "v4uni-serv01-friend_policy.log": "bd2de43f153d487a218dd822494c828e532066460a1473c3e1aa0a78ad73aa22",
-    "v4uni-serv01-avatar_envelopes.log": "58c0185f949c28d27cdb04c73e39bc621d20a55bcbe0ffac0b6b8c094c1ef1cf",
-    "v4uni-serv01-upgrade.log": "e8b461380cd9be7efa4bba343e7c4854650cff34d51b275a29f95019fddcd74f",
-    "v4uni-serv01-orders.log": "9f13c7d23255451a3384c61e0acc9eb402cb19b9039d879ae687f4128920a244",
-    "v4uni-lab01-start.log": "5bfd2b2a657013ea236425b6b1bf0f44b84b9a64a60c383b77d08e7fb4d7e7da",
-    "v4uni-lab01-probe.log": "365cc95da69083a98693c05c4138ff99243c379c800053ffec2cfe43640f079b",
-    "v4uni-lab01-budget_race.log": "9da4152f6ca074f971f58ece823fe5701014552e6b0412d516fd6bdc9e5fed38",
-    "v4uni-p103-start.log": "acd072ba5ed205ee80d28d696586aaacdddd0d69afb4ba3b7b45c5406e8e36ab",
-    "v4uni-p103-vectors.log": "14abe0e2ca0d2a1294a60091e66b297934111570bf31284dff1cadc5bed261a6",
-    "v4uni-p103-restart.log": "b8baef6a68be165d08c9bea7fb106c109a007664561077b476f362266a421c35",
-    "v4uni-p103-authority.log": "a9717e735bf54fc17853e3a98d0a4fb9531731bcca1c6ae0114e6d946bac57ff",
-    "v4uni-p103-lineage.log": "d80787160759dd35f74b3cbb30ac558aee78d84494a68de953df7553fbb30365",
-    "v4uni-p103-bounds.log": "f336178b08d78b78bd8d837b5fdc32769e2efbf0c8ab4cd40131817b1fe82a2d",
-    "v4uni-p103-before.log": "2ae8d1e49edda2181cc623c184cd323b871dee53780cda6317c5e86353aebe49",
-    "v4uni-p103-internal.log": "dc4f2236335ca7fd3ddcb407287baed5c188e203ef36af0b59665a975f1a903a",
-    "v4uni-p103-after.log": "c7c4105556d95b46519ac960c7a5ff8c3da021a0f60352a2eadb218549665b1b",
-    "v4uni-port01-start.log": "94311ce59fbe196651a540308c247dbbf97f2d31ca1d11f5dce434f812fd41e9",
-    "v4uni-tv2.log": "acafe87e7e29d64554b280e471c4798b407ebdd17a3c9e00cb17466f53d6cc80",
-    "Verify.log": "95b9f94a56bb6f7a152527460ff13c8dab5a1506dd4bb32f57365564d600cdef",
-    "SOURCE.sha256": "cb9da9f1365ffa13653d572b4cee6f6c60ad1b6effff698413a633152c99da1d",
-    "v4uni-image.log": "faf813e5ffa8cfe759324db1925d62df8cf0ffc8d6b538775ee5b5f06bceed7b"
+    "pol-serv01-start.log": "20f9123fef3ff0a755b8ef7e2e6272804d8ebba67c64a5d65853cc7325616a55",
+    "pol-serv01-serving_probe.log": "44688b24b0dbcc89fc246229d4fd30173186c386ca7e2a300e688a02a6f252d1",
+    "pol-serv01-friend_policy.log": "ae27c99b4518a564002405035d3d2e85bd850ceb594b939a15c356aea7c67e3a",
+    "pol-serv01-avatar_envelopes.log": "90b387cd8e030b4eef5c6ab1313b7d2dacab9f3d88be91a40adbf6bef42166f6",
+    "pol-serv01-upgrade.log": "3d011ebb96201fe6de08bcd8bdb64c8833abd72659d158323e6636798d154f3d",
+    "pol-serv01-orders.log": "148e175a9e0b979859693bf07faa4d542c76e527d278e35c5bf69105338ea059",
+    "pol-lab01-start.log": "491448dbcd6036722d9a2d4b3441a434abbfa0e6521d9c34a391f49f2a7ea417",
+    "pol-lab01-probe.log": "50b83ce23aadc486f4ce1b862059ab76474a744e27d9cd135572213cd4e49bad",
+    "pol-lab01-budget_race.log": "01a1ba9e22a85264f84e0e118ea146c5418ef17b8f66a1ae24db9fd74d94158d",
+    "pol-p101-start.log": "aef24e29a9a04da53e84a1c597972bacab783fd5175a54144a189a1cb0cc5a28",
+    "pol-p101-vectors.log": "661d6b2fb75024f3438d186ba753cf87b237d3766ad4c94f678cec000132346c",
+    "pol-p101-restart.log": "5d9358f208f2d889a575df2fe254a5adfa6993af3ea499c257b29965c5876105",
+    "pol-p101-authority.log": "23ca1d7d3e24a2576143679223b65745dc70672a8dfa1cf774ea66f63d7bcaab",
+    "pol-p101-lineage.log": "3a3238c1938eeb7eec5e2278ef109b81a01d51c31a375b74ad49e1a4b69dad58",
+    "pol-p101-bounds.log": "483502b22a27e3b332653410381fd0c8acc061463f753ee162d9a3bdcf6ea0b5",
+    "pol-p101-before.log": "942eb641a9ea42debc9a07d02dfd6716da5b5af62f45ab500f477569f9484f01",
+    "pol-p101-internal.log": "dc4f2236335ca7fd3ddcb407287baed5c188e203ef36af0b59665a975f1a903a",
+    "pol-p101-after.log": "8f7273c9cafdc9b0a6b2134ce26e183024fb8e154fb7cd8a87dabb5c807af47f",
+    "pol-proof01-start.log": "830f011f04d0a4a9e5fca9ed8a132841f921f643d1afdba459f5b9070b2716a5",
+    "pol-proof01-badge.log": "6180efbbcb1b4d9e2bb06a930ab7ac59d3f386d68b340e0e6e98795fbafa364f",
+    "pol-proof01-password.log": "90e46c7cf8bbaab87234f1a6dfef3ae84bd7bf4e328dc99b01cbe8b5f966ec4b",
+    "pol-proof01-durable.log": "a719c08c53ec6cdd38415e56d143f6d3688b581828344f40c994aa9681c5ac2e",
+    "pol-tv2.log": "acafe87e7e29d64554b280e471c4798b407ebdd17a3c9e00cb17466f53d6cc80",
+    "Verify.log": "1ad18244a4e18df43ad6aa1c71635633e0d2433ec4884f0595fbc3a4c4c2fe6e",
+    "SOURCE.sha256": "271fa2c2acc61eb9d5c789fdc11522e0456a7efa7cbe02f7c046085e7421ccd9",
+    "pol-image.log": "af89c0808eb55d04fab69b705378492324b92107a4aa07bb8f356aa935fd61dd",
+    "pol-serv01-first-privacy-rejection.log": "3451f65ade33aeb3001b6fc4b8b07902cbdf2ea58d2a8af88eb0935fb8b4e4a3",
+    "pol-proof01-helper-error.log": "11880e48ee34ed6b6c2ebe31368c48159555e647679f0db84dfd116d19c5f8a0"
   },
   "checks": {
-    "v4uni-serv01-serving_probe.log": [
+    "pol-serv01-serving_probe.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
       "PASS real HTTPS A/B/C, WSS v2, timestamp, preview",
       "PASS two-node first observed prefix",
@@ -104,28 +111,30 @@
       "PASS shared limiter recovery, logout and session revocation",
       "PASS internal readiness 204 503 204"
     ],
-    "v4uni-serv01-friend_policy.log": [
+    "pol-serv01-friend_policy.log": [
       "PASS forced failure rolled back accepted state and policies",
       "PASS concurrent accept, duplicate, OPEN and exactly two directions",
       "PASS two-way ACK LIVE HISTORY and outsider denial",
       "PASS bilateral retirement and fresh explicit OPEN",
       "PASS accept and block deny both directions"
     ],
-    "v4uni-serv01-avatar_envelopes.log": [
+    "pol-serv01-avatar_envelopes.log": [
       "PASS exact envelopes and normalized digest on replica",
       "PASS storage rollback, malformed, transport ceiling, restart, revoked upload"
     ],
-    "v4uni-serv01-upgrade.log": [
+    "pol-serv01-upgrade.log": [
       "PASS restored DIRECT media chunks, checksum and linkage",
       "PASS restore, failed upgrade rollback, lock timeout, repeat apply, message and visibility digest",
       "PASS clone session and refresh credential retirement"
     ],
-    "v4uni-serv01-orders.log": [
+    "pol-serv01-orders.log": [
+      "PASS populated V401 to V402 preserved revisions",
       "PASS rollback, recovery, repeat validation premiumFirst=true",
+      "PASS populated V401 to V402 preserved revisions",
       "PASS rollback, recovery, repeat validation premiumFirst=false",
       "PASS populated digest both orders"
     ],
-    "v4uni-lab01-probe.log": [
+    "pol-lab01-probe.log": [
       "PASS real HTTPS A/B/C, WSS v2, timestamp, preview",
       "PASS two-node first observed prefix",
       "PASS UNREAD=1 and v3.1 projection",
@@ -154,48 +163,64 @@
       "PASS clone GROUP and VOICE byte checksums with linkage",
       "PASS populated typed data rejected by migration precondition on restored clone"
     ],
-    "v4uni-lab01-budget_race.log": [
+    "pol-lab01-budget_race.log": [
       "PASS active upload limit across two nodes and disconnected client lease release",
       "PASS repeated coordinated sweeps skip locked row, recover stale lease and preserve linked files"
     ],
-    "v4uni-p103-vectors.log": [
+    "pol-p101-vectors.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
       "PASS revoked WSS closed",
       "PASS two replicas"
     ],
-    "v4uni-p103-restart.log": [
+    "pol-p101-restart.log": [
       "PASS exact envelopes and normalized digest on replica",
       "PASS storage rollback, malformed, transport ceiling, restart, revoked upload",
       "PASS archive and Work after PostgreSQL and API restart"
     ],
-    "v4uni-p103-authority.log": [
+    "pol-p101-authority.log": [
       "PASS refresh race",
       "PASS GROUP both domains and unchanged Inbox",
       "PASS block boundary PUT",
       "PASS block boundary DELETE"
     ],
-    "v4uni-p103-lineage.log": [
+    "pol-p101-lineage.log": [
       "PASS fresh DIRECT after block",
       "PASS GROUP left including exact operation replay",
       "PASS GROUP rejoined including exact operation replay"
     ],
-    "v4uni-p103-bounds.log": [
+    "pol-p101-bounds.log": [
       "PASS stale partition cursor",
       "PASS signed long ceiling and atomic rollback",
       "PASS three uniqueness constraints"
     ],
-    "v4uni-p103-before.log": [
+    "pol-p101-before.log": [
       "PASS marked before unfriend"
     ],
-    "v4uni-p103-internal.log": [
+    "pol-p101-internal.log": [
       "PASS concurrent password rotation, single winner and retired caller"
     ],
-    "v4uni-p103-after.log": [
+    "pol-p101-after.log": [
       "PASS unfriend both preferences hidden",
       "PASS refriend both preferences hidden"
     ],
-    "v4uni-port01-start.log": [
-      "PASS three independent logins without pre-authorized pairs"
+    "pol-proof01-badge.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS unavailable preference storage returns 503",
+      "PASS two-node first observed prefix",
+      "PASS UNREAD=1 and v3.1 projection",
+      "PASS DIRECT unknown, Work, archive, incoming, unarchive, delivery and read races",
+      "PASS GROUP account isolation, multi-page aggregate and stale cursor",
+      "PASS restart, GROUP fixture leave, rejoin, block and retirement"
+    ],
+    "pol-proof01-password.log": [
+      "PASS revoked issuer and mismatched credential binding",
+      "PASS purpose, wrong credentials, 429, TTL, digest, ownership, session, unchanged, byte limit and expiry",
+      "PASS database failure rolled back proof and account",
+      "PASS WSS retired within ms from race start 8865",
+      "PASS single winner, login race, 72 UTF-8 bytes, refresh/access retirement, replay, preservation and log scan"
+    ],
+    "pol-proof01-durable.log": [
+      "PASS durable proofs across database and app restart, distinct proofs and competing replacements, one winner"
     ],
     "tv2": [
       "Compiled TV2 reference 4ca1d0c4d33844e506212fdb59082940fc025a2f",
@@ -207,5 +232,9 @@
       "PASS parser gates and duplicate suppression, no official handshake claimed"
     ]
   },
-  "migration": "progress raw V20261218_1 + V4 raw V20261219_401. Lab adds premium_lab_history 10 migrations including canonical V20261219_2 and caption V20261220_1. Clone-only v4_candidate_history with baseline 0."
+  "migration": "progress raw V20261218_1 + V4 raw V20261219_401 + V20261221_402. Lab adds premium_lab_history 10 migrations including canonical V20261219_2 and caption V20261220_1. Clone-only v4_candidate_history with baseline 0.",
+  "initialHarnessFailures": [
+    "Vector privacy scan rejected capability name. Exact boolean registry validated separately.",
+    "Password-only entry referenced a badge-only default. Corrected helper and reran."
+  ]
 }

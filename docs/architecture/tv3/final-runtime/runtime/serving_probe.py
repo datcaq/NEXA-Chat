@@ -69,6 +69,7 @@ def discovery(p,read):
     expected={"inbox.v1":True,"read-cursor.v1":read,"read-receipt.v1":False}
     if read:
         expected.update({"session-management.v1":True,"chat-archive.v1":True,"work-classification.v1":True})
+        expected.update({"password-change.v1":True,"global-unread.v1":True})
     require(result=={"capabilities":expected},"caps")
 discovery(legacy,False)
 legacy.request("GET",inbox+"?filter=UNREAD",400,b)
@@ -109,7 +110,15 @@ print("PASS real HTTPS A/B/C, WSS v2, timestamp, preview")
 require(sql("select version from serving_revision")=="1" and sql("select to_regclass('premium_lab_history') is null")=="t","serving lineage")
 discovery(one,True)
 discovery(two,True)
-vector("capabilities-vector",one.request("GET",caps,200,a))
+# Closed public registry: reject additional fields and non-boolean values.
+# Never serialize raw response data from this sensitive discovery endpoint.
+registry={"inbox.v1":True,"read-cursor.v1":True,"read-receipt.v1":False,
+          "session-management.v1":True,"work-classification.v1":True,"chat-archive.v1":True,
+          "global-unread.v1":True,"password-change.v1":True}
+observed=one.request("GET",caps,200,a)
+require(observed=={"capabilities":registry} and
+        all(type(value) is bool for value in observed["capabilities"].values()),"exact capability registry")
+(root/"capabilities-vector.json").write_text(json.dumps({"capabilities":registry},sort_keys=True)+"\n")
 page=one.request("GET",inbox,200,b)
 require(not page.get("nextCursor") and not page.get("cursor"),"single page")
 vector("inbox-vector",page)

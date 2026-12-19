@@ -5,7 +5,7 @@ com.nexa.chat.backend.auth.AuthRestContractTest	8	0	0	0
 com.nexa.chat.backend.auth.AuthRestUnavailableTest	1	0	0	0
 com.nexa.chat.backend.auth.AvatarMultipartTest	2	0	0	0
 com.nexa.chat.backend.auth.PasswordVerificationTest	5	0	0	0
-com.nexa.chat.backend.auth.PostgresAuthCandidateTest	14	0	0	0
+com.nexa.chat.backend.auth.PostgresAuthCandidateTest	15	0	0	0
 com.nexa.chat.backend.auth.SessionLifecycleTest	6	0	0	0
 com.nexa.chat.backend.groups.GroupPostgresTest	20	0	0	0
 com.nexa.chat.backend.groups.GroupResourceJwtTest	10	0	0	0

@@ -89,7 +89,11 @@ if serving:
 # One bootstrap per location. No Flyway over externally initialized V4 tables.
 migration=Path("backend/src/main/resources/v4-candidate/V20261219_401__account_preferences.sql").resolve()
 db["volumes"].append(migration.as_posix()+":/bootstrap/09zzzz-v4.sql:ro")
+proof=migration.with_name("V20261221_402__password_reauth.sql")
+db["volumes"].append(proof.as_posix()+":/bootstrap/09zzzzz-proof.sql:ro")
 for key in ("app","replica"):
+    if serving:
+        services[key]["environment"].update(NEXA_V4_PASSWORD_ENABLED="true",NEXA_V4_BADGE_ENABLED="true")
     services[key]["environment"].update(NEXA_V4_SESSIONS_ENABLED="true",NEXA_V4_ARCHIVE_ENABLED="true",NEXA_V4_WORK_ENABLED="true")
 for idx,name in enumerate(("database","ingress")):
     config["networks"][name]=config["networks"][name] or {}
