@@ -54,7 +54,16 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
     }
     // Same account/session row locks as refresh and logout, held until the caller commits.
     // Validate ownership before locking so mismatched claims cannot lock another account's rows.
-    return first(SESSION_STATE + " AND s.user_id = ? FOR UPDATE OF s, a", SESSION, session, user)
+    // Match refresh and password rotation. A joined FOR UPDATE alone may lock the session
+    // first while rotation owns the account and is revoking all of its sessions.
+    return first("""
+        with owner_lock as materialized (
+          select user_id from nexa_auth_candidate.accounts
+          where user_id=? and user_id=(select user_id from nexa_auth_candidate.sessions where id=?)
+          for update
+        )
+        """ + SESSION_STATE + " AND s.user_id=(select user_id from owner_lock) FOR UPDATE OF s, a",
+        SESSION, user, session, session)
         .isPresent() && lifecycle.isCurrent(user, session);
   }
 
