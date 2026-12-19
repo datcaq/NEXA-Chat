@@ -418,26 +418,29 @@ other=one.request("POST","/api/v1/auth/login",200,body={"phoneE164":list(credent
 active=opened_stream(other["accessToken"])
 two.request("POST","/api/v1/auth/logout",204,body={"refreshToken":other["refreshToken"]})
 truncated(active)
-upload=http.client.HTTPSConnection(one.origin.hostname,one.origin.port,timeout=15)
-upload.sock=one.tls()
-upload.putrequest("PUT",gb+"/uploads/"+str(uuid4()))
-for k,v in {"Authorization":"Bearer "+b,"Content-Type":"application/pdf","Content-Length":str(len(blob)),
-            "X-Content-SHA256":hashlib.sha256(blob).hexdigest()}.items(): upload.putheader(k,v)
-upload.endheaders()
-upload.send(blob[:65536])
-deadline=time.monotonic()+10
-while sql("select count(*) from premium_upload_lease where deadline>now()")=="0":
-    require(time.monotonic()<deadline,"upload barrier")
-active=opened_stream(b)
-two.request("DELETE",room+"/members/"+ids[1]+"/periods/"+item["membershipPeriod"],204,a)
-truncated(active)
-try:
-    upload.send(blob[65536:])
-    require(upload.getresponse().status in (404,409),"removed uploader denied")
-except (OSError,http.client.RemoteDisconnected): pass
-finally: upload.close()
-require(sql("select count(*) from candidate_group_upload where actor='"+str(__import__('uuid').UUID(ids[1]))+"' and checksum='"+hashlib.sha256(blob).hexdigest()+"'")=="0","no revoked settlement")
-require(sql("select count(*) from premium_upload_lease where deadline<now()")=="0","expired lease swept")
+def interrupt_transfers(retire):
+    upload=http.client.HTTPSConnection(one.origin.hostname,one.origin.port,timeout=15)
+    upload.sock=one.tls()
+    upload.putrequest("PUT",gb+"/uploads/"+str(uuid4()))
+    for k,v in {"Authorization":"Bearer "+b,"Content-Type":"application/pdf","Content-Length":str(len(blob)),
+                "X-Content-SHA256":hashlib.sha256(blob).hexdigest()}.items(): upload.putheader(k,v)
+    upload.endheaders()
+    upload.send(blob[:65536])
+    deadline=time.monotonic()+10
+    while sql("select count(*) from premium_upload_lease where deadline>now()")=="0":
+        require(time.monotonic()<deadline,"upload barrier")
+    active=opened_stream(b)
+    retire()
+    truncated(active)
+    try:
+        upload.send(blob[65536:])
+        require(upload.getresponse().status in (404,409),"removed uploader denied")
+    except (OSError,http.client.RemoteDisconnected): pass
+    finally: upload.close()
+    require(sql("select count(*) from candidate_group_upload where actor='"+str(__import__('uuid').UUID(ids[1]))+"' and checksum='"+hashlib.sha256(blob).hexdigest()+"'")=="0","no revoked settlement")
+    require(sql("select count(*) from premium_upload_lease where deadline<now()")=="0","expired lease swept")
+interrupt_transfers(lambda:two.request("DELETE",room+"/members/"+ids[1]+"/periods/"+item["membershipPeriod"],204,a))
+two.request("POST",gb+"/media",404,b,{"clientMessageId":str(uuid4()),"attachmentIds":[file_id]})
 print("PASS cancellation, logout and removal during download plus interrupted upload")
 
 two.request("PUT",room+"/read-cursor",404,b,body)
@@ -450,6 +453,22 @@ raw("GET",download.replace(gb,scope(current)),b,404)
 require(current["membershipPeriod"]!=item["membershipPeriod"] and current["readThrough"] is None,
         "no old read cursor after rejoin")
 print("PASS GROUP observed prefix, outsider denial, retirement and fresh period")
+# Repeat the same transfer barriers against a voluntary HTTP departure.
+gb=scope(current)
+ga=scope(group(one,a))
+file_id=staged("application/pdf",blob)
+record=one.request("POST",ga+"/media",200,a,{"attachmentIds":[file_id],"clientMessageId":str(uuid4())})
+raw("GET",stream_path(gb),c,404)
+pending=json.loads(raw("PUT",gb+"/uploads/"+str(uuid4()),b,200,pdf,"application/pdf"))["attachmentId"]
+packet={"clientMessageId":str(uuid4()),"attachmentIds":[pending]}
+interrupt_transfers(lambda:two.request("POST",room+"/membership-periods/"+current["membershipPeriod"]+"/leave",204,b))
+two.request("POST",gb+"/media",404,b,packet)
+join()
+new_scope=scope(group(one,b))
+two.request("POST",gb+"/media",404,b,packet)
+raw("GET",stream_path(new_scope),b,404)
+require(raw("GET",stream_path(ga),a,200)==blob,"committed bytes lost")
+print("PASS HTTP leave during upload and download, stale settlement and old attachment after rejoin")
 one.request("POST","/api/v1/auth/logout",204,body={"refreshToken":login[1]["refreshToken"]})
 two.request("GET",inbox,401,b)
 legacy.reject_upgrade(b,401)

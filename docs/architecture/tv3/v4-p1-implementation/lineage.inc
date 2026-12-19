@@ -25,7 +25,7 @@ for domain,kind in domains:
 if page["nextCursor"]:
     two.request("GET",inbox+"?archived=false&limit=1&cursor="+page["nextCursor"],409,b)
     print("PASS stale partition cursor")
-sql("update conversation_members set status='LEFT',left_at=clock_timestamp() where role='MEMBER' and conversation_id='"+str(UUID(room))+"' and user_id='"+str(UUID(ids[1]))+"'")
+two.request("POST","/api/v1/groups/"+room+"/membership-periods/"+period+"/leave",204,b)
 for phase in ("left","rejoined"):
     if phase=="rejoined": require(join()!=period,"new period")
     for domain,kind in domains:

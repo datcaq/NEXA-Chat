@@ -6,7 +6,7 @@ if "--password" in sys.argv:
     exec(src.split('if "--provision"')[0])
     inbox="/api/v1/inbox"
     left=one.request("POST",DIRECT+"/direct",200,a,{"peerUserId":ids[1]})
-    cid=left["id"]
+    cid=next(room["conversationId"] for room in one.request("GET",inbox+"?filter=GROUP",200,a)["items"])
 else:
     exec(src.split("first=row(legacy)")[0])
 badge=inbox+"/global-unread"
@@ -66,7 +66,7 @@ if "--password" not in sys.argv:
     docker("up","-d","--wait","--wait-timeout","210")
     require(two.recover(inbox,b) and count(two)==2,"restart")
     from uuid import UUID
-    sql("update conversation_members set status='LEFT',left_at=clock_timestamp() where role='MEMBER' and conversation_id='"+str(UUID(gid))+"' and user_id='"+str(UUID(ids[1]))+"'")
+    two.request("POST",room+"/membership-periods/"+item["membershipPeriod"]+"/leave",204,b)
     require(count()==2,"left")
     join()
     require(group(one,b)["membershipPeriod"]!=item["membershipPeriod"] and count() is None,"fresh period")
@@ -75,7 +75,7 @@ if "--password" not in sys.argv:
     require(count()==0,"retired DIRECT")
     two.request("DELETE","/api/v1/users/me/blocks/"+ids[0],204,b)
     require(count()==0,"no automatic authority restore")
-    print("PASS restart, GROUP fixture leave, rejoin, block and retirement")
+    print("PASS restart, GROUP HTTP leave, rejoin, block and retirement")
     sys.exit(0)
 reauth="/api/v1/auth/reauth"
 change="/api/v1/users/me/password"
@@ -165,7 +165,7 @@ with contextlib.closing(two.connect(device)) as ws:
     require(sorted([x,y])==[204,401],"rotation winners")
     ws.settimeout(20)
     require(ws.recv() in ("",b""),"socket retirement")
-    print("PASS WSS retired within ms from race start",round((time.monotonic()-start)*1000))
+    print("PASS active GROUP WSS retired within ms from race start",round((time.monotonic()-start)*1000))
 for session in [login[0],second]+([racer] if racer else []):
     two.request("GET",badge,401,session["accessToken"])
     legacy.request("POST","/api/v1/auth/refresh",401,body={"refreshToken":session["refreshToken"]})

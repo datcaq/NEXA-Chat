@@ -1,0 +1,63 @@
+{
+  "synthetic": true,
+  "request": {
+    "targetUserId": "00000000-0000-4000-8000-000000000001",
+    "targetPeriodId": "00000000-0000-4000-8000-000000000002"
+  },
+  "subscription": {
+    "conversationId": "00000000-0000-4000-8000-000000000003"
+  },
+  "headers": {
+    "X-Realtime-Connection": "00000000-0000-4000-8000-000000000004",
+    "X-Nexa-Retirement": "1"
+  },
+  "retired": {
+    "type": "subscription.retired",
+    "schemaVersion": 1,
+    "code": "NOT_FOUND",
+    "conversationId": "00000000-0000-4000-8000-000000000003",
+    "connectionGeneration": "00000000-0000-4000-8000-000000000004",
+    "subscriptionId": "00000000-0000-4000-8000-000000000005",
+    "membershipPeriodId": "00000000-0000-4000-8000-000000000002",
+    "visibilityRevision": "1"
+  },
+  "success": {
+    "leave": 204,
+    "remove": 204,
+    "transfer": 204
+  },
+  "negative": [
+    {
+      "status": 409,
+      "error": {
+        "code": "OWNER_TRANSFER_REQUIRED",
+        "requestId": "00000000-0000-4000-8000-000000000006",
+        "message": "Transfer ownership first"
+      }
+    },
+    {
+      "status": 403,
+      "error": {
+        "code": "FORBIDDEN",
+        "requestId": "00000000-0000-4000-8000-000000000006",
+        "message": "Current owner required"
+      }
+    },
+    {
+      "status": 404,
+      "error": {
+        "code": "NOT_FOUND",
+        "requestId": "00000000-0000-4000-8000-000000000006",
+        "message": "Group or membership period not found"
+      }
+    },
+    {
+      "status": 409,
+      "error": {
+        "code": "TRANSFER_CONFLICT",
+        "requestId": "00000000-0000-4000-8000-000000000006",
+        "message": "Transfer operation already used"
+      }
+    }
+  ]
+}

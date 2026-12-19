@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TV3 isolated unified V4 candidate",
-    "version": "4.0.0-policy-candidate",
+    "version": "4.0.0-group-candidate",
     "description": "Local only. Legacy 36443. Isolated policy nodes 36444 and 36445. Public advanced Premium remains OFF."
   },
   "paths": {
@@ -1444,6 +1444,2212 @@
         },
         "description": "Full authorized non-archived set across all pages. Unknown or overflow returns null. Independent snapshot."
       }
+    },
+    "/api/v1/groups": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GroupSummary"
+                      }
+                    },
+                    "hasNext": {
+                      "type": "boolean"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "hasNext",
+                    "page"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "group": {
+                      "$ref": "#/components/schemas/GroupSummary"
+                    },
+                    "creatorMembership": {
+                      "$ref": "#/components/schemas/GroupMember"
+                    },
+                    "invitations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GroupInvitation"
+                      }
+                    }
+                  },
+                  "required": [
+                    "group",
+                    "creatorMembership",
+                    "invitations"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "minLength": 1
+                  },
+                  "inviteeUserIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "name",
+                  "inviteeUserIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group}": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group}/members": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GroupMember"
+                      }
+                    },
+                    "hasNext": {
+                      "type": "boolean"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "hasNext",
+                    "page"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group}/invitations": {
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GroupInvitation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "inviteeUserIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "inviteeUserIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GroupInvitation"
+                      }
+                    },
+                    "hasNext": {
+                      "type": "boolean"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "hasNext",
+                    "page"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/group-invitations": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GroupInvitation"
+                      }
+                    },
+                    "hasNext": {
+                      "type": "boolean"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "hasNext",
+                    "page"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/group-invitations/{invitation}/accept": {
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invitation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupInvitation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/group-invitations/{invitation}/reject": {
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invitation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupInvitation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group}/members/{target}/current-period": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "periodId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "periodId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group}/membership-authority": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupAuthority"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group}/membership-periods/{period}/leave": {
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Committed or exact replay"
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group}/members/{target}/periods/{period}": {
+      "delete": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Committed or exact replay"
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group}/ownership/{operation}": {
+      "put": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "operation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Committed or exact replay"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "targetUserId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "targetPeriodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "targetUserId",
+                  "targetPeriodId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group}/messages": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "messageId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "conversationId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "senderUserId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "serverSequence": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "messageType": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "messageId",
+                          "conversationId",
+                          "senderUserId",
+                          "serverSequence",
+                          "createdAt",
+                          "messageType",
+                          "body"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "When applicable, see lifecycle contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupError"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "clientMessageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "serverSequence": {
+                      "type": "string"
+                    },
+                    "persisted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "messageId",
+                    "clientMessageId",
+                    "serverSequence",
+                    "persisted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "clientMessageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "serverSequence": {
+                      "type": "string"
+                    },
+                    "persisted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "messageId",
+                    "clientMessageId",
+                    "serverSequence",
+                    "persisted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "membershipPeriodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "clientMessageId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "messageType": {
+                    "const": "TEXT"
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "membershipPeriodId",
+                  "clientMessageId",
+                  "messageType",
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2135,6 +4341,223 @@
         "required": [
           "unreadCount"
         ]
+      },
+      "GroupSummary": {
+        "type": "object",
+        "properties": {
+          "conversation": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "avatarUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "title",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          },
+          "memberCount": {
+            "type": "integer"
+          },
+          "myRole": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation",
+          "memberCount",
+          "myRole"
+        ],
+        "additionalProperties": false
+      },
+      "GroupMember": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lastReadMessageId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "joinedAt": {
+            "type": "string"
+          },
+          "leftAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "conversationId",
+          "userId",
+          "role",
+          "status",
+          "joinedAt"
+        ],
+        "additionalProperties": false
+      },
+      "GroupInvitation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inviterUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inviteeUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "respondedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "conversationId",
+          "inviterUserId",
+          "inviteeUserId",
+          "status",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "GroupError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "GroupAuthority": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "membershipPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eligibilityEpoch": {
+            "type": "string"
+          },
+          "visibilityRevision": {
+            "type": "string"
+          },
+          "firstVisibleSequence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "membershipGeneration": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "historyAvailable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conversationId",
+          "accountId",
+          "membershipPeriodId",
+          "eligibilityEpoch",
+          "visibilityRevision",
+          "firstVisibleSequence",
+          "sessionId",
+          "membershipGeneration",
+          "status",
+          "role",
+          "historyAvailable"
+        ],
+        "additionalProperties": false
       }
     }
   },

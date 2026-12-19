@@ -1,0 +1,3 @@
+# G14
+
+The HTTP probe created an A/B group and observed two messages before advancing B. It archived the room and sent again before leaving. After the 204, A sent while B had no membership. Reinvitation and acceptance gave B a new UUID. Prior-period SEND, remove, leave, read and preference attempts were rejected. Cursor replay returned 400 INVALID_CURSOR. After subscription the history was empty. First eligible message sequence 6 matched the persisted ACK and LIVE. Exact retry produced a single canonical history record. The control for an old-period queued frame is removedMemberCannotReuseQueuedLiveOrHistoryCursorAfterHttpRejoin. No SQL membership mutation was used in these probes.
