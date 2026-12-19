@@ -117,37 +117,23 @@ final class PremiumLab {
   private static ResponseEntity<?> ok(Object value) {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);
   }
-  private void direct(Authentication auth,Target scope) {
-    host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
-      if(!"DIRECT".equals(row.type())) throw NOT_FOUND.failure();
-      return true;
-    });
-  }
   @PutMapping("/delivery/{message}")
   ResponseEntity<?> delivery(Authentication auth,@PathVariable String room,@PathVariable String lineage,
       @PathVariable String revision,@PathVariable String message,HttpServletRequest request) throws IOException {
     if(request.getInputStream().read()!=-1 || request.getQueryString()!=null) throw INVALID_REQUEST.failure();
     var scope=target(room,lineage,revision);
-    direct(auth,scope);
     var mid=id(message);
-    progress.acknowledgeDelivery(auth,scope,mid);
+    progress.acknowledgeDirectDelivery(auth,scope,mid);
     if (!progress.reconcile(auth,scope,List.of(mid)).contains(new RecipientProgress.Receipt(mid,"DELIVERED")))
       throw NOT_FOUND.failure();
     return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
   }
-  record Evidence(UUID messageId,Instant deliveredAt,Instant readAt) {}
   @GetMapping("/history/{message}/receipt")
   ResponseEntity<?> history(Authentication auth,@PathVariable String room,@PathVariable String lineage,
       @PathVariable String revision,@PathVariable String message) {
     var scope=target(room,lineage,revision);
     var mid=id(message);
-    lookup.visible(auth,scope,mid,true);
-    Instant delivered=null,read=null;
-    for(var fact:events.facts(auth,scope,mid)){
-      if("READ".equals(fact.kind())) read=fact.at();
-      if("DELIVERED".equals(fact.kind())) delivered=fact.at();
-    }
-    return ok(new Evidence(mid,delivered,read));
+    return ok(events.evidence(auth,scope,mid));
   }
 
   @ExceptionHandler(DirectRestErrors.Failure.class)

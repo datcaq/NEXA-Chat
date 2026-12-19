@@ -17,7 +17,7 @@ final class PremiumEvents {
   }
 
   static boolean negotiated(List<String> offered, String selected) {
-    return "nexa.premium.v1".equals(selected) && offered.contains(selected);
+    return "nexa.premium.v1".equals(selected) && List.of(selected).equals(offered);
   }
 
   record Delivery(UUID eventId, long revision, UUID message) {}
@@ -72,6 +72,24 @@ final class PremiumEvents {
   }
 
   // Only an original DIRECT sender may reconcile. No actor identities in the result.
+  enum Status { UNKNOWN, DELIVERED, SEEN }
+
+  // Wire shape stays compatible with the TV2 lab parser. State is derived, never inferred from SEND.
+  record Evidence(UUID messageId, java.time.Instant deliveredAt, java.time.Instant readAt) {
+    Status status() {
+      return readAt != null ? Status.SEEN : deliveredAt != null ? Status.DELIVERED : Status.UNKNOWN;
+    }
+  }
+
+  Evidence evidence(Authentication auth, Target scope, UUID message) {
+    java.time.Instant delivered = null, read = null;
+    for (var fact : facts(auth, scope, message)) {
+      if ("READ".equals(fact.kind())) read = fact.at();
+      if ("DELIVERED".equals(fact.kind())) delivered = fact.at();
+    }
+    return new Evidence(message, delivered, read);
+  }
+
   record Fact(String kind,java.time.Instant at) {}
   List<String> states(Authentication auth,Target scope,UUID message) {
     return facts(auth,scope,message).stream().map(Fact::kind).toList();
@@ -79,6 +97,11 @@ final class PremiumEvents {
   List<Fact> facts(Authentication auth,Target scope,UUID message) {
     return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
       if (!row.type().equals("DIRECT")) throw NOT_FOUND.failure();
+      // Never collapse a concealed message into an authorized UNKNOWN response.
+      var params = RecipientProgress.params(actor,row).addValue("message",message);
+      if (!Boolean.TRUE.equals(db.queryForObject("with visible as ("+RecipientProgress.visible(row)+") "
+          +"select exists(select 1 from visible where id=:message and sender_id=:actor)",params,Boolean.class)))
+        throw NOT_FOUND.failure();
       return db.query("with visible as ("+RecipientProgress.visible(row)+") "+"""
           select distinct r.kind,r.recorded_at from visible v
           join direct_text_messages m on m.id=v.id and m.authority_binding=:lineage

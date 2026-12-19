@@ -160,7 +160,16 @@ final class RecipientProgress {
 
   // A recipient must explicitly acknowledge a persisted, visible, incoming message.
   void acknowledgeDelivery(Authentication auth, Target target, UUID messageId) {
+    acknowledge(auth, target, messageId, false);
+  }
+
+  void acknowledgeDirectDelivery(Authentication auth, Target target, UUID messageId) {
+    acknowledge(auth, target, messageId, true);
+  }
+
+  private void acknowledge(Authentication auth, Target target, UUID messageId, boolean directOnly) {
     host.withScope(auth, target.conversation(), target.lineage(), target.visibility(), (actor,row) -> {
+      if (directOnly && !"DIRECT".equals(row.type())) throw DirectRestErrors.NOT_FOUND.failure();
       var p = params(actor,row).addValue("message",messageId);
       lock(p);
       Boolean incoming = sql.queryForObject("with visible as (" + visible(row)

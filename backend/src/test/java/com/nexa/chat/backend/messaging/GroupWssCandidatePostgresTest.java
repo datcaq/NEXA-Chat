@@ -133,6 +133,16 @@ class GroupWssCandidatePostgresTest {
   @AfterAll static void stop() throws Exception { CombinedPersistentBackendPostgresTest.stopJwks(); }
 
   @Test
+  void premiumRequiresExactBilateralSelection() {
+    String protocol = "nexa.premium.v1";
+    assertTrue(PremiumEvents.negotiated(List.of(protocol),protocol));
+    assertFalse(PremiumEvents.negotiated(null,protocol));
+    assertFalse(PremiumEvents.negotiated(List.of(protocol,protocol),protocol));
+    assertFalse(PremiumEvents.negotiated(List.of(protocol),"nexa.premium.lab.v1"));
+    assertFalse(PremiumEvents.negotiated(List.of("nexa.premium.lab.v1"),protocol));
+  }
+
+  @Test
   void lifecycleTransfersAtomicallyAndRetiresMembersThroughHttp() throws Exception {
     Actor owner = actor(), member = actor(), other = actor(), administrator = actor();
     UUID group = group(owner, member);
@@ -1181,6 +1191,7 @@ class GroupWssCandidatePostgresTest {
     assertTrue(progress.changes(auth,target,0).isEmpty());
     body.put("observedMessageIds",List.of(first));
     assertEquals(404,request(HttpMethod.PUT,readPath,outsider,body).getStatusCode().value());
+    assertThrows(DirectRestErrors.Failure.class, () -> progress.acknowledgeDirectDelivery(auth,target,first));
     progress.acknowledgeDelivery(auth,target,first);
     progress.acknowledgeDelivery(another,target,first);
     assertEquals(1, jdbc.queryForObject("select count(*) from premium_recipient_receipt where actor_id=? and kind='DELIVERED'",
@@ -1446,6 +1457,10 @@ class GroupWssCandidatePostgresTest {
     var events = new PremiumEvents(host);
     UUID firstId = dm.last().id();
     assertTrue(events.states(auth,directTarget,firstId).isEmpty());
+    assertEquals(PremiumEvents.Status.UNKNOWN,events.evidence(auth,directTarget,firstId).status());
+    assertThrows(DirectRestErrors.Failure.class, () -> events.evidence(inbound,peerTarget,firstId));
+    assertThrows(DirectRestErrors.Failure.class, () -> events.evidence(auth,directTarget,UUID.randomUUID()));
+    assertFalse(PremiumEvents.negotiated(List.of("legacy","nexa.premium.v1"),"nexa.premium.v1"));
     assertFalse(PremiumEvents.negotiated(List.of(),"nexa.premium.v1"));
     assertFalse(PremiumEvents.negotiated(List.of("nexa.premium.v1"),null));
     try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -1454,6 +1469,7 @@ class GroupWssCandidatePostgresTest {
       f.get(10,TimeUnit.SECONDS);
     }
     assertEquals(List.of("DELIVERED"),events.states(auth,directTarget,firstId));
+    assertEquals(PremiumEvents.Status.DELIVERED,events.evidence(auth,directTarget,firstId).status());
     assertNull(persisted.current(inbound,peerTarget));
     var queue = new PremiumEvents(inbox()).pending(inbound,peerTarget,0);
     assertEquals(1,queue.size());
@@ -1462,6 +1478,7 @@ class GroupWssCandidatePostgresTest {
     assertFalse(sub.emit(queue.getFirst(),e -> fail()));
     persisted.advance(inbound,peerTarget,firstId,List.of(firstId));
     assertEquals(List.of("DELIVERED","READ"),events.states(auth,directTarget,firstId));
+    assertEquals(PremiumEvents.Status.SEEN,events.evidence(auth,directTarget,firstId).status());
     for (var change:persisted.changes(inbound,peerTarget,0)) {
       assertTrue(sub.emit(change,e -> assertEquals(change,e)));
       assertFalse(sub.emit(change,e -> fail()));
