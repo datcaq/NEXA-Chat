@@ -162,6 +162,39 @@ class PostgresAuthCandidateTest {
   }
 
   @Test
+  void passwordRotationRetiresEveryFamily() throws Exception {
+    var first = success(login(PHONE_A,PASSWORD_A));
+    var second = success(login(PHONE_A,PASSWORD_A));
+    var other = success(login(PHONE_B,PASSWORD_B));
+    var session = UUID.fromString(text(first,"sessionId"));
+    var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+    var rotation = new PasswordRotation(jdbc,tx,store::lockCurrentSession);
+    var next = UUID.randomUUID().toString();
+    jdbc.execute(new org.springframework.core.io.ClassPathResource("v4-candidate/V20261219_401__account_preferences.sql")
+        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8).split(";")[0]);
+    try {
+      assertEquals(PasswordRotation.Result.DENIED,rotation.change(a,session,"wrong",next));
+      assertEquals(PasswordRotation.Result.DENIED,rotation.change(a,session,PASSWORD_A,""));
+      assertEquals(PasswordRotation.Result.DENIED,rotation.change(b,session,PASSWORD_B,next));
+      tx.executeWithoutResult(status -> {
+        assertEquals(PasswordRotation.Result.CHANGED,rotation.change(a,session,PASSWORD_A,next));
+        status.setRollbackOnly();
+      });
+      assertTrue(store.authority().isCurrent(a,session));
+      assertEquals(PasswordRotation.Result.CHANGED,rotation.change(a,session,PASSWORD_A,next));
+      assertEquals(401,login(PHONE_A,PASSWORD_A).getStatusCode().value());
+      success(login(PHONE_A,next));
+      success(profile(other,b));
+      for (var device : java.util.List.of(first,second)) {
+        assertEquals(401,profile(device,a).getStatusCode().value());
+        assertEquals(401,tokenPost(AuthRestController.REFRESH,text(device,"refreshToken")).getStatusCode().value());
+      }
+    } finally {
+      jdbc.execute("drop table v4_password_attempts");
+    }
+  }
+
+  @Test
   void bothAccountsLoginAndOnlyReceiveTheirOwnProfile() {
     JsonNode first = success(login(PHONE_A, PASSWORD_A));
     JsonNode second = success(login(PHONE_B, PASSWORD_B));

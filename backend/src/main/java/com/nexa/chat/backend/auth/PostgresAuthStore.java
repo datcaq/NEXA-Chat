@@ -93,12 +93,17 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
 
   @Override
   public Optional<AuthRestService.Opened> open(UUID user, String hash, Instant now, Instant expiry) {
+    return openVerified(user,hash,now,expiry,() -> true);
+  }
+
+  Optional<AuthRestService.Opened> openVerified(UUID user, String hash, Instant now, Instant expiry,
+      java.util.function.BooleanSupplier stillValid) {
     return writes.execute(status -> {
       Optional<Boolean> complete = first("""
           SELECT profile_complete FROM nexa_auth_candidate.accounts
           WHERE user_id = ? AND enabled FOR UPDATE
           """, (rs, row) -> rs.getBoolean(1), user);
-      if (complete.isEmpty()) return Optional.empty();
+      if (complete.isEmpty() || !stillValid.getAsBoolean()) return Optional.empty();
       UUID session = UUID.randomUUID();
       jdbc.update("""
           INSERT INTO nexa_auth_candidate.sessions(id, user_id, created_at, absolute_expires_at)
@@ -132,13 +137,15 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
           """, (rs, row) -> rs.getObject(1, UUID.class), hash);
       if (found.isEmpty()) return Optional.empty();
       UUID session = found.get();
-      jdbc.queryForList("""
-          select user_id from nexa_auth_candidate.accounts
-          where user_id=(select user_id from nexa_auth_candidate.sessions where id=?) for update
-          """, session);
       // Every generation locks the same session and account. Re-read the token after that lock.
       Optional<SessionLifecycle.SessionState> state =
-          first(SESSION_STATE + " FOR UPDATE OF s, a", SESSION, session);
+          first("""
+              with owner_lock as materialized (
+                select user_id from nexa_auth_candidate.accounts
+                where user_id=(select user_id from nexa_auth_candidate.sessions where id=?) for update
+              )
+              """ + SESSION_STATE + " AND s.user_id=(select user_id from owner_lock) FOR UPDATE OF s, a",
+              SESSION, session, session);
       if (state.isEmpty()) return Optional.empty();
       return first("""
           SELECT generation, consumed_at FROM nexa_auth_candidate.refresh_credentials
