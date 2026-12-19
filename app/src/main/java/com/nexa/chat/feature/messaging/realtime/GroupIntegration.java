@@ -56,7 +56,9 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             var negotiated = new java.util.concurrent.atomic.AtomicBoolean();
             WebSocket socket = client.newWebSocket(request, new WebSocketListener() {
                 @Override public void onOpen(WebSocket ws, Response response) {
-                    echo.set(protocol != null && response.headers("Sec-WebSocket-Protocol")
+                    echo.set(protocol != null && response.request().headers("Sec-WebSocket-Protocol")
+                            .equals(Collections.singletonList(protocol))
+                            && response.headers("Sec-WebSocket-Protocol")
                             .equals(Collections.singletonList(protocol)));
                     negotiated.set(com.nexa.chat.feature.messaging.inbox.PremiumEvents.negotiated(response));
                 }
@@ -288,6 +290,12 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (text == null || text.length() > 65536) { interrupted(); return; }
             try {
                 var frame = JsonParser.parseString(text).getAsJsonObject();
+                if (frame.has("type") && "timeline.page".equals(string(frame, "type"))
+                        && socket != null && socket.labEcho() && socket.premium() && admitted()
+                        && reader != null && reader.tools() != null && reader.tools().acceptsTimelinePage()) {
+                    reader.tools().event(text);
+                    return;
+                }
                 if (!frame.has("type") && frame.has("kind")) {
                     if (socket != null && socket.labEcho() && admitted() && reader != null && reader.tools() != null)
                         reader.tools().event(text);
@@ -469,7 +477,8 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                 reader.history(group, authority.period, Long.toString(authority.revision), persisted);
                 persisted.clear();
                 if (reader.tools() != null) {
-                    if (socket.labEcho()) reader.tools().subscribed(text -> admitted() && socket.send(text));
+                    if (socket.labEcho() && (!reader.tools().acceptsTimelinePage() || socket.premium()))
+                        reader.tools().subscribed(generation, id, text -> admitted() && socket.send(text));
                     else reader.tools().close();
                 }
             }

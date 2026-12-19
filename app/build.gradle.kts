@@ -67,6 +67,8 @@ android {
 
     buildTypes {
         debug {
+            val wireTrial = providers.gradleProperty("nexaPremiumWireTrial").orNull == "true"
+            buildConfigField("boolean", "PREMIUM_WIRE_TRIAL", wireTrial.toString())
             stagingGates.forEach { (key, field) ->
                 buildConfigField("boolean", "STAGE_$field", stagingArguments[stagingPrefix + key] ?: "false")
             }

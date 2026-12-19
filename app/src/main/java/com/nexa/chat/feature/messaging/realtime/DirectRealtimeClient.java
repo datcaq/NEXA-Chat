@@ -198,7 +198,9 @@ public final class DirectRealtimeClient implements AutoCloseable {
 
         @Override public void onOpen(WebSocket source, Response response) {
             negotiated = com.nexa.chat.feature.messaging.inbox.PremiumEvents.negotiated(response);
-            boolean echo = tools != null && tools.protocol().equals(source.request().header("Sec-WebSocket-Protocol"))
+            boolean echo = tools != null && (!tools.acceptsTimelinePage() || negotiated)
+                    && response.request().headers("Sec-WebSocket-Protocol")
+                            .equals(java.util.Collections.singletonList(tools.protocol()))
                     && response.headers("Sec-WebSocket-Protocol").equals(java.util.Collections.singletonList(tools.protocol()));
             String protocol = echo || negotiated ? response.header("Sec-WebSocket-Protocol") : null;
             serial.execute(() -> {
@@ -224,7 +226,9 @@ public final class DirectRealtimeClient implements AutoCloseable {
                     if (active(current) && socket == source && !overloaded.get()) {
                         if (calling != null && calling.route(text)) return;
                         var frame = new JSONObject(text);
-                        if (!frame.has("type") && frame.has("kind")) {
+                        if (labEcho && tools.acceptsTimelinePage() && "timeline.page".equals(frame.optString("type"))) {
+                            if (state == State.READY) tools.event(text);
+                        } else if (!frame.has("type") && frame.has("kind")) {
                             if (labEcho && state == State.READY) tools.event(text);
                             else if (negotiated && state == State.READY) observer.onPremiumEvent(text);
                         } else receive(current, frame);
@@ -361,7 +365,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
                 if (active(current) && state == State.RECOVERING) {
                     if (tools != null && !labEcho) tools.close();
                     change(State.READY);
-                    if (labEcho && active(current)) tools.subscribed(text -> active(current)
+                    if (labEcho && active(current)) tools.subscribed(generation, subscription, text -> active(current)
                             && state == State.READY && socket.send(text));
                 }
             } else {

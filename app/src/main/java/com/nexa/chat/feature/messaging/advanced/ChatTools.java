@@ -12,6 +12,10 @@ public interface ChatTools extends AutoCloseable {
     MessageActions actions();
     String protocol();
     void subscribed(Predicate<String> send);
+    default void subscribed(UUID generation, UUID subscription, Predicate<String> send) {
+        subscribed(send);
+    }
+    default boolean acceptsTimelinePage() { return false; }
     void event(String text);
     void mount(LinearLayout parent, EditText input, MessageDecorations decorations, BooleanSupplier ready);
     default void groupScreen(com.nexa.chat.ui.ConversationScreen screen, LinearLayout composer) {}

@@ -1,0 +1,65 @@
+tv2CrossNode=false
+INSTRUMENTATION_STATUS: class=com.nexa.chat.feature.messaging.realtime.GroupLifecycleExecutableTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.nexa.chat.feature.messaging.realtime.GroupLifecycleExecutableTest:
+INSTRUMENTATION_STATUS: test=twoClientsAppAndReplica
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.nexa.chat.feature.messaging.realtime.GroupLifecycleExecutableTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=twoClientsAppAndReplica
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+Time: 12.48
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+12-19 22:03:22.773 I/NexaGroupEvidence( 5838): H06 leave 204 matched retirement in 1983ms
+12-19 22:03:22.972 I/NexaGroupEvidence( 5838): unrelated room delivered on same generation
+12-19 22:03:24.147 I/NexaGroupEvidence( 5838): G14 replica local POST 201 and replica HISTORY matched
+12-19 22:03:24.221 I/NexaGroupEvidence( 5838): G14 first LIVE matched persisted messageId and one history row after rejoin
+12-19 22:03:24.788 I/NexaGroupEvidence( 5838): H06 remove 204 matched retirement in 567ms
+12-19 22:03:25.394 I/NexaGroupEvidence( 5838): PASS owner transfer, exact replay, conflict, former owner leave
+
+tv2CrossNode=true
+INSTRUMENTATION_STATUS: class=com.nexa.chat.feature.messaging.realtime.GroupLifecycleExecutableTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.nexa.chat.feature.messaging.realtime.GroupLifecycleExecutableTest:
+INSTRUMENTATION_STATUS: test=twoClientsAppAndReplica
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.nexa.chat.feature.messaging.realtime.GroupLifecycleExecutableTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=twoClientsAppAndReplica
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+Time: 6.947
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+12-19 22:03:30.798 I/NexaGroupEvidence( 6092): H06 leave 204 matched retirement in 328ms
+12-19 22:03:30.928 I/NexaGroupEvidence( 6092): unrelated room delivered on same generation
+12-19 22:03:31.983 I/NexaGroupEvidence( 6092): G14 app to replica POST 201 and replica HISTORY matched
+12-19 22:03:32.889 I/NexaGroupEvidence( 6092): G14 first LIVE matched persisted messageId and one history row after rejoin
+12-19 22:03:34.831 I/NexaGroupEvidence( 6092): H06 remove 204 matched retirement in 1941ms
+12-19 22:03:35.434 I/NexaGroupEvidence( 6092): PASS owner transfer, exact replay, conflict, former owner leave
+
+GroupLifecycleTest JVM 5/5
+exactRetirementVectorAndNoExtraDisclosure
+manifestAndVerifiedSessionRequired
+roleBoundaryLeaveAndRevoke
+lateRemoveCannotRefreshNewSession
+ownerTransferMatchesContractVectorAndDuplicateConflict
+
+Final focused JVM run (includes lifecycle)
+name=com.nexa.chat.feature.messaging.realtime.GroupChatWireTest tests=7 errors=0 failures=0 skipped=0
+name=com.nexa.chat.feature.messaging.realtime.GroupIntegrationTest tests=38 errors=0 failures=0 skipped=0
+name=com.nexa.chat.feature.messaging.realtime.GroupLifecycleTest tests=5 errors=0 failures=0 skipped=0

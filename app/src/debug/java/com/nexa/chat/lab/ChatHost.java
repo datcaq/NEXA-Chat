@@ -24,6 +24,7 @@ public final class ChatHost implements ChatTools {
     ForegroundAuthSession auth;
     final LabMessages messages;
     final LabSocket replay;
+    private final WireTrial trial;
     final Handler main = new Handler(Looper.getMainLooper());
     final ExecutorService io = Executors.newSingleThreadExecutor();
     final Set<UUID> incoming = new HashSet<>();
@@ -32,8 +33,8 @@ public final class ChatHost implements ChatTools {
     private MessageDecorations decorations;
     private LabControls controls;
     private volatile boolean closed;
-    private boolean negotiated;
-    private long generation;
+    private volatile boolean negotiated;
+    private volatile long generation;
     private final Map<UUID, Object> lookups = new HashMap<>();
 
     public static ReadCursorClient attach(AppCompatActivity host, ForegroundAuthSession auth,
@@ -46,6 +47,7 @@ public final class ChatHost implements ChatTools {
             HttpUrl origin = HttpUrl.get(BuildConfig.AUTH_BASE_URL);
             // Serving uses the existing public capability-driven reader and legacy socket.
             if (LabTransport.environment(origin) != LabTransport.Environment.ISOLATED) return reader;
+            if (BuildConfig.PREMIUM_WIRE_TRIAL && !WireTrial.allowed(origin)) return reader;
             LabTransport lab = LabTransport.disposable(true, origin,
                     auth, scope, reader::currentAdmission);
             ChatHost owner = new ChatHost(host, lab, reader::refreshSummary);
@@ -66,9 +68,15 @@ public final class ChatHost implements ChatTools {
         messages.onReply = () -> {
             if (active()) status("Đã gửi trả lời · mở lại nếu chưa thấy tin");
         };
-        replay = lab.realtime(() -> main.post(() -> {
-            if (active()) refresh.run();
-        }));
+        Runnable invalidate = () -> {
+            long ticket = generation;
+            main.post(() -> {
+                if (generation == ticket && active()) refresh.run();
+            });
+        };
+        trial = BuildConfig.PREMIUM_WIRE_TRIAL && WireTrial.allowed(lab.origin)
+                ? new WireTrial(lab, invalidate) : null;
+        replay = lab.realtime(invalidate);
         lab.onClose(() -> main.post(this::close));
     }
 
@@ -78,15 +86,21 @@ public final class ChatHost implements ChatTools {
     }
 
     @Override public MessageActions actions() { return messages.actions; }
-    @Override public String protocol() { return LabSocket.PROTOCOL; }
+    @Override public String protocol() { return trial == null ? LabSocket.PROTOCOL : WireTrial.PROTOCOL; }
+    @Override public boolean acceptsTimelinePage() { return trial != null; }
 
     @Override public void subscribed(Predicate<String> send) {
+        if (trial == null) subscribed(null, null, send);
+    }
+
+    @Override public void subscribed(UUID connection, UUID subscription, Predicate<String> send) {
         if (closed || !lab.current()) return;
         generation++;
         lookups.clear();
         incoming.clear();
         for (UUID id : outgoing) decorations.receipt(id, State.UNKNOWN);
         try {
+            if (trial != null) trial.bind(connection, subscription, send);
             replay.bindSubscribed(send);
             negotiated = true;
         } catch (RuntimeException unavailable) { negotiated = false; }
@@ -94,7 +108,7 @@ public final class ChatHost implements ChatTools {
 
     @Override public void event(String text) {
         if (!closed && negotiated && lab.current()) {
-            try { replay.replay(text); }
+            try { if (trial == null || !trial.consume(text)) replay.replay(text); }
             catch (RuntimeException invalid) { negotiated = false; }
         }
     }
@@ -120,7 +134,7 @@ public final class ChatHost implements ChatTools {
 
     @Override public void row(UUID message, boolean own) {
         if (closed || !lab.current()) return;
-        if (lab.scope.type == Type.GROUP) return;
+        if (trial != null || lab.scope.type == Type.GROUP) return;
         // Wait until the authorized row batch has been published.
         main.post(() -> {
             if (!active() || !actions().contains(message)) return;
@@ -149,7 +163,10 @@ public final class ChatHost implements ChatTools {
     void refresh() {
         if (!active()) return;
         if (negotiated) {
-            try { replay.sync(); } catch (RuntimeException disconnected) { negotiated = false; }
+            try {
+                replay.sync();
+                if (trial != null) trial.sync();
+            } catch (RuntimeException disconnected) { negotiated = false; }
         }
         for (UUID message : outgoing) if (actions().contains(message)) evidence(message);
         messages.reload();
