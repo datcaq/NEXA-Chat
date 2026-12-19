@@ -51,3 +51,18 @@ R1 fields code, message, requestId, details and retryAfterSeconds. The last two 
 |503|AUTHORITY_UNAVAILABLE|Authority or storage unavailable|Bounded backoff|Yes|After recovery|
 
 snapshotRevision is an opaque decimal HMAC fingerprint for equality only. Item revision is the latest visible sequence or 0 for an empty room. visibilityRevision belongs to the current actor and lineage. Never order snapshots globally. Compare only within the same visibility context.
+
+## Independent V4 P1 candidate flags
+
+The [serving OpenAPI](../final-runtime/serving-openapi.json) extends discovery with optional positive flags.
+Omission means OFF. The isolated controller needs discovery enabled and direct-disposable-test or serving-candidate.
+Apply the [V4 schema](../v4-p1-implementation/TV3_V4_P1_MIGRATION_REPORT.md) before enabling flags.
+
+| Capability | Setting | Dependency |
+|---|---|---|
+| session-management.v1 | nexa.v4.sessions.enabled | database Auth |
+| chat-archive.v1 | nexa.v4.archive.enabled | inbox.v1 |
+| work-classification.v1 | nexa.v4.work.enabled | inbox.v1 |
+| password-change.v1 | unavailable | awaiting proof policy |
+
+Default OFF. No additional WSS protocol, receipts or Premium lab features.

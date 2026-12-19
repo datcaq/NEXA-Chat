@@ -1,0 +1,4 @@
+nexa-day7-p0serv-743b395c26d5 nexa_day7_android_disposable 16.16
+PASS stale partition cursor
+PASS signed long ceiling and atomic rollback
+PASS three uniqueness constraints

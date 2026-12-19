@@ -1,0 +1,23 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TV3 session management",
+    "version": "4.0.0-p1"
+  },
+  "paths": {
+    "/api/v1/users/me/sessions": {
+      "$ref": "../final-runtime/serving-openapi.json#/paths/~1api~1v1~1users~1me~1sessions"
+    },
+    "/api/v1/users/me/sessions/{id}": {
+      "$ref": "../final-runtime/serving-openapi.json#/paths/~1api~1v1~1users~1me~1sessions~1{id}"
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
