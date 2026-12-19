@@ -188,5 +188,5 @@
       }
     }
   ],
-  "description": "Isolated nexa.premium.lab.v1 replay only. No official signaling or public Premium event registration."
+  "description": "Isolated nexa.premium.lab.v1 replay only. Legacy group.message.live uses the existing socket without this lab schema. No official signaling or public Premium event registration."
 }

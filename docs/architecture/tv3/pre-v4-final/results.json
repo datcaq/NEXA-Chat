@@ -1,0 +1,65 @@
+{
+  "base": "5f5d02c169aa96ca4ef030a352cb2dc4a91f17d4",
+  "tested": "5ac80f1db4e265811a5c21efaa50814cf470c295",
+  "tree": "79f357f14707f5242691d7b705adf17aa77b5f2b",
+  "backend": "da1d8b8573e2f5a548b2148665029d859e9171a7",
+  "sha256": "5a0df390721530ac90c8a302904c32cf7f926bca153f6ba9e77d2dd190e6cd0d",
+  "size": 61703896,
+  "maven": {
+    "passed": 376,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exit": 0
+  },
+  "postgres": "16.16",
+  "android": "pending",
+  "mediaCause": "ROOT_CAUSE_UNRESOLVED",
+  "premium": "OFF",
+  "evidence": {
+    "Verify.log": "2208129d85cb64f7ba1c81748ff1cf43c015f8b34698636905c240b6a8ef7fdb",
+    "pkg1-before.log": "56665e462895e0ba0a121c3bc4b88b85a6dfcaf726c379fc1440791165bbb4bc",
+    "pkg1-media-before.log": "29d6671e544f6bc65ac23a9c9b3418a40f6b8951adaaed764fe0a17c2c7ffda4",
+    "pkg1-after-start.log": "cae125386042d4c41eefbeb1955804e1fd58a69fccc3ce123c6d5835635eb1cb",
+    "pkg1-after-cross.log": "2b2ba3d7c77184c34c8265d9e2fc76ffd4bed8eac2799c65091439d4e8dc87b8",
+    "pkg1-after-media.log": "464fb8a29025a47aa87718057c03b0e5ff904a5da784d3613cd89f38d838f82b"
+  },
+  "cross": [
+    "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
+    "H06 POST 2026-12-19T13:17:07.754169+00:00 2026-12-19T13:17:07.824851+00:00 2026-12-19T13:17:08.555328+00:00 801 ms",
+    "PASS reconnect denied 2026-12-19T13:17:08.901177+00:00",
+    "PASS retired period LEFT duplicate 204, stale REST 404",
+    "PASS commit, node 2 history before LIVE 6",
+    "PASS G14 new period, gap hidden, first LIVE and single history row 6",
+    "H06 DELETE 2026-12-19T13:17:12.601072+00:00 2026-12-19T13:17:12.662539+00:00 2026-12-19T13:17:14.131094+00:00 1530 ms",
+    "PASS reconnect denied 2026-12-19T13:17:14.369057+00:00",
+    "PASS retired period REMOVED duplicate 204, stale REST 404",
+    "PASS transfer retry, conflict and reverse ownership",
+    "PASS cross-node burst B>A ['7', '8', '9', '10']",
+    "PASS cross-node burst A>B ['11', '12', '13', '14']",
+    "PASS concurrent two-publisher order ['15', '16']",
+    "PASS restart, history reconciliation, new generation LIVE"
+  ],
+  "media": [
+    "PASS fresh A/B derived disclosure and history without policy seed",
+    "uploaded 0 36444 36444 [516]",
+    "PASS media 0 replay + recipient download + unrelated concealment",
+    "uploaded 1 36445 36445 [521]",
+    "PASS restart after upload and current grant check",
+    "PASS media 1 replay + recipient download + unrelated concealment",
+    "uploaded 2 36445 36444 [526, 531]",
+    "PASS media 2 replay + recipient download + unrelated concealment",
+    "uploaded 3 36444 36445 [9000016]",
+    "PASS media 3 replay + recipient download + unrelated concealment"
+  ],
+  "capabilities": {
+    "inbox.v1": true,
+    "read-cursor.v1": true,
+    "global-unread.v1": true,
+    "session-management.v1": true,
+    "password-change.v1": true,
+    "chat-archive.v1": true,
+    "work-classification.v1": true,
+    "read-receipt.v1": false
+  }
+}

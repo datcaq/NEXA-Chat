@@ -3,7 +3,7 @@
   "info": {
     "title": "TV3 isolated unified V4 candidate",
     "version": "4.0.0-group-candidate",
-    "description": "Local only. Legacy 36443. Isolated policy nodes 36444 and 36445. Public advanced Premium remains OFF."
+    "description": "Local only. Legacy 36443. Isolated policy nodes 36444 and 36445. GROUP text LIVE follows the subscribed connection across replicas via committed stream polling. Reconcile HISTORY on reconnect. Public advanced Premium remains OFF."
   },
   "paths": {
     "/api/v1/inbox": {

@@ -1,0 +1,7 @@
+abbaacd8cd29607954f1372e5616e12579495e161033e7f2f4b149c61e88b590  backend/src/main/java/com/nexa/chat/backend/groups/GroupCandidateOperations.java
+2dbbe1a25590c79fe54b40a6da7c4b71bb99c1ebf28626695e17688afb43e24a  backend/src/main/java/com/nexa/chat/backend/messaging/DirectWebSocketGateway.java
+fb1695d176bf0d9baf3aa4839832353dfa6d6f2e940c8e4a1be77fece9f86460  docs/architecture/tv3/final-runtime/events.schema.json
+9b376e4b3c8a36c8f3d2ef932910b4ab175a4be082b814eee79137646c3e3b9d  docs/architecture/tv3/final-runtime/runtime/cross_node.py
+7d57a08ca193a3b2c8fc6bcd6b8e7f9a53ec59e9c44e56a81b29a63c84005f47  docs/architecture/tv3/final-runtime/runtime/direct_reliability.py
+9be6d1f304e4d47229658ea47e9bd97404d9fe4ab69265b95b756c95479d8646  docs/architecture/tv3/final-runtime/runtime/lifecycle.py
+01092e4df89da2c8cdb0a04883be580221d1ad8d80d7ce8a8639f58feec1aee3  docs/architecture/tv3/final-runtime/serving-openapi.json

@@ -22,3 +22,29 @@ for sender,receiver,user,peer,period in [(two,one,b,a,p3),(one,two,a,b,owner)]:
             require(sum(x["messageId"]==ack["messageId"] and x["serverSequence"]==ack["serverSequence"]
                         for x in history)==1,"canonical HISTORY")
         print("PASS cross-node burst", "B>A" if user==b else "A>B", [x["serverSequence"] for x in committed])
+
+with contextlib.closing(two.connect(b)) as ws:
+    generation=two.frame(ws,"connection.ready")["connectionGeneration"]
+    sub(two,b,generation)
+    ws.settimeout(12)
+    with ThreadPoolExecutor(2) as pool:
+        results=list(pool.map(lambda node:send(node,a,owner),[one,two]))
+    expected=sorted(results,key=lambda x:int(x["serverSequence"]))
+    for ack in expected:
+        live=two.frame(ws,"group.message.live")["payload"]
+        require(live["messageId"]==ack["messageId"] and live["serverSequence"]==ack["serverSequence"],"race")
+    print("PASS concurrent two-publisher order", [x["serverSequence"] for x in expected])
+docker("restart","db")
+docker("restart","app","replica","legacy")
+docker("up","-d","--wait","--wait-timeout","200")
+require(two.recover(inbox,b),"session recovery")
+with contextlib.closing(two.connect(b)) as ws:
+    new=two.frame(ws,"connection.ready")["connectionGeneration"]
+    require(new!=generation,"fresh socket")
+    sub(two,b,new)
+    history=two.request("GET",messages,200,b)["items"]
+    require(all(any(row["messageId"]==ack["messageId"] for row in history) for ack in expected),"restart catch-up")
+    ack=send(one,a,owner)
+    ws.settimeout(10)
+    require(two.frame(ws,"group.message.live")["payload"]["messageId"]==ack["messageId"],"post restart LIVE")
+    print("PASS restart, history reconciliation, new generation LIVE")
