@@ -317,6 +317,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                     if (loading) { queue(text); return; }
                     var row = delivery.live(generation, text);
                     if (row != null && !link.live(ticket, row)) end();
+                    else if (row != null && reader != null && admitted()) reader.unreadInvalidation().run();
                 }
             } catch (IOException | RuntimeException malformed) { if (current == this) interrupted(); }
         }
@@ -414,6 +415,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (ticket == null) { end(); return; }
             loading = false;
             if (reader != null && admitted()) {
+                reader.unreadInvalidation().run();
                 reader.history(group, authority.period, Long.toString(authority.revision), persisted);
                 persisted.clear();
                 if (reader.tools() != null) {

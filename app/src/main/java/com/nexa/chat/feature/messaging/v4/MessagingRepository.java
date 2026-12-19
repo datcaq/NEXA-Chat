@@ -131,8 +131,8 @@ public final class MessagingRepository implements AutoCloseable {
         return action == Action.ACCEPT || action == Action.REJECT ? pending.get(target).revision : revision;
     }
 
-    /** Requires the complete ALL snapshot. Work is orthogonal. Unknown counts stay unknown. */
-    public Long globalUnread(PremiumInboxState inbox) {
+    /** Local archive-filter diagnostic only. Never use this subtotal for the account badge. */
+    Long visibleUnreadSubtotal(PremiumInboxState inbox) {
         if (!current() || !ready || !inbox.valid()) return null;
         long total = 0;
         for (Summary row : inbox.rows(Filter.ALL)) {

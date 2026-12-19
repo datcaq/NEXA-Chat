@@ -38,13 +38,13 @@ public class InboxExtensionsDeviceTest {
                         Collections.singletonMap(row.conversationId(),row.membershipPeriod()));
                 assertTrue(((Button)strip.getChildAt(0)).getText().toString().endsWith("(1)"));
                 assertFalse(tools.includes(state,row));
-                assertEquals(Long.valueOf(0),tools.globalUnread(state));
+                assertEquals(Long.valueOf(0),tools.visibleUnreadSubtotal(state));
                 assertEquals("3",row.readThrough());
                 strip.getChildAt(1).performClick();
                 assertTrue(tools.includes(state,row));
                 assertEquals(Integer.valueOf(6),row.unreadCount());
                 tools.pause();
-                assertNull(tools.globalUnread(state));
+                assertNull(tools.visibleUnreadSubtotal(state));
                 tools.resume();
                 callbacks.get(0).snapshot(scope,2,Collections.singletonList(pending),Collections.emptyMap());
                 assertFalse(((Button)strip.getChildAt(0)).getText().toString().endsWith("(1)"));

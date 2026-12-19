@@ -126,8 +126,8 @@ public final class InboxExtensions implements AutoCloseable {
         return remote!=null && remote.archiveFailed();
     }
 
-    public Long globalUnread(PremiumInboxState complete) {
-        return adapter.repository().globalUnread(complete);
+    Long visibleUnreadSubtotal(PremiumInboxState complete) {
+        return adapter.repository().visibleUnreadSubtotal(complete);
     }
 
     public void onSnapshot(PremiumInboxState state) {

@@ -86,7 +86,7 @@ public class UnifiedTransportTest {
         reply(snapshot(revision,false)); adapter.connect(); step();
         assertEquals("/api/v1/users/me/archive",take().getPath());
         var repo=adapter.repository();
-        assertEquals(Long.valueOf(5),repo.globalUnread(inbox));
+        assertEquals(Long.valueOf(5),repo.visibleUnreadSubtotal(inbox));
         server.enqueue(new MockResponse().setResponseCode(503));
         reply(result("archived",Long.MAX_VALUE));
         assertTrue(repo.archive(inbox,row,true)); step(); step();
@@ -104,7 +104,7 @@ public class UnifiedTransportTest {
         assertEquals(1,refresh);
         assertTrue(errors.isEmpty());
         reply(snapshot(Long.MAX_VALUE,true)); adapter.connect(); step();
-        assertEquals(Long.valueOf(0),repo.globalUnread(inbox));
+        assertEquals(Long.valueOf(0),repo.visibleUnreadSubtotal(inbox));
         assertEquals(Integer.valueOf(5),row.unreadCount());
         assertEquals("9",row.readThrough());
     }
@@ -120,7 +120,7 @@ public class UnifiedTransportTest {
     @Test public void workAndArchiveConflictRequireRefetch() throws Exception {
         reply(snapshot(4,false)); adapter.connect(); step(); take();
         reply(snapshot(19,true)); sync.bind(inbox); step(); take();
-        assertEquals(Long.valueOf(5),adapter.repository().globalUnread(inbox));
+        assertEquals(Long.valueOf(5),adapter.repository().visibleUnreadSubtotal(inbox));
         server.enqueue(new MockResponse().setResponseCode(409));
         assertTrue(sync.set(row,false)); step();
         var req=take();
@@ -136,27 +136,27 @@ public class UnifiedTransportTest {
         assertEquals(List.of(409,409),errors);
         assertFalse(adapter.repository().archive(inbox,row,true));
         reply(snapshot(6,true)); adapter.connect(); step();
-        assertEquals(Long.valueOf(0),adapter.repository().globalUnread(inbox));
+        assertEquals(Long.valueOf(0),adapter.repository().visibleUnreadSubtotal(inbox));
     }
     @Test public void lateSnapshotCannotCrossGrantAccountOrReconnect() throws Exception {
         reply(snapshot(4,true)); adapter.connect();
         var old=main.poll(5,TimeUnit.SECONDS);
         assertNotNull(old);
         reply(snapshot(5,false)); adapter.connect(); step(); old.run();
-        assertEquals(Long.valueOf(5),adapter.repository().globalUnread(inbox));
+        assertEquals(Long.valueOf(5),adapter.repository().visibleUnreadSubtotal(inbox));
         reply(snapshot(5,true)); sync.bind(inbox);
         inbox.snapshot(owner,"888",List.of(new Summary(id,Type.DIRECT,null,null,Instant.EPOCH,
                 "1","2",randomUUID(),null,null,5,"9")));
         step(); assertFalse(work.available());
         live=new Scope(randomUUID(),randomUUID(),randomUUID());
-        assertNull(adapter.repository().globalUnread(inbox));
+        assertNull(adapter.repository().visibleUnreadSubtotal(inbox));
         assertFalse(sessions.list(x->fail()));
     }
     @Test public void unchangedPreferenceRevisionsRebindToCurrentAuthorityOnly() throws Exception {
         reply(snapshot(7,true)); adapter.connect(); step();
         reply(snapshot(11,true)); sync.bind(inbox); step();
         assertTrue(work.contains(inbox,row));
-        assertEquals(Long.valueOf(0),adapter.repository().globalUnread(inbox));
+        assertEquals(Long.valueOf(0),adapter.repository().visibleUnreadSubtotal(inbox));
         adapter.disconnect(); sync.invalidate();
         Summary newRow=new Summary(id,Type.DIRECT,null,null,Instant.EPOCH,
                 "2","3",randomUUID(),null,null,7,"9");
@@ -164,7 +164,7 @@ public class UnifiedTransportTest {
         reply(snapshot(7,false)); adapter.connect(); step();
         reply(snapshot(11,false)); sync.bind(inbox); step();
         assertFalse(work.contains(inbox,newRow));
-        assertEquals(Long.valueOf(7),adapter.repository().globalUnread(inbox));
+        assertEquals(Long.valueOf(7),adapter.repository().visibleUnreadSubtotal(inbox));
         assertFalse(adapter.repository().archive(inbox,row,true));
         assertFalse(sync.set(row,true));
     }
@@ -173,10 +173,10 @@ public class UnifiedTransportTest {
                 "1","1",null,randomUUID(),null,null,null);
         inbox.snapshot(owner,"14",List.of(row,unknown));
         reply(snapshot(2,true)); adapter.connect(); step();
-        assertNull(adapter.repository().globalUnread(inbox));
+        assertNull(adapter.repository().visibleUnreadSubtotal(inbox));
         reply(snapshot(3,true).replace(id.toString(),unknown.conversationId().toString()));
         adapter.connect(); step();
-        assertEquals(Long.valueOf(5),adapter.repository().globalUnread(inbox));
+        assertEquals(Long.valueOf(5),adapter.repository().visibleUnreadSubtotal(inbox));
         assertNull(unknown.unreadCount());
     }
     @Test public void mutationCompletionIsFencedAfterSwitch() throws Exception {
@@ -187,7 +187,7 @@ public class UnifiedTransportTest {
         live=new Scope(owner.account(),randomUUID(),randomUUID());
         queued.run();
         assertEquals(0,refresh);
-        assertNull(adapter.repository().globalUnread(inbox));
+        assertNull(adapter.repository().visibleUnreadSubtotal(inbox));
     }
     @Test public void deleteRequires204AndCurrentInventory() throws Exception {
         String list="{\"items\":["+item(owner.sessionId(),true)+"]}";

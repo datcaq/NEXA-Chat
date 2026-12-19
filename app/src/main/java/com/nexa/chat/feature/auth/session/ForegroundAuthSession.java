@@ -60,6 +60,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
         if (vault == null || closed || pending) return;
         long id = gate.begin();
         if (id < 0) return;
+        retireChange();
         active = null;
         repository.logout(repository.currentSnapshot().getSessionEpoch());
         UUID epoch = repository.currentSnapshot().getSessionEpoch();
@@ -152,6 +153,30 @@ public final class ForegroundAuthSession implements AutoCloseable {
             throw new IllegalArgumentException("Auth endpoint must be a trusted origin");
         }
         repository.logout(repository.currentSnapshot().getSessionEpoch());
+    }
+
+    private PasswordChange change;
+
+    private void retireChange() {
+        if (change != null) change.retire();
+        change = null;
+    }
+
+    /** Main thread. One exchange owner per verified session. Use a credential-free TLS template. */
+    public java.util.Optional<PasswordChange> passwordChange(OkHttpClient template, UUID user, UUID epoch) {
+        Verified session = currentVerified(user,epoch);
+        if (!BuildConfig.DEBUG || closed || session == null || !"https".equalsIgnoreCase(base.getScheme()))
+            return java.util.Optional.empty();
+        if (change == null) {
+            HttpUrl origin = HttpUrl.get(base.toString());
+            // INVALID_CREDENTIALS is also 401 here. Let this endpoint distinguish it
+            // from a retired bearer instead of rotating the session on a wrong password.
+            var scoped = ScopedAuthInterceptor.bind(template,origin,
+                    () -> currentVerified(user,epoch) == session ? session.bearer : null);
+            change = new PasswordChange(scoped,origin,() -> !closed && currentVerified(user,epoch) == session,
+                    owner::post,this::logout,java.time.Clock.systemUTC());
+        }
+        return java.util.Optional.of(change);
     }
 
     public SessionRepository sessions() { return repository; }
@@ -329,6 +354,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
                 return;
             }
         }
+        retireChange();
         active = response;
         repository.acceptVerified(original, response.userId);
         UUID scope = repository.currentSnapshot().getSessionEpoch();
@@ -351,6 +377,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
 
     public void logout() {
         Verified previous = active;
+        retireChange();
         active = null;
         pending = false;
         gate.retire();
@@ -375,6 +402,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
         changed = null;
         if (vault == null) logout();
         else {
+            retireChange();
             active = null;
             repository.logout(repository.currentSnapshot().getSessionEpoch());
         }

@@ -88,6 +88,11 @@ public final class ReadCursorClient implements AutoCloseable {
     public com.nexa.chat.feature.messaging.advanced.ChatTools tools() { return tools; }
     public void refreshSummary() { if (active()) committed.run(); }
 
+    private Runnable badge = () -> {};
+
+    public void onUnreadInvalidated(Runnable callback) { badge = callback; }
+    public Runnable unreadInvalidation() { return badge; }
+
     public void onCommitted(Runnable callback) { committed = callback; }
 
     public boolean matches(Summary row) {
@@ -225,6 +230,7 @@ public final class ReadCursorClient implements AutoCloseable {
         tools = null;
         if (bound != null) bound.close();
         invalidate = ignored -> {};
+        badge = () -> {};
         committed = () -> {};
         if (pending != null) pending.cancel();
         pending = null;

@@ -96,6 +96,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
     }
 
     private PremiumInboxRestController rest;
+    private com.nexa.chat.feature.messaging.inbox.GlobalUnread badge;
+    private com.nexa.chat.feature.messaging.inbox.PremiumInboxWire.Capabilities badgeDiscovery;
     private InboxProjectionBinding binding;
     private com.nexa.chat.feature.messaging.v4.InboxExtensions extensions;
     private Filter selected = Filter.ALL;
@@ -124,6 +126,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
         this.expected = expected;
         this.scope = scope;
         this.openGroup = openGroup;
+        if (com.nexa.chat.BuildConfig.DEBUG)
+            badge = new com.nexa.chat.feature.messaging.inbox.GlobalUnread(client,origin,expected,scope,owner::post);
         rest = new PremiumInboxRestController(client, origin, expected, scope, this::onInbox);
         filters = new LinearLayout(getContext());
         filters.setVisibility(GONE);
@@ -139,7 +143,10 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 ? new com.nexa.chat.feature.messaging.v4.PreferenceSource(
                         new com.nexa.chat.feature.messaging.v4.V4Http(expected,scope,client,origin,
                                 owner::post,rest::invalidate),
-                        rest.projection(),rest::discovery,this::refresh,
+                        rest.projection(),rest::discovery,() -> {
+                            refreshGlobalUnread();
+                            refresh();
+                        },
                         failure -> {
                             if (failure == 404) retireReader();
                             if (extensions.archiveFailed()) status(R.string.messaging_direct_list_error,true);
@@ -221,6 +228,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 @Override public void onLost(Network lost) {
                     if (network != this || !lost.equals(currentNetwork)) return;
                     currentNetwork = null;
+                    clearBadge();
                     extensions.pause();
                     retireReader();
                     rest.invalidate();
@@ -234,7 +242,13 @@ public final class DirectConversationListView extends ScrollView implements Auto
         @Override public void onDestroy(LifecycleOwner ownerActivity) { close(); }
     };
 
+    private void clearBadge() {
+        badgeDiscovery = null;
+        if (badge!=null) badge.invalidate();
+    }
+
     private void pauseInbox() {
+        clearBadge();
         extensions.pause();
         retireReader();
         foreground = false;
@@ -258,15 +272,21 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 status(R.string.messaging_direct_list_loading, false);
                 break;
             case UNSUPPORTED:
+                clearBadge();
                 retireReader();
                 selected = Filter.ALL;
                 legacy();
                 break;
             case FAILED:
+                clearBadge();
                 retireReader();
                 status(R.string.messaging_direct_list_error, true);
                 break;
             case READY:
+                if (badge!=null && badgeDiscovery!=rest.discovery()) {
+                    badgeDiscovery = rest.discovery();
+                    badge.bind(badgeDiscovery);
+                }
                 if (!rest.supportsUnread() && selected == Filter.UNREAD) selected = Filter.ALL;
                 if (reader != null && (!rest.supportsUnread()
                         || rest.projection().rows(Filter.ALL).stream().noneMatch(reader::matches)))
@@ -319,6 +339,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 retireReader();
                 reader = rest.reader(row);
                 if (reader != null) {
+                    reader.onUnreadInvalidated(this::refreshGlobalUnread);
                     reader.onInvalidated(failure -> {
                         // A 401 belongs to ForegroundAuthSession. Never replay an ambiguous PUT.
                         if (failure == ReadCursorClient.Failure.SESSION) rest.invalidate();
@@ -328,6 +349,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                         } else refresh();
                     });
                     reader.onCommitted(() -> {
+                        refreshGlobalUnread();
                         if (foreground && visible && !closed) rest.refresh(selected,extensions.archivePartition());
                     });
                 }
@@ -392,11 +414,18 @@ public final class DirectConversationListView extends ScrollView implements Auto
         if (visible) refresh();
     }
 
-    /** Badge input for the global host, only from an unpartitioned ALL load. */
+    /** Server total is independent of Inbox filter, partition and pagination. */
     public Long globalUnread() {
-        if (rest == null || extensions == null || selected != Filter.ALL
-                || extensions.archivePartition()!=null || !foreground || !active()) return null;
-        return extensions.globalUnread(rest.projection());
+        return badge!=null && foreground && active() ? badge.value() : null;
+    }
+
+    public void observeGlobalUnread(java.util.function.Consumer<Long> listener) {
+        if (badge==null) listener.accept(null);
+        else badge.observe(listener);
+    }
+
+    public void refreshGlobalUnread() {
+        if (!closed && foreground && active() && badge!=null) badge.refresh();
     }
 
     public void refresh() {
@@ -483,6 +512,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     @Override public void close() {
         if (closed) return;
         closed = true;
+        if (badge!=null) badge.close();
         if (extensions != null) extensions.close();
         retireReader();
         if (rest != null) {
