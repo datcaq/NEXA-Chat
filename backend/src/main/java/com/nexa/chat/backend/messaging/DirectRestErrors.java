@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 /** Provisional D4-02 errors for the messaging controller, after resource authentication. */
 enum DirectRestErrors {
   INVALID_REQUEST(400, "Invalid request"),
+  REVISION_CONFLICT(409, "Preference revision changed"),
   INVALID_CURSOR(400, "Invalid cursor"),
   UNAUTHENTICATED(401, "Authentication required"),
   NOT_FOUND(404, "Resource not found"),

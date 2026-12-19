@@ -38,6 +38,11 @@ final class InboxPages {
 
   Page page(VerifiedCaller actor, List<InboxProjection.Scope> admitted, Filter filter, int limit, String token,
             RecipientProgress progress, java.util.Map<java.util.UUID,RecipientProgress.State> states) {
+    return page(actor, admitted, filter, limit, token, progress, states, "");
+  }
+
+  Page page(VerifiedCaller actor, List<InboxProjection.Scope> admitted, Filter filter, int limit, String token,
+            RecipientProgress progress, java.util.Map<java.util.UUID,RecipientProgress.State> states, String partition) {
     Objects.requireNonNull(filter);
     if (filter == Filter.UNREAD && progress == null) throw new IllegalArgumentException();
     if (limit < 1 || limit > 100) throw new IllegalArgumentException();
@@ -56,6 +61,11 @@ final class InboxPages {
     }).toList();
     long now = clock.instant().getEpochSecond();
     byte[] snapshot = snapshot(actor, scopes, rows);
+    if (!partition.isEmpty()) {
+      var mac = signer();
+      mac.update(snapshot);
+      snapshot = mac.doFinal(partition.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+    }
     if (progress != null) {
       var mac = signer();
       mac.update(snapshot);

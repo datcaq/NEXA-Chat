@@ -46,6 +46,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Proposed GROUP framing executed on the existing TLS WSS host; owner wire acceptance is separate. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+    "nexa.v4.sessions.enabled=true","nexa.v4.work.enabled=true","nexa.v4.archive.enabled=true",
     "nexa.test.progress.enabled=true", "nexa.premium.read-cursor.enabled=true", "nexa.premium.discovery.enabled=true", "nexa.premium.inbox.enabled=true",
     "server.address=127.0.0.1", "nexa.auth.postgres-candidate.enabled=true",
     "nexa.privacy.postgres-candidate.enabled=true", "nexa.groups.postgres-directory-candidate.enabled=true",
@@ -103,6 +104,12 @@ class GroupWssCandidatePostgresTest {
     assertFalse(before.isEmpty());
     assertEquals(1, migrations.migrate().migrationsExecuted);
     migrations.validate();
+    var v4 = org.flywaydb.core.Flyway.configure().dataSource(jdbc.getDataSource())
+        .locations("classpath:v4-candidate").table("v4_candidate_history")
+        .baselineVersion("0").baselineOnMigrate(true).load();
+    assertEquals(1,v4.migrate().migrationsExecuted);
+    v4.validate();
+    assertEquals(0,v4.migrate().migrationsExecuted);
     var lab = org.flywaydb.core.Flyway.configure().dataSource(jdbc.getDataSource())
         .locations("classpath:premium-lab").table("premium_lab_history")
         .baselineVersion("0").baselineOnMigrate(true).load();
@@ -1021,6 +1028,24 @@ class GroupWssCandidatePostgresTest {
     return http.exchange("/realtime/subscriptions", HttpMethod.POST,
         new HttpEntity<>(Map.of("conversationId", group), headers), JsonNode.class);
   }
+  @Test void managedDevices() {
+    var a = actor();
+    String phone = jdbc.queryForObject("select phone_e164 from nexa_auth_candidate.accounts where user_id=?",String.class,a.id);
+    String password = UUID.randomUUID().toString();
+    jdbc.update("update nexa_auth_candidate.accounts set password_hash=? where user_id=?",
+        PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(password),a.id);
+    var b = loginExisting(a.id,phone,password);
+    String path = "/api/v1/users/me/sessions";
+    assertEquals(2,request(HttpMethod.GET,path,a,null).getBody().required("items").size());
+    String device = path+"/"+b.caller.sessionId();
+    assertEquals(404,request(HttpMethod.DELETE,device,actor(),null).getStatusCode().value());
+    for (int i=0;i<2;i++) assertEquals(204,request(HttpMethod.DELETE,device,a,null).getStatusCode().value());
+    assertEquals(401,request(HttpMethod.GET,path,b,null).getStatusCode().value());
+    assertEquals(1,request(HttpMethod.GET,path,a,null).getBody().required("items").size());
+    assertEquals(401,http.postForEntity("/api/v1/auth/refresh",Map.of("refreshToken",b.refresh),JsonNode.class)
+        .getStatusCode().value());
+  }
+
   private Actor actor() {
     UUID id = UUID.randomUUID();
     jdbc.update("insert into users(id) values (?)", id);
@@ -1343,6 +1368,21 @@ class GroupWssCandidatePostgresTest {
     assertEquals("no-store", caps.getHeaders().getCacheControl());
     var features = caps.getBody().required("capabilities");
     assertTrue(features.required("inbox.v1").booleanValue());
+    for (String kind : List.of("work","archived")) {
+      String prefBase = "/api/v1/users/me/"+(kind.equals("work")?"work-classification":"archive");
+      String url = prefBase+"/"+dm.conversation();
+      var payload = new java.util.HashMap<String,Object>(Map.of("operationId",UUID.randomUUID(),
+          "authorityId",dm.lineage(),kind,true,"expectedRevision",0));
+      for (int i=0;i<2;i++) assertEquals(1,request(HttpMethod.PUT,url,a,payload).getBody().required("revision").asLong());
+      assertEquals(dm.conversation().toString(),request(HttpMethod.GET,prefBase,a,null).getBody()
+          .required("conversations").get(0).asText());
+      payload.put(kind,false);
+      assertEquals(409,request(HttpMethod.PUT,url,a,payload).getStatusCode().value());
+      payload.put("operationId",UUID.randomUUID());
+      assertEquals(409,request(HttpMethod.PUT,url,a,payload).getStatusCode().value());
+      payload.put("expectedRevision",1);
+      assertEquals(2,request(HttpMethod.PUT,url,a,payload).getBody().required("revision").asLong());
+    }
     assertTrue(features.required("read-cursor.v1").booleanValue());
     assertFalse(features.required("read-receipt.v1").booleanValue());
     String path = "/api/v1/inbox";

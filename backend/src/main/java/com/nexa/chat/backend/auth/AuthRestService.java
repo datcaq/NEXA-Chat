@@ -41,7 +41,10 @@ final class AuthRestService {
     String refresh = newRefresh();
     Instant now = clock.instant();
     Instant expires = now.plus(REFRESH_LIFETIME);
-    Opened opened = store.open(user, hash(refresh), now, expires)
+    Opened opened = (store instanceof PostgresAuthStore postgres
+        ? postgres.openVerified(user,hash(refresh),now,expires,
+            () -> required(passwords).verify(phone,password).filter(user::equals).isPresent())
+        : store.open(user, hash(refresh), now, expires))
         .orElseThrow(() -> AuthRestController.Problem.INVALID_CREDENTIALS.failure());
     AuthRestController.Tokens credentials = credentials(access, user, opened.sessionId(), refresh, opened.expiresAt());
     return new AuthRestController.Login(

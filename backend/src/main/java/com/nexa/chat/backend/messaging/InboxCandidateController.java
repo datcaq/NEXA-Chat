@@ -67,11 +67,104 @@ final class InboxCandidateController {
         if (!enabled(env, dependency)) throw new IllegalStateException("Missing " + dependency);
       }
     }
-    return Map.of("inbox.v1", inbox, "read-cursor.v1", read, "read-receipt.v1", receipt);
+    var flags = new java.util.HashMap<>(Map.of("inbox.v1", inbox, "read-cursor.v1", read, "read-receipt.v1", receipt));
+    if (enabled(env,"v4.sessions")) flags.put("session-management.v1", true);
+    if (inbox && enabled(env,"v4.archive")) flags.put("chat-archive.v1", true);
+    if (inbox && enabled(env,"v4.work")) flags.put("work-classification.v1", true);
+    return Map.copyOf(flags);
   }
 
   private static boolean enabled(Environment env, String path) {
     return env.getProperty("nexa." + path + ".enabled", Boolean.class, false);
+  }
+
+  @GetMapping("/api/v1/users/me/sessions")
+  ResponseEntity<?> inventory(Authentication auth) {
+    return manage(auth, null);
+  }
+
+  @DeleteMapping("/api/v1/users/me/sessions/{id}")
+  ResponseEntity<?> revoke(Authentication auth, @PathVariable UUID id) {
+    return manage(auth, id);
+  }
+
+  private ResponseEntity<?> manage(Authentication auth, UUID target) {
+    if (!capabilities.containsKey("session-management.v1")) return NOT_FOUND.response();
+    var actor = DirectVerifiedPrincipal.from(auth).ownerCaller();
+    return tx.execute(status -> {
+      UUID user = actor.userId();
+      database.queryForList("select user_id from nexa_auth_candidate.accounts where user_id=? for update", user);
+      if (!sessions.lockCurrentSession(user, actor.sessionId()) || !actor.withinTokenLifetime())
+        return UNAUTHENTICATED.response();
+      if (target != null) {
+        int owned = database.update("""
+            update nexa_auth_candidate.sessions set revoked_at=coalesce(revoked_at,clock_timestamp())
+            where user_id=? and id=?
+            """, user, target);
+        if (owned == 0) return NOT_FOUND.response();
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+      }
+      var items = database.query("""
+          select id,created_at from nexa_auth_candidate.sessions
+          where user_id=? and revoked_at is null and absolute_expires_at>clock_timestamp()
+          order by created_at desc,id
+          """, (rs,i) -> Map.of("id",rs.getObject(1),"current",actor.sessionId().equals(rs.getObject(1)),
+              "createdAt",rs.getTimestamp(2).toInstant(),"state","ACTIVE"), user);
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("items",items));
+    });
+  }
+
+  @GetMapping("/api/v1/users/me/{domain:archive|work-classification}")
+  ResponseEntity<?> snapshot(Authentication auth, @PathVariable String domain) {
+    boolean work = domain.equals("work-classification");
+    if (!capabilities.containsKey(work ? "work-classification.v1" : "chat-archive.v1")) return NOT_FOUND.response();
+    return host.admitted(auth, InboxPages.Filter.ALL, (actor, scopes) -> {
+      var prefs = new Preferences(database,actor.userId(),work ? "work" : "archived");
+      var selected = prefs.selected();
+      var ids = scopes.stream().filter(s -> selected.contains(new Preferences.Key(s.conversation(),s.lineage())))
+          .map(InboxProjection.Scope::conversation).sorted().toList();
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+          .body(Map.of("revision",prefs.revision(),"conversations",ids));
+    });
+  }
+
+  @PutMapping("/api/v1/users/me/{domain:archive|work-classification}/{conversation}")
+  ResponseEntity<?> classify(Authentication auth, @PathVariable String domain, @PathVariable UUID conversation,
+      @RequestBody com.fasterxml.jackson.databind.JsonNode body) {
+    boolean work = domain.equals("work-classification");
+    if (!capabilities.containsKey(work ? "work-classification.v1" : "chat-archive.v1")) return NOT_FOUND.response();
+    String kind = work ? "work" : "archived";
+    var rev = body.path("expectedRevision");
+    if (body.size()!=4 || !body.path(kind).isBoolean() || !rev.isIntegralNumber()
+        || !rev.canConvertToLong() || rev.longValue()<0) return INVALID_REQUEST.response();
+    UUID operation = uuid(body.path("operationId").asText());
+    UUID authority = uuid(body.path("authorityId").asText());
+    boolean desired = body.path(kind).booleanValue();
+    return host.admitted(auth,InboxPages.Filter.ALL,(actor,scopes) -> {
+      if (scopes.stream().noneMatch(s -> conversation.equals(s.conversation()) && authority.equals(s.lineage())))
+        throw NOT_FOUND.failure();
+      long result = new Preferences(database,actor.userId(),kind).apply(operation,
+          new Preferences.Change(kind,conversation,authority,desired,rev.longValue()));
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+          .body(Map.of("conversationId",conversation,kind,desired,"revision",result));
+    });
+  }
+
+  private static UUID uuid(String value) {
+    try {
+      var parsed = UUID.fromString(value);
+      if (parsed.toString().equalsIgnoreCase(value)) return parsed;
+    } catch (IllegalArgumentException ignored) { }
+    throw INVALID_REQUEST.failure();
+  }
+
+  @ExceptionHandler(DirectMessagingService.Rejected.class)
+  ResponseEntity<?> rejected(DirectMessagingService.Rejected failure) {
+    return switch (failure.failure()) {
+      case UNAUTHENTICATED -> UNAUTHENTICATED.response();
+      case DENIED -> NOT_FOUND.response();
+      default -> AUTHORITY_UNAVAILABLE.response();
+    };
   }
 
   InboxHost host() { return host; }
@@ -94,7 +187,7 @@ final class InboxCandidateController {
   @GetMapping("/api/v1/inbox")
   ResponseEntity<?> inbox(Authentication auth, @RequestParam MultiValueMap<String,String> query) {
     if (host == null) return NOT_FOUND.response();
-    if (!Set.of("filter", "limit", "cursor").containsAll(query.keySet())
+    if (!Set.of("filter", "limit", "cursor", "archived").containsAll(query.keySet())
         || query.values().stream().anyMatch(values -> values.size() != 1)) return INVALID_REQUEST.response();
     String limit = query.getFirst("limit");
     if (limit != null && !limit.matches("[1-9][0-9]?|100")) return INVALID_REQUEST.response();
@@ -106,7 +199,10 @@ final class InboxCandidateController {
       var selected = filter == null ? InboxPages.Filter.ALL : InboxPages.Filter.valueOf(filter);
       int size = limit == null ? 20 : Integer.parseInt(limit);
       String token = query.getFirst("cursor");
-      var result = progress ? host.progressPage(auth, selected, size, token) : host.page(auth, selected, size, token);
+      String archive = query.getFirst("archived");
+      if (archive != null && (!capabilities.containsKey("chat-archive.v1")
+          || !Set.of("true","false").contains(archive))) return INVALID_REQUEST.response();
+      var result = host.page(auth,selected,size,token,progress,archive == null ? null : Boolean.valueOf(archive));
       return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
           new Page(result.items().stream().map(Item::from).toList(), result.next(), result.revision()));
     } catch (InboxPages.CursorFailure bad) {

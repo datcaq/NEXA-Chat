@@ -1,0 +1,43 @@
+nexa-day7-p0serv-743b395c26d5 nexa_day7_android_disposable 16.16
+39444 64 324 496 200
+39444 512 788575 788747 200
+PASS exact envelopes and normalized digest on replica
+39445 64 324 496 503
+malformed 400
+39444 64 4194133 4194305 413
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Restarting
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Started
+ Container nexa-day7-p0serv-743b395c26d5-replica-1 Restarting
+ Container nexa-day7-p0serv-743b395c26d5-legacy-1 Restarting
+ Container nexa-day7-p0serv-743b395c26d5-app-1 Restarting
+ Container nexa-day7-p0serv-743b395c26d5-app-1 Started
+ Container nexa-day7-p0serv-743b395c26d5-replica-1 Started
+ Container nexa-day7-p0serv-743b395c26d5-legacy-1 Started
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Running
+ Container nexa-day7-p0serv-743b395c26d5-app-1 Running
+ Container nexa-day7-p0serv-743b395c26d5-proxy-1 Running
+ Container nexa-day7-p0serv-743b395c26d5-legacy-1 Running
+ Container nexa-day7-p0serv-743b395c26d5-replica-1 Running
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Waiting
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Waiting
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Healthy
+ Container nexa-day7-p0serv-743b395c26d5-app-1 Waiting
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Waiting
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Healthy
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Healthy
+ Container nexa-day7-p0serv-743b395c26d5-app-1 Healthy
+ Container nexa-day7-p0serv-743b395c26d5-proxy-1 Waiting
+ Container nexa-day7-p0serv-743b395c26d5-replica-1 Waiting
+ Container nexa-day7-p0serv-743b395c26d5-app-1 Waiting
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Waiting
+ Container nexa-day7-p0serv-743b395c26d5-legacy-1 Waiting
+ Container nexa-day7-p0serv-743b395c26d5-replica-1 Healthy
+ Container nexa-day7-p0serv-743b395c26d5-app-1 Healthy
+ Container nexa-day7-p0serv-743b395c26d5-proxy-1 Healthy
+ Container nexa-day7-p0serv-743b395c26d5-legacy-1 Healthy
+ Container nexa-day7-p0serv-743b395c26d5-db-1 Healthy
+39445 64 324 496 401
+PASS storage rollback, malformed, transport ceiling, restart, revoked upload
+archive {'revision': 3, 'conversations': ['e43e94c6-a271-4956-aab3-334a0126af0e']}
+work-classification {'revision': 3, 'conversations': ['e43e94c6-a271-4956-aab3-334a0126af0e']}
+PASS archive and Work after PostgreSQL and API restart
