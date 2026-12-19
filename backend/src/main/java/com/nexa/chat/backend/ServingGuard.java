@@ -60,6 +60,10 @@ final class ServingGuard extends OncePerRequestFilter {
   }
 
   private boolean ready() throws Exception {
+    if (env.getProperty("nexa.groups.lifecycle-candidate.enabled",Boolean.class,false)
+        && !Boolean.TRUE.equals(db.queryForObject(
+            "select to_regclass('public.group_candidate_owner_transfers') is not null",Boolean.class)))
+      return false;
     if(!Boolean.TRUE.equals(db.queryForObject("""
         select exists(select 1 from serving_revision where version=1)
           and to_regclass('public.direct_text_messages') is not null

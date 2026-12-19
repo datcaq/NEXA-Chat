@@ -9,7 +9,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@Profile("direct-disposable-test")
+@Profile({"direct-disposable-test","serving-candidate"})
 @ConditionalOnProperty(name = {"nexa.groups.lifecycle-candidate.enabled",
     "nexa.groups.membership-period-candidate.enabled",
     "nexa.groups.postgres-directory-candidate.enabled",

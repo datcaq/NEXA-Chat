@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** All lifecycle writers serialize with invitation and message admission on the group row. */
 @Service
-@Profile("direct-disposable-test")
+@Profile({"direct-disposable-test","serving-candidate"})
 @ConditionalOnProperty(name = {"nexa.groups.lifecycle-candidate.enabled",
     "nexa.groups.membership-period-candidate.enabled",
     "nexa.groups.postgres-directory-candidate.enabled",
