@@ -57,8 +57,12 @@ final class InboxCandidateController {
   static Map<String,Boolean> capabilities(Environment env) {
     boolean inbox = enabled(env, "premium.inbox");
     boolean read = enabled(env, "premium.read-cursor");
-    boolean receipt = enabled(env, "premium.read-receipt");
-    if (receipt) throw new IllegalStateException("Receipt transport unavailable");
+    // Public discovery must never silently accept an activation with no registered transport.
+    // Disposable lab switches use the distinct premium.lab namespace.
+    for (String key : List.of("read-receipt", "premium-wss", "reply", "reaction",
+        "group-media", "voice", "location", "canonical-timeline")) {
+      if (enabled(env, "premium." + key)) throw new IllegalStateException("Transport unavailable: " + key);
+    }
     if (read && !inbox) throw new IllegalStateException("Progress requires Inbox");
     if (inbox) {
       for (String dependency : List.of("auth.postgres-candidate", "privacy.postgres-candidate",
@@ -67,7 +71,7 @@ final class InboxCandidateController {
         if (!enabled(env, dependency)) throw new IllegalStateException("Missing " + dependency);
       }
     }
-    var flags = new java.util.HashMap<>(Map.of("inbox.v1", inbox, "read-cursor.v1", read, "read-receipt.v1", receipt));
+    var flags = new java.util.HashMap<>(Map.of("inbox.v1", inbox, "read-cursor.v1", read, "read-receipt.v1", false));
     if (enabled(env,"v4.sessions")) flags.put("session-management.v1", true);
     if (inbox && enabled(env,"v4.archive")) flags.put("chat-archive.v1", true);
     if (inbox && enabled(env,"v4.work")) flags.put("work-classification.v1", true);

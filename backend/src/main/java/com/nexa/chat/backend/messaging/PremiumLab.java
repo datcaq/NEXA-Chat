@@ -19,7 +19,7 @@ import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
 
 /** Explicit lab surface. Never advertised in the Android capability map. */
 @RestController
-@Profile("direct-disposable-test")
+@Profile("direct-disposable-test & !serving-candidate & !production & !prod")
 @ConditionalOnProperty(name="nexa.premium.lab.enabled",havingValue="true")
 @RequestMapping("/api/lab/v3/{room}/{lineage}/{revision}")
 final class PremiumLab {
