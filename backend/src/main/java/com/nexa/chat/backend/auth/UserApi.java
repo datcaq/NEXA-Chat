@@ -197,17 +197,31 @@ final class UserApi {
     });
   }
 
+  static Failure multipartFailure(Exception failure) {
+    Throwable cause=failure;
+    for (int depth=0; cause!=null && depth<16; depth++,cause=cause.getCause()) {
+      String type=cause.getClass().getSimpleName();
+      if (cause instanceof org.springframework.web.multipart.MaxUploadSizeExceededException
+          || type.equals("SizeLimitExceededException") || type.equals("FileSizeLimitExceededException"))
+        return new Failure(413,"PAYLOAD_TOO_LARGE");
+      if (type.equals("MalformedStreamException") || type.equals("InvalidContentTypeException"))
+        return invalid();
+    }
+    if (failure instanceof jakarta.servlet.ServletException && failure.getCause()==null) return invalid();
+    return new Failure(503,"AUTHORITY_UNAVAILABLE");
+  }
+
   @PostMapping("/avatar")
   ResponseEntity<?> upload(Authentication auth, HttpServletRequest request) throws Exception {
     if (!Objects.toString(request.getContentType(),"").toLowerCase(Locale.ROOT).startsWith("multipart/form-data;"))
       throw new Failure(415,"UNSUPPORTED_MEDIA_TYPE");
+    if (request.getContentLengthLong() > 4L*1024*1024)
+      throw new Failure(413,"PAYLOAD_TOO_LARGE");
     Collection<jakarta.servlet.http.Part> parts;
     try {
       parts = request.getParts();
-    } catch (IllegalStateException tooLarge) {
-      throw new Failure(413,"PAYLOAD_TOO_LARGE");
-    } catch (jakarta.servlet.ServletException malformed) {
-      throw invalid();
+    } catch (IllegalStateException | jakarta.servlet.ServletException | IOException failure) {
+      throw multipartFailure(failure);
     }
     var version = request.getPart("version");
     var file = request.getPart("file");

@@ -26,7 +26,7 @@ def client(port):
     p=Probe(SimpleNamespace(origin="https://127.0.0.1:"+str(port),ca=str(root/"ca.pem"),connect=None,project=project))
     p.compose=cmd
     return p
-legacy,one,two=map(client,(34443,34444,34445))
+legacy,one,two=map(client,(36443,36444,36445))
 version=sql("show server_version")
 require(version.startswith("16.16"),"PostgreSQL version")
 print(project, DB, version)

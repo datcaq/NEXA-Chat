@@ -53,8 +53,38 @@ public final class PostgresRelationshipWriter {
           INSERT INTO nexa_relationship_candidate.friendships(pair_id,active) VALUES (?,true)
           ON CONFLICT (pair_id) DO UPDATE SET active=true
           """, id.get());
+      if (consentInstalled()) applyFriendship(id.get(), request, false);
       revise(id.get());
       return true;
+    });
+  }
+
+  private boolean consentInstalled() {
+    return Boolean.TRUE.equals(jdbc.queryForObject(
+        "select to_regprocedure('nexa_relationship_candidate.apply_friendship_consent(uuid,uuid,boolean)') is not null",
+        Boolean.class));
+  }
+
+  private String applyFriendship(UUID id, UUID request, boolean preview) {
+    return jdbc.queryForObject("select nexa_relationship_candidate.apply_friendship_consent(?,?,?)",
+        String.class, id, request, preview);
+  }
+
+  // Offline per-pair repair. Never grant on ambiguous lineage or when a grant already existed.
+  public String reconcileFriendship(AccountPair pair, boolean preview) {
+    return fenced(List.of(pair), () -> {
+      var id = findPair(pair);
+      if (id.isEmpty() || !RelationshipAccountFence.lockForRead(jdbc, pair)
+          || !eligibleUnblocked(id.get()) || !consentInstalled()) return "INELIGIBLE";
+      var requests = jdbc.query("""
+          SELECT id FROM nexa_relationship_candidate.friend_requests r
+          WHERE pair_id=? AND status='ACCEPTED' AND NOT EXISTS (
+            SELECT FROM nexa_relationship_candidate.direct_authority_grants g WHERE g.pair_id=r.pair_id)
+          """, (rs,n) -> rs.getObject(1,UUID.class), id.get());
+      if (requests.size()!=1) return "AMBIGUOUS";
+      String result=applyFriendship(id.get(), requests.get(0), preview);
+      if ("APPLIED".equals(result)) revise(id.get());
+      return result;
     });
   }
 

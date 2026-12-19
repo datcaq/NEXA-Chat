@@ -65,10 +65,12 @@ class PostgresRelationshipCandidateTest {
     Flyway.configure().dataSource(source).locations("classpath:db/migration", "classpath:db/direct-candidate")
         .load().migrate();
     String authDDL = sql("auth-schema/schema-candidate.sql");
+    String consentDDL = sql("serving/friend-consent.sql").replace("BEGIN;","").replace("COMMIT;","");
     String relationshipDDL = sql("db/relationship-candidate/schema-candidate.sql");
     tx.executeWithoutResult(status -> {
       jdbc.execute(authDDL);
       jdbc.execute(relationshipDDL);
+      jdbc.execute(consentDDL);
     });
     auth = new RelationshipTestAuth(source, manager);
     relationshipWriter = new PostgresRelationshipWriter(jdbc, manager, auth.fence());
@@ -172,6 +174,50 @@ class PostgresRelationshipCandidateTest {
     relationshipWriter.setDisclosure(pair, b.user, ALL);
     pairId = jdbc.queryForObject("select id from " + S + "relationship_pairs where account_low=? and account_high=?",
         UUID.class, pair.low(), pair.high());
+  }
+
+  private void freshPair() {
+    jdbc.update("delete from "+S+"direct_disclosure_policies where pair_id=?",pairId);
+  }
+
+  @Test void bilateralConsentAndFreshLineage() {
+    freshPair();
+    assertTrue(relationshipWriter.acceptFriendRequest(pair,b.user,pending()));
+    assertEquals(2,jdbc.queryForObject("select count(*) from "+S+
+        "direct_disclosure_policies where pair_id=? and friendship_request is not null and open_permit and metadata_visible",
+        Integer.class,pairId).intValue());
+    storage.open(a,b.user);
+    GrantKey first=issue(a);
+    GrantKey peer=issue(b);
+    relationshipWriter.unfriend(pair);
+    assertEquals("RETIRED",state(first));
+    assertEquals("RETIRED",state(peer));
+    assertEquals(DENIED,decide(a,RelationshipAuthority.Purpose.OPEN,null,null));
+    assertTrue(relationshipWriter.acceptFriendRequest(pair,b.user,pending()));
+    assertFalse(first.equals(issue(a)));
+  }
+
+  @Test void consentRollbackAndHistoricalRepair() {
+    freshPair();
+    UUID request=pending();
+    tx.executeWithoutResult(status -> {
+      assertTrue(relationshipWriter.acceptFriendRequest(pair,b.user,request));
+      status.setRollbackOnly();
+    });
+    assertTrue(relationshipWriter.acceptFriendRequest(pair,b.user,request));
+    freshPair();
+    assertEquals("ELIGIBLE",relationshipWriter.reconcileFriendship(pair,true));
+    assertEquals(DENIED,decide(a,RelationshipAuthority.Purpose.OPEN,null,null));
+    assertEquals("APPLIED",relationshipWriter.reconcileFriendship(pair,false));
+    assertEquals("RECORDED",relationshipWriter.reconcileFriendship(pair,false));
+    assertEquals(ALLOWED,decide(a,RelationshipAuthority.Purpose.OPEN,null,null));
+  }
+
+  @Test void explicitDenialBeatsFriendshipRepair() {
+    relationshipWriter.setDisclosure(pair,a.user,new PostgresRelationshipWriter.Disclosure(false,false,false,false));
+    assertTrue(relationshipWriter.acceptFriendRequest(pair,b.user,pending()));
+    assertEquals("EXPLICIT",relationshipWriter.reconcileFriendship(pair,false));
+    assertEquals(DENIED,decide(a,RelationshipAuthority.Purpose.OPEN,null,null));
   }
 
   @Test
