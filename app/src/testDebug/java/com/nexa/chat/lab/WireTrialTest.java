@@ -165,4 +165,85 @@ public class WireTrialTest {
             assertEquals(!name.equals("unknown-receipt"), receipt.readAt != null);
         }
     }
+    private JsonObject pushes() throws IOException {
+        try (var in = getClass().getResourceAsStream("/tv3-public-752.json");
+             var reader = new InputStreamReader(Objects.requireNonNull(in), java.nio.charset.StandardCharsets.UTF_8)) {
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        }
+    }
+
+    private void bindPush(JsonObject event, Type type) {
+        if (lab != null) lab.close();
+        var scope = new ChatAdmission(new Scope(randomUUID(), randomUUID(), randomUUID()), type,
+                LabTransport.id(event,"conversationId"), LabTransport.id(event,"lineage"),
+                event.get("visibilityRevision").getAsLong());
+        lab = new LabTransport(HttpUrl.get("https://localhost:33444/"), new OkHttpClient(), scope, current::get, true);
+        trial = new WireTrial(lab, refresh::incrementAndGet);
+        page = event.deepCopy();
+        page.remove("payload");
+        page.addProperty("type","timeline.page");
+        page.add("items",new JsonArray());
+        bind();
+    }
+
+    @Test public void capturedCrossNodePushDeduplicatesRestLiveAndPage() throws IOException {
+        for (var entry : pushes().entrySet()) {
+            if (!entry.getKey().startsWith("push-")) continue;
+            var frames = entry.getValue().getAsJsonArray();
+            bindPush(frames.get(0).getAsJsonObject(),entry.getKey().contains("group") ? Type.GROUP : Type.DIRECT);
+            refresh.set(0);
+            for (var event : frames) {
+                var payload = event.getAsJsonObject().getAsJsonObject("payload");
+                UUID id = LabTransport.id(payload,"messageId");
+                long seq = WireTrial.sequence(payload,"serverSequence");
+                if (event == frames.get(0)) trial.history(id,seq);
+                trial.consume(event.toString());
+                trial.consume(event.toString());
+                trial.history(id,seq);
+                var row = new JsonObject();
+                row.add("id",payload.get("messageId"));
+                row.add("sequence",payload.get("serverSequence"));
+                row.add("kind",payload.get("kind"));
+                row.add("quote",payload.get("replyToMessageId"));
+                row.add("created_at",payload.get("createdAt"));
+                row.addProperty("lane","canonical");
+                row.addProperty("own",false);
+                page.getAsJsonArray("items").add(row);
+            }
+            trial.consume(page.toString());
+            assertEquals(4,refresh.get());
+        }
+    }
+
+    @Test public void rejectStaleOrContentBearingPush() throws IOException {
+        var event = pushes().getAsJsonArray("push-group-33444").get(0).getAsJsonObject();
+        bindPush(event,Type.GROUP);
+        for (String key : List.of("connectionGeneration","subscriptionId","lineage","conversationId","visibilityRevision")) {
+            var wrong = event.deepCopy();
+            wrong.addProperty(key,key.equals("visibilityRevision") ? "99" : randomUUID().toString());
+            trial.consume(wrong.toString());
+        }
+        for (String key : List.of("body","latitude","sha256","serverSequence","createdAt","kind","replyToMessageId")) {
+            var wrong = event.deepCopy();
+            wrong.getAsJsonObject("payload").addProperty(key,"invalid");
+            assertThrows(RuntimeException.class, () -> trial.consume(wrong.toString()));
+        }
+        current.set(false);
+        trial.consume(event.toString());
+        assertEquals(0,refresh.get());
+    }
+
+    @Test public void canonicalTypedDetailsCannotCrossKindsOrUseNumericSequence() {
+        var detail=JsonParser.parseString("{\"kind\":\"LOCATION\",\"createdAt\":\"2026-12-19T00:00:00Z\","
+                + "\"serverSequence\":\"7\",\"latitude\":0,\"longitude\":0,\"accuracyMeters\":null,\"sha256\":null}").getAsJsonObject();
+        var id=randomUUID();
+        detail.addProperty("messageId",id.toString());
+        assertEquals(id,LabTyped.canonical(detail,"LOCATION"));
+        assertThrows(IllegalArgumentException.class,()->LabTyped.canonical(detail,"VOICE"));
+        detail.addProperty("latitude",91);
+        assertThrows(IllegalArgumentException.class,()->LabTyped.canonical(detail,"LOCATION"));
+        detail.addProperty("latitude",0);
+        detail.addProperty("serverSequence",7);
+        assertThrows(IllegalArgumentException.class,()->LabTyped.canonical(detail,"LOCATION"));
+    }
 }

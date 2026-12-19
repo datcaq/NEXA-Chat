@@ -111,11 +111,11 @@ public final class GroupRequestHandle {
     visited.add(next);
   }
 
-  <T> void start(Supplier<Call<T>> factory, GroupRepository.Result<T> callback) {
-    task(TaskKind.DISPATCH, () -> dispatch(factory, callback));
+  <T> void start(Supplier<Call<T>> factory, GroupRepository.Result<T> callback, boolean noContent) {
+    task(TaskKind.DISPATCH, () -> dispatch(factory, callback, noContent));
   }
 
-  private <T> void dispatch(Supplier<Call<T>> factory, GroupRepository.Result<T> callback) {
+  private <T> void dispatch(Supplier<Call<T>> factory, GroupRepository.Result<T> callback, boolean noContent) {
     synchronized (this) {
       if (cancelled) {
         markNeverStarted();
@@ -179,7 +179,8 @@ public final class GroupRequestHandle {
             public void onResponse(Call<T> ignored, Response<T> response) {
               completed(
                   () -> {
-                    if (response.isSuccessful() && response.body() != null)
+                    if (noContent ? response.code() == 204
+                            : response.isSuccessful() && response.body() != null)
                       callback.success(response.body());
                     else callback.failure("HTTP_" + response.code());
                   });

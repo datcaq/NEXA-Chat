@@ -47,6 +47,33 @@ public class IdentityProjectionTest {
         assertEquals(1,invitations);
     }
 
+    @Test public void identityOnlyDoesNotOfferAnInvitationOrReuseADismissedPreview() {
+        boolean[] allowed = {false};
+        var qr = new QrInvitationAdapter(owner, () -> current, new QrInvitationAdapter.Verifier() {
+            public QrInvitationAdapter.Identity verify(Scope viewer, String raw) {
+                return new QrInvitationAdapter.Identity(id, 100);
+            }
+            public boolean identityEnabled(Scope viewer) { return true; }
+            public boolean invitationsEnabled(Scope viewer) { return allowed[0]; }
+            public boolean invite(QrInvitationAdapter.Invitation request) { invitations++; return true; }
+        }, () -> now);
+        var readOnly = qr.inspect("identity");
+        assertNotNull(readOnly);
+        assertFalse(qr.canInvite(readOnly));
+        qr.discard(readOnly);
+        allowed[0] = true;
+        assertFalse(qr.confirm(readOnly));
+        var first = qr.inspect("first");
+        var next = qr.inspect("second");
+        qr.discard(first);
+        assertTrue(qr.canInvite(next));
+        allowed[0] = false;
+        assertFalse(qr.confirm(next));
+        allowed[0] = true;
+        assertFalse(qr.confirm(next));
+        assertEquals(0, invitations);
+    }
+
     @Test public void verifierAloneDoesNotEnableQr() {
         var qr = new QrInvitationAdapter(owner,() -> current,new QrInvitationAdapter.Verifier() {
             public QrInvitationAdapter.Identity verify(Scope viewer,String opaque) { fail(); return null; }

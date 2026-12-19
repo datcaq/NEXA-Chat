@@ -20,6 +20,15 @@ public class PasswordChangeTest {
     private final JsonObject vectors = JsonParser.parseReader(new InputStreamReader(
             getClass().getResourceAsStream("/tv3-policy-vectors.json"),StandardCharsets.UTF_8)).getAsJsonObject();
     private final Instant now = Instant.parse("2026-12-21T12:00:00Z");
+    private Instant reading = now;
+    private final Clock clock = new Clock() {
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return Clock.fixed(reading,zone); }
+        @Override public Instant instant() { return reading; }
+    };
+    private Runnable waiting;
+    private long waitMillis;
+    private volatile boolean offlineForChange;
     private boolean live = true;
     private int logout;
     private PasswordChange adapter;
@@ -30,10 +39,17 @@ public class PasswordChangeTest {
         var origin = HttpUrl.get("https://example.invalid");
         var client = new OkHttpClient.Builder().addInterceptor(chain -> {
             var r=chain.request();
+            if (offlineForChange && r.url().encodedPath().equals("/api/v1/users/me/password"))
+                throw new java.io.IOException("connection unavailable before request body");
             return chain.proceed(r.newBuilder().url(server.url(r.url().encodedPath())).build());
         }).followRedirects(false).retryOnConnectionFailure(false).build();
         adapter = new PasswordChange(client,origin,()->live,tasks::add,
-                ()->{ logout++; live=false; },Clock.fixed(now,ZoneOffset.UTC));
+                ()->{ logout++; live=false; },clock,(task,millis)->{
+                    assertNull(waiting);
+                    waiting=task;
+                    waitMillis=millis;
+                    return true;
+                });
         caps = PremiumInboxWire.capabilities("{\"capabilities\":{\"password-change.v1\":true}}");
     }
     @After public void stop() throws Exception { adapter.retire(); server.shutdown(); }
@@ -64,6 +80,73 @@ public class PasswordChangeTest {
             assertEquals(key.equals("reauth")?"/api/v1/auth/reauth":"/api/v1/users/me/password",request.getPath());
             assertTrue(vectors.get(key).equals(JsonParser.parseString(request.getBody().readUtf8())));
         }
+    }
+    private void earlyProof(long aheadNanos) throws Exception {
+        var proof=vectors.getAsJsonObject("issued").deepCopy();
+        proof.addProperty("expiresAt",now.plusSeconds(300).plusNanos(aheadNanos).toString());
+        assertFalse(PasswordChange.issued(proof,now));
+        server.enqueue(new MockResponse().setBody(proof.toString()));
+        assertTrue(submit());
+        step();
+        assertNotNull(waiting);
+        assertEquals(1,server.getRequestCount());
+        assertTrue(outcomes.isEmpty());
+        assertFalse(submit());
+    }
+    @Test public void databaseClockLeadWaitsForOriginalWindowWithoutReauthReplay() throws Exception {
+        earlyProof(168_000_001L);
+        assertEquals(169,waitMillis);
+        server.enqueue(new MockResponse().setResponseCode(204));
+        reading=now.plusMillis(waitMillis);
+        waiting.run();
+        step();
+        assertEquals(List.of(CHANGED),outcomes);
+        assertEquals(1,logout);
+        assertEquals(2,server.getRequestCount());
+        assertEquals("/api/v1/auth/reauth",server.takeRequest().getPath());
+        assertEquals("/api/v1/users/me/password",server.takeRequest().getPath());
+    }
+    @Test public void clockStillBehindFailsClosedAfterOneCheck() throws Exception {
+        earlyProof(149_000_000L);
+        waiting.run();
+        assertEquals(List.of(UNAVAILABLE),outcomes);
+        assertEquals(0,logout);
+        assertEquals(1,server.getRequestCount());
+    }
+    @Test public void expiredProofAfterSuspensionCannotMutate() throws Exception {
+        earlyProof(800_000_000L);
+        reading=now.plusSeconds(301);
+        waiting.run();
+        assertEquals(List.of(UNAVAILABLE),outcomes);
+        assertEquals(1,server.getRequestCount());
+    }
+    @Test public void accountReplacedDuringClockWaitSuppressesCallbackAndMutation() throws Exception {
+        earlyProof(150_000_000L);
+        live=false;
+        reading=now.plusMillis(waitMillis);
+        waiting.run();
+        assertTrue(outcomes.isEmpty());
+        assertEquals(0,logout);
+        assertEquals(1,server.getRequestCount());
+    }
+    @Test public void connectionFailureBeforeChangeBodyRequiresNewExplicitSubmission() throws Exception {
+        offlineForChange=true;
+        issue();
+        assertTrue(submit());
+        step(); step();
+        assertEquals(List.of(UNAVAILABLE),outcomes);
+        assertEquals(1,server.getRequestCount());
+        assertEquals(0,logout);
+        offlineForChange=false;
+        issue();
+        server.enqueue(new MockResponse().setResponseCode(204));
+        assertTrue(submit());
+        step(); step();
+        assertEquals(List.of(UNAVAILABLE,CHANGED),outcomes);
+        assertEquals(3,server.getRequestCount());
+        assertEquals("/api/v1/auth/reauth",server.takeRequest().getPath());
+        assertEquals("/api/v1/auth/reauth",server.takeRequest().getPath());
+        assertEquals("/api/v1/users/me/password",server.takeRequest().getPath());
     }
     @Test public void byteLimitAndNoNormalization() throws Exception {
         assertTrue(PasswordChange.valid("界".repeat(24).toCharArray()));
@@ -115,6 +198,8 @@ public class PasswordChangeTest {
         server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST));
         assertTrue(submit()); step(); step();
         assertEquals(List.of(UNKNOWN),outcomes);
+        assertEquals(1,logout);
+        assertFalse(submit());
         assertEquals(2,server.getRequestCount());
     }
     @Test public void disabledAndAccountSwitch() throws Exception {

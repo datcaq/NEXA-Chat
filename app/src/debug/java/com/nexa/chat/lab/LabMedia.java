@@ -88,7 +88,7 @@ public final class LabMedia {
             for (var entry : staged.entrySet())
                 if (entry.getValue().equals(operation)) return entry.getKey();
         }
-        JsonObject response = lab.object(raw(lab.route("uploads/" + operation), mime, bytes));
+        JsonObject response = lab.object(raw((lab.trial ? lab.resource("uploads/" + operation) : lab.route("uploads/" + operation)), mime, bytes));
         fields(response, "attachmentId");
         UUID attachment = id(response, "attachmentId");
         synchronized (staged) {
@@ -108,7 +108,7 @@ public final class LabMedia {
             operation = staged.get(attachment);
             require(operation != null);
         }
-        lab.execute(lab.route("uploads/" + operation).delete(), 204, null, 0);
+        lab.execute((lab.trial ? lab.resource("uploads/" + operation) : lab.route("uploads/" + operation)).delete(), 204, null, 0);
         synchronized (staged) {
             lab.check();
             finish(attachment);
@@ -179,25 +179,29 @@ public final class LabMedia {
         public final int length;
         public final String mime, checksum;
 
-        private File(JsonObject row) {
-            fields(row, "id", "length", "mime", "sha");
-            attachment = id(row, "id");
-            mime = string(row, "mime");
-            checksum = string(row, "sha");
-            require(checksum.matches("[a-f0-9]{64}") && row.getAsJsonPrimitive("length").isNumber());
-            length = Integer.parseInt(row.get("length").getAsString());
+        private File(JsonObject row, boolean trial) {
+            String key = trial ? "attachmentId" : "id";
+            String bytes = trial ? "sizeBytes" : "length";
+            String type = trial ? "mimeType" : "mime";
+            String digest = trial ? "checksum" : "sha";
+            fields(row, key, bytes, type, digest);
+            attachment = id(row, key);
+            mime = string(row, type);
+            checksum = string(row, digest);
+            require(checksum.matches("[a-f0-9]{64}") && row.getAsJsonPrimitive(bytes).isNumber());
+            length = Integer.parseInt(row.get(bytes).getAsString());
             size(mime, length);
         }
     }
 
     public List<File> metadata(UUID message) throws IOException {
         require(message != null);
-        JsonArray array = lab.result(lab.route("history/" + message + "/media"), 200).getAsJsonArray();
-        require(array.size() <= 8);
+        JsonArray array = lab.result(lab.projection(message, "attachments", "history/" + message + "/media"), 200).getAsJsonArray();
+        require(array.size() <= 8 && (!lab.trial || array.size() > 0));
         Set<UUID> distinct = new HashSet<>();
         List<File> rows = new ArrayList<>();
         for (JsonElement element : array) {
-            File file = new File(element.getAsJsonObject());
+            File file = new File(element.getAsJsonObject(), lab.trial);
             require(distinct.add(file.attachment));
             rows.add(file);
         }
@@ -208,10 +212,14 @@ public final class LabMedia {
     public byte[] download(UUID message, UUID attachment) throws IOException {
         File file = metadata(message).stream().filter(f -> f.attachment.equals(attachment))
                 .findFirst().orElseThrow(() -> new IOException("Unavailable attachment"));
-        byte[] bytes = new byte[file.length];
+        byte[] bytes = lab.trial
+                ? lab.execute(lab.resource("messages/" + message + "/attachments/" + attachment),
+                        200, "application/octet-stream", file.length)
+                : new byte[file.length];
         boolean verified = false;
         try {
-            for (int offset = 0; offset < bytes.length; offset += 65536) {
+            require(bytes.length == file.length);
+            for (int offset = 0; !lab.trial && offset < bytes.length; offset += 65536) {
                 int expected = Math.min(65536, bytes.length - offset);
                 byte[] chunk = lab.execute(lab.route("history/" + message + "/media/" + attachment
                         + "?offset=" + offset), 200, "application/octet-stream", expected);

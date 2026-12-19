@@ -47,6 +47,42 @@ public class ReadCursorClientTest {
         return client;
     }
 
+    @Test public void refreshedGroupNeedsFreshVisibilityAndFullContiguousHistory() throws Exception {
+        var group = row(true);
+        var next = UUID.randomUUID();
+        try (var cursor = client(group,true)) {
+            cursor.visible(next); // LIVE cannot authorize a read.
+            cursor.refreshGroupHistory(group.conversationId(),group.membershipPeriod(),"2",
+                    Map.of(2L,first,9L,last,12L,next));
+            cursor.visible(last);
+            assertTrue(requests.isEmpty());
+            replies.add(reply(last,9));
+            cursor.visible(first);
+            finish();
+            assertEquals(1,requests.size());
+            assertTrue(main.isEmpty());
+            replies.add(reply(next,12));
+            cursor.visible(next);
+            finish();
+            assertEquals(2,requests.size());
+            assertTrue(cursor.active());
+        }
+    }
+
+    @Test public void refreshedGroupRejectsMissingRewrittenOrForeignPrefix() throws Exception {
+        var group = row(true);
+        for (var snapshot : List.of(Map.of(9L,last), Map.of(2L,last,9L,first),
+                Map.of(2L,first,9L,last,11L,last), Map.of(2L,first,7L,UUID.randomUUID(),9L,last))) {
+            var cursor = client(group,true);
+            cursor.refreshGroupHistory(group.conversationId(), group.membershipPeriod(),"2",snapshot);
+            assertFalse(cursor.active());
+        }
+        var cursor = client(group,true);
+        cursor.refreshGroupHistory(group.conversationId(), UUID.randomUUID(),"2",Map.of(2L,first,9L,last));
+        assertFalse(cursor.active());
+        assertTrue(requests.isEmpty());
+    }
+
     @Test public void changedLineageAfterFirstHistoryRetiresObservations() throws Exception {
         for (boolean group : new boolean[]{false,true}) {
             Summary summary = row(group);

@@ -1,0 +1,11 @@
+<resources>
+    <string name="group_manage_invite">Пригласить участника</string>
+    <string name="group_manage_leave">Выйти из группы</string>
+    <string name="group_manage_remove">Удалить участника</string>
+    <string name="group_manage_transfer">Передать права владельца</string>
+    <string name="group_manage_owner_hint">Перед выходом из группы передайте права владельца.</string>
+    <string name="group_manage_leave_confirm">Выйти из группы «%1$s»? Для возвращения понадобится новое приглашение.</string>
+    <string name="group_manage_remove_confirm">Удалить участника %1$s из группы? Он потеряет доступ к чату.</string>
+    <string name="group_manage_transfer_confirm">Передать права владельца участнику %1$s? Вы останетесь в группе без прав управления.</string>
+    <string name="group_manage_invite_confirm">Пригласить пользователя %1$s в эту группу?</string>
+</resources>

@@ -17,6 +17,19 @@ import okhttp3.*;
 
 /** One foreground host, one exclusive socket lease. All reducer transitions run on UI. */
 final class GroupIntegration implements GroupHostAdapter.Resolver {
+    // Opt-in debug evidence. No message bodies, raw identifiers, credentials or user metadata.
+    private static void traceDelivery(String event, UUID messageId) {
+        if (!MessagingFeatures.GROUP) return;
+        try {
+            if (!android.util.Log.isLoggable("NexaG14", android.util.Log.DEBUG)) return;
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(
+                    messageId.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            android.util.Log.d("NexaG14", event + " sha256=" + okio.ByteString.of(digest).hex());
+        } catch (java.security.NoSuchAlgorithmException | RuntimeException ignored) {
+            // Diagnostics must never interrupt ACK settlement or trigger a history retry.
+        }
+    }
+
     interface Socket {
         boolean send(String text);
         void close();
@@ -153,7 +166,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
         UUID generation, id;
         Socket socket;
         Runnable cancel;
-        boolean loading = true;
+        boolean loading = true, refreshing, refreshAgain;
         int bufferedBytes;
 
         // Non-null only on the single fresh attempt after a rejected continuation.
@@ -184,7 +197,20 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (!admitted()) return;
             pending.remove(key);
             var listener = outcomes.remove(key);
+            traceDelivery("persisted.ack", ack.messageId);
             if (listener != null) listener.accept(PERSISTED_ACK);
+            refreshHistory();
+        }
+
+        // ACK has no authoritative body and the server need not echo LIVE to the sender.
+        // Keep the admitted socket and pending sends. Coalesce bursts into one trailing read.
+        void refreshHistory() {
+            if (!admitted()) return;
+            if (refreshing) { refreshAgain = true; return; }
+            refreshing = true;
+            var first = link.first(50, null);
+            if (first == null) { end(); return; }
+            page(first);
         }
 
         void fail(UUID key, SendStatus status) {
@@ -264,10 +290,12 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (text == null || text.length() > 65536) { interrupted(); return; }
             try {
                 var frame = JsonParser.parseString(text).getAsJsonObject();
-                if (frame.has("type") && "timeline.page".equals(string(frame, "type"))
-                        && socket != null && socket.labEcho() && socket.premium() && admitted()
+                if (frame.has("type") && ("timeline.page".equals(string(frame, "type"))
+                        || "timeline.live".equals(string(frame, "type")))
+                        && socket != null && socket.labEcho() && socket.premium()
                         && reader != null && reader.tools() != null && reader.tools().acceptsTimelinePage()) {
-                    reader.tools().event(text);
+                    if (loading) queue(text);
+                    else if (admitted()) reader.tools().event(text);
                     return;
                 }
                 if (!frame.has("type") && frame.has("kind")) {
@@ -330,7 +358,11 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                     if (loading) { queue(text); return; }
                     var row = delivery.live(generation, text);
                     if (row != null && !link.live(ticket, row)) end();
-                    else if (row != null && reader != null && admitted()) reader.unreadInvalidation().run();
+                    else if (row != null && reader != null && admitted()) {
+                        traceDelivery("group.message.live", row.messageId);
+                        reader.unreadInvalidation().run();
+                        if (reader.active()) refreshHistory();
+                    }
                 }
             } catch (IOException | RuntimeException malformed) { if (current == this) interrupted(); }
         }
@@ -375,7 +407,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
         void historyFailed(GroupMembership.Page cursor, HistoryFailure failure) {
             switch (failure) {
                 case INVALID_CURSOR:
-                    if (cursor != null && cursor.cursor != null && previousGeneration == null
+                    if (loading && cursor != null && cursor.cursor != null && previousGeneration == null
                             && link.failed(cursor, GroupMembership.Failure.INVALID_CURSOR)) {
                         // Fence old callbacks before cancellation. Retain only the host request.
                         release();
@@ -414,7 +446,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                 if (link == null || !active()) { end(); return; }
                 cursor = link.first(50, null);
             }
-            if (!link.history(cursor, history)) { end(); return; }
+            if (!link.stageHistory(cursor, history)) { end(); return; }
             if (!active()) return;
             if (reader != null && reader.active()) {
                 for (var item : history.items) {
@@ -424,18 +456,38 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             }
             var next = link.next();
             if (next != null) { page(next); return; }
+            if (refreshing) {
+                if (!admitted()) { end(); return; }
+                if (reader != null && reader.active()) {
+                    reader.refreshGroupHistory(group, authority.period, Long.toString(authority.revision), persisted);
+                    var tools = reader.tools();
+                    if (tools != null && tools.acceptsTimelinePage())
+                        persisted.forEach((seq, mid) -> tools.historyIdentity(mid, seq));
+                }
+                persisted.clear();
+                // Re-observe actual visible bubbles only after a complete, verified history.
+                link.redrawHistory();
+                refreshing = false;
+                if (refreshAgain) {
+                    refreshAgain = false;
+                    refreshHistory();
+                }
+                return;
+            }
             ticket = link.serverBinding(id);
             if (ticket == null) { end(); return; }
             loading = false;
             if (reader != null && admitted()) {
                 reader.unreadInvalidation().run();
                 reader.history(group, authority.period, Long.toString(authority.revision), persisted);
-                persisted.clear();
                 if (reader.tools() != null) {
-                    if (socket.labEcho() && (!reader.tools().acceptsTimelinePage() || socket.premium()))
-                        reader.tools().subscribed(generation, id, text -> admitted() && socket.send(text));
-                    else reader.tools().close();
+                    if (socket.labEcho() && (!reader.tools().acceptsTimelinePage() || socket.premium())) {
+                        var tools = reader.tools();
+                        tools.subscribed(generation, id, text -> admitted() && socket.send(text));
+                        if (tools.acceptsTimelinePage()) persisted.forEach((seq, mid) -> tools.historyIdentity(mid, seq));
+                    } else reader.tools().close();
                 }
+                persisted.clear();
             }
             while (active() && !buffered.isEmpty()) receive(dequeue());
             if (active() && !request.publish()) end();

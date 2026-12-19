@@ -38,6 +38,7 @@ public final class ReadCursorClient implements AutoCloseable {
     private final boolean group;
     private final String visibility;
     private final TreeMap<Long, UUID> history = new TreeMap<>();
+    private final TreeMap<Long, UUID> groupPrefix = new TreeMap<>();
     private final Set<UUID> ids = new HashSet<>(), observed = new HashSet<>();
     private long through;
     private Call pending;
@@ -136,14 +137,35 @@ public final class ReadCursorClient implements AutoCloseable {
             return;
         }
         if (loaded) return;
+        append(persisted);
+        loaded = active();
+    }
+
+    /** Only a completed GROUP history under the same admission can extend the read prefix. */
+    public void refreshGroupHistory(UUID id, UUID authority, String groupVisibility, Map<Long, UUID> persisted) {
+        if (!active() || !group || !loaded) return;
+        if (!conversation.equals(id) || !lineage.equals(authority) || !visibility.equals(groupVisibility)) {
+            close();
+            return;
+        }
+        var ordered = new TreeMap<>(persisted);
+        long high = groupPrefix.isEmpty() ? 0 : groupPrefix.lastKey();
+        if (!ordered.headMap(high, true).equals(groupPrefix)) {
+            close();
+            return;
+        }
+        append(ordered.tailMap(high, false));
+    }
+
+    private void append(Map<Long, UUID> persisted) {
         for (var entry : persisted.entrySet()) {
             if (entry.getKey() <= 0 || entry.getValue() == null || !ids.add(entry.getValue())) {
                 close();
                 return;
             }
+            if (group) groupPrefix.put(entry.getKey(), entry.getValue());
             if (entry.getKey() > through) history.put(entry.getKey(), entry.getValue());
         }
-        loaded = true;
     }
 
     public void visible(UUID message) {
@@ -243,6 +265,7 @@ public final class ReadCursorClient implements AutoCloseable {
         if (pending != null) pending.cancel();
         pending = null;
         history.clear();
+        groupPrefix.clear();
         ids.clear();
         observed.clear();
     }

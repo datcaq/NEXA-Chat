@@ -1,0 +1,8 @@
+<resources>
+    <string name="p1_archive_loading">Cargando chats archivados…</string>
+    <string name="p1_archive_saving">Guardando…</string>
+    <string name="p1_archive_retry">Volver a sincronizar el archivo</string>
+    <string name="p1_archive_error">No se pudieron sincronizar los chats archivados.</string>
+    <string name="p1_archive_empty">No hay chats archivados.</string>
+    <string name="p1_archive_badge">%1$s (%2$d)</string>
+</resources>

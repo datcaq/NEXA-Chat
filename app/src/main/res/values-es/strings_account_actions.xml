@@ -1,0 +1,14 @@
+<resources>
+    <string name="account_delete">Eliminar cuenta</string>
+    <string name="account_delete_warning">Puedes perder para siempre el acceso a tus chats y grupos. Confirma solo tras verificar tu identidad.</string>
+    <string name="account_phone_hint">Tu número actual seguirá activo hasta que el servidor verifique el nuevo.</string>
+    <string name="account_action_off">Este servidor no admite esta acción. No se realizaron cambios.</string>
+    <string name="account_resend">Reenviar código</string>
+    <string name="account_wait">Vuelve a intentarlo en %1$d s</string>
+    <string name="account_conflict">No se puede usar el número nuevo. Revísalo.</string>
+    <string name="account_unconfirmed">El servidor no confirmó el cambio. Revisa tu cuenta antes de reintentar.</string>
+    <string name="account_confirmed">El servidor confirmó el cambio.</string>
+    <string name="account_register_off">El registro no está disponible en este servidor. Usa una cuenta existente.</string>
+    <string name="account_international">Introduce el número con + y el prefijo internacional.</string>
+    <string name="account_code_required">Introduce el código de verificación.</string>
+</resources>

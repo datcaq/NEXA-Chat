@@ -15,6 +15,7 @@ public interface ChatTools extends AutoCloseable {
     default void subscribed(UUID generation, UUID subscription, Predicate<String> send) {
         subscribed(send);
     }
+    default void historyIdentity(UUID message, long sequence) {}
     default boolean acceptsTimelinePage() { return false; }
     void event(String text);
     void mount(LinearLayout parent, EditText input, MessageDecorations decorations, BooleanSupplier ready);

@@ -1,0 +1,20 @@
+<resources>
+    <string name="flash_on">Bật đèn</string>
+    <string name="flash_off">Tắt đèn</string>
+    <string name="quick_aim">Đặt QR số điện thoại vào khung</string>
+    <string name="quick_preview">Số điện thoại chưa xác minh</string>
+    <string name="tr_search">Tìm ngôn ngữ</string>
+    <string name="tr_translate">Dịch / ẩn bản dịch</string>
+    <string name="tr_settings">Dịch trên thiết bị</string>
+    <string name="tr_wifi">Chỉ tải mô hình qua Wi-Fi</string>
+    <string name="tr_auto">Tự dịch tin nhận khi mở cuộc trò chuyện này</string>
+    <string name="tr_preview">Xem trước bản dịch</string>
+    <string name="tr_use">Dùng bản dịch làm bản nháp</string>
+    <string name="tr_models">Quản lý mô hình đã tải</string>
+    <string name="tr_empty">Chưa tải mô hình nào</string>
+    <string name="tr_delete">Xóa mô hình %1$s</string>
+    <string name="tr_identifying">Đang nhận diện ngôn ngữ…</string>
+    <string name="tr_model">Đang chuẩn bị mô hình dịch…</string>
+    <string name="tr_failed">Dịch thất bại. Chạm để thử lại.</string>
+    <string name="tr_unknown">Không xác định được, chưa hỗ trợ hoặc trùng ngôn ngữ. Chạm để thử lại.</string>
+</resources>

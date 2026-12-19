@@ -1,5 +1,34 @@
 # TV2 / TV3 Premium public contract freeze — pre-V4
 
+## Final decision — serving 752325c3
+
+This decision replaces the earlier wire trial notes below. It binds TV2 to [TV3's contract](https://github.com/datcaq/NEXA-Chat/blob/752325c308ec1d7035ebb24bb98038986f6f407a/docs/architecture/tv3/pre-v4-final/TV3_PUBLIC_CONTRACT_DIFF.md) with TV1's approved privacy, retention and canonical migration policy. APPROVED denotes field agreement within the stated profile. REQUIRES CHANGES identifies a specific executable gap. No new API names or production authorization.
+
+* Android parents 25896921d705b17bc507a8b0df8647316eb701c5 and 0baca2c6e7c9073f9d2b3a7f5882aa76d7f1de49.
+* [TV3 schemas](https://github.com/datcaq/NEXA-Chat/tree/752325c308ec1d7035ebb24bb98038986f6f407a/docs/architecture/tv3/final-runtime) and [serving vectors](https://github.com/datcaq/NEXA-Chat/blob/752325c308ec1d7035ebb24bb98038986f6f407a/docs/architecture/tv3/pre-v4-final/public-vectors.json). Serving has 32 paths. All 13 trial paths are isolated even where their spelling starts with /api/v1. Route existence in trial-openapi.json never enables serving.
+* Existing authenticated HTTP and one foreground socket. No token, content, location or receipt data in evidence. No automatic historical deletion, alternate grant, generated sequence or synthetic LIVE.
+
+| Surface | Technical decision | Serving boundary |
+|---|---|---|
+| Typed SEND/HISTORY/LIVE | REQUIRES CHANGES | DirectSend currently accepts TEXT and MEDIA with required null replyToMessageId. DirectMessage and DirectAck lack typed content. Publish the typed discriminators and protected content links in DIRECT/GROUP SEND, ACK, paginated HISTORY and LIVE. Preserve DIRECT type and GROUP messageType. Metadata cannot establish visibility or replace a missing legacy LIVE. |
+| Receipt | APPROVED for DIRECT trial PUT delivery (empty, 204) and GET receipt. REQUIRES CHANGES on serving | Publish sender HISTORY evidence including required nullable deliveredAt and readAt bound to messageId. Both null means UNKNOWN. Explicit stored recipient acknowledgment means DELIVERED. Committed read means SEEN, even when deliveredAt is null. Never infer from SEND ACK. No GROUP disclosure. |
+| Reply | APPROVED nullable visible replyToMessageId. REQUIRES CHANGES on serving | The null-only SEND field cannot carry a target. Add the same nullable UUID to ACK, LIVE and HISTORY with target in the retry fingerprint. Until then quote lookup and reply writes remain isolated. Erase inaccessible quotes, never use cached excerpts. |
+| Reaction | APPROVED trial GET/PUT reactions. REQUIRES CHANGES on serving | operationId, decimal expectedRevision, emoji nullable for removal. Response messageId, revision, mine, counts, scope. DIRECT_VISIBLE or GROUP SELF_ONLY. Publish authorized aggregate invalidation and same-actor-revision peer refresh semantics. No roster. |
+| GROUP MEDIA | APPROVED trial PUT/DELETE uploads by operation, GET attachments and whole-stream retrieval. REQUIRES CHANGES on serving | Preserve ordered distinct attachmentIds (1–8), optional caption body and atomic quota settlement. Upload returns attachmentId only. Trial metadata attachmentId, mimeType, sizeBytes, checksum replaces the isolated chunk DTO for this profile. Verify exact size, SHA-256 and signature before returning bytes. Publish serving settlement, quota failure and cancellation behavior. |
+| Voice | APPROVED trial voice-uploads, typed detail and authorized audio. REQUIRES CHANGES on serving | audio/wav PCM_S16LE mono 16 kHz, at most 60000 ms and 2000000 bytes. Preserve checksum and stage operation. Publish canonical VOICE send and HISTORY linkage. No automatic capture. |
+| Location | APPROVED trial typed detail. REQUIRES CHANGES on serving | Per-send affirmative consent and finite static point. No tracking. Publish LOCATION SEND and protected HISTORY linkage. Typed detail uses messageId, serverSequence, createdAt, kind, latitude, longitude, accuracyMeters, sha256. Voice has null coordinates and accuracy. Location has null digest. Fetch detail before map or playback. |
+| Authority and idempotency | APPROVED | New trial projections use X-Visibility-Revision plus exactly one of X-Direct-Authority or X-Membership-Period. Upload includes X-Content-SHA256. Keep existing DIRECT media upload header X-Direct-Authority-Id. Same operation, account, lineage, target and ordered payload on retry. |
+| Canonical identity | APPROVED | WireTrial checks positive signed-int64 decimal string serverSequence, UTC RFC3339 createdAt (Z or +00:00), canonical messageId, kind and nullable visible replyToMessageId. Page id and sequence map at the boundary. Deduplicate against verified REST identities per admission. Gaps are allowed. Reconnect rebinds from HISTORY. No timestamp sort or retention migration on the client. |
+| WSS and registry | APPROVED trial protocol and exact registered names. REQUIRES CHANGES for serving activation | Single nexa.premium.v1 offer and exact echo on /realtime. timeline.live and timeline.page require matching connectionGeneration, subscriptionId, conversationId, lineage and visibilityRevision. timeline.live is metadata only. Fetch protected details independently. Never persist its quote, reveal a typed body or manufacture a row. |
+
+The reserved registry keys premium-wss.v1, reply.v1, reaction.v1, group-media.v1, voice.v1, location.v1 and canonical-timeline.v1 are absent from the serving capability response. read-receipt.v1 is false. All eight stay OFF. A trial receipt lookup is separate from socket delivery disclosure. No DELIVERY_CONFIRMED processing. Ordinary lab remains on nexa.premium.lab.v1. There is no public typed SEND fallback. Existing isolated lab writes are used only to create trial records.
+
+### TV1 integration
+
+The delivery branch already contains TV1 0baca2c6 and TV2 25896921. On that exact TV1 baseline fast-forward to the published delivery commit after verifying ancestry. Do not cherry-pick the merge, reapply older freezes or merge main. Keep requestRows, ownsRequest, pendingWith and snapshotReady together. Both GROUP pin conflicts were resolved with the verified 752325c3 release digest. No TV1 UI changes relative to 0baca2c6. Leave nexaPremiumWireTrial and nexaStageDisposableLab unset in the final APK. Production OFF, R08 DENY, R05 production REJECTED. See [Android evidence and TV3 reproducer](TV2-752325C3-ACCEPTANCE.md).
+
+## Historical record
+
 ## Wire trial alignment at TV3 8bb8af5b
 
 This section supersedes the earlier blanket negotiation freeze only for the explicit disposable wire trial. The [TV3 diff](https://github.com/datcaq/NEXA-Chat/blob/8bb8af5bfe5174d10a262cab7aaf29a3ad6da7f1/docs/architecture/tv3/pre-v4-final/TV3_PUBLIC_CONTRACT_DIFF.md) references an older Android revision. The Android parent here is 634b11a6889649e5146aa9072e23ef6dc899b20f. Preserve its verified GROUP release pin and G14 evidence. This separate artifact is for the lab trial.

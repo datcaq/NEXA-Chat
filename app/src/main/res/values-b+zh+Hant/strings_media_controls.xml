@@ -1,0 +1,5 @@
+<resources>
+    <string name="media_seek">調整影片播放進度</string>
+    <string name="media_open_pdf">開啟 PDF · %1$s</string>
+    <string name="media_share_item">分享 · %1$s</string>
+</resources>

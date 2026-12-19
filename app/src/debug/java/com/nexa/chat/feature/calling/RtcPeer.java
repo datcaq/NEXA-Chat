@@ -1,6 +1,8 @@
 package com.nexa.chat.feature.calling;
 
 import android.Manifest;
+import android.view.View;
+import com.nexa.chat.R;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.*;
@@ -10,9 +12,12 @@ import org.webrtc.*;
 import org.webrtc.PeerConnection.*;
 
 /** Debug peer only. Factory, EGL context and ICE policy are provided by the authorized owner. */
-public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController, CameraController, PeerConnection.Observer {
+public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController, CameraController, CallVideoOutput, PeerConnection.Observer {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Context context;
+    private final RtcAudioRoute route;
+    private VideoBinding surfaces;
+    private boolean mirror = true;
     private final PeerConnectionFactory factory;
     private final RTCConfiguration config;
     private final CameraVideoCapturer capture;
@@ -31,6 +36,7 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
     public RtcPeer(Context context, PeerConnectionFactory factory, RTCConfiguration config,
                    CameraVideoCapturer capture, EglBase.Context egl) {
         this.context = context.getApplicationContext();
+        route = new RtcAudioRoute(this.context);
         this.factory = factory;
         this.config = config;
         this.capture = capture;
@@ -133,6 +139,18 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
         return true;
     }
 
+    @Override public boolean canRoute() {
+        return !closed && pc != null && admission.valid() && route.supported();
+    }
+
+    @Override public boolean speakerOn() { return canRoute() && route.isSpeaker(); }
+
+    @Override public boolean routeSpeaker(boolean enabled) {
+        return canRoute() && route.select(enabled, () -> post(listener::mediaChanged));
+    }
+
+    @Override public void releaseRoute() { route.release(); }
+
     private boolean cameraAllowed() {
         return admission.valid() && context.checkSelfPermission(Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED;
@@ -164,24 +182,99 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
     @Override public boolean switchCamera() {
         if (closed || !capturing || !cameraAllowed()) return false;
         capture.switchCamera(new CameraVideoCapturer.CameraSwitchHandler() {
-            @Override public void onCameraSwitchDone(boolean front) {}
-            @Override public void onCameraSwitchError(String error) { post(() -> camera(false)); }
+            @Override public void onCameraSwitchDone(boolean front) {
+                post(() -> {
+                    mirror = front;
+                    if (surfaces != null && surfaces.preview != null) surfaces.preview.setMirror(front);
+                });
+            }
+            @Override public void onCameraSwitchError(String error) { post(() -> listener.failed()); }
         });
         return true;
     }
 
+    @Override public CallVideoOutput.Binding attachVideo(Context themedContext) {
+        if (closed || pc == null || !admission.video || !admission.valid() || egl == null) return null;
+        if (surfaces != null) surfaces.close();
+        VideoBinding next = new VideoBinding();
+        try {
+            // getReceivers replaces native wrappers. Detach the prior sinks before reading it.
+            for (RtpReceiver receiver : pc.getReceivers()) {
+                if (receiver.track() instanceof VideoTrack) {
+                    next.attach(themedContext, (VideoTrack)receiver.track(), false);
+                    break;
+                }
+            }
+            if (capturing && video != null && cameraAllowed()) next.attach(themedContext, video, true);
+            return surfaces = next;
+        } catch (RuntimeException unavailable) {
+            next.close();
+            post(() -> listener.failed());
+            return null;
+        }
+    }
+
+    private final class VideoBinding implements CallVideoOutput.Binding {
+        private final Map<SurfaceViewRenderer, VideoTrack> tracks = new LinkedHashMap<>();
+        private SurfaceViewRenderer preview;
+
+        void attach(Context themedContext, VideoTrack track, boolean local) {
+            var sink = new SurfaceViewRenderer(themedContext);
+            sink.setSecure(true);
+            sink.setContentDescription(themedContext.getText(local ? R.string.call_local_video : R.string.call_remote_video));
+            tracks.put(sink, track);
+            sink.init(egl, null);
+            sink.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);
+            sink.setMirror(local && mirror);
+            if (local) preview = sink;
+            track.addSink(sink);
+        }
+
+        public List<View> views() { return new ArrayList<>(tracks.keySet()); }
+
+        public void close() {
+            if (surfaces == this) surfaces = null;
+            preview = null;
+            for (var entry : tracks.entrySet()) {
+                cleanup(() -> entry.getValue().removeSink(entry.getKey()));
+                cleanup(entry.getKey()::release);
+            }
+            tracks.clear();
+        }
+    }
+
+    @Override public void onTrack(RtpTransceiver track) { post(() -> listener.mediaChanged()); }
+    @Override public void onRemoveTrack(RtpReceiver receiver) { post(() -> listener.mediaChanged()); }
+
+    // A failed native device must not prevent release of the other tracks and renderers.
+    private static void cleanup(Runnable release) {
+        try { release.run(); }
+        catch (RuntimeException retired) { /* never log native media or peer details */ }
+    }
+
     @Override public void close() {
         if (closed) return;
-        if (capturing) camera(false);
         closed = true;
         gathering = null;
-        if (pc != null) pc.dispose();
-        if (capture != null) capture.dispose();
-        if (texture != null) texture.dispose();
-        if (video != null) video.dispose();
-        if (audio != null) audio.dispose();
-        if (videoSource != null) videoSource.dispose();
-        if (audioSource != null) audioSource.dispose();
+        if (pc != null) cleanup(() -> pc.setAudioRecording(false));
+        if (audio != null) cleanup(() -> audio.setEnabled(false));
+        if (video != null) cleanup(() -> video.setEnabled(false));
+        if (capturing) {
+            capturing = false;
+            cleanup(() -> {
+                try { capture.stopCapture(); }
+                catch (InterruptedException stopped) { Thread.currentThread().interrupt(); }
+            });
+        }
+        releaseRoute();
+        if (surfaces != null) surfaces.close();
+        if (pc != null) cleanup(pc::dispose);
+        if (capture != null) cleanup(capture::dispose);
+        if (texture != null) cleanup(texture::dispose);
+        if (video != null) cleanup(video::dispose);
+        if (audio != null) cleanup(audio::dispose);
+        if (videoSource != null) cleanup(videoSource::dispose);
+        if (audioSource != null) cleanup(audioSource::dispose);
     }
 
     @Override public void onSignalingChange(SignalingState state) {}

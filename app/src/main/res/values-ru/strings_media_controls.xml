@@ -1,0 +1,5 @@
+<resources>
+    <string name="media_seek">Перемотка видео</string>
+    <string name="media_open_pdf">Открыть PDF · %1$s</string>
+    <string name="media_share_item">Поделиться · %1$s</string>
+</resources>

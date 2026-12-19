@@ -1,0 +1,14 @@
+<resources>
+    <string name="account_delete">계정 삭제</string>
+    <string name="account_delete_warning">채팅과 그룹에 영구적으로 접근하지 못할 수 있습니다. 본인 확인 후에만 확정하세요.</string>
+    <string name="account_phone_hint">서버에서 새 번호를 인증할 때까지 기존 번호가 유지됩니다.</string>
+    <string name="account_action_off">이 서버는 해당 작업을 지원하지 않습니다. 변경 사항이 없습니다.</string>
+    <string name="account_resend">인증 코드 다시 보내기</string>
+    <string name="account_wait">%1$d초 후 다시 시도하세요</string>
+    <string name="account_conflict">새 번호를 사용할 수 없습니다. 다시 확인하세요.</string>
+    <string name="account_unconfirmed">서버에서 변경을 확인하지 못했습니다. 다시 시도하기 전에 계정을 확인하세요.</string>
+    <string name="account_confirmed">서버에서 변경을 확인했습니다.</string>
+    <string name="account_register_off">이 서버에서는 가입할 수 없습니다. 기존 계정을 사용하세요.</string>
+    <string name="account_international">+와 국가 코드를 포함해 입력하세요.</string>
+    <string name="account_code_required">인증 코드를 입력하세요.</string>
+</resources>

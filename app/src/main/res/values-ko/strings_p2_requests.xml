@@ -1,0 +1,14 @@
+<resources>
+    <string name="requests_off">이 서버에서는 메시지 요청을 사용할 수 없습니다. 초안은 이 화면에만 표시되며 전송되지 않습니다.</string>
+    <string name="requests_policy">한 번에 하나의 자기소개만 텍스트로 보낼 수 있습니다. 요청은 30일 후에 만료됩니다. 거절된 경우 7일 후에 다시 보낼 수 있습니다.</string>
+    <string name="requests_compose">소개 메시지 작성</string>
+    <string name="requests_text">자기소개를 입력하세요</string>
+    <string name="requests_pending">응답을 기다리는 중입니다. 서버에서 요청 수락을 확인한 후에만 채팅할 수 있습니다.</string>
+    <string name="requests_accepted">수락되었습니다. 자동으로 친구가 되지는 않습니다.</string>
+    <string name="requests_declined">거절되었습니다. 7일 후에 다시 요청할 수 있습니다.</string>
+    <string name="requests_expired">요청이 만료되었습니다.</string>
+    <string name="requests_error">메시지 요청을 업데이트할 수 없습니다. 다시 시도하세요.</string>
+    <string name="requests_new_intro">새 소개 메시지 작성</string>
+    <string name="requests_reverse">이 사용자가 이미 요청을 보냈어요. 채팅을 시작하기 전에 요청을 확인하세요.</string>
+    <string name="requests_view">요청 보기</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="call_busy">다른 통화가 진행 중입니다</string>
+    <string name="call_timeout">통화 시간이 초과되었습니다</string>
+    <string name="call_declined">통화가 거절되었습니다</string>
+    <string name="call_cancelled">통화가 취소되었습니다</string>
+    <string name="call_permission">이 기능을 사용하려면 마이크 또는 카메라 접근을 허용하세요.</string>
+    <string name="call_local_video">내 영상</string>
+    <string name="call_remote_video">상대방 영상</string>
+</resources>

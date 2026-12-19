@@ -1,0 +1,11 @@
+<resources>
+    <string name="group_manage_invite">Mời thành viên</string>
+    <string name="group_manage_leave">Rời nhóm</string>
+    <string name="group_manage_remove">Xóa thành viên</string>
+    <string name="group_manage_transfer">Chuyển quyền trưởng nhóm</string>
+    <string name="group_manage_owner_hint">Hãy chuyển quyền trưởng nhóm trước khi rời nhóm.</string>
+    <string name="group_manage_leave_confirm">Rời nhóm “%1$s”? Bạn sẽ cần lời mời mới để tham gia lại.</string>
+    <string name="group_manage_remove_confirm">Xóa %1$s khỏi nhóm? Người này sẽ mất quyền truy cập trò chuyện.</string>
+    <string name="group_manage_transfer_confirm">Chuyển quyền trưởng nhóm cho %1$s? Bạn sẽ trở thành thành viên và mất quyền quản lý nhóm.</string>
+    <string name="group_manage_invite_confirm">Mời %1$s tham gia nhóm này?</string>
+</resources>

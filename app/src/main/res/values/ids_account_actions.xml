@@ -1,0 +1,5 @@
+<resources>
+    <item type="id" name="security_phone" />
+    <item type="id" name="security_delete" />
+    <item type="id" name="account_action_off" />
+</resources>

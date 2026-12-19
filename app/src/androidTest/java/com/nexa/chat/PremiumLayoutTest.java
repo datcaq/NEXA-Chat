@@ -143,7 +143,8 @@ public class PremiumLayoutTest {
                 draw(view, 412, dark, "list");
                 var wrapper = view.withSearch();
                 draw(wrapper, 412, dark, "inbox");
-                var search = (android.widget.EditText) ((LinearLayout) wrapper).getChildAt(0);
+                LinearLayout searchLine = wrapper.findViewById(R.id.quick_search_line);
+                var search = (android.widget.EditText) searchLine.getChildAt(0);
                 search.setText("nguyen");
                 var rows = (LinearLayout) view.getChildAt(0);
                 assertEquals(View.GONE, rows.getChildAt(0).getVisibility());

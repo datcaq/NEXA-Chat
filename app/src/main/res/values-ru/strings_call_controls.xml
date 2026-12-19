@@ -1,0 +1,9 @@
+<resources>
+    <string name="call_busy">Уже идёт другой звонок</string>
+    <string name="call_timeout">Время ожидания истекло</string>
+    <string name="call_declined">Звонок отклонён</string>
+    <string name="call_cancelled">Звонок отменён</string>
+    <string name="call_permission">Разрешите доступ к микрофону или камере для использования этой функции.</string>
+    <string name="call_local_video">Ваше видео</string>
+    <string name="call_remote_video">Видео собеседника</string>
+</resources>

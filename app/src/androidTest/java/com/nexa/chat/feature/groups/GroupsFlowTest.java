@@ -184,6 +184,31 @@ public class GroupsFlowTest {
   }
 
   @Test
+  public void verifiedMemberMustConfirmLeaveBeforeDetailsAndInventoryAreRetired() {
+    groups.lifecycle = UUID.randomUUID();
+    groups.managementUser = userId;
+    groups.groupRows = 1;
+    try (ActivityScenario<GroupsActivity> scenario = ActivityScenario.launch(GroupsActivity.class)) {
+      onView(withId(R.id.groups_row_action)).perform(click());
+      onView(withText(R.string.group_manage_transfer)).check(doesNotExist());
+      onView(withText(R.string.group_manage_remove)).check(doesNotExist());
+      onView(withText(R.string.group_manage_invite)).check(doesNotExist());
+      onView(withText(R.string.group_manage_leave)).perform(scrollTo(), click());
+      onView(withId(android.R.id.button2)).perform(click());
+      Assert.assertEquals(0, groups.left);
+      onView(withText(R.string.group_manage_leave)).perform(scrollTo(), click());
+      scenario.recreate();
+      // The activity and its restored confirmation dialog are distinct window roots.
+      onView(withId(android.R.id.button1))
+          .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+      onView(withText(R.string.groups_no_groups)).check(matches(isDisplayed()));
+      onView(withText("Study 0")).check(doesNotExist());
+      Assert.assertEquals(1, groups.left);
+      Assert.assertEquals(1, groups.invalidations);
+    }
+  }
+
+  @Test
   public void incomingAcceptAndReject() {
     try (ActivityScenario<GroupsActivity> ignored = ActivityScenario.launch(GroupsActivity.class)) {
       onView(withText(R.string.groups_incoming)).perform(click());
@@ -386,6 +411,30 @@ public class GroupsFlowTest {
     int listCalls;
     int groupRows;
     boolean failList;
+    UUID lifecycle, managementUser;
+    final UUID managementGroup = UUID.randomUUID(), membershipPeriod = UUID.randomUUID();
+    int left, invalidations;
+
+    public UUID lifecycleSession() { return lifecycle; }
+    public void refreshInbox() { invalidations++; }
+    public void authority(String group, Result<Authority> callback) {
+      Assert.assertEquals(managementGroup.toString(), group);
+      var authority = new Authority();
+      authority.accountId = managementUser;
+      authority.sessionId = lifecycle;
+      authority.conversationId = managementGroup;
+      authority.membershipGeneration = authority.membershipPeriodId = membershipPeriod;
+      authority.status = "ACTIVE";
+      authority.role = "MEMBER";
+      callback.success(authority);
+    }
+    public void leave(String group, UUID period, Result<Void> callback) {
+      Assert.assertEquals(managementGroup.toString(), group);
+      Assert.assertEquals(membershipPeriod, period);
+      left++;
+      groupRows = 0;
+      callback.success(null);
+    }
 
     public void close() {
       closed = true;
@@ -413,7 +462,7 @@ public class GroupsFlowTest {
     private Summary summary(int index) {
       Summary value = new Summary();
       value.conversation = new Conversation();
-      value.conversation.id = "group-" + index;
+      value.conversation.id = lifecycle == null ? "group-" + index : managementGroup.toString();
       value.conversation.title = "Study " + index;
       value.myRole = "MEMBER";
       value.memberCount = 1;
@@ -447,13 +496,13 @@ public class GroupsFlowTest {
 
     public void details(String id, Result<Summary> c) {
       if (groupRows == 0) c.failure("HTTP_404");
-      else c.success(summary(Integer.parseInt(id.substring("group-".length()))));
+      else c.success(summary(lifecycle == null ? Integer.parseInt(id.substring("group-".length())) : 0));
     }
 
     public void members(String id, int p, Result<Page<Member>> c) {
       Page<Member> result = new Page<>();
       Member member = new Member();
-      member.userId = "member-" + id;
+      member.userId = lifecycle == null ? "member-" + id : managementUser.toString();
       member.role = "MEMBER";
       member.status = "ACTIVE";
       result.items = List.of(member);

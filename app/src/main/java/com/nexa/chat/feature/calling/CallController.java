@@ -4,6 +4,7 @@ import android.os.SystemClock;
 import android.view.View;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
+import com.nexa.chat.R;
 import com.nexa.chat.ui.CallPanel;
 import com.nexa.chat.ui.CallPanel.Action;
 import com.nexa.chat.ui.CallPanel.State;
@@ -65,7 +66,7 @@ public final class CallController implements AutoCloseable {
     }
 
     public boolean incoming(DirectCall next) {
-        return next.state() == CallStateMachine.State.INCOMING && install(next);
+        return next != null && next.state() == CallStateMachine.State.INCOMING && install(next);
     }
 
     private void update() { if (refresh != null) refresh.run(); }
@@ -83,9 +84,35 @@ public final class CallController implements AutoCloseable {
             public boolean video() { return call != null && call.scope.video; }
             public boolean muted() { return call == null || call.muted(); }
             public boolean cameraOn() { return call != null && call.videoEnabled(); }
-            public boolean speaker() { return false; }
+            private CallVideoOutput.Binding videoBinding;
+            public boolean speaker() { return current() && call != null && call.speakerOn(); }
+            public Object admission() { return call == null ? this : call; }
+            public int statusLabel() {
+                if (call == null) return 0;
+                switch (call.endReason()) {
+                    case TIMEOUT: return R.string.call_timeout;
+                    case DECLINED: return R.string.call_declined;
+                    case CANCELLED: return R.string.call_cancelled;
+                    default: return 0;
+                }
+            }
+            public boolean busy() {
+                return current() && call == null && owner != null && owner.session() != null;
+            }
             public String identity() { return title == null ? "" : title; }
-            public List<View> tiles() { return Collections.emptyList(); }
+            public List<View> tiles() {
+                releaseTiles();
+                if (!current() || call == null || !permits.test(call.scope)) return Collections.emptyList();
+                var output = call.videoOutput();
+                if (output == null) return Collections.emptyList();
+                videoBinding = output.attachVideo(activity);
+                return videoBinding == null ? Collections.emptyList() : videoBinding.views();
+            }
+            public void releaseTiles() {
+                var old = videoBinding;
+                videoBinding = null;
+                if (old != null) old.close();
+            }
             public long connectedElapsedRealtime() {
                 if (call == null || call.connectedAt() == 0) return 0;
                 return SystemClock.elapsedRealtime() - (System.nanoTime()-call.connectedAt())/1000000L;
@@ -105,14 +132,17 @@ public final class CallController implements AutoCloseable {
                     case CONNECTING:
                     case RECONNECTING: return a == Action.END;
                     case CONNECTED: return a == Action.END || a == Action.MUTE
+                            || a == Action.SPEAKER && call.canRoute()
                             || video() && (a == Action.CAMERA || a == Action.FLIP && cameraOn());
                     default: return a == Action.END;
                 }
             }
             public boolean available(Action a) {
+                if (!current()) return false;
                 if (a == Action.VOICE || a == Action.VIDEO)
-                    return factory != null && factory.available(a == Action.VIDEO);
-                return call != null && (call.terminal() || permits.test(call.scope));
+                    return call == null && factory != null && auth != null && owner != null
+                            && !busy() && factory.available(a == Action.VIDEO);
+                return call != null && (call.terminal() ? a == Action.END : permits.test(call.scope));
             }
             public void dispatch(Action action) {
                 if (!allowed(action) || !available(action)) return;
@@ -127,6 +157,7 @@ public final class CallController implements AutoCloseable {
                         break;
                     case ACCEPT: call.accept(); break;
                     case MUTE: call.microphone(muted()); break;
+                    case SPEAKER: call.routeSpeaker(!speaker()); break;
                     case CAMERA: call.camera(!cameraOn()); break;
                     case FLIP: call.switchCamera(); break;
                     case END:
@@ -141,6 +172,7 @@ public final class CallController implements AutoCloseable {
             public void observe(Runnable r) { refresh = observer = r; }
             public void detach() {
                 detached = true;
+                releaseTiles();
                 if (refresh == observer) refresh = null;
                 observer = null;
             }
@@ -150,8 +182,10 @@ public final class CallController implements AutoCloseable {
     @Override public void close() {
         closed = true;
         if (call != null) {
+            call.observe(() -> {});
             if (owner != null) owner.revoke(call.scope);
             call.close();
+            call = null;
         }
         update();
         refresh = null;

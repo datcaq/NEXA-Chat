@@ -40,6 +40,7 @@ public final class AuthFragment extends Fragment {
     private final ForegroundAuthSession foreground;
     private AuthViewModel viewModel;
     private TextWatcher phoneWatcher;
+    private androidx.appcompat.app.AlertDialog registrationNotice;
     private boolean ownsSecureWindowFlag;
     private String region;
 
@@ -90,7 +91,8 @@ public final class AuthFragment extends Fragment {
 
             @Override
             public void onTextChanged(CharSequence text, int start, int before, int count) {
-                protectPasswordFromCapture(text.length() != 0);
+                if (getView() != view) return;
+                protectCredentials(text.length() != 0 || otp.length() != 0);
                 if (text.length() != 0) {
                     passwordField.setError(null);
                 }
@@ -103,6 +105,15 @@ public final class AuthFragment extends Fragment {
         TextInputLayout phoneField = view.findViewById(R.id.auth_phone_field);
         TextInputLayout otpField = view.findViewById(R.id.auth_otp_field);
 
+        otp.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                if (getView() != view) return;
+                protectCredentials(text.length() != 0 || password.length() != 0);
+                if (text.length() != 0) otpField.setError(null);
+            }
+            @Override public void afterTextChanged(Editable text) {}
+        });
         setupCountries(country, countryField, phoneField);
         View submit = view.findViewById(R.id.auth_submit);
         submit.setOnClickListener(v -> {
@@ -165,11 +176,30 @@ public final class AuthFragment extends Fragment {
         password.setOnEditorActionListener((field, action, event) -> submitFromKeyboard(submit, action));
         otp.setOnEditorActionListener((field, action, event) -> submitFromKeyboard(submit, action));
 
-        view.findViewById(R.id.auth_forgot).setOnClickListener(v ->
-                new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.v4_forgot).setMessage(R.string.v4_recovery)
-                        .setPositiveButton(android.R.string.ok, null).show());
+        view.findViewById(R.id.auth_forgot).setOnClickListener(v -> {
+            if (!v.isEnabled() || getView() != view || !isResumed()
+                    || viewModel.screen() != AuthViewModel.Screen.SIGN_IN) return;
+            resetPassword(password, passwordField);
+            passwordField.setError(null);
+            WindowCompat.getInsetsController(requireActivity().getWindow(), view)
+                    .hide(WindowInsetsCompat.Type.ime());
+            AccountAction.show(this, AccountAction.Operation.RECOVER, this::isResumed, null);
+        });
         view.findViewById(R.id.auth_switch).setOnClickListener(v -> {
+            // Keep the demo registration preview out of the real, authenticated launcher.
+            if (foreground != null && viewModel.screen() == AuthViewModel.Screen.SIGN_IN
+                    && !viewModel.hasRegistrationOwner()) {
+                resetPassword(password, passwordField);
+                if (!isResumed() || registrationNotice != null) return;
+                registrationNotice = new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.auth_register).setMessage(R.string.account_register_off)
+                        .setPositiveButton(android.R.string.ok, null).create();
+                registrationNotice.setOnDismissListener(d -> {
+                    if (d == registrationNotice) registrationNotice = null;
+                });
+                registrationNotice.show();
+                return;
+            }
             countryField.setError(null);
             phoneField.setError(null);
             otpField.setError(null);
@@ -230,6 +260,10 @@ public final class AuthFragment extends Fragment {
 
     @Override
     public void onPause() {
+        if (registrationNotice != null) {
+            registrationNotice.dismiss();
+            registrationNotice = null;
+        }
         View view = getView();
         if (view != null) {
             TextInputEditText password = view.findViewById(R.id.auth_password);
@@ -248,7 +282,7 @@ public final class AuthFragment extends Fragment {
             phone.removeTextChangedListener(phoneWatcher);
             phoneWatcher = null;
         }
-        protectPasswordFromCapture(false);
+        protectCredentials(false);
         super.onDestroyView();
     }
 
@@ -267,13 +301,14 @@ public final class AuthFragment extends Fragment {
         password.setText(null);
     }
 
-    private void protectPasswordFromCapture(boolean containsPassword) {
+    private void protectCredentials(boolean containsSecret) {
+        if (getActivity() == null) return;
         Window window = requireActivity().getWindow();
         int secureFlag = WindowManager.LayoutParams.FLAG_SECURE;
-        if (containsPassword && (window.getAttributes().flags & secureFlag) == 0) {
+        if (containsSecret && (window.getAttributes().flags & secureFlag) == 0) {
             window.addFlags(secureFlag);
             ownsSecureWindowFlag = true;
-        } else if (!containsPassword && ownsSecureWindowFlag) {
+        } else if (!containsSecret && ownsSecureWindowFlag) {
             window.clearFlags(secureFlag);
             ownsSecureWindowFlag = false;
         }
@@ -358,9 +393,12 @@ public final class AuthFragment extends Fragment {
         boolean canChangeInput = !state.loading || viewModel.isRegistrationPending();
         view.findViewById(R.id.auth_country_field).setEnabled(canChangeInput);
         view.findViewById(R.id.auth_phone_field).setEnabled(canChangeInput);
-        otpField.setEnabled(!state.loading);
+        // This repository issues challenges only. Never collect a code it cannot verify.
+        otpField.setEnabled(otp && !state.loading && !challengeReady);
         View passwordField = view.findViewById(R.id.auth_password_field);
-        view.findViewById(R.id.auth_forgot).setVisibility(signIn ? View.VISIBLE : View.GONE);
+        View forgot = view.findViewById(R.id.auth_forgot);
+        forgot.setVisibility(signIn ? View.VISIBLE : View.GONE);
+        forgot.setEnabled(signIn && !state.loading);
         passwordField.setVisibility(signIn ? View.VISIBLE : View.GONE);
         passwordField.setEnabled(!state.loading);
         submit.setEnabled(!state.loading && !challengeReady);

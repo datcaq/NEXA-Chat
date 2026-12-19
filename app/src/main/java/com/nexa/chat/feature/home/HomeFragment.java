@@ -17,7 +17,54 @@ import com.nexa.chat.R;
 public final class HomeFragment extends Fragment {
     private static final String TAB_KEY = "home.selectedTab";
 
+    private final QuickActions quick = new QuickActions(this);
+    final RequestPanel requests = new RequestPanel(this, () -> quick.current.getAsBoolean());
+
+    public void openRequests() {
+        if (isResumed() && getView() != null) requests.open();
+    }
+
+    public void bindQuickActions(java.util.function.BooleanSupplier current) {
+        quick.current = current;
+    }
+
     private Runnable signOut, create;
+    private java.util.function.Supplier<SessionManagement> securityFactory;
+    private AccountSecurity security;
+    private java.util.function.Supplier<com.nexa.chat.feature.auth.session.PasswordChange> passwordFactory;
+    private com.nexa.chat.feature.messaging.realtime.DirectConversationListView unreadOwner;
+
+    public void bindPassword(java.util.function.Supplier<com.nexa.chat.feature.auth.session.PasswordChange> factory) {
+        passwordFactory = factory;
+    }
+
+    public void bindGlobalUnread(com.nexa.chat.feature.messaging.realtime.DirectConversationListView list) {
+        unreadOwner = list;
+    }
+
+    public void bindSecurity(java.util.function.Supplier<SessionManagement> factory) {
+        securityFactory = factory;
+    }
+
+    void security(Runnable profile, Runnable privacy) {
+        if (security != null) security.close();
+        security = new AccountSecurity(this, securityFactory == null ? null : securityFactory.get(),
+                passwordFactory, profile, privacy);
+    }
+
+    public void closeSecurity() {
+        requests.clear();
+        if (security != null) {
+            security.close();
+            security = null;
+        }
+    }
+
+    @Override public void onStop() {
+        closeSecurity();
+        super.onStop();
+    }
+
     private androidx.activity.OnBackPressedCallback back;
 
     public void bindMenu(Runnable signOut, Runnable create) {
@@ -58,6 +105,10 @@ public final class HomeFragment extends Fragment {
     }
 
     private Runnable unread;
+    public void bindInvitations(com.nexa.chat.feature.messaging.v4.QrInvitationAdapter adapter) {
+        quick.invitations = adapter;
+    }
+
     public void bindUnread(Runnable action) { unread = action; }
 
     public String selectedTab() { return selectedTab.name(); }
@@ -77,13 +128,7 @@ public final class HomeFragment extends Fragment {
         for (HomeTab tab : HomeTab.values()) {
             if (tab == HomeTab.MENU) continue;
             Fragment screen = tab == HomeTab.CONTACTS ? contacts : tab == HomeTab.PROFILE ? profile : null;
-            if (screen != null) {
-                if (getChildFragmentManager().findFragmentById(containerId(tab)) == null) {
-                    getChildFragmentManager().beginTransaction()
-                            .replace(containerId(tab), screen).commitNow();
-                }
-                continue;
-            }
+            if (screen != null) continue; // Mount only when needed by the tab or account menu.
             ViewGroup container = view.findViewById(containerId(tab));
             if (tab == HomeTab.MESSAGES && messages != null) {
                 container.addView(messages, new ViewGroup.LayoutParams(-1, -1));
@@ -99,6 +144,12 @@ public final class HomeFragment extends Fragment {
         }
 
         BottomNavigationView navigation = view.findViewById(R.id.home_navigation);
+        if (unreadOwner != null) {
+            unreadOwner.observeGlobalUnread(value -> {
+                if (getView() == view) NavigationUnread.show(navigation, value);
+            });
+            NavigationUnread.show(navigation, unreadOwner.globalUnread());
+        }
         back = new androidx.activity.OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed() {
                 navigation.setSelectedItemId(R.id.home_tab_menu);
@@ -137,10 +188,21 @@ public final class HomeFragment extends Fragment {
         });
     }
 
+    @Override public void onResume() {
+        super.onResume();
+        quick.resume();
+    }
+
+    @Override public void onPause() {
+        quick.pause();
+        super.onPause();
+    }
+
     @Override public void onConfigurationChanged(@NonNull android.content.res.Configuration config) {
         super.onConfigurationChanged(config);
         if (getView() == null) return;
         View title = getView().findViewById(R.id.home_tab_title);
+        quick.position(getView());
         boolean compact = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 && selectedTab != HomeTab.PROFILE && selectedTab != HomeTab.GROUPS;
         ((View) title.getParent()).setVisibility(compact ? View.GONE : View.VISIBLE);
@@ -148,9 +210,12 @@ public final class HomeFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        if (unreadOwner != null) unreadOwner.observeGlobalUnread(ignored -> {});
+        closeSecurity();
         if (messages != null && messages.getParent() instanceof ViewGroup) {
             ((ViewGroup) messages.getParent()).removeView(messages);
         }
+        quick.release();
         super.onDestroyView();
     }
 
@@ -160,10 +225,25 @@ public final class HomeFragment extends Fragment {
         outState.putString(TAB_KEY, selectedTab.name());
     }
 
+    private void mountChild(HomeTab tab, Fragment child) {
+        if (child == null) return;
+        var manager = getChildFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentById(containerId(tab)) == null) {
+            manager.beginTransaction().replace(containerId(tab), child).commitNow();
+        }
+    }
+
     private void renderTab(View view, BottomNavigationView navigation) {
+        // Menu reads the profile identity and the outgoing block list.
+        if (selectedTab == HomeTab.CONTACTS || selectedTab == HomeTab.MENU)
+            mountChild(HomeTab.CONTACTS, contacts);
+        if (selectedTab == HomeTab.PROFILE || selectedTab == HomeTab.MENU)
+            mountChild(HomeTab.PROFILE, profile);
         TextView title = view.findViewById(R.id.home_tab_title);
         boolean detail = selectedTab == HomeTab.PROFILE || selectedTab == HomeTab.GROUPS;
         back.setEnabled(detail);
+        quick.position(view);
+        quick.render(view, selectedTab == HomeTab.MESSAGES, contacts != null, create);
         ((View) title.getParent()).setVisibility(!detail && getResources().getConfiguration().orientation
                 == android.content.res.Configuration.ORIENTATION_LANDSCAPE ? View.GONE : View.VISIBLE);
         title.setText(selectedTab == HomeTab.PROFILE ? getString(R.string.home_profile)

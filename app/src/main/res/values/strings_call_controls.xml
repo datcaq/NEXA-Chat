@@ -1,0 +1,9 @@
+<resources>
+    <string name="call_busy">Another call is in progress</string>
+    <string name="call_timeout">Call timed out</string>
+    <string name="call_declined">Call declined</string>
+    <string name="call_cancelled">Call cancelled</string>
+    <string name="call_permission">Allow access to the microphone or camera to use this feature.</string>
+    <string name="call_local_video">Your video</string>
+    <string name="call_remote_video">Remote video</string>
+</resources>

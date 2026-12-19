@@ -2,7 +2,6 @@
     <string name="v4_security">Account and security</string>
     <string name="v4_forgot">Forgot password?</string>
     <string name="v4_recovery">Password recovery is unavailable on this server. Contact the administrator. Never share your password or verification codes.</string>
-    <string name="v4_account">Edit your profile and control who can find you by phone. Password changes, phone changes, device management and account deletion are unavailable on this server.</string>
     <string name="v4_play">Play video</string>
     <string name="v4_pause">Pause</string>
     <string name="v4_loading">Loading video…</string>

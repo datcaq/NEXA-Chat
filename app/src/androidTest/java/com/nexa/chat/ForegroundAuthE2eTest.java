@@ -112,8 +112,12 @@ public final class ForegroundAuthE2eTest {
             assertSameScope(scenario, first);
             scenario.onActivity(activity -> {
                 assertEquals(draft, ((EditText) activity.findViewById(R.id.profile_name)).getText().toString());
-                var root = (android.widget.LinearLayout) activity.findViewById(R.id.main_content).getParent();
-                root.getChildAt(0).performClick();
+            });
+            onView(withId(R.id.home_tab_menu)).perform(click());
+            onView(withId(R.id.menu_logout)).perform(androidx.test.espresso.action.ViewActions.scrollTo(), click());
+            onView(withId(android.R.id.button1))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            scenario.onActivity(activity -> {
                 assertNull(activity.currentForegroundHome());
                 assertNull(activity.findViewById(R.id.profile_name));
             });

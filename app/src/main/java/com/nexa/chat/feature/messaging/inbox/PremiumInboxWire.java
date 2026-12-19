@@ -115,6 +115,32 @@ public final class PremiumInboxWire {
         return Long.parseLong(value);
     }
 
+    private static long preferenceRevision(JsonObject root) throws IOException {
+        var revision = field(root, "revision");
+        if (!revision.isJsonPrimitive() || !revision.getAsJsonPrimitive().isNumber())
+            throw new IOException("Expected integer revision");
+        try { return bigint(revision.getAsString()); }
+        catch (IllegalArgumentException invalid) { throw new IOException("Invalid revision", invalid); }
+    }
+
+    static long preferences(String json, Set<UUID> admitted, Set<UUID> selected) throws IOException {
+        JsonObject root = object(JsonParser.parseString(json));
+        var rows = field(root, "conversations");
+        if (root.size() != 2 || !rows.isJsonArray()) throw new IOException("Invalid preference snapshot");
+        for (JsonElement item : rows.getAsJsonArray()) {
+            UUID id = uuid(item);
+            if (!admitted.contains(id) || !selected.add(id)) throw new IOException("Invalid preference row");
+        }
+        return preferenceRevision(root);
+    }
+
+    static long confirmation(String json, UUID conversation, String field, boolean expected) throws IOException {
+        var root = object(JsonParser.parseString(json));
+        if (root.size() != 3 || !conversation.equals(uuid(field(root, "conversationId")))
+                || bool(field(root, field)) != expected) throw new IOException("Mismatched preference update");
+        return preferenceRevision(root);
+    }
+
     public static Page page(String json) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));

@@ -1,0 +1,11 @@
+<resources>
+    <string name="group_manage_invite">멤버 초대</string>
+    <string name="group_manage_leave">그룹 나가기</string>
+    <string name="group_manage_remove">멤버 내보내기</string>
+    <string name="group_manage_transfer">소유권 이전</string>
+    <string name="group_manage_owner_hint">그룹을 나가기 전에 소유권을 이전하세요.</string>
+    <string name="group_manage_leave_confirm">“%1$s” 그룹을 나갈까요? 다시 참여하려면 새 초대가 필요합니다.</string>
+    <string name="group_manage_remove_confirm">%1$s 님을 그룹에서 내보낼까요? 이 채팅에 더 이상 액세스할 수 없습니다.</string>
+    <string name="group_manage_transfer_confirm">%1$s 님에게 소유권을 이전할까요? 일반 멤버가 되며 관리 권한을 잃게 됩니다.</string>
+    <string name="group_manage_invite_confirm">%1$s 님을 이 그룹에 초대할까요?</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="p1_unread_accessible">Mensajes sin leer, %1$d</string>
+    <string name="p1_change_unknown">No se pudo confirmar el cambio de contraseña. Vuelve a iniciar sesión para comprobar qué contraseña funciona.</string>
+    <string name="p1_rate_limit">Demasiados intentos. Espera cinco minutos antes de volver a intentarlo.</string>
+    <string name="p1_exchange_unavailable">Servicio de contraseñas no disponible. Comprueba la conexión antes de volver a intentarlo.</string>
+    <string name="p1_invalid_password">Comprueba la nueva contraseña e inténtalo de nuevo.</string>
+</resources>

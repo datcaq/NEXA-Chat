@@ -1,0 +1,20 @@
+<resources>
+    <string name="flash_on">Flash on</string>
+    <string name="flash_off">Flash off</string>
+    <string name="quick_aim">Center a phone QR inside the frame</string>
+    <string name="quick_preview">Unverified phone number</string>
+    <string name="tr_search">Search languages</string>
+    <string name="tr_translate">Translate / hide</string>
+    <string name="tr_settings">On-device translation</string>
+    <string name="tr_wifi">Wi-Fi downloads only</string>
+    <string name="tr_auto">Auto-translate incoming text while this chat is open</string>
+    <string name="tr_preview">Preview translation</string>
+    <string name="tr_use">Use translation in draft</string>
+    <string name="tr_models">Manage downloaded models</string>
+    <string name="tr_empty">No downloaded models</string>
+    <string name="tr_delete">Delete model: %1$s</string>
+    <string name="tr_identifying">Identifying language…</string>
+    <string name="tr_model">Preparing language models…</string>
+    <string name="tr_failed">Translation failed. Tap to retry.</string>
+    <string name="tr_unknown">Ambiguous, unsupported or same language. Tap to retry.</string>
+</resources>

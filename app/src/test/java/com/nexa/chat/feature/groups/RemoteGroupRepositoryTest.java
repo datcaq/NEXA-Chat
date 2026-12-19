@@ -208,4 +208,58 @@ public class RemoteGroupRepositoryTest {
       done.countDown();
     }
   }
+
+  @Test public void lifecycleDefaultOffThenOnlyExactNoContentConfirmsBoundCommands() throws Exception {
+    UUID group = UUID.randomUUID(), period = UUID.randomUUID(), peer = UUID.randomUUID();
+    var disabled = new Result<Void>();
+    repository.leave(group.toString(), period, disabled);
+    assertEquals("UNAVAILABLE", disabled.error);
+    assertEquals(0, server.getRequestCount());
+    var api = new Retrofit.Builder().baseUrl(server.url("/")).callbackExecutor(Runnable::run)
+        .addConverterFactory(GsonConverterFactory.create()).build().create(GroupApi.class);
+    var enabled = new RemoteGroupRepository(api, scope, UUID.randomUUID(), true, () -> {});
+    String path = "/api/v1/groups/" + group;
+    try {
+      var op = UUID.randomUUID();
+      for (String action : List.of("leave", "remove", "transfer", "wrong-status")) {
+        var result = new Result<Void>();
+        server.enqueue(new MockResponse().setResponseCode("wrong-status".equals(action) ? 200 : 204));
+        switch (action) {
+          case "leave": case "wrong-status": enabled.leave(group.toString(), period, result); break;
+          case "remove": enabled.remove(group.toString(), peer, period, result); break;
+          case "transfer": enabled.transfer(group.toString(), op, new Transfer(peer, period), result); break;
+        }
+        assertTrue(result.done.await(5, TimeUnit.SECONDS));
+        var sent = server.takeRequest(5, TimeUnit.SECONDS);
+        assertNotNull(sent);
+        if ("wrong-status".equals(action)) {
+          assertEquals("HTTP_200", result.error);
+          continue;
+        }
+        assertNull(result.error);
+        if ("leave".equals(action)) {
+          assertEquals("POST", sent.getMethod());
+          assertEquals(path + "/membership-periods/" + period + "/leave", sent.getPath());
+        } else if ("remove".equals(action)) {
+          assertEquals("DELETE", sent.getMethod());
+          assertEquals(path + "/members/" + peer + "/periods/" + period, sent.getPath());
+        } else {
+          assertEquals("PUT", sent.getMethod());
+          assertEquals(path + "/ownership/" + op, sent.getPath());
+          var json = com.google.gson.JsonParser.parseString(sent.getBody().readUtf8()).getAsJsonObject();
+          assertEquals(2, json.size());
+          assertEquals(peer.toString(), json.get("targetUserId").getAsString());
+          assertEquals(period.toString(), json.get("targetPeriodId").getAsString());
+        }
+      }
+      var nonEmptyRoute = new Result<Summary>();
+      server.enqueue(new MockResponse().setResponseCode(204));
+      enabled.details(group.toString(), nonEmptyRoute);
+      assertTrue(nonEmptyRoute.done.await(5, TimeUnit.SECONDS));
+      assertEquals("HTTP_204", nonEmptyRoute.error);
+    } finally {
+      enabled.close();
+      assertTrue(enabled.awaitTermination(5, TimeUnit.SECONDS));
+    }
+  }
 }

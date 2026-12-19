@@ -130,10 +130,16 @@ final class GroupConversation implements GroupPresentation {
         }
 
         boolean history(GroupMembership.Page request, GroupChatWire.History page) {
-            if (!current() || !membership.accept(request, page)) return false;
+            if (!stageHistory(request, page)) return false;
             refresh();
             return true;
         }
+
+        boolean stageHistory(GroupMembership.Page request, GroupChatWire.History page) {
+            return current() && membership.accept(request, page);
+        }
+
+        void redrawHistory() { if (current()) refresh(); }
 
         boolean failed(GroupMembership.Page request, GroupMembership.Failure failure) {
             if (!current() || !membership.failed(request, failure)) return false;

@@ -60,7 +60,14 @@ public final class DirectConversationListView extends ScrollView implements Auto
         search = (EditText) android.view.LayoutInflater.from(getContext())
                 .inflate(R.layout.inbox_search, layout, false);
         InboxRow.adaptSearch(search);
-        layout.addView(search);
+        var searchLine = new LinearLayout(getContext());
+        searchLine.setId(R.id.quick_search_line);
+        searchLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        var size = (LinearLayout.LayoutParams) search.getLayoutParams();
+        size.width = 0;
+        size.weight = 1;
+        searchLine.addView(search, size);
+        layout.addView(searchLine);
         noMatch = new TextView(getContext());
         noMatch.setText(R.string.inbox_none);
         noMatch.setGravity(android.view.Gravity.CENTER);
@@ -88,7 +95,10 @@ public final class DirectConversationListView extends ScrollView implements Auto
             var item = content.getChildAt(i);
             if (!(item.getTag() instanceof String)) continue;
             total++;
-            boolean show = ((String) item.getTag()).contains(query);
+            boolean show = ((String) item.getTag()).contains(query)
+                    && (extensions != null && extensions.archived()
+                        || com.nexa.chat.ui.QuickData.include(selected == Filter.ALL,
+                                workOnly, Boolean.TRUE.equals(item.getTag(R.id.quick_work_mark))));
             if (show) matches++;
             item.setVisibility(show ? VISIBLE : GONE);
         }
@@ -100,8 +110,17 @@ public final class DirectConversationListView extends ScrollView implements Auto
     private com.nexa.chat.feature.messaging.inbox.PremiumInboxWire.Capabilities badgeDiscovery;
     private InboxProjectionBinding binding;
     private com.nexa.chat.feature.messaging.v4.InboxExtensions extensions;
+    // Presentation only. Never shared with another list owner or a backend.
+    private final java.util.Set<String> temporaryWork = new java.util.HashSet<>();
+    private boolean workOnly;
+    private com.nexa.chat.feature.messaging.v4.QrInvitationAdapter invitations;
+
+    public com.nexa.chat.feature.messaging.v4.QrInvitationAdapter invitations() {
+        return invitations;
+    }
     private Filter selected = Filter.ALL;
     private LinearLayout filters;
+    private boolean drawingPreferences, preferencesFailed;
     private boolean foreground;
     private boolean visible;
 
@@ -125,10 +144,14 @@ public final class DirectConversationListView extends ScrollView implements Auto
             Scope expected, Supplier<Scope> scope, java.util.function.BiConsumer<UUID, UUID> openGroup) {
         this.expected = expected;
         this.scope = scope;
+        // No verified issuer on the current lab. Never parse a QR as a principal.
+        invitations = new com.nexa.chat.feature.messaging.v4.QrInvitationAdapter(
+                expected, scope, null, System::currentTimeMillis);
         this.openGroup = openGroup;
         if (com.nexa.chat.BuildConfig.DEBUG)
             badge = new com.nexa.chat.feature.messaging.inbox.GlobalUnread(client,origin,expected,scope,owner::post);
         rest = new PremiumInboxRestController(client, origin, expected, scope, this::onInbox);
+        rest.useExternalPreferences();
         filters = new LinearLayout(getContext());
         filters.setVisibility(GONE);
         var strip = new android.widget.HorizontalScrollView(getContext());
@@ -139,21 +162,32 @@ public final class DirectConversationListView extends ScrollView implements Auto
         addFilter(Filter.ALL, R.string.inbox_all);
         addFilter(Filter.UNREAD, R.string.inbox_unread);
         addFilter(Filter.GROUP, R.string.home_groups);
+        addFilter(Filter.ALL, R.string.quick_work);
         var source = com.nexa.chat.BuildConfig.DEBUG
                 ? new com.nexa.chat.feature.messaging.v4.PreferenceSource(
                         new com.nexa.chat.feature.messaging.v4.V4Http(expected,scope,client,origin,
                                 owner::post,rest::invalidate),
                         rest.projection(),rest::discovery,() -> {
+                            if (extensions.archived()) { selected = Filter.ALL; workOnly = false; }
                             refreshGlobalUnread();
                             refresh();
                         },
                         failure -> {
                             if (failure == 404) retireReader();
-                            if (extensions.archiveFailed()) status(R.string.messaging_direct_list_error,true);
+                            if (failure != 409) {
+                                preferencesFailed = true;
+                                status(R.string.messaging_direct_list_error, true);
+                            }
                         })
                 : null;
-        extensions = new com.nexa.chat.feature.messaging.v4.InboxExtensions(filters,expected,scope,source,() -> {
-            if (!foreground || !active() || !expected.equals(scope.get()) || !rest.projection().valid()) return;
+        extensions = new com.nexa.chat.feature.messaging.v4.InboxExtensions(filters, expected, scope,
+                source, () -> source != null && source.archiveEnabled(), false, () -> {
+            if (drawingPreferences || !foreground || !active() || !expected.equals(scope.get())
+                    || !rest.projection().valid()) return;
+            if (extensions.archived()) {
+                selected = Filter.ALL;
+                workOnly = false;
+            }
             if (binding != null) binding.close();
             binding = null;
             onInbox(PremiumInboxRestController.Event.READY);
@@ -177,6 +211,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
             if (!foreground || !active() || !expected.equals(scope.get())) return;
             if (value == Filter.UNREAD && !rest.supportsUnread()) return;
             extensions.resetFilter();
+            workOnly = label == R.string.quick_work;
             selected = value;
             refresh();
         });
@@ -204,8 +239,16 @@ public final class DirectConversationListView extends ScrollView implements Auto
         chip.setGravity(android.view.Gravity.CENTER);
         chip.setPadding(dp(19), dp(10), dp(19), dp(10));
         chip.setTextColor(active ? 0xffffffff : getContext().getColor(R.color.home_text));
+        if (index == 3) {
+            var icon = getContext().getDrawable(R.drawable.nx_work).mutate();
+            icon.setTint(chip.getCurrentTextColor());
+            icon.setBounds(0,0,dp(16),dp(16));
+            chip.setCompoundDrawablesRelative(icon,null,null,null);
+            chip.setCompoundDrawablePadding(dp(5));
+        }
         chip.setSelected(active);
-        chip.setEnabled(!active);
+        // The archive chip doubles as the return action to the main Inbox.
+        chip.setEnabled(!active || index == 5);
         if (chip.getTag() != null) {
             chip.setAlpha(.74f);
             chip.animate().alpha(1f).setDuration(160).start();
@@ -216,13 +259,11 @@ public final class DirectConversationListView extends ScrollView implements Auto
     private final DefaultLifecycleObserver observer = new DefaultLifecycleObserver() {
         @Override public void onResume(LifecycleOwner ownerActivity) {
             foreground = true;
-            extensions.resume();
             network = new ConnectivityManager.NetworkCallback() {
                 private Network currentNetwork = connectivity.getActiveNetwork();
                 @Override public void onAvailable(Network next) {
                     if (network != this || next.equals(currentNetwork)) return;
                     currentNetwork = next;
-                    extensions.resume();
                     refresh();
                 }
                 @Override public void onLost(Network lost) {
@@ -260,6 +301,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     private void onInbox(PremiumInboxRestController.Event event) {
         switch (event) {
             case INVALIDATED:
+                preferencesFailed = false;
                 extensions.invalidate();
                 generation++;
                 if (binding != null) binding.close();
@@ -275,6 +317,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 clearBadge();
                 retireReader();
                 selected = Filter.ALL;
+                workOnly = false;
                 legacy();
                 break;
             case FAILED:
@@ -293,17 +336,35 @@ public final class DirectConversationListView extends ScrollView implements Auto
                     retireReader();
                 clearRows();
                 filters.setVisibility(VISIBLE);
-                styleFilter(0, selected == Filter.ALL);
+                // A synchronous source can publish while subscribing. Consume it in this draw.
+                drawingPreferences = true;
+                try { extensions.onSnapshot(rest.projection()); } finally { drawingPreferences = false; }
+                styleFilter(0, selected == Filter.ALL && !workOnly && !extensions.archived());
+                styleFilter(3, workOnly);
+                styleFilter(4, false);
+                styleFilter(5, extensions.archived());
                 filters.getChildAt(1).setVisibility(rest.supportsUnread() ? VISIBLE : GONE);
                 styleFilter(1, selected == Filter.UNREAD);
                 styleFilter(2, selected == Filter.GROUP);
                 var state = rest.projection();
-                extensions.onSnapshot(state);
-                if (extensions.awaitingArchive()) {
-                    boolean failed = extensions.archiveFailed();
-                    status(failed ? R.string.messaging_direct_list_error : R.string.messaging_direct_list_loading,failed);
+                extensions.updateBadges(state, (TextView) filters.getChildAt(1));
+                renderUnread(globalUnread());
+                if (preferencesFailed) {
+                    status(R.string.messaging_direct_list_error, true);
                     return;
                 }
+                if (extensions.workLoading() && !extensions.loadFailed()) {
+                    status(R.string.messaging_direct_list_loading, false);
+                    return;
+                }
+                if (extensions.loading() || extensions.loadFailed()) {
+                    status(!extensions.loadFailed() ? R.string.p1_archive_loading : R.string.p1_archive_error,
+                            extensions.loadFailed());
+                    return;
+                }
+                int empty = extensions.archived() ? R.string.p1_archive_empty
+                        : workOnly && !extensions.serverWork() ? R.string.quick_empty : R.string.inbox_none;
+                noMatch.setText(search.length() == 0 ? empty : R.string.inbox_none);
                 if (state.rows(selected).isEmpty()) {
                     noMatch.setVisibility(VISIBLE);
                     return;
@@ -313,6 +374,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
                                 && projection == rest.projection(),
                         row -> extensions.includes(state, row), this::openSnapshot);
                 extensions.bind(binding,state);
+                if (!extensions.serverWork()) binding.bindWork(temporaryWork, this::filter);
+                else temporaryWork.clear();
                 binding.prepare(selected).run();
                 filter();
                 int y = returnScroll;
@@ -414,8 +477,19 @@ public final class DirectConversationListView extends ScrollView implements Auto
     public void selectUnread() {
         if (!active() || !foreground || rest == null || !expected.equals(scope.get())) return;
         extensions.resetFilter();
+        workOnly = false;
         selected = Filter.UNREAD;
         if (visible) refresh();
+    }
+
+    public void bindRequests(Runnable open) { extensions.bindRequests(open); }
+
+    private void renderUnread(Long count) {
+        if (filters == null || filters.getChildCount() < 2) return;
+        var label = (TextView) filters.getChildAt(1);
+        String title = getContext().getString(R.string.inbox_unread);
+        label.setText(count == null || count == 0 ? title : getContext().getString(
+                R.string.p1_archive_badge, title, count));
     }
 
     /** Server total is independent of Inbox filter, partition and pagination. */
@@ -425,7 +499,10 @@ public final class DirectConversationListView extends ScrollView implements Auto
 
     public void observeGlobalUnread(java.util.function.Consumer<Long> listener) {
         if (badge==null) listener.accept(null);
-        else badge.observe(listener);
+        else badge.observe(count -> {
+            renderUnread(count);
+            listener.accept(count);
+        });
     }
 
     /** Notify only the affected room. The next Inbox READY rebinds both preferences. */
@@ -517,14 +594,20 @@ public final class DirectConversationListView extends ScrollView implements Auto
             button.setLayoutParams(retryLayout);
             button.setMinWidth(pad * 5);
             button.setText(R.string.messaging_realtime_retry);
-            button.setOnClickListener(ignored -> { if (button.getParent() == content) refresh(); });
+            button.setOnClickListener(ignored -> {
+                if (button.getParent() != content) return;
+                if (extensions != null && extensions.loadFailed() && rest.projection().valid()) extensions.retry();
+                else refresh();
+            });
             content.addView(button);
         }
     }
 
     @Override public void close() {
+        temporaryWork.clear();
         if (closed) return;
         closed = true;
+        if (invitations != null) invitations.close();
         if (badge!=null) badge.close();
         if (extensions != null) extensions.close();
         retireReader();

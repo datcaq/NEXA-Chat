@@ -1,0 +1,8 @@
+<resources>
+    <string name="p1_archive_loading">กำลังโหลดแชทที่เก็บถาวร…</string>
+    <string name="p1_archive_saving">กำลังบันทึก…</string>
+    <string name="p1_archive_retry">ลองซิงค์อีกครั้ง</string>
+    <string name="p1_archive_error">ซิงค์แชทที่เก็บถาวรไม่ได้</string>
+    <string name="p1_archive_empty">ไม่มีแชทที่เก็บถาวร</string>
+    <string name="p1_archive_badge">%1$s (%2$d)</string>
+</resources>

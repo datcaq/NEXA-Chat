@@ -255,6 +255,100 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         assertTrue(trace.isEmpty());
     }
 
+    private boolean routed, routeAvailable = true;
+    @Override public boolean canRoute() { return routeAvailable; }
+    @Override public boolean speakerOn() { return routed; }
+    @Override public boolean routeSpeaker(boolean on) { routed = on; return true; }
+    @Override public void releaseRoute() { routed = false; }
+
+    @Test public void speakerIsConnectedAndForegroundOnlyAndDoesNotChangeCapture() {
+        open(true, false, true);
+        assertFalse(call.canRoute());
+        call.start();
+        assertFalse(call.routeSpeaker(true));
+        assertTrue(event(ACCEPT));
+        created.accept("local");
+        assertTrue(event(ANSWER));
+        applied.run();
+        call.connected();
+        routeAvailable = false;
+        assertFalse(call.routeSpeaker(true));
+        routeAvailable = true;
+        assertTrue(call.routeSpeaker(true));
+        assertTrue(routed && call.speakerOn() && muted);
+        call.foreground(false);
+        assertFalse(routed);
+        assertFalse(call.routeSpeaker(true));
+        call.foreground(true);
+        assertFalse(call.speakerOn());
+        assertTrue(call.routeSpeaker(true));
+        owner = null;
+        assertFalse(call.canRoute());
+        assertFalse(routed);
+        assertEquals(1, closed);
+    }
+
+    @Test public void iceRecoveryRequiresExplicitCaptureAgainAndKeepsDurationOrigin() {
+        open(true, true, true);
+        grant = true;
+        call.start();
+        event(ACCEPT);
+        created.accept("local");
+        event(ANSWER);
+        applied.run();
+        call.connected();
+        long started = call.connectedAt();
+        assertTrue(call.microphone(true));
+        assertTrue(call.camera(true));
+        assertTrue(call.routeSpeaker(true));
+        call.disconnected();
+        assertEquals(RECONNECTING, call.state());
+        assertTrue(muted && cameraOff && !routed);
+        assertFalse(call.microphone(true));
+        call.connected();
+        assertEquals(started, call.connectedAt());
+        assertTrue(call.muted() && !call.videoEnabled() && !call.speakerOn());
+        assertTrue(call.microphone(true));
+        call.hangup();
+        assertTrue(muted);
+    }
+
+    @Test public void denialCancellationAndDeadlinesAreDistinctAndLateTicksDoNotReclassify() {
+        open(false, false, false);
+        assertTrue(event(INVITE));
+        assertTrue(event(CANCEL));
+        assertEquals(DirectCall.EndReason.CANCELLED, call.endReason());
+        open(true, false, false);
+        call.start();
+        event(REJECT);
+        for (Runnable tick : deadlines) tick.run();
+        assertEquals(DirectCall.EndReason.DECLINED, call.endReason());
+        open(true, false, false);
+        call.start();
+        deadlines.get(deadlines.size()-1).run();
+        assertEquals(DirectCall.EndReason.TIMEOUT, call.endReason());
+        assertEquals(FAILED, call.state());
+        assertEquals(3, closed);
+    }
+
+    @Test public void mediaCallbacksStopAtAuthorityRetirement() {
+        open(true, true, true);
+        call.start();
+        event(ACCEPT);
+        int[] updates = {0};
+        call.observe(() -> updates[0]++);
+        call.mediaChanged();
+        assertEquals(1, updates[0]);
+        owner = null;
+        call.mediaChanged();
+        assertEquals(ENDED, call.state());
+        assertEquals(1, closed);
+        assertEquals(2, updates[0]);
+        call.mediaChanged();
+        assertEquals(2, updates[0]);
+        assertNull(call.videoOutput());
+    }
+
     @Override public void start(CallAdmission scope, Listener listener) { trace.add("start"); }
     @Override public void local(boolean offer, Consumer<String> done) {
         trace.add(offer ? "offer" : "answer");

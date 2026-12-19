@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">活动会话</string>
+    <string name="p1_sessions_hint">查看当前登录情况，选择要退出的会话。</string>
+    <string name="p1_session_details">会话详情</string>
+    <string name="p1_this_device">此设备</string>
+    <string name="p1_another_session">其他会话</string>
+    <string name="p1_started">登录时间：%1$s</string>
+    <string name="p1_session_id">会话 ID</string>
+    <string name="p1_end">退出此会话</string>
+    <string name="p1_end_here">你将在此设备上退出登录。请重新登录以继续。</string>
+    <string name="p1_end_other">所选会话将退出登录。此设备将保持登录状态。</string>
+    <string name="p1_ended">已退出该会话</string>
+    <string name="p1_empty">暂无活动会话</string>
+    <string name="p1_session_error">无法加载会话。请检查网络连接后重试。</string>
+    <string name="p1_end_error">无法确认是否已退出登录。请重新加载会话列表以查看状态。</string>
+    <string name="p1_unavailable">此服务器暂不支持会话管理。</string>
+    <string name="p1_password">修改密码</string>
+    <string name="p1_password_off">此服务器暂不支持修改密码。你的密码不会被发送。</string>
+    <string name="p1_current">当前密码</string>
+    <string name="p1_new">新密码</string>
+    <string name="p1_confirm">确认新密码</string>
+    <string name="p1_required">请输入密码。</string>
+    <string name="p1_length">密码采用 UTF-8 编码时不能超过 72 字节。部分字符会占用多个字节。</string>
+    <string name="p1_different">请使用其他密码。</string>
+    <string name="p1_mismatch">两次输入的新密码不一致。</string>
+    <string name="p1_warning">修改密码后，你将在所有设备上退出登录，包括此设备。届时需要重新登录。</string>
+    <string name="p1_changed">密码已修改。请重新登录。</string>
+    <string name="p1_change_error">无法修改密码。请检查当前密码后重试。</string>
+</resources>

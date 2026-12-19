@@ -174,7 +174,7 @@ public final class ForegroundAuthSession implements AutoCloseable {
             var scoped = ScopedAuthInterceptor.bind(template,origin,
                     () -> currentVerified(user,epoch) == session ? session.bearer : null);
             change = new PasswordChange(scoped,origin,() -> !closed && currentVerified(user,epoch) == session,
-                    owner::post,this::logout,java.time.Clock.systemUTC());
+                    owner::post,this::logout,java.time.Clock.systemUTC(),owner::postDelayed);
         }
         return java.util.Optional.of(change);
     }

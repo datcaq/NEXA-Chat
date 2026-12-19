@@ -1,0 +1,14 @@
+<resources>
+    <string name="account_delete">Hapus akun</string>
+    <string name="account_delete_warning">Anda dapat kehilangan akses ke percakapan dan grup secara permanen. Konfirmasikan setelah identitas terverifikasi.</string>
+    <string name="account_phone_hint">Nomor lama tetap aktif sampai server memverifikasi nomor baru.</string>
+    <string name="account_action_off">Server belum mendukung tindakan ini. Tidak ada perubahan.</string>
+    <string name="account_resend">Kirim ulang kode</string>
+    <string name="account_wait">Coba lagi dalam %1$d dtk</string>
+    <string name="account_conflict">Nomor baru tidak dapat digunakan. Periksa kembali.</string>
+    <string name="account_unconfirmed">Server belum mengonfirmasi perubahan. Periksa akun sebelum mencoba lagi.</string>
+    <string name="account_confirmed">Server telah mengonfirmasi perubahan.</string>
+    <string name="account_register_off">Pendaftaran tidak tersedia di server ini. Gunakan akun yang sudah ada.</string>
+    <string name="account_international">Masukkan nomor dengan + dan kode negara.</string>
+    <string name="account_code_required">Masukkan kode verifikasi.</string>
+</resources>

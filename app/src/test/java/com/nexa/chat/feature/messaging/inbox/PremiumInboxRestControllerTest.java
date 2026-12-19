@@ -6,6 +6,9 @@ import static org.junit.Assert.*;
 
 import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Filter;
 import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope;
+import com.nexa.chat.feature.messaging.v4.MessagingContractAdapter;
+import com.nexa.chat.feature.messaging.v4.WorkClassification;
+import com.nexa.chat.feature.messaging.v4.WorkSyncAdapter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -35,12 +38,14 @@ public class PremiumInboxRestControllerTest {
     private final LinkedBlockingQueue<String> replies = new LinkedBlockingQueue<>();
     private final List<HttpUrl> requests = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<PremiumInboxRestController.Event> events = new ArrayList<>();
+    private final List<okhttp3.Request> puts = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
         requests.add(chain.request().url());
+        if ("PUT".equals(chain.request().method())) puts.add(chain.request());
         String body = replies.remove();
         return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                .code(body.startsWith("HTTP") ? Integer.parseInt(body.substring(4)) : 200)
-                .message("fixture").body(ResponseBody.create(body, null)).build();
+                .code(body.startsWith("HTTP") ? Integer.parseInt(body.substring(4, 7)) : 200)
+                .message("fixture").body(ResponseBody.create(body.startsWith("HTTP") ? body.substring(7) : body, null)).build();
     }).build();
     private final PremiumInboxRestController controller = new PremiumInboxRestController(
             client, HttpUrl.get("https://example.invalid"), expected, () -> active, events::add, ui::add);
@@ -198,6 +203,168 @@ public class PremiumInboxRestControllerTest {
             assertEquals(i == 0 ? 1 : 0, controller.projection().rows(Filter.GROUP).size());
             assertEquals(i == 0, controller.projection().valid());
             active = expected;
+        }
+    }
+
+    private static final String P1 = "{\"capabilities\":{\"inbox.v1\":true,\"read-cursor.v1\":true,"
+            + "\"chat-archive.v1\":true,\"work-classification.v1\":true}}";
+    private static final String ID = "00000000-0000-4000-8000-000000000001";
+    private static final String ARCHIVE = "/api/v1/users/me/archive";
+    private static final String WORK = "/api/v1/users/me/work-classification";
+
+    private String prefs(long rev, boolean member) {
+        return "{\"revision\":" + rev + ",\"conversations\":[" + (member ? "\"" + ID + "\"" : "") + "]}";
+    }
+
+    private String ack(String field, boolean value, long revision) {
+        return "{\"conversationId\":\"" + ID + "\",\"revision\":" + revision + ",\"" + field + "\":" + value + "}";
+    }
+
+    private void reconciled() throws Exception {
+        next().run(); // Mutation completion invalidates the previous combined projection.
+        assertFalse(controller.projection().valid());
+        next().run();
+        assertEquals(LOADING, events.get(events.size() - 1));
+        next().run();
+        assertEquals(READY, events.get(events.size() - 1));
+        assertTrue(replies.isEmpty());
+    }
+
+    private UUID assertPut(int index, String path, String flag, boolean value, long expectedRevision, UUID lineage)
+            throws Exception {
+        var req = puts.get(index);
+        assertEquals(path + "/" + ID, req.url().encodedPath());
+        assertNull(req.url().query());
+        var buffer = new okio.Buffer();
+        req.body().writeTo(buffer);
+        var body = com.google.gson.JsonParser.parseString(buffer.readUtf8()).getAsJsonObject();
+        assertEquals(4, body.size());
+        assertEquals(lineage.toString(), body.get("authorityId").getAsString());
+        assertEquals(expectedRevision, body.get("expectedRevision").getAsLong());
+        assertEquals(value, body.get(flag).getAsBoolean());
+        return UUID.fromString(body.get("operationId").getAsString());
+    }
+
+    @Test public void preferencesGatedIndependentlyAndUnknownConversationFailsClosed() throws Exception {
+        load(Filter.ALL, READY, YES, page(ROW));
+        assertFalse(controller.supportsArchive());
+        assertFalse(controller.enabled(expected));
+        assertEquals(2, requests.size());
+        load(Filter.GROUP, READY, P1.replace("\"chat-archive.v1\":true", "\"chat-archive.v1\":false"),
+                page(ROW), prefs(3, true));
+        assertFalse(controller.supportsArchive());
+        assertTrue(controller.enabled(expected));
+        assertEquals(WORK, requests.get(4).encodedPath());
+        assertEquals("ALL", requests.get(3).queryParameter("filter"));
+        var onlyArchive = P1.replace("\"work-classification.v1\":true", "\"work-classification.v1\":false");
+        load(Filter.UNREAD, READY, onlyArchive, page(ROW), prefs(4, false));
+        assertTrue(controller.supportsArchive());
+        assertFalse(controller.enabled(expected));
+        assertEquals(ARCHIVE, requests.get(7).encodedPath());
+        load(Filter.ALL, FAILED, onlyArchive, page(GROUP), prefs(5, true));
+        assertFalse(controller.projection().valid());
+        load(Filter.ALL, FAILED, onlyArchive, page(ROW), "HTTP405");
+        assertFalse(controller.supportsArchive());
+        assertTrue(puts.isEmpty());
+    }
+
+    @Test public void serverConfirmedArchiveAndWorkUseIndependentInt64RevisionsAndCurrentAuthority() throws Exception {
+        long archiveRev = 9007199254740993L;
+        String rowJson = ROW.replace("Count\":null", "Count\":6");
+        load(Filter.ALL, READY, P1, page(rowJson), prefs(archiveRev, false), prefs(4, true));
+        var state = controller.projection();
+        try (var adapter = new MessagingContractAdapter(expected, () -> active, controller);
+             var work = new WorkClassification(expected, () -> active);
+             var sync = new WorkSyncAdapter(expected, () -> active, work, controller, () -> {})) {
+            var repo = adapter.repository();
+            assertTrue(adapter.connect());
+            sync.bind(state);
+            var row = state.rows(Filter.ALL).get(0);
+            assertTrue(work.contains(state, row));
+            assertEquals(Long.valueOf(6), repo.unread(state, false));
+            replies.addAll(List.of(ack("archived", true, archiveRev + 1), P1, page(rowJson),
+                    prefs(archiveRev + 1, true), prefs(4, true)));
+            assertTrue(repo.archive(state, row, true));
+            assertEquals(Long.valueOf(6), repo.unread(state, false));
+            reconciled();
+            assertPut(0, ARCHIVE, "archived", true, archiveRev, row.directAuthorityId());
+            assertTrue(adapter.connect());
+            sync.invalidate();
+            sync.bind(state);
+            row = state.rows(Filter.ALL).get(0);
+            assertTrue(work.contains(state, row));
+            assertEquals(Long.valueOf(0), repo.unread(state, false));
+            assertEquals(Long.valueOf(6), repo.unread(state, true));
+            replies.addAll(List.of(ack("work", false, 5), P1, page(rowJson), prefs(archiveRev + 1, true), prefs(5, false)));
+            assertTrue(sync.set(row, false));
+            assertTrue(work.contains(state, row));
+            reconciled();
+            assertPut(1, WORK, "work", false, 4, row.directAuthorityId());
+            assertTrue(adapter.connect());
+            sync.invalidate();
+            sync.bind(state);
+            row = state.rows(Filter.ALL).get(0);
+            assertFalse(work.contains(state, row));
+            assertEquals(Long.valueOf(6), repo.unread(state, true));
+            replies.addAll(List.of(ack("archived", false, archiveRev + 2), P1, page(rowJson),
+                    prefs(archiveRev + 2, false), prefs(5, false)));
+            assertTrue(repo.archive(state, row, false));
+            reconciled();
+            assertPut(2, ARCHIVE, "archived", false, archiveRev + 1, row.directAuthorityId());
+            assertTrue(adapter.connect());
+            assertEquals(Long.valueOf(6), repo.unread(state, false));
+            assertEquals(3, puts.size());
+        }
+    }
+
+    @Test public void preferenceConflictReconcilesWithoutAutomaticReplayOrCrossSessionPublication() throws Exception {
+        load(Filter.ALL, READY, P1, page(ROW), prefs(3, false), prefs(6, false));
+        var state = controller.projection();
+        try (var work = new WorkClassification(expected, () -> active);
+             var sync = new WorkSyncAdapter(expected, () -> active, work, controller, () -> {})) {
+            sync.bind(state);
+            var row = state.rows(Filter.ALL).get(0);
+            replies.addAll(List.of("HTTP409{\"code\":\"REVISION_CONFLICT\"}", P1, page(ROW),
+                    prefs(3, false), prefs(7, false)));
+            assertTrue(sync.set(row, true));
+            reconciled();
+            assertEquals(1, puts.size());
+            UUID first = assertPut(0, WORK, "work", true, 6, row.directAuthorityId());
+            sync.invalidate();
+            sync.bind(state);
+            assertFalse(sync.set(row, true));
+            row = state.rows(Filter.ALL).get(0);
+            assertFalse(work.contains(state, row));
+            replies.add(ack("work", true, 8));
+            assertTrue(sync.set(row, true));
+            Runnable queued = next();
+            UUID other = assertPut(1, WORK, "work", true, 7, row.directAuthorityId());
+            assertNotEquals(first, other);
+            int count = requests.size();
+            active = new Scope(expected.account(), expected.epoch(), UUID.randomUUID());
+            queued.run();
+            assertFalse(controller.enabled(expected));
+            assertFalse(controller.supportsArchive());
+            assertFalse(work.available());
+            assertEquals(count, requests.size());
+        }
+    }
+
+    @Test public void rejectedConfirmationAndInvalidRevisionDoNotPublish() throws Exception {
+        for (String value : List.of("-1", "1.5", "\"4\"", "9223372036854775808")) {
+            load(Filter.ALL, FAILED, P1, page(ROW), "{\"conversations\":[],\"revision\":" + value + "}");
+        }
+        load(Filter.ALL, READY, P1, page(ROW), prefs(9, false), prefs(4, false));
+        try (var adapter = new MessagingContractAdapter(expected, () -> active, controller)) {
+            adapter.connect();
+            var state = controller.projection();
+            replies.add(ack("archived", false, 10));
+            assertTrue(adapter.repository().archive(state, state.rows(Filter.ALL).get(0), true));
+            next().run();
+            assertEquals(FAILED, events.get(events.size() - 1));
+            assertFalse(controller.supportsArchive());
+            assertFalse(state.valid());
+            assertEquals(1, puts.size());
         }
     }
 }

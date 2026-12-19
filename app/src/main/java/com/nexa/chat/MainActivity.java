@@ -18,6 +18,7 @@ import com.nexa.chat.feature.auth.AuthFragment;
 import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
 import com.nexa.chat.feature.auth.session.SessionSnapshot;
 import com.nexa.chat.feature.home.HomeFragment;
+import com.nexa.chat.feature.home.SessionManagement;
 import com.nexa.chat.feature.contacts.ContactsFragment;
 import com.nexa.chat.feature.contacts.GroupPeopleDirectory;
 import com.nexa.chat.feature.contacts.ContactsV1Wire;
@@ -111,6 +112,7 @@ public class MainActivity extends AppCompatActivity {
         var logoutLayout = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bar = new LinearLayout(this);
+        bar.setId(R.id.quick_brand);
         bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
         int gutter = getResources().getDimensionPixelSize(R.dimen.nx_16);
         bar.setPadding(gutter, 0, gutter / 2, 0);
@@ -183,6 +185,9 @@ public class MainActivity extends AppCompatActivity {
         if (mountedScope != null && (admitted == null
                 || !admitted.getSessionEpoch().equals(mountedScope.getSessionEpoch())
                 || !admitted.getCurrentUserId().equals(mountedScope.getCurrentUserId()))) {
+            // A recovery overlay can hide Home without stopping the fragment.
+            var previous = getSupportFragmentManager().findFragmentById(R.id.main_content);
+            if (previous instanceof HomeFragment) ((HomeFragment) previous).closeSecurity();
             clearMessaging();
             clearGroups();
             clearProfile();
@@ -221,6 +226,13 @@ public class MainActivity extends AppCompatActivity {
                     recovery.addView(retry);
                 }
                 return;
+            }
+            // Successful restore notifies us before the posted shell admission.
+            // Keep the recovery view until admission instead of inflating a transient login.
+            if (mountedScope == null && recovery != null && recovery.getVisibility() == View.VISIBLE) {
+                SessionSnapshot pending = auth.sessions().currentSnapshot();
+                if (pending.getCurrentUserId() != null && auth.isCurrentScope(
+                        pending.getCurrentUserId(), pending.getSessionEpoch())) return;
             }
             if (recovery != null) { recovery.removeAllViews(); recovery.setVisibility(View.GONE); }
             body.setVisibility(View.VISIBLE);
@@ -300,7 +312,10 @@ public class MainActivity extends AppCompatActivity {
                         () -> !bindingClosed && !handedOff && auth.serverSessionId(account, localEpoch)
                                 .filter(expected.sessionId()::equals).isPresent() ? expected : null,
                         (id, period) -> {
-                            navigator.openInbox(this, id.toString(), period, list::refresh,
+                            navigator.openInbox(this, id.toString(), period, () -> {
+                                        list.refreshGlobalUnread();
+                                        list.refresh();
+                                    },
                                     com.nexa.chat.lab.ChatHost.attach(this, auth, list.readerFor(id, period)), list.titleFor(id, period));
                             if (navigator.hasWindow()) list.invalidateSnapshot();
                         });
@@ -311,7 +326,26 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
             var home = new HomeFragment(contacts, profile, inbox, openGroups);
-            if (scopedInbox) home.bindUnread(messages::selectUnread);
+            if (scopedInbox) {
+                ForegroundAuthSession securityOwner = auth;
+                var mainExecutor = androidx.core.content.ContextCompat.getMainExecutor(getApplicationContext());
+                home.bindSecurity(() -> new SessionManagement(
+                        securityOwner.scopedHttpClient(messagingHttp, account, localEpoch),
+                        HttpUrl.get(BuildConfig.AUTH_BASE_URL), sid.get(),
+                        () -> securityOwner.serverSessionId(account, localEpoch).filter(sid.get()::equals).isPresent(),
+                        mainExecutor, securityOwner::logout));
+                if (BuildConfig.DEBUG) {
+                    // Keep the auth exchange independent of the Activity's messaging dispatcher.
+                    var template = messagingHttp.newBuilder().dispatcher(new okhttp3.Dispatcher()).build();
+                    home.bindPassword(() -> securityOwner.passwordChange(template, account, localEpoch).orElse(null));
+                }
+                home.bindUnread(messages::selectUnread);
+                home.bindGlobalUnread(messages);
+                messages.bindRequests(home::openRequests);
+                home.bindInvitations(messages.invitations());
+            }
+            home.bindQuickActions(() -> !bindingClosed && mountedScope == admitted
+                    && auth.isCurrentScope(account, localEpoch));
             home.bindMenu(() -> {
                 if (!bindingClosed && mountedScope == admitted && auth.isCurrentScope(account, localEpoch)) {
                     shell.logout();
@@ -465,7 +499,14 @@ public class MainActivity extends AppCompatActivity {
         groupHost = new GroupHostNavigator(scope, auth, messagingHttp, origin,
                 () -> !bindingClosed && !handedOff && (chat == null || !chat.canReattach(auth, admitted)));
         groups = new GroupsIntegration.Dependencies(
-                new RemoteGroupRepository(retrofit.create(GroupApi.class)),
+                new RemoteGroupRepository(retrofit.create(GroupApi.class), scope,
+                        auth.serverSessionId(user, epoch).orElse(null), BuildConfig.STAGE_GROUP_LIFECYCLE,
+                        () -> {
+                            if (messages != null && scope.hasAccess()) {
+                                messages.refreshGlobalUnread();
+                                messages.refresh();
+                            }
+                        }),
                 new GroupPeopleDirectory(retrofit, scope), groupHost, scope);
         GroupsIntegration.install(groups);
         return groups;

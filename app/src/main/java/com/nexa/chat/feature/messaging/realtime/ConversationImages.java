@@ -53,6 +53,7 @@ public final class ConversationImages implements AutoCloseable {
     private final Map<UUID,Integer> failures = new HashMap<>();
     private final Set<Tile> tiles = Collections.newSetFromMap(new WeakHashMap<>());
     private volatile boolean closed;
+    private long transferId;
 
     ConversationImages(AppCompatActivity host, DirectChatViewModel model, DirectMediaComposer owner,
                        Executor worker, ConversationScreen screen, Consumer<AttachmentMetadata> save) {
@@ -291,6 +292,14 @@ public final class ConversationImages implements AutoCloseable {
                         if (valid()) new ScopedVideo(host, screen, this::valid).open(file);
                     });
                 }
+                if (owner != null && "application/pdf".equals(file.mimeType)) {
+                    screen.line(list, host.getString(R.string.media_open_pdf, file.originalFileName),
+                            () -> transfer(list, file, true));
+                }
+                if (owner != null && ("application/pdf".equals(file.mimeType) || "video/mp4".equals(file.mimeType))) {
+                    screen.line(list, host.getString(R.string.media_share_item, file.originalFileName),
+                            () -> transfer(list, file, false));
+                }
                 screen.line(list,host.getString(R.string.messaging_attachment_save, file.originalFileName),
                         () -> { if (valid()) file.save.run(); });
                 col=0;
@@ -302,6 +311,27 @@ public final class ConversationImages implements AutoCloseable {
             row.addView(new Tile(file,true),lp);
             col=(col+1)%3;
         }
+    }
+
+    private boolean foreground(View origin) {
+        return valid() && screen.admitted() && origin.isShown() && origin.hasWindowFocus()
+                && host.getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED);
+    }
+
+    private void transfer(View origin, Entry file, boolean viewPdf) {
+        if (!foreground(origin)) return;
+        long request = ++transferId;
+        Consumer<byte[]> result = bytes -> host.runOnUiThread(() -> {
+            if (request != transferId || !foreground(origin)) {
+                ScopedMediaData.erase(bytes);
+                return;
+            }
+            transferId++;
+            if (!SharedPhoto.launch(host, this, file.mimeType, bytes, viewPdf))
+                Toast.makeText(host, R.string.chat_error, Toast.LENGTH_SHORT).show();
+        });
+        try { file.fetch.accept(result); }
+        catch (RuntimeException failure) { result.accept(null); }
     }
 
     private void viewer(Entry file,Bitmap bitmap) {
@@ -319,16 +349,7 @@ public final class ConversationImages implements AutoCloseable {
             button.setOnClickListener(v -> {
                 if (!valid()) return;
                 if (label==R.string.chat_save) { file.save.run(); return; }
-                button.setEnabled(false);
-                file.fetch.accept(bytes -> host.runOnUiThread(() -> {
-                    if (!valid() || !button.isShown() || !host.hasWindowFocus()) return;
-                    button.setEnabled(true);
-                    if (bytes==null) {
-                        Toast.makeText(host,R.string.chat_error,Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    SharedPhoto.share(host,this,file.mimeType,bytes);
-                }));
+                transfer(button, file, false);
             });
         }
     }

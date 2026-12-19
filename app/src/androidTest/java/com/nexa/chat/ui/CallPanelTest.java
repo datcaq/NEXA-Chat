@@ -20,6 +20,12 @@ public class CallPanelTest {
                 var panel = new CallPanel(host,row,port);
                 var slot = (LinearLayout)row.getChildAt(0);
                 assertEquals(2,slot.getChildCount());
+                assertFalse(slot.getChildAt(0).isEnabled());
+                assertFalse(slot.getChildAt(1).isEnabled());
+                assertEquals(host.getString(com.nexa.chat.R.string.v4_voice_off),
+                        slot.getChildAt(0).getContentDescription());
+                assertEquals(host.getString(com.nexa.chat.R.string.v4_video_off),
+                        slot.getChildAt(1).getContentDescription());
                 assertFalse(port.available(Action.VOICE));
                 assertFalse(port.available(Action.VIDEO));
                 assertTrue(slot.getChildAt(0).performClick());
@@ -31,6 +37,26 @@ public class CallPanelTest {
                 assertFalse(port.current());
                 assertEquals(0,row.getChildCount());
                 panel.close();
+            });
+        }
+    }
+
+    @Test public void staleControlsAreRetiredOnRefreshEvenWithinTheSameAccount() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(host -> {
+                var scope = new Scope();
+                scope.capability = true;
+                var row = new LinearLayout(host);
+                var panel = new CallPanel(host, row, scope);
+                var slot = (LinearLayout) row.getChildAt(0);
+                View stale = slot.getChildAt(0);
+                scope.update.run();
+                assertNotSame(stale, slot.getChildAt(0));
+                stale.performClick();
+                assertEquals(0, scope.dispatched);
+                panel.close();
+                assertEquals(1, scope.disposed);
+                assertEquals(0, row.getChildCount());
             });
         }
     }
