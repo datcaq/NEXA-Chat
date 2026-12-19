@@ -13,7 +13,7 @@
     <string name="auth_error_phone_invalid">Periksa nomor telepon dan kode negara.</string>
     <string name="auth_error_phone_required">Masukkan nomor telepon Anda.</string>
     <string name="auth_login_rejected">Informasi masuk salah.</string>
-    <string name="auth_login_timeout">Permintaan tersebut sudah terbatas. Tanda masuk tidak disahkan.</string>
+    <string name="auth_login_timeout">Waktu permintaan habis. Login belum dikonfirmasi.</string>
     <string name="auth_login_unavailable">Sign-in tidak tersedia. Cobalah lagi.</string>
     <string name="auth_otp">Sample verifikasi kode</string>
     <string name="auth_otp_description">Hanya saja preview. Gunakan sampel digit untuk melihat jawaban formulir.</string>
@@ -27,7 +27,7 @@
     <string name="block_active">Anda telah memblokir orang ini.</string>
     <string name="block_confirm">Blokir orang ini? Interaksi langsung akan dihentikan. Riwayat percakapan tetap tersimpan.</string>
     <string name="block_inactive">Anda tidak memblokir orang ini.</string>
-    <string name="block_manage">Mengelola blok untuk %1$s</string>
+    <string name="block_manage">Kelola pemblokiran %1$s</string>
     <string name="chat_count">%1$d anggota</string>
     <string name="chat_latest">Jump ke pesan terbaru</string>
     <string name="chat_more">Lebih banyak anggota</string>
@@ -182,10 +182,10 @@
     <string name="nav_version">Versi %1$s</string>
     <string name="nx_chat_emoji">Menggunakan Emoji</string>
     <string name="privacy_confirmed">disahkan oleh server.</string>
-    <string name="privacy_hidden">Mencari nomor telepon akan dihapus untuk akun Anda.</string>
-    <string name="privacy_review">Seting server berbeda dengan pilihan Anda. Periksa sebelum mencoba lagi.</string>
+    <string name="privacy_hidden">Orang lain tidak dapat menemukan Anda melalui nomor telepon.</string>
+    <string name="privacy_review">Pengaturan server berbeda dari pilihan Anda. Periksa sebelum mencoba lagi.</string>
     <string name="privacy_unavailable">Informasi yang tidak tersedia.</string>
-    <string name="privacy_visible">Orang bisa menemukan Anda melalui nomor telepon.</string>
+    <string name="privacy_visible">Orang lain dapat menemukan Anda melalui nomor telepon.</string>
     <string name="privacy_wait">Periksa dengan server</string>
     <string name="profile_applied">Profil yang disimpan.</string>
     <string name="profile_avatar_preview">Contoh avatar</string>

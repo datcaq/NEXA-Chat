@@ -13,7 +13,7 @@
     <string name="auth_error_phone_invalid">Vérifiez le numéro de téléphone et le code de pays.</string>
     <string name="auth_error_phone_required">Entrez votre numéro de téléphone.</string>
     <string name="auth_login_rejected">Identifiants incorrects.</string>
-    <string name="auth_login_timeout">La demande est timidée. Le sign-in n’a pas été confirmé.</string>
+    <string name="auth_login_timeout">Délai dépassé. La connexion n’a pas pu être confirmée.</string>
     <string name="auth_login_unavailable">Le sign-in n’est pas disponible. Essayez encore une fois.</string>
     <string name="auth_otp">Code de vérification de l’échantillon</string>
     <string name="auth_otp_description">Seulement une prévision. Utilisez les chiffres de l’échantillon pour voir la réponse du formulaire.</string>
@@ -27,7 +27,7 @@
     <string name="block_active">Vous avez bloqué cette personne.</string>
     <string name="block_confirm">Bloquer cette personne ? Les interactions directes seront bloquées. L’historique sera conservé.</string>
     <string name="block_inactive">Vous ne bloquez pas cette personne.</string>
-    <string name="block_manage">Gestion du bloc pour %1$s</string>
+    <string name="block_manage">Gérer le blocage de %1$s</string>
     <string name="chat_count">%1$d membres</string>
     <string name="chat_latest">Jump à la dernière lettre</string>
     <string name="chat_more">Plus de membres</string>
@@ -182,10 +182,10 @@
     <string name="nav_version">Version %1$s</string>
     <string name="nx_chat_emoji">Insérer l’emoji</string>
     <string name="privacy_confirmed">confirmée par le serveur.</string>
-    <string name="privacy_hidden">La recherche sur le numéro de téléphone est désactivée pour votre compte.</string>
-    <string name="privacy_review">Les paramètres du serveur diffèrent de votre choix. Revue avant de essayer à nouveau.</string>
+    <string name="privacy_hidden">On ne peut pas vous trouver avec votre numéro de téléphone.</string>
+    <string name="privacy_review">Les paramètres du serveur diffèrent de votre choix. Vérifiez-les avant de réessayer.</string>
     <string name="privacy_unavailable">Informations non disponibles.</string>
-    <string name="privacy_visible">Les gens peuvent vous trouver par numéro de téléphone.</string>
+    <string name="privacy_visible">On peut vous trouver avec votre numéro de téléphone.</string>
     <string name="privacy_wait">Vérification avec le serveur...</string>
     <string name="profile_applied">Le profil est sauvé.</string>
     <string name="profile_avatar_preview">Avatar de l’avatar</string>

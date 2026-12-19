@@ -13,7 +13,7 @@
     <string name="auth_error_phone_invalid">檢視電話號碼和國家程式碼。</string>
     <string name="auth_error_phone_required">輸入你的電話號碼。</string>
     <string name="auth_login_rejected">登入資訊不正確。</string>
-    <string name="auth_login_timeout">請求時間已延遲。 登入未被確認。</string>
+    <string name="auth_login_timeout">登入要求逾時，無法確認是否登入成功。</string>
     <string name="auth_login_unavailable">登入不可用。 再試一次。</string>
     <string name="auth_otp">樣品驗證程式碼</string>
     <string name="auth_otp_description">只預測。 使用樣品數字來檢視錶格響應。</string>
@@ -24,10 +24,10 @@
     <string name="auth_sign_in_pending">電話號碼格式是有效的。 Sign-in 正在等待驗證設定。</string>
     <string name="auth_verification_pending">此預覽不驗證程式碼或建立帳戶。</string>
     <string name="auth_verify_preview">預測驗證</string>
-    <string name="block_active">你阻止了這個人。</string>
+    <string name="block_active">你已封鎖此人。</string>
     <string name="block_confirm">要遮蔽此人嗎？將阻止直接互動並保留聊天記錄。</string>
-    <string name="block_inactive">你不阻止這個人。</string>
-    <string name="block_manage">管理區塊為 %1$s</string>
+    <string name="block_inactive">你尚未封鎖此人。</string>
+    <string name="block_manage">管理對 %1$s 的封鎖設定</string>
     <string name="chat_count">%1$d 位成員</string>
     <string name="chat_latest">跳到最新訊息</string>
     <string name="chat_more">更多成員</string>
@@ -182,10 +182,10 @@
     <string name="nav_version">版本 %1$s</string>
     <string name="nx_chat_emoji">插入 emoji</string>
     <string name="privacy_confirmed">由伺服器確認。</string>
-    <string name="privacy_hidden">電話號碼搜尋已關閉您的帳戶。</string>
-    <string name="privacy_review">伺服器設定與您的選擇不同。 再試之前再試。</string>
+    <string name="privacy_hidden">其他人無法透過電話號碼找到你。</string>
+    <string name="privacy_review">伺服器設定與你的選擇不符，請確認後再試。</string>
     <string name="privacy_unavailable">資訊不可用。</string>
-    <string name="privacy_visible">人們可以透過電話號碼找到你。</string>
+    <string name="privacy_visible">其他人可以透過電話號碼找到你。</string>
     <string name="privacy_wait">與伺服器進行檢查</string>
     <string name="profile_applied">儲存的個人資料</string>
     <string name="profile_avatar_preview">模型Avatar</string>

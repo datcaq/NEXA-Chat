@@ -216,6 +216,30 @@ public final class HomeFragmentTest {
     }
 
     // Mount only the test Home in the launcher's fragment container.
+    @Test public void inboxDefersHiddenChildrenAndMenuReusesThem() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                configureHost(activity);
+                var contacts = new androidx.fragment.app.Fragment(android.R.layout.simple_list_item_1);
+                var profile = new androidx.fragment.app.Fragment(android.R.layout.simple_list_item_1);
+                var home = new HomeFragment(contacts, profile, null);
+                activity.getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.main_content, home).commitNow();
+                assertTrue(!contacts.isAdded() && !profile.isAdded());
+                com.google.android.material.bottomnavigation.BottomNavigationView nav =
+                        activity.findViewById(R.id.home_navigation);
+                nav.setSelectedItemId(R.id.home_tab_contacts);
+                assertTrue(contacts.isAdded() && !profile.isAdded());
+                var original = contacts.requireView();
+                nav.setSelectedItemId(R.id.home_tab_menu);
+                assertTrue(profile.isAdded() && original == contacts.requireView());
+                nav.setSelectedItemId(R.id.home_tab_messages);
+                nav.setSelectedItemId(R.id.home_tab_contacts);
+                assertTrue(original == contacts.requireView());
+            });
+        }
+    }
+
     private static ActivityScenario<MainActivity> launchHost() {
         ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class);
         scenario.onActivity(activity -> {

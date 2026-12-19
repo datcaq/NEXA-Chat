@@ -87,13 +87,7 @@ public final class HomeFragment extends Fragment {
         for (HomeTab tab : HomeTab.values()) {
             if (tab == HomeTab.MENU) continue;
             Fragment screen = tab == HomeTab.CONTACTS ? contacts : tab == HomeTab.PROFILE ? profile : null;
-            if (screen != null) {
-                if (getChildFragmentManager().findFragmentById(containerId(tab)) == null) {
-                    getChildFragmentManager().beginTransaction()
-                            .replace(containerId(tab), screen).commitNow();
-                }
-                continue;
-            }
+            if (screen != null) continue; // Mount only when needed by the tab or account menu.
             ViewGroup container = view.findViewById(containerId(tab));
             if (tab == HomeTab.MESSAGES && messages != null) {
                 container.addView(messages, new ViewGroup.LayoutParams(-1, -1));
@@ -182,7 +176,20 @@ public final class HomeFragment extends Fragment {
         outState.putString(TAB_KEY, selectedTab.name());
     }
 
+    private void mountChild(HomeTab tab, Fragment child) {
+        if (child == null) return;
+        var manager = getChildFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentById(containerId(tab)) == null) {
+            manager.beginTransaction().replace(containerId(tab), child).commitNow();
+        }
+    }
+
     private void renderTab(View view, BottomNavigationView navigation) {
+        // Menu reads the profile identity and the outgoing block list.
+        if (selectedTab == HomeTab.CONTACTS || selectedTab == HomeTab.MENU)
+            mountChild(HomeTab.CONTACTS, contacts);
+        if (selectedTab == HomeTab.PROFILE || selectedTab == HomeTab.MENU)
+            mountChild(HomeTab.PROFILE, profile);
         TextView title = view.findViewById(R.id.home_tab_title);
         boolean detail = selectedTab == HomeTab.PROFILE || selectedTab == HomeTab.GROUPS;
         back.setEnabled(detail);

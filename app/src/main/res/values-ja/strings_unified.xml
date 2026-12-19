@@ -13,7 +13,7 @@
     <string name="auth_error_phone_invalid">電話番号と国コードをチェック。</string>
     <string name="auth_error_phone_required">電話番号を入力します。</string>
     <string name="auth_login_rejected">ログイン情報が正しくありません。</string>
-    <string name="auth_login_timeout">要請はタイミングで終了。 サインインは確認されていません。</string>
+    <string name="auth_login_timeout">タイムアウトしました。ログインを確認できませんでした。</string>
     <string name="auth_login_unavailable">サインインは利用できません。 また試してみる。</string>
     <string name="auth_otp">サンプル検証コード</string>
     <string name="auth_otp_description">予測だけ。 サンプル番号を使用して、フォームの回答を見る。</string>
@@ -24,10 +24,10 @@
     <string name="auth_sign_in_pending">電話番号形式は有効です。 Sign-in は、認証設定を待っている。</string>
     <string name="auth_verification_pending">このプレビューでは、コードを確認したり、アカウントを作成したりしない。</string>
     <string name="auth_verify_preview">予測確認</string>
-    <string name="block_active">この人をブロックした。</string>
+    <string name="block_active">このユーザーをブロックしています。</string>
     <string name="block_confirm">このユーザーをブロックしますか？直接のやりとりはできなくなりますが、履歴は残ります。</string>
-    <string name="block_inactive">あなたはこの人をブロックするわけではありません。</string>
-    <string name="block_manage">ブロック管理 %1$s</string>
+    <string name="block_inactive">このユーザーをブロックしていません。</string>
+    <string name="block_manage">%1$s のブロック設定</string>
     <string name="chat_count">メンバー%1$d人</string>
     <string name="chat_latest">最新メッセージへのジャンプ</string>
     <string name="chat_more">メンバー増加</string>
@@ -182,10 +182,10 @@
     <string name="nav_version">バージョン %1$s</string>
     <string name="nx_chat_emoji">エモジー入力</string>
     <string name="privacy_confirmed">サーバーによる確認</string>
-    <string name="privacy_hidden">電話番号の検索は、あなたのアカウントにオフになります。</string>
-    <string name="privacy_review">サーバー設定はあなたの選択によって異なります。 再度試す前に、見直す。</string>
+    <string name="privacy_hidden">他の人は電話番号であなたを検索できません。</string>
+    <string name="privacy_review">サーバーの設定が選択内容と異なります。確認してから再試行してください。</string>
     <string name="privacy_unavailable">情報が不利用。</string>
-    <string name="privacy_visible">電話番号でご覧いただけます。</string>
+    <string name="privacy_visible">他の人が電話番号であなたを検索できます。</string>
     <string name="privacy_wait">サーバーでチェック...</string>
     <string name="profile_applied">プロフィール保存</string>
     <string name="profile_avatar_preview">サンプルアバター</string>

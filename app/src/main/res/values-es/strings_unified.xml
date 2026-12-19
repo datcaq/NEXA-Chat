@@ -13,7 +13,7 @@
     <string name="auth_error_phone_invalid">Véase el número de teléfono y el código de país.</string>
     <string name="auth_error_phone_required">Introduce tu número de teléfono.</string>
     <string name="auth_login_rejected">Datos de acceso incorrectos.</string>
-    <string name="auth_login_timeout">La solicitud se ha terminado. El registro no se confirmó.</string>
+    <string name="auth_login_timeout">Se agotó el tiempo de espera. No se pudo confirmar el inicio de sesión.</string>
     <string name="auth_login_unavailable">El registro no está disponible. Tenta de nuevo.</string>
     <string name="auth_otp">Código de verificación de muestra</string>
     <string name="auth_otp_description">Sólo una previsión. Utilice los números de muestreo para ver la respuesta de la forma.</string>
@@ -24,10 +24,10 @@
     <string name="auth_sign_in_pending">El formato de número de teléfono es válido. La firma está esperando la configuración de autenticación.</string>
     <string name="auth_verification_pending">Esta preview no verifica códigos ni crea cuentas.</string>
     <string name="auth_verify_preview">Previsión de verificación</string>
-    <string name="block_active">¿Has bloqueado a esta persona?</string>
+    <string name="block_active">Has bloqueado a esta persona.</string>
     <string name="block_confirm">¿Bloquear a esta persona? Se detendrá el contacto directo y se conservará el historial.</string>
-    <string name="block_inactive">No está bloqueando a esta persona.</string>
-    <string name="block_manage">El bloque de gestión para %1$s</string>
+    <string name="block_inactive">No has bloqueado a esta persona.</string>
+    <string name="block_manage">Gestionar el bloqueo de %1$s</string>
     <string name="chat_count">%1$d miembros</string>
     <string name="chat_latest">Salta a la última mensaje</string>
     <string name="chat_more">Más miembros</string>
@@ -182,10 +182,10 @@
     <string name="nav_version">Versión %1$s</string>
     <string name="nx_chat_emoji">Introducción Emoji</string>
     <string name="privacy_confirmed">Confirmado por el servidor.</string>
-    <string name="privacy_hidden">La búsqueda de número de teléfono se desprende para su cuenta.</string>
-    <string name="privacy_review">Los ajustes del servidor difieren de su elección. Revisa antes de intentar de nuevo.</string>
+    <string name="privacy_hidden">Nadie puede encontrarte por tu número de teléfono.</string>
+    <string name="privacy_review">Los ajustes del servidor no coinciden con tu elección. Revísalos antes de volver a intentarlo.</string>
     <string name="privacy_unavailable">Información no disponible.</string>
-    <string name="privacy_visible">Las personas pueden encontrarlo por número de teléfono.</string>
+    <string name="privacy_visible">Otras personas pueden encontrarte por tu número de teléfono.</string>
     <string name="privacy_wait">Con el servidor de control...</string>
     <string name="profile_applied">El perfil se salvó.</string>
     <string name="profile_avatar_preview">El avatar</string>

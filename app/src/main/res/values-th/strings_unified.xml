@@ -13,7 +13,7 @@
     <string name="auth_error_phone_invalid">ตรวจสอบหมายเลขโทรศัพท์และรหัสประเทศ</string>
     <string name="auth_error_phone_required">หมายเลขโทรศัพท์ของคุณ</string>
     <string name="auth_login_rejected">ข้อมูลเข้าสู่ระบบไม่ถูกต้อง</string>
-    <string name="auth_login_timeout">คําขอจะถูกลบ การลงทะเบียนไม่ได้รับการยืนยัน</string>
+    <string name="auth_login_timeout">คำขอหมดเวลา ยังยืนยันการเข้าสู่ระบบไม่ได้</string>
     <string name="auth_login_unavailable">การลงทะเบียนไม่สามารถเข้าถึงได้ พยายามอีกครั้ง</string>
     <string name="auth_otp">ตัวอย่างรหัสการตรวจสอบ</string>
     <string name="auth_otp_description">การคาดการณ์เท่านั้น ใช้ตัวอย่างตัวเลขเพื่อดูคําตอบแบบฟอร์ม</string>
@@ -24,10 +24,10 @@
     <string name="auth_sign_in_pending">หมายเลขโทรศัพท์รูปแบบที่มีผล Sign-in จะรอการตั้งค่าการรับรอง</string>
     <string name="auth_verification_pending">การตรวจสอบข้อมูลนี้ไม่ตรวจสอบรหัสหรือสร้างบัญชี</string>
     <string name="auth_verify_preview">การตรวจสอบก่อนหน้า</string>
-    <string name="block_active">คุณได้บล็อกคนนี้</string>
+    <string name="block_active">คุณบล็อกบุคคลนี้แล้ว</string>
     <string name="block_confirm">บล็อกบุคคลนี้ไหม ระบบจะหยุดการติดต่อโดยตรงและเก็บประวัติแชทไว้</string>
-    <string name="block_inactive">คุณไม่บล็อกคนนี้</string>
-    <string name="block_manage">การจัดการบล็อกสําหรับ %1$s</string>
+    <string name="block_inactive">คุณไม่ได้บล็อกบุคคลนี้</string>
+    <string name="block_manage">จัดการการบล็อก %1$s</string>
     <string name="chat_count">สมาชิก %1$d คน</string>
     <string name="chat_latest">Jump ไปยังข้อความล่าสุด</string>
     <string name="chat_more">หลายสมาชิก</string>
@@ -182,10 +182,10 @@
     <string name="nav_version">รุ่น %1$s</string>
     <string name="nx_chat_emoji">ใส่ emoji</string>
     <string name="privacy_confirmed">ได้รับการยืนยันโดยเซิร์ฟเวอร์</string>
-    <string name="privacy_hidden">การค้นหาหมายเลขโทรศัพท์จะปิดสําหรับบัญชีของคุณ</string>
-    <string name="privacy_review">การตั้งค่าเซิร์ฟเวอร์แตกต่างจากตัวเลือกของคุณ รีวิวก่อนที่จะลองอีกครั้ง</string>
+    <string name="privacy_hidden">ผู้อื่นค้นหาคุณด้วยเบอร์โทรศัพท์ไม่ได้</string>
+    <string name="privacy_review">การตั้งค่าบนเซิร์ฟเวอร์ไม่ตรงกับที่เลือก โปรดตรวจสอบก่อนลองอีกครั้ง</string>
     <string name="privacy_unavailable">ข้อมูลไม่สามารถใช้ได้</string>
-    <string name="privacy_visible">คนสามารถหาคุณโดยหมายเลขโทรศัพท์</string>
+    <string name="privacy_visible">ผู้อื่นค้นหาคุณได้ด้วยเบอร์โทรศัพท์</string>
     <string name="privacy_wait">การตรวจสอบกับเซิร์ฟเวอร์</string>
     <string name="profile_applied">โปรไฟล์ที่บันทึกไว้</string>
     <string name="profile_avatar_preview">ตัวอย่าง Avatar</string>

@@ -13,7 +13,7 @@
     <string name="auth_error_phone_invalid">Проверьте номер телефона и код страны.</string>
     <string name="auth_error_phone_required">Введите свой номер телефона.</string>
     <string name="auth_login_rejected">Неверные данные для входа.</string>
-    <string name="auth_login_timeout">Заявка отложенна в срок. Подписи не подтверждены.</string>
+    <string name="auth_login_timeout">Время ожидания истекло. Вход не подтверждён.</string>
     <string name="auth_login_unavailable">Подписчик недоступен. Попробуйте еще раз.</string>
     <string name="auth_otp">Код проверки образца</string>
     <string name="auth_otp_description">Только прогноз Используйте цифры образца, чтобы увидеть ответ на форму.</string>
@@ -24,10 +24,10 @@
     <string name="auth_sign_in_pending">Формат телефонного номера валиден. Подписывается в ожидании установки аутентификации.</string>
     <string name="auth_verification_pending">Этот преглед не проверяет коды или создает счета.</string>
     <string name="auth_verify_preview">Проверка прогноза</string>
-    <string name="block_active">Вы блокировали этого человека.</string>
+    <string name="block_active">Вы заблокировали этого пользователя.</string>
     <string name="block_confirm">Заблокировать пользователя? Прямое общение прекратится. История сохранится.</string>
-    <string name="block_inactive">Вы не блокируете этого человека.</string>
-    <string name="block_manage">Управление блоком для %1$s</string>
+    <string name="block_inactive">Вы не блокируете этого пользователя.</string>
+    <string name="block_manage">Настройки блокировки для %1$s</string>
     <string name="chat_count">Участников: %1$d</string>
     <string name="chat_latest">Перейти к последней сообщению</string>
     <string name="chat_more">Больше членов</string>
@@ -182,10 +182,10 @@
     <string name="nav_version">Версия %1$s</string>
     <string name="nx_chat_emoji">Включение Emoji</string>
     <string name="privacy_confirmed">подтвержден сервером.</string>
-    <string name="privacy_hidden">Поиск номера телефона отключается для вашего аккаунта.</string>
-    <string name="privacy_review">Серверные настройки отличаются от вашего выбора. Проверьте, прежде чем попробовать снова.</string>
+    <string name="privacy_hidden">Вас нельзя найти по номеру телефона.</string>
+    <string name="privacy_review">Настройки сервера отличаются от выбранных. Проверьте их перед повторной попыткой.</string>
     <string name="privacy_unavailable">Информация недоступна .</string>
-    <string name="privacy_visible">Люди могут найти вас по телефону.</string>
+    <string name="privacy_visible">Вас можно найти по номеру телефона.</string>
     <string name="privacy_wait">Проверка с сервером...</string>
     <string name="profile_applied">Профиль спасен</string>
     <string name="profile_avatar_preview">Шаблон Аватар</string>

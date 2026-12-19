@@ -223,6 +223,13 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return;
             }
+            // Successful restore notifies us before the posted shell admission.
+            // Keep the recovery view until admission instead of inflating a transient login.
+            if (mountedScope == null && recovery != null && recovery.getVisibility() == View.VISIBLE) {
+                SessionSnapshot pending = auth.sessions().currentSnapshot();
+                if (pending.getCurrentUserId() != null && auth.isCurrentScope(
+                        pending.getCurrentUserId(), pending.getSessionEpoch())) return;
+            }
             if (recovery != null) { recovery.removeAllViews(); recovery.setVisibility(View.GONE); }
             body.setVisibility(View.VISIBLE);
             if (!showingAuth) {
