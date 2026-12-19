@@ -28,6 +28,19 @@ final class PremiumLab {
   final boolean wireTrial;
   static final String TRIAL = "nexa.premium.v1";
 
+  record Start(Target scope,long watermark) {}
+  Start start(Authentication auth, UUID conversation) {
+    if (!wireTrial) throw NOT_FOUND.failure();
+    return host.admitted(auth,InboxPages.Filter.ALL,(actor,scopes)->{
+      var candidates=scopes.stream().filter(x->x.conversation().equals(conversation)).toList();
+      if (candidates.size()!=1) throw NOT_FOUND.failure();
+      var rows=new InboxProjection(host.storage(),true).load(actor,candidates);
+      if (rows.size()!=1) throw NOT_FOUND.failure();
+      var row=rows.getFirst();
+      return new Start(new Target(conversation,row.lineage(),row.visibilityRevision()),candidates.getFirst().watermark());
+    });
+  }
+
   record Replay(Target scope, UUID subscription, long after) {
     Replay {
       if (scope==null || subscription==null || after<0) throw INVALID_REQUEST.failure();
@@ -131,7 +144,7 @@ final class PremiumLab {
       return node;
     } catch(IOException e){throw INVALID_REQUEST.failure();}
   }
-  private static ResponseEntity<?> ok(Object value) {
+  static ResponseEntity<?> ok(Object value) {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);
   }
   @PutMapping("/delivery/{message}")
@@ -545,6 +558,14 @@ final class PremiumLab {
             out.flush();
           }
         });
+  }
+
+  void requireType(Authentication auth,Target scope,String type) {
+    if (!wireTrial) throw NOT_FOUND.failure();
+    host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      if (!row.type().equals(type)) throw NOT_FOUND.failure();
+      return true;
+    });
   }
 
   private ResponseEntity<?> canonicalPage(Authentication auth,Target scope,long before,boolean typedOnly) {

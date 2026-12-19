@@ -133,6 +133,33 @@ class GroupWssCandidatePostgresTest {
   @AfterAll static void stop() throws Exception { CombinedPersistentBackendPostgresTest.stopJwks(); }
 
   @Test
+  void liveMetadataPreservesCanonicalIdentityWithoutSensitivePayload() {
+    var scope=new RecipientProgress.Target(UUID.randomUUID(),UUID.randomUUID(),1);
+    var cursor=new DirectWebSocketGateway.LiveCursor(new PremiumLab.Start(scope,9),UUID.randomUUID());
+    UUID message=UUID.randomUUID();
+    for(String kind:java.util.List.of("TEXT","FILE","VOICE","LOCATION")) {
+      var frame=cursor.frame(UUID.randomUUID(),java.util.Map.of("id",message,"sequence","10","kind",kind,
+          "latitude",42,"body","private","sha256","secret"));
+      var payload=(java.util.Map<?,?>)frame.get("payload");
+      assertEquals(message,payload.get("messageId"));
+      assertEquals("10",payload.get("serverSequence"));
+      assertEquals(kind.equals("FILE")?"MEDIA":kind,payload.get("kind"));
+      assertEquals(java.util.Set.of("messageId","serverSequence","kind","createdAt","replyToMessageId"),payload.keySet());
+    }
+  }
+
+  @Test
+  void trialHeaderRejectsDuplicateLineage() {
+    var request=new org.springframework.mock.web.MockHttpServletRequest();
+    String header="X-Direct-Authority";
+    assertThrows(DirectRestErrors.Failure.class,()->PremiumTrialAdapter.header(request,header));
+    request.addHeader(header,"first");
+    assertEquals("first",PremiumTrialAdapter.header(request,header));
+    request.addHeader(header,"second");
+    assertThrows(DirectRestErrors.Failure.class,()->PremiumTrialAdapter.header(request,header));
+  }
+
+  @Test
   void timelineReplayRequiresSubscriptionAndNonnegativeCheckpoint() {
     var scope=new RecipientProgress.Target(UUID.randomUUID(),UUID.randomUUID(),1);
     var subscription=UUID.randomUUID();

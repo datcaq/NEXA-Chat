@@ -181,6 +181,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     if (connection == null || !connection.isCurrent() || !connection.actor.userId().equals(actor.userId())
         || !connection.actor.sessionId().equals(actor.sessionId())) throw NOT_FOUND.failure();
     UUID conversation = id(parse(request.getInputStream().readNBytes(maxFrame + 1), Set.of("conversationId")), "conversationId");
+    var initial = connection.trialSocket() ? premium.getObject().start(authentication,conversation) : null;
     UUID subscription;
     try {
       subscription = operations.subscribeSocket(actor, conversation, () -> durable
@@ -201,6 +202,15 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       } catch (GroupProblem groupDenied) {
         if (reserved.get() != null) connection.unsubscribe(reserved.get());
         throw groupFailure(groupDenied);
+      }
+    }
+    if (initial!=null) {
+      try {
+        connection.requirePremiumBinding(initial.scope(),subscription);
+        connection.bindTimeline(initial,subscription);
+      } catch (RuntimeException failure) {
+        connection.unsubscribe(subscription);
+        throw failure;
       }
     }
     return ResponseEntity.status(201).header("Cache-Control", "no-store")
@@ -419,7 +429,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
 
   private void fanout(Message message) {
     for (Connection target : connections.values()) {
-      if (target.actor.userId().equals(message.senderId())) continue;
+      if (target.trialSocket() || target.actor.userId().equals(message.senderId())) continue;
       UUID subscription = target.subscription(message.conversationId());
       if (subscription == null) continue;
       var projection = new DirectRestContracts.TextMessage(message.id(), message.clientMessageId(),
@@ -511,6 +521,13 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
 
   private void checkGroupSubscriptions() {
     for (Connection connection : connections.values()) {
+      if (connection.trialSocket()) {
+        for (var live : connection.timelines.values()) {
+          if (live.queued.compareAndSet(false,true))
+            connection.offer(new Output(live,null,live.id,false));
+        }
+        continue;
+      }
       for (var binding : connection.groupBindings().entrySet()) {
         try {
           drainGroup(connection, binding.getKey(), binding.getValue());
@@ -523,10 +540,38 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
 
   private void fanoutGroup(GroupCandidateOperations.Message message) {
     for (Connection target : connections.values()) {
-      if (target.actor.userId().equals(message.senderUserId())) continue;
+      if (target.trialSocket() || target.actor.userId().equals(message.senderUserId())) continue;
       UUID subscription = target.subscription(message.conversationId());
       var membership = target.groupMembership(message.conversationId(), subscription);
       if (membership != null) drainGroup(target, subscription, membership);
+    }
+  }
+
+  static final class LiveCursor {
+    final RecipientProgress.Target scope;
+    final UUID id;
+    long after;
+    final java.util.concurrent.atomic.AtomicBoolean queued=new java.util.concurrent.atomic.AtomicBoolean();
+    LiveCursor(PremiumLab.Start start,UUID id) {
+      this.scope=start.scope();
+      this.id=id;
+      this.after=start.watermark();
+    }
+    Map<String,Object> frame(UUID generation,Map<String,Object> row) {
+      var payload=new HashMap<String,Object>();
+      payload.put("messageId",row.get("id"));
+      payload.put("serverSequence",row.get("sequence"));
+      payload.put("createdAt",row.get("created_at"));
+      payload.put("replyToMessageId",row.get("quote"));
+      String kind=row.get("kind").toString();
+      payload.put("kind",switch(kind) {
+        case "TEXT","LOCATION","VOICE","MEDIA" -> kind;
+        case "FILE","IMAGE","VIDEO","AUDIO" -> "MEDIA";
+        default -> throw NOT_FOUND.failure();
+      });
+      return Map.of("type","timeline.live","connectionGeneration",generation,"subscriptionId",id,
+          "conversationId",scope.conversation(),"lineage",scope.lineage(),
+          "visibilityRevision",Long.toString(scope.visibility()),"payload",payload);
     }
   }
 
@@ -614,6 +659,52 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   private final class Connection {
     private final java.util.LinkedHashSet<UUID> seen=new java.util.LinkedHashSet<>();
     final WebSocketSession socket;
+    final Map<UUID,LiveCursor> timelines=new java.util.concurrent.ConcurrentHashMap<>();
+
+    boolean trialSocket() {
+      return PremiumLab.TRIAL.equals(socket.getAcceptedProtocol())
+          && Boolean.TRUE.equals(socket.getAttributes().get(PremiumLab.TRIAL));
+    }
+
+    synchronized void bindTimeline(PremiumLab.Start start,UUID id) {
+      UUID room=start.scope().conversation();
+      if (!id.equals(subscription(room))) throw NOT_FOUND.failure();
+      timelines.put(room,new LiveCursor(start,id));
+    }
+
+    void deliverTimeline(LiveCursor live) throws IOException {
+      var room=live.scope.conversation();
+      try {
+        if (timelines.get(room)!=live || !live.id.equals(subscription(room))) return;
+        requirePremiumBinding(live.scope,live.id);
+        var page=premium.getObject().replay((Authentication)socket.getPrincipal(),
+            new PremiumLab.Replay(live.scope,live.id,live.after),generation);
+        for (var candidate:page.items()) {
+          // Re-admit each item after previous socket writes. Never hold a DB lock across network I/O.
+          requirePremiumBinding(live.scope,live.id);
+          var row=premium.getObject().replay((Authentication)socket.getPrincipal(),
+              new PremiumLab.Replay(live.scope,live.id,live.after),generation).items().stream()
+              .findFirst().orElseThrow(NOT_FOUND::failure);
+          if (!candidate.get("id").equals(row.get("id"))) throw NOT_FOUND.failure();
+          synchronized(this) {
+            if (!isCurrent() || timelines.get(room)!=live || !live.id.equals(subscription(room))) return;
+            var seq=Long.parseLong(row.get("sequence").toString());
+            if (seq<=live.after) continue;
+            if (!Boolean.TRUE.equals(row.get("own"))) write(live.frame(generation,row));
+            live.after=seq;
+          }
+        }
+      } catch (DirectRestErrors.Failure denied) {
+        if (denied.error()!=NOT_FOUND && denied.error()!=MEMBERSHIP_CHANGED) throw denied;
+        if (groupMembership(room,live.id)!=null) retireGroup(live.id);
+        else {
+          var binding=bindings.get(room);
+          if (binding!=null && binding.id().equals(live.id)) invalidate(room,binding);
+          else unsubscribe(live.id);
+        }
+      } finally { live.queued.set(false); }
+    }
+
     final DirectVerifiedPrincipal actor;
     final UUID generation = UUID.randomUUID();
     final AtomicBoolean closed = new AtomicBoolean();
@@ -652,6 +743,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       }
       UUID id = UUID.randomUUID();
       bindings.remove(conversation);
+      timelines.remove(conversation);
       UUID prior = subscriptions.put(conversation, id);
       if (prior != null) observers.remove(prior);
       groupMemberships.remove(conversation); progress.remove(conversation);
@@ -718,6 +810,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     synchronized void retireDirect(UUID conversation) {
       if (groupMemberships.containsKey(conversation)) return;
       bindings.remove(conversation);
+      timelines.remove(conversation);
       UUID id = subscriptions.remove(conversation);
       if (id == null) return;
       reserved.removeIf(item -> id.equals(item.subscription()));
@@ -741,7 +834,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       observers.remove(id);
       var removed = subscriptions.entrySet().stream().filter(entry -> entry.getValue().equals(id))
           .map(Map.Entry::getKey).findFirst();
-      removed.ifPresent(conversation -> { bindings.remove(conversation); subscriptions.remove(conversation); groupMemberships.remove(conversation); progress.remove(conversation); });
+      removed.ifPresent(conversation -> { timelines.remove(conversation); bindings.remove(conversation); subscriptions.remove(conversation); groupMemberships.remove(conversation); progress.remove(conversation); });
       return removed.isPresent();
     }
 
@@ -783,6 +876,10 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         Output item;
         while (isCurrent() && (item = queue.poll()) != null) {
           try {
+            if (item.frame() instanceof LiveCursor live) {
+              deliverTimeline(live);
+              continue;
+            }
             if (item.frame() instanceof PremiumLab.Replay replay) {
               var conversation=replay.scope().conversation();
               if (!replay.subscription().equals(subscription(conversation))) continue;
@@ -881,6 +978,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         subscriptions.clear();
         groupMemberships.clear();
         progress.clear();
+        timelines.clear();
         reserved.clear();
         queue.clear();
       }
