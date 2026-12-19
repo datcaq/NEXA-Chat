@@ -132,6 +132,10 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
           """, (rs, row) -> rs.getObject(1, UUID.class), hash);
       if (found.isEmpty()) return Optional.empty();
       UUID session = found.get();
+      jdbc.queryForList("""
+          select user_id from nexa_auth_candidate.accounts
+          where user_id=(select user_id from nexa_auth_candidate.sessions where id=?) for update
+          """, session);
       // Every generation locks the same session and account. Re-read the token after that lock.
       Optional<SessionLifecycle.SessionState> state =
           first(SESSION_STATE + " FOR UPDATE OF s, a", SESSION, session);

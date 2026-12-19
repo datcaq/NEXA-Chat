@@ -67,11 +67,51 @@ final class InboxCandidateController {
         if (!enabled(env, dependency)) throw new IllegalStateException("Missing " + dependency);
       }
     }
-    return Map.of("inbox.v1", inbox, "read-cursor.v1", read, "read-receipt.v1", receipt);
+    var flags = new java.util.HashMap<>(Map.of("inbox.v1", inbox, "read-cursor.v1", read, "read-receipt.v1", receipt));
+    if (enabled(env,"v4.sessions")) flags.put("session-management.v1", true);
+    if (inbox && enabled(env,"v4.archive")) flags.put("chat-archive.v1", true);
+    if (inbox && enabled(env,"v4.work")) flags.put("work-classification.v1", true);
+    return Map.copyOf(flags);
   }
 
   private static boolean enabled(Environment env, String path) {
     return env.getProperty("nexa." + path + ".enabled", Boolean.class, false);
+  }
+
+  @GetMapping("/api/v1/users/me/sessions")
+  ResponseEntity<?> inventory(Authentication auth) {
+    return manage(auth, null);
+  }
+
+  @DeleteMapping("/api/v1/users/me/sessions/{id}")
+  ResponseEntity<?> revoke(Authentication auth, @PathVariable UUID id) {
+    return manage(auth, id);
+  }
+
+  private ResponseEntity<?> manage(Authentication auth, UUID target) {
+    if (!capabilities.containsKey("session-management.v1")) return NOT_FOUND.response();
+    var actor = DirectVerifiedPrincipal.from(auth).ownerCaller();
+    return tx.execute(status -> {
+      UUID user = actor.userId();
+      database.queryForList("select user_id from nexa_auth_candidate.accounts where user_id=? for update", user);
+      if (!sessions.lockCurrentSession(user, actor.sessionId()) || !actor.withinTokenLifetime())
+        return UNAUTHENTICATED.response();
+      if (target != null) {
+        int owned = database.update("""
+            update nexa_auth_candidate.sessions set revoked_at=coalesce(revoked_at,clock_timestamp())
+            where user_id=? and id=?
+            """, user, target);
+        if (owned == 0) return NOT_FOUND.response();
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+      }
+      var items = database.query("""
+          select id,created_at from nexa_auth_candidate.sessions
+          where user_id=? and revoked_at is null and absolute_expires_at>clock_timestamp()
+          order by created_at desc,id
+          """, (rs,i) -> Map.of("id",rs.getObject(1),"current",actor.sessionId().equals(rs.getObject(1)),
+              "createdAt",rs.getTimestamp(2).toInstant(),"state","ACTIVE"), user);
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("items",items));
+    });
   }
 
   InboxHost host() { return host; }
