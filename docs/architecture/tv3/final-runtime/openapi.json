@@ -7,6 +7,7 @@
   "paths": {
     "/api/lab/v3/{room}/{lineage}/{revision}/delivery/{message}": {
       "put": {
+        "description": "DIRECT incoming visible message only. Empty body and no query. Authenticated recipient confirmation is idempotent. Never infer from SEND.",
         "parameters": [
           {
             "name": "room",
@@ -57,6 +58,7 @@
     },
     "/api/lab/v3/{room}/{lineage}/{revision}/history/{message}/receipt": {
       "get": {
+        "description": "Only the current authorized DIRECT sender. Both timestamps nullable. readAt indicates committed read progress even if deliveredAt is null. Both null means UNKNOWN. Unauthorized messages return concealed 404.",
         "parameters": [
           {
             "name": "room",

@@ -1,78 +1,327 @@
 {
-  "synthetic": true,
-  "request": {
-    "targetUserId": "00000000-0000-4000-8000-000000000001",
-    "targetPeriodId": "00000000-0000-4000-8000-000000000002"
-  },
-  "subscription": {
-    "conversationId": "00000000-0000-4000-8000-000000000003"
-  },
-  "headers": {
-    "X-Realtime-Connection": "00000000-0000-4000-8000-000000000004",
-    "X-Nexa-Retirement": "1"
-  },
-  "retired": {
-    "type": "subscription.retired",
-    "schemaVersion": 1,
-    "code": "NOT_FOUND",
-    "conversationId": "00000000-0000-4000-8000-000000000003",
-    "connectionGeneration": "00000000-0000-4000-8000-000000000004",
-    "subscriptionId": "00000000-0000-4000-8000-000000000005",
-    "membershipPeriodId": "00000000-0000-4000-8000-000000000002",
-    "visibilityRevision": "1"
-  },
-  "success": {
-    "leave": 204,
-    "remove": 204,
-    "transfer": 204
-  },
-  "negative": [
-    {
-      "status": 409,
-      "error": {
-        "code": "OWNER_TRANSFER_REQUIRED",
-        "requestId": "00000000-0000-4000-8000-000000000006",
-        "message": "Transfer ownership first"
+  "profile": "isolated lab only",
+  "syntheticAccounts": true,
+  "captured": {
+    "unknown-receipt": {
+      "deliveredAt": null,
+      "messageId": "880047dd-5b0f-496f-94e7-70183ec3755b",
+      "readAt": null
+    },
+    "read-before-ack": {
+      "deliveredAt": null,
+      "messageId": "880047dd-5b0f-496f-94e7-70183ec3755b",
+      "readAt": "2026-12-19T14:21:29.660076Z"
+    },
+    "receipt-vector": {
+      "deliveredAt": "2026-12-19T14:21:32.333929Z",
+      "messageId": "880047dd-5b0f-496f-94e7-70183ec3755b",
+      "readAt": "2026-12-19T14:21:29.660076Z"
+    },
+    "wss-vector": [
+      {
+        "conversationId": "8d77f5ac-75c8-4ee4-85f8-13d4d6ac7b47",
+        "conversationType": "DIRECT",
+        "eventId": "33c232cb-8739-4db3-a8c9-21cc80fb0ac1",
+        "kind": "READ_ADVANCED",
+        "lineage": "9980583e-cca9-4678-b842-7610680c735d",
+        "payload": {
+          "serverSequence": "2",
+          "throughMessageId": "880047dd-5b0f-496f-94e7-70183ec3755b"
+        },
+        "revision": "2",
+        "visibilityRevision": "2"
+      },
+      {
+        "conversationId": "8d77f5ac-75c8-4ee4-85f8-13d4d6ac7b47",
+        "conversationType": "DIRECT",
+        "eventId": "4236e112-af2a-408e-892c-8aeab22be16f",
+        "kind": "SUMMARY_CHANGED",
+        "lineage": "9980583e-cca9-4678-b842-7610680c735d",
+        "payload": {},
+        "revision": "2",
+        "visibilityRevision": "2"
+      },
+      {
+        "conversationId": "8d77f5ac-75c8-4ee4-85f8-13d4d6ac7b47",
+        "conversationType": "DIRECT",
+        "eventId": "1710b510-a16b-46a1-be35-c3b182de1067",
+        "kind": "DELIVERY_CONFIRMED",
+        "lineage": "9980583e-cca9-4678-b842-7610680c735d",
+        "payload": {
+          "deliveredAt": "2026-12-19T14:21:32.333929Z",
+          "messageId": "880047dd-5b0f-496f-94e7-70183ec3755b"
+        },
+        "revision": "1",
+        "visibilityRevision": "2"
+      }
+    ],
+    "group-media-vector": {
+      "request": {
+        "attachmentIds": [
+          "172b71e9-855b-484e-bb1b-7904bccc8dd2",
+          "a81dbc04-c1ce-4a31-abb0-4fdfc10a82b9",
+          "d2d67cb4-7125-4910-9daa-73437a38b5f4",
+          "3dd30291-dbad-4140-bea4-f48496e99419",
+          "a628d734-f9fd-4333-840d-dfc3b7d94d03",
+          "8afdf63a-a6b3-40bd-b581-7217aef2b90f",
+          "bb498f40-4f3a-46b0-b966-c423fe49c564",
+          "45cf211d-d4df-465b-8c97-1af526e9d7fb"
+        ],
+        "clientMessageId": "ad4fdde9-0a1d-4c66-b13d-76aad12d4c32"
+      },
+      "response": {
+        "messageId": "72e6ac13-670e-4ba9-91a0-8c1101831f7d"
+      },
+      "retryChangedOrder": 409,
+      "retryLiteralCaption": 409
+    },
+    "direct-actions": {
+      "ack": {
+        "clientMessageId": "8b3dd51a-8458-4470-adeb-d6ccca12bb2d",
+        "messageId": "e5747ce2-8b9c-498e-8dce-be2f3bfd690d",
+        "replyToMessageId": "880047dd-5b0f-496f-94e7-70183ec3755b"
+      },
+      "reactions": [
+        {
+          "request": {
+            "emoji": "👍",
+            "expectedRevision": "0",
+            "operationId": "effaaab8-9f32-425d-973d-4235bc79214e"
+          },
+          "result": {
+            "counts": {
+              "👍": "1"
+            },
+            "messageId": "e5747ce2-8b9c-498e-8dce-be2f3bfd690d",
+            "mine": "👍",
+            "revision": "1",
+            "scope": "DIRECT_VISIBLE"
+          }
+        },
+        {
+          "request": {
+            "emoji": "❤️",
+            "expectedRevision": "1",
+            "operationId": "f5081d32-1cc0-40d6-8ae0-274580bed83b"
+          },
+          "result": {
+            "counts": {
+              "❤️": "1"
+            },
+            "messageId": "e5747ce2-8b9c-498e-8dce-be2f3bfd690d",
+            "mine": "❤️",
+            "revision": "2",
+            "scope": "DIRECT_VISIBLE"
+          }
+        },
+        {
+          "request": {
+            "emoji": "😆",
+            "expectedRevision": "2",
+            "operationId": "85515cd4-b301-4a9c-a431-0ea6d0533bef"
+          },
+          "result": {
+            "counts": {
+              "😆": "1"
+            },
+            "messageId": "e5747ce2-8b9c-498e-8dce-be2f3bfd690d",
+            "mine": "😆",
+            "revision": "3",
+            "scope": "DIRECT_VISIBLE"
+          }
+        },
+        {
+          "request": {
+            "emoji": "😮",
+            "expectedRevision": "3",
+            "operationId": "adef4581-afc2-4f0a-8e45-0bbc06353b1c"
+          },
+          "result": {
+            "counts": {
+              "😮": "1"
+            },
+            "messageId": "e5747ce2-8b9c-498e-8dce-be2f3bfd690d",
+            "mine": "😮",
+            "revision": "4",
+            "scope": "DIRECT_VISIBLE"
+          }
+        },
+        {
+          "request": {
+            "emoji": "😢",
+            "expectedRevision": "4",
+            "operationId": "fbbe2a86-e99b-4a1f-9190-fc8aa33d1204"
+          },
+          "result": {
+            "counts": {
+              "😢": "1"
+            },
+            "messageId": "e5747ce2-8b9c-498e-8dce-be2f3bfd690d",
+            "mine": "😢",
+            "revision": "5",
+            "scope": "DIRECT_VISIBLE"
+          }
+        },
+        {
+          "request": {
+            "emoji": "😡",
+            "expectedRevision": "5",
+            "operationId": "0e9983b3-22bf-45bc-a526-fbfb21bb8937"
+          },
+          "result": {
+            "counts": {
+              "😡": "1"
+            },
+            "messageId": "e5747ce2-8b9c-498e-8dce-be2f3bfd690d",
+            "mine": "😡",
+            "revision": "6",
+            "scope": "DIRECT_VISIBLE"
+          }
+        },
+        {
+          "request": {
+            "emoji": null,
+            "expectedRevision": "6",
+            "operationId": "f6e8ca1e-0b0a-4f05-9e91-3f35ae0dc7bb"
+          },
+          "result": {
+            "counts": {},
+            "messageId": "e5747ce2-8b9c-498e-8dce-be2f3bfd690d",
+            "mine": null,
+            "revision": "7",
+            "scope": "DIRECT_VISIBLE"
+          }
+        }
+      ],
+      "reply": {
+        "body": "lab reply",
+        "clientMessageId": "8b3dd51a-8458-4470-adeb-d6ccca12bb2d",
+        "replyToMessageId": "880047dd-5b0f-496f-94e7-70183ec3755b"
       }
     },
-    {
-      "status": 403,
-      "error": {
-        "code": "FORBIDDEN",
-        "requestId": "00000000-0000-4000-8000-000000000006",
-        "message": "Current owner required"
-      }
-    },
-    {
-      "status": 404,
-      "error": {
-        "code": "NOT_FOUND",
-        "requestId": "00000000-0000-4000-8000-000000000006",
-        "message": "Group or membership period not found"
-      }
-    },
-    {
-      "status": 409,
-      "error": {
-        "code": "TRANSFER_CONFLICT",
-        "requestId": "00000000-0000-4000-8000-000000000006",
-        "message": "Transfer operation already used"
+    "group-actions": {
+      "ack": {
+        "clientMessageId": "a5fab463-fd5a-472c-93d8-ba164972b7a4",
+        "messageId": "405c2d67-7ebf-4bf6-952b-7258f83a762b",
+        "replyToMessageId": "e5d31c68-bb86-4b3e-a4fb-dd7ec949d0a5"
+      },
+      "reactions": [
+        {
+          "request": {
+            "emoji": "👍",
+            "expectedRevision": "0",
+            "operationId": "a24c32b6-b3d0-428e-8a2c-0e6501781d40"
+          },
+          "result": {
+            "counts": {
+              "👍": "1"
+            },
+            "messageId": "405c2d67-7ebf-4bf6-952b-7258f83a762b",
+            "mine": "👍",
+            "revision": "1",
+            "scope": "SELF_ONLY"
+          }
+        },
+        {
+          "request": {
+            "emoji": "❤️",
+            "expectedRevision": "1",
+            "operationId": "6181f3e2-dfcc-4a42-aab2-2a5cfa4da2a7"
+          },
+          "result": {
+            "counts": {
+              "❤️": "1"
+            },
+            "messageId": "405c2d67-7ebf-4bf6-952b-7258f83a762b",
+            "mine": "❤️",
+            "revision": "2",
+            "scope": "SELF_ONLY"
+          }
+        },
+        {
+          "request": {
+            "emoji": "😆",
+            "expectedRevision": "2",
+            "operationId": "df53bc0a-3949-4242-a99b-f496fa9b4107"
+          },
+          "result": {
+            "counts": {
+              "😆": "1"
+            },
+            "messageId": "405c2d67-7ebf-4bf6-952b-7258f83a762b",
+            "mine": "😆",
+            "revision": "3",
+            "scope": "SELF_ONLY"
+          }
+        },
+        {
+          "request": {
+            "emoji": "😮",
+            "expectedRevision": "3",
+            "operationId": "8c52b47a-39ed-45b6-879a-422a759d607a"
+          },
+          "result": {
+            "counts": {
+              "😮": "1"
+            },
+            "messageId": "405c2d67-7ebf-4bf6-952b-7258f83a762b",
+            "mine": "😮",
+            "revision": "4",
+            "scope": "SELF_ONLY"
+          }
+        },
+        {
+          "request": {
+            "emoji": "😢",
+            "expectedRevision": "4",
+            "operationId": "ef1811e9-6f73-4c4a-88ce-054aafe56043"
+          },
+          "result": {
+            "counts": {
+              "😢": "1"
+            },
+            "messageId": "405c2d67-7ebf-4bf6-952b-7258f83a762b",
+            "mine": "😢",
+            "revision": "5",
+            "scope": "SELF_ONLY"
+          }
+        },
+        {
+          "request": {
+            "emoji": "😡",
+            "expectedRevision": "5",
+            "operationId": "5ce539ff-2713-4b9f-8a6f-9749db728f24"
+          },
+          "result": {
+            "counts": {
+              "😡": "1"
+            },
+            "messageId": "405c2d67-7ebf-4bf6-952b-7258f83a762b",
+            "mine": "😡",
+            "revision": "6",
+            "scope": "SELF_ONLY"
+          }
+        },
+        {
+          "request": {
+            "emoji": null,
+            "expectedRevision": "6",
+            "operationId": "fb53d92e-0594-4196-9bfd-b47cb92caac1"
+          },
+          "result": {
+            "counts": {},
+            "messageId": "405c2d67-7ebf-4bf6-952b-7258f83a762b",
+            "mine": null,
+            "revision": "7",
+            "scope": "SELF_ONLY"
+          }
+        }
+      ],
+      "reply": {
+        "body": "lab reply",
+        "clientMessageId": "a5fab463-fd5a-472c-93d8-ba164972b7a4",
+        "replyToMessageId": "e5d31c68-bb86-4b3e-a4fb-dd7ec949d0a5"
       }
     }
-  ],
-  "relayScenarios": [
-    {
-      "type": "group.message.live",
-      "serverSequence": "6",
-      "binding": "current",
-      "expected": "merge once with HISTORY by messageId"
-    },
-    {
-      "type": "group.message.live",
-      "serverSequence": "6",
-      "binding": "retired period",
-      "expected": "deny"
-    }
-  ],
-  "note": "Synthetic scenarios, not transport frames. Wire unchanged."
+  }
 }

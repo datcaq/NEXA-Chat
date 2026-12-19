@@ -1,4 +1,4 @@
 # Android integration
-TV1 reference 54f36e63370644f9895ed0a693b4533a670cb363. TV2 5c6e6f00d972b84a18d3ac06699f3501b0403ffc.
+TV1 reference 54f36e63370644f9895ed0a693b4533a670cb363. TV2 16df366e3b9bdccdcd1aa3aa8be7824b9a9a6125.
 TV2 debug GroupLifecycle.RELEASE pins the old 87c2aeb0 digest. Independently validate the new ZIP and mounted JAR then update that debug pin. Do not remove the integrity check. Run GroupLifecycleExecutableTest with tv2GroupCandidate=true, first same-node then tv2CrossNode=true, following TV2-V4-GROUP-LIFECYCLE.md. Verify rejoin, one canonical HISTORY row, first LIVE within eight seconds, H06 retirement, unrelated room preserved. TV1 should check Inbox/GlobalUnread, Archive/Work, read cursor and restored session on the same build.
 DirectReceiptClient has no public HISTORY DTO. ReactionRepository and GroupMediaTransfer define ports. LabTransport uses api/lab/v3. These are not serving endpoints. Keep unsupported actions unavailable.

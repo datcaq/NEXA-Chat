@@ -6,9 +6,20 @@ $rt = Join-Path $env:LOCALAPPDATA ("nexa-" + [guid]::NewGuid())
 ./launch.ps1 -Directory $rt
 $tools = "docs/architecture/tv3/final-runtime/runtime"
 python "$tools/cross_node.py" $rt
-python "$tools/direct_reliability.py" $rt
+python "$tools/relay_load.py" $rt
 ./launch.ps1 -Directory $rt -Stop
 ```
 Use only a new directory. The first probe restarts the disposable DB and JVMs. Keep accounts.json and all private material local.
 Use HTTPS 127.0.0.1 ports 36444 and 36445 with WSS /realtime and trust only the generated ca.pem in a dedicated test client. Legacy 36443.
 Use separate local stacks on separate machines. No remote reachability is implied. Stop retains private files.
+
+## Isolated laboratory profile
+Run from the ZIP root with a different private directory. The launcher starts containers only. The full probe creates the synthetic accounts, restarts the lab and exercises the clone restore.
+```powershell
+$lab = Join-Path $env:LOCALAPPDATA ("nexa-lab-" + [guid]::NewGuid())
+./launch.ps1 -Lab -Directory $lab
+python docs/architecture/tv3/final-runtime/runtime/probe.py $lab
+if ($LASTEXITCODE) { throw "Probe failed" }
+./launch.ps1 -Stop -Directory $lab
+```
+Trust only that lab's ca.pem. HTTPS loopback ports 33444 and 33445, legacy 33443. Do not connect production or serving clients to lab routes. Keep private credentials and generated TLS files outside Git.

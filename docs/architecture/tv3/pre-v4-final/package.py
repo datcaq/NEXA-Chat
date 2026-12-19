@@ -13,9 +13,9 @@ if digest(data) != json.loads((here/"results.json").read_text())["sha256"]:
 files = {"nexa-tv3-v4.jar":data}
 for base, patterns in [
     (here, ["README.md","results.json","contract-vectors.json","TV3_*.md","SOURCE.sha256","EVIDENCE.sha256","launch.ps1","suites.tsv"]),
-    (runtime, ["serving-openapi.json","runtime/start.ps1","runtime/stack.py","runtime/serving_probe.py","runtime/lifecycle.py","runtime/lifecycle_races.py","runtime/cross_node.py","runtime/direct_reliability.py","events.schema.json"]),
+    (runtime, ["serving-openapi.json","runtime/start.ps1","runtime/stack.py","runtime/serving_probe.py","runtime/lifecycle.py","runtime/lifecycle_races.py","runtime/cross_node.py","runtime/direct_reliability.py","events.schema.json","openapi.json","runtime/probe.py","runtime/relay_load.py"]),
     (Path("backend/staging"),["compose.yaml","compose.closure.yaml","verify.py","init-db.sh","verify-correlation.sql"]),
-    (Path("backend"),["scripts/day7-android-fixtures.sql","deploy-review/serving-overlay.sql",
+    (Path("backend"),["scripts/day7-android-fixtures.sql","src/main/resources/premium-unified/V20261219_2__canonical.sql","deploy-review/serving-overlay.sql",
                       "src/main/resources/serving/friend-consent.sql","src/main/resources/premium-candidate/V20261218_1__recipient_progress.sql",
                       "src/main/resources/v4-candidate/V20261219_401__account_preferences.sql",
                       "src/main/resources/v4-candidate/V20261221_402__password_reauth.sql",

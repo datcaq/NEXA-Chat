@@ -121,6 +121,16 @@ require(len(unread)==1 and unread[0]["unreadCount"]==1,"unread")
 require(row(legacy)["readThrough"] is None and row(legacy)["unreadCount"] is None,"V3.1 decoder")
 require(sql("select count(*) from premium_recipient_receipt where kind='DELIVERED'")=="0","no inferred delivery")
 print("PASS UNREAD=1 and v3.1 projection")
+sender_row=next(x for x in one.request("GET",inbox,200,a)["items"] if x["conversationId"]==cid)
+sender_scope="/api/lab/v3/{}/{}/{}".format(cid,sender_row["directAuthorityId"],sender_row["visibilityRevision"])
+unread_id=unread[0]["lastVisibleMessage"]["id"]
+receipt_path=sender_scope+"/history/"+unread_id+"/receipt"
+unknown=two.request("GET",receipt_path,200,a)
+require(unknown=={"messageId":unread_id,"readAt":None,"deliveredAt":None},"persisted SEND is not delivery")
+one.request("PUT",sender_scope+"/delivery/"+unread_id,404,a)
+two.request("GET",receipt_path,404,c)
+vector("unknown-receipt",unknown)
+print("PASS nullable UNKNOWN, own ACK and outsider denied")
 docker("restart","db")
 docker("restart","app","replica","legacy")
 docker("up","-d","--wait","--wait-timeout","200")
@@ -230,6 +240,10 @@ def extended(owner,viewer,original,grouped):
 own=scope(next(x for x in one.request("GET",inbox,200,a)["items"] if x["conversationId"]==cid))
 view=scope(row(two))
 message=row(two)["lastVisibleMessage"]["id"]
+seen=one.request("GET",receipt_path,200,a)
+require(seen["messageId"]==message and seen["readAt"] and seen["deliveredAt"] is None,"no fabricated delivery")
+two.request("GET",view+"/history/"+message+"/receipt",404,b)
+vector("read-before-ack",seen)
 ack=view+"/delivery/"+message
 second=one.request("POST","/api/v1/auth/login",200,body={"phoneE164":list(credentials)[1],"password":list(credentials.values())[1]})
 with ThreadPoolExecutor(2) as pool:
@@ -239,6 +253,7 @@ one.request("PUT",ack,204,b)
 one.request("PUT",ack,404,c)
 evidence=one.request("GET",own+"/history/"+message+"/receipt",200,a)
 require(evidence["deliveredAt"] and evidence["readAt"],"sender receipt")
+require(two.request("GET",receipt_path,200,a)==evidence and evidence["readAt"]==seen["readAt"],"stable across ACK replay and replicas")
 vector("receipt-vector",evidence)
 print("PASS recipient ACK and authorized sender history")
 def sync(p):
@@ -254,7 +269,11 @@ def sync(p):
         require({x["kind"] for x in frames}=={"DELIVERY_CONFIRMED","SUMMARY_CHANGED","READ_ADVANCED"},"event set")
         vector("wss-vector",frames)
         return {x["eventId"] for x in frames}
-require(sync(one)==sync(two),"cross replica event identity")
+with contextlib.closing(one.connect(a)) as legacy_ws:
+    generation=one.frame(legacy_ws,"connection.ready")["connectionGeneration"]
+    one.request("POST","/realtime/subscriptions",201,a,{"conversationId":cid},{"X-Realtime-Connection":generation})
+    require(sync(one)==sync(two),"cross replica event identity")
+    require(legacy_ws.connected,"legacy channel retained")
 print("PASS negotiated WSS replay across replicas")
 extended(own,view,message,False)
 
@@ -280,6 +299,9 @@ two.request("PUT",room+"/read-cursor",200,b,body)
 require(group(one,b)["unreadCount"]==0,"group progress")
 
 ga,gb=scope(group(one,a)),scope(item)
+one.request("PUT",gb+"/delivery/"+mid,404,b)
+two.request("GET",ga+"/history/"+mid+"/receipt",404,a)
+print("PASS no GROUP ACK or sender disclosure")
 voicePath=extended(ga,gb,mid,True)
 pdf=b"%PDF-1.7\n"+b"sample"*50+b"\n%%EOF\n"
 upload=ga+"/uploads/"+str(uuid4())

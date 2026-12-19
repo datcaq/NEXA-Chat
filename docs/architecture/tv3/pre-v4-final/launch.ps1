@@ -1,10 +1,10 @@
 #requires -Version 7.0
-param([Parameter(Mandatory)][string]$Directory,[switch]$Stop)
+param([Parameter(Mandatory)][string]$Directory,[switch]$Stop,[switch]$Lab)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 $rt=[IO.Path]::GetFullPath($Directory)
 if($Stop){
-    if((Get-Content "$rt/compose.yaml" -Raw) -notmatch '(?m)^name: nexa-day7-p0serv-[a-f0-9]{12}\r?$'){throw 'Unexpected project'}
+    if((Get-Content "$rt/compose.yaml" -Raw) -notmatch '(?m)^name: nexa-day7-p0(?:serv|lab)-[a-f0-9]{12}\r?$'){throw 'Unexpected project'}
     docker compose -f "$rt/compose.yaml" down
     return
 }
@@ -17,6 +17,7 @@ try {
     $tools="docs/architecture/tv3/final-runtime/runtime"
     $expected=(Get-Content results.json -Raw|ConvertFrom-Json).sha256
     python -c "import bcrypt, yaml, websocket, PIL"
-    & "$tools/start.ps1" -Serving -Artifact "$PSScriptRoot/nexa-tv3-v4.jar" -Directory $rt -ExpectedSha256 $expected
-    python "$tools/serving_probe.py" $rt --provision
+    & "$tools/start.ps1" -Serving:(!$Lab) -Artifact "$PSScriptRoot/nexa-tv3-v4.jar" -Directory $rt -ExpectedSha256 $expected
+    if($Lab){Write-Output "Lab started. Tests have not run. Run runtime/probe.py as documented."}
+    else {python "$tools/serving_probe.py" $rt --provision}
 } finally { Pop-Location }
