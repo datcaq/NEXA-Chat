@@ -74,6 +74,8 @@ public class UnifiedTransportTest {
         step();
         assertEquals("/api/v1/users/me/archive", take().getPath());
         var repo = adapter.repository();
+        assertTrue(repo.snapshotReady());
+        assertNull(repo.unreadRequests());
         assertFalse(repo.request(randomUUID()));
         assertFalse(repo.decide(randomUUID(), true));
         assertFalse(repo.decide(randomUUID(), false));

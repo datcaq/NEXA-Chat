@@ -64,6 +64,18 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         assertFalse(socket.receive(admission,other,accepted));
     }
 
+    @Test public void retirementDuringConnectingNotificationNeverStartsClosedPeer() {
+        open(true, true, true);
+        assertTrue(call.start());
+        call.observe(() -> {
+            if (call.state() == CONNECTING) call.close();
+        });
+        event(ACCEPT);
+        assertEquals(ENDED, call.state());
+        assertEquals(1, closed);
+        assertFalse(trace.contains("start"));
+        assertFalse(trace.contains("offer"));
+    }
     boolean event(CallSignalingPort.Kind kind) {
         return socket.receive(admission, other, randomUUID(), seq += 3, kind,
                 kind == OFFER || kind == ANSWER ? "sdp" : null, kind == ICE ? ice : null);

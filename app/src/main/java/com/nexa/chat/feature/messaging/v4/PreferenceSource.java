@@ -133,6 +133,8 @@ public final class PreferenceSource implements MessagingContractAdapter.Source, 
         return http.owner.equals(owner) && http.live() && caps!=null && caps.work;
     }
 
+    @Override public boolean includesRequests() { return false; }
+
     @Override public Runnable subscribe(Scope scope, MessagingContractAdapter.Receiver receiver) {
         if (!http.owner.equals(scope) || !archiveEnabled() || !inbox.valid()) return () -> {};
         if (archive!=null) archive.run();
