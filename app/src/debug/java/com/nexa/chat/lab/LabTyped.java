@@ -44,7 +44,7 @@ public final class LabTyped {
         validate(source);
         byte[] audio = source.clone();
         String sha = LabMedia.sha(audio);
-        JsonObject result = lab.object(LabMedia.raw(lab.route("voice/" + operation), "audio/wav", audio));
+        JsonObject result = lab.object(LabMedia.raw((lab.trial ? lab.resource("voice-uploads/" + operation) : lab.route("voice/" + operation)), "audio/wav", audio));
         fields(result, "mime", "codec", "rate", "samples", "millis", "bytes", "sha256");
         require("audio/wav".equals(string(result, "mime")) && "PCM_S16LE".equals(string(result, "codec"))
                 && sha.equals(string(result, "sha256")));
@@ -60,7 +60,7 @@ public final class LabTyped {
 
     public synchronized void cancel(UUID operation) throws IOException {
         require(operation != null);
-        lab.execute(lab.route("voice/" + operation).delete(), 204, null, 0);
+        lab.execute((lab.trial ? lab.resource("voice-uploads/" + operation) : lab.route("voice/" + operation)).delete(), 204, null, 0);
         staged.remove(operation);
     }
 
@@ -85,11 +85,27 @@ public final class LabTyped {
         return message;
     }
 
+    static UUID canonical(JsonObject data, String kind) {
+        fields(data, "messageId", "serverSequence", "createdAt", "kind", "latitude", "longitude",
+                "accuracyMeters", "sha256");
+        WireTrial.sequence(data, "serverSequence");
+        require(kind.equals(string(data, "kind")) && WireTrial.utc(data));
+        if ("VOICE".equals(kind)) {
+            require(data.get("latitude").isJsonNull() && data.get("longitude").isJsonNull()
+                    && data.get("accuracyMeters").isJsonNull() && string(data, "sha256").matches("[a-f0-9]{64}"));
+        } else {
+            require("LOCATION".equals(kind) && data.get("sha256").isJsonNull()
+                    && Math.abs(coordinate(data, "latitude")) <= 90 && Math.abs(coordinate(data, "longitude")) <= 180
+                    && (data.get("accuracyMeters").isJsonNull() || coordinate(data,"accuracyMeters") >= 0));
+        }
+        return id(data, "messageId");
+    }
+
     public byte[] playback(UUID message) throws IOException {
         require(message != null);
-        JsonObject result = lab.object(lab.route("typed/" + message));
-        require(message.equals(detail(result, "VOICE")));
-        byte[] audio = lab.execute(lab.route("typed/" + message + "/audio"), 200, "audio/wav", 2000000);
+        JsonObject result = lab.object(lab.projection(message, "typed", "typed/" + message));
+        require(message.equals(lab.trial ? canonical(result, "VOICE") : detail(result, "VOICE")));
+        byte[] audio = lab.execute(lab.projection(message, "audio", "typed/" + message + "/audio"), 200, "audio/wav", 2000000);
         validate(audio);
         require(LabMedia.sha(audio).equals(string(result, "sha256")));
         lab.check();
@@ -97,11 +113,12 @@ public final class LabTyped {
     }
 
     String mapUri(UUID message) throws IOException {
-        JsonObject data = lab.object(lab.route("typed/" + message));
-        require(message.equals(detail(data, "LOCATION")) && data.get("sha256").isJsonNull());
+        JsonObject data = lab.object(lab.projection(message, "typed", "typed/" + message));
+        require(message.equals(lab.trial ? canonical(data, "LOCATION") : detail(data, "LOCATION")) && data.get("sha256").isJsonNull());
         double lat = coordinate(data, "latitude"), lon = coordinate(data, "longitude");
         require(Math.abs(lat) <= 90 && Math.abs(lon) <= 180);
-        require(data.get("accuracy").isJsonNull() || coordinate(data, "accuracy") >= 0);
+        String accuracy = lab.trial ? "accuracyMeters" : "accuracy";
+        require(data.get(accuracy).isJsonNull() || coordinate(data, accuracy) >= 0);
         lab.check();
         String point = lat + "," + lon;
         return "geo:" + point + "?q=" + point;

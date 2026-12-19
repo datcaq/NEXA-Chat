@@ -74,7 +74,7 @@ public final class ChatHost implements ChatTools {
                 if (generation == ticket && active()) refresh.run();
             });
         };
-        trial = BuildConfig.PREMIUM_WIRE_TRIAL && WireTrial.allowed(lab.origin)
+        trial = lab.trial
                 ? new WireTrial(lab, invalidate) : null;
         replay = lab.realtime(invalidate);
         lab.onClose(() -> main.post(this::close));
@@ -87,6 +87,9 @@ public final class ChatHost implements ChatTools {
 
     @Override public MessageActions actions() { return messages.actions; }
     @Override public String protocol() { return trial == null ? LabSocket.PROTOCOL : WireTrial.PROTOCOL; }
+    @Override public void historyIdentity(UUID message, long sequence) {
+        if (trial != null && negotiated && !closed) trial.history(message, sequence);
+    }
     @Override public boolean acceptsTimelinePage() { return trial != null; }
 
     @Override public void subscribed(Predicate<String> send) {
@@ -134,7 +137,7 @@ public final class ChatHost implements ChatTools {
 
     @Override public void row(UUID message, boolean own) {
         if (closed || !lab.current()) return;
-        if (trial != null || lab.scope.type == Type.GROUP) return;
+        if (lab.scope.type == Type.GROUP) return;
         // Wait until the authorized row batch has been published.
         main.post(() -> {
             if (!active() || !actions().contains(message)) return;

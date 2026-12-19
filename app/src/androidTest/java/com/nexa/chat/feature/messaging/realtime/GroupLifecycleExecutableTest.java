@@ -56,10 +56,10 @@ public class GroupLifecycleExecutableTest {
             scope=new Scope(actor,randomUUID(),id(response,"sessionId"));
         }
 
-        static JsonElement execute(OkHttpClient client,Request request,int expected) throws Exception {
+        static JsonElement execute(OkHttpClient client,Request request,int... expected) throws Exception {
             try(Response reply=client.newCall(request).execute()) {
-                assertEquals(request.method()+" "+request.url().pathSegments().get(0),expected,reply.code());
-                return expected==204 ? JsonNull.INSTANCE : JsonParser.parseString(reply.body().string());
+                assertTrue(request.method()+" status "+reply.code(),Arrays.stream(expected).anyMatch(code -> code==reply.code()));
+                return reply.code()==204 ? JsonNull.INSTANCE : JsonParser.parseString(reply.body().string());
             }
         }
         JsonElement request(String method,String path,JsonObject data,int status) throws Exception {
@@ -162,13 +162,97 @@ public class GroupLifecycleExecutableTest {
         var client=new OkHttpClient.Builder().sslSocketFactory(tls.getSocketFactory(),tm)
                 .followRedirects(false).retryOnConnectionFailure(false).build();
         String release=cfg.get("release").getAsString();
-        try(Client a=new Client(36444,client,cfg.getAsJsonObject("a"),release);
+        var args=InstrumentationRegistry.getArguments();
+        boolean trial="true".equals(args.getString("tv2WireTrial"));
+        if(trial) {
+            assertTrue(com.nexa.chat.BuildConfig.PREMIUM_WIRE_TRIAL);
+            try(Client a=new Client(33444,client,cfg.getAsJsonObject("a"),release);
+                Client b=new Client(33445,client,cfg.getAsJsonObject("b"),release)){
+                com.nexa.chat.lab.WireDevice.run(a.scope,a.origin,a.http,a.get("/api/v1/inbox").getAsJsonArray("items"),
+                        b.scope,b.origin,b.http,b.get("/api/v1/inbox").getAsJsonArray("items"));
+            }
+            return;
+        }
+        boolean checkDirect="true".equals(args.getString("tv2Direct"));
+        boolean same=checkDirect && !"true".equals(args.getString("tv2CrossNode"));
+        try(Client a=new Client(same ? 36445 : 36444,client,cfg.getAsJsonObject("a"),release);
             Client b=new Client(36445,client,cfg.getAsJsonObject("b"),release)){
             assertNotEquals(a.scope.account(),b.scope.account());
-            exercise(a,b);
+            if(checkDirect) direct(a,b); else exercise(a,b);
         }
     }
 
+    private static UUID directSubscribe(Client client, UUID room) throws Exception {
+        var response=Client.execute(client.http,new Request.Builder()
+                .url(client.origin.resolve("/realtime/subscriptions"))
+                .header("X-Realtime-Connection",client.generation.toString())
+                .post(body(json("conversationId",room))).build(),201).getAsJsonObject();
+        assertEquals(client.generation,id(response,"connectionGeneration"));
+        return id(response,"subscriptionId");
+    }
+
+    private static void direct(Client a, Client b) throws Exception {
+        String open="/api/v1/conversations/direct";
+        var left=Client.execute(a.http,new Request.Builder().url(a.origin.resolve(open))
+                .post(body(json("peerUserId",b.scope.account()))).build(),200,201).getAsJsonObject();
+        var right=b.request("POST",open,json("peerUserId",a.scope.account()),200).getAsJsonObject();
+        UUID room=id(left,"id");
+        assertEquals(room,id(right,"id"));
+        id(right,"directAuthorityId");
+        a.connect();
+        directSubscribe(a,room);
+        b.connect();
+        int missing=0;
+        for(int round=0;round<2;round++){
+            if(round==1){
+                UUID stale=b.generation;
+                b.connect();
+                Client.execute(b.http,new Request.Builder().url(b.origin.resolve("/realtime/subscriptions"))
+                        .header("X-Realtime-Connection",stale.toString())
+                        .post(body(json("conversationId",room))).build(),404);
+            }
+            UUID subscription=directSubscribe(b,room);
+            UUID key=randomUUID();
+            var op=json("type","message.send","schemaVersion",1,"conversationId",room,
+                    "payload",json("clientMessageId",key,"directAuthorityId",id(left,"directAuthorityId"),
+                            "body","Disposable correlation check"));
+            long start=android.os.SystemClock.elapsedRealtime();
+            assertTrue(a.socket.send(op.toString()));
+            var ack=a.frame("message.ack").getAsJsonObject("payload");
+            assertTrue(ack.get("persisted").getAsBoolean());
+            assertEquals(key,id(ack,"clientMessageId"));
+            UUID mid=id(ack,"messageId");
+            long ackMs=android.os.SystemClock.elapsedRealtime()-start;
+            String text=b.events.poll(8,TimeUnit.SECONDS);
+            long liveMs=android.os.SystemClock.elapsedRealtime()-start;
+            assertTrue(a.socket.send(op.toString()));
+            assertEquals(ack,a.frame("message.ack").getAsJsonObject("payload"));
+            int count=0;
+            for(var entry:b.get("/api/v1/conversations/"+room+"/messages").getAsJsonArray("items")){
+                var row=entry.getAsJsonObject();
+                if(!mid.equals(id(row,"messageId"))) continue;
+                assertEquals(key,id(row,"clientMessageId"));
+                assertEquals(ack.get("serverSequence"),row.get("serverSequence"));
+                count++;
+            }
+            assertEquals(1,count);
+            String trace="DIRECT "+a.origin.port()+"->"+b.origin.port()+" round="+round
+                    +" ACK="+ackMs+"ms HISTORY=1 replay=matched";
+            if(text==null) Log.e(TAG,trace+" missing LIVE 8000ms disposable messageId="+mid);
+            if(text==null){missing++;continue;}
+            var frame=JsonParser.parseString(text).getAsJsonObject();
+            assertEquals("message.live",frame.get("type").getAsString());
+            assertEquals(b.generation,id(frame,"connectionGeneration"));
+            assertEquals(subscription,id(frame,"subscriptionId"));
+            assertEquals(room,id(frame,"conversationId"));
+            var payload=frame.getAsJsonObject("payload");
+            assertEquals(mid,id(payload,"messageId"));
+            assertEquals(ack.get("serverSequence"),payload.get("serverSequence"));
+            assertNull("duplicate LIVE",b.events.poll(2200,TimeUnit.MILLISECONDS));
+            Log.i(TAG,trace+" LIVE="+liveMs+"ms");
+        }
+        assertEquals("missing DIRECT LIVE rounds",0,missing);
+    }
     private void exercise(Client a,Client b) throws Exception {
         UUID room=create(a);
         UUID other=create(a);

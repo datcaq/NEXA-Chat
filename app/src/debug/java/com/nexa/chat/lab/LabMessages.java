@@ -105,7 +105,7 @@ public final class LabMessages implements MessageActions.Replies, ReactionReposi
 
     private void refresh(UUID message) {
         try {
-            var update = parse(message, lab.object(lab.route("reactions/" + message)));
+            var update = parse(message, lab.object(lab.projection(message, "reactions", "reactions/" + message)));
             post(() -> actions.reactions.refresh(lab.scope, update));
         } catch (IOException | RuntimeException ex) {
             failed(ex, () -> {
@@ -137,7 +137,7 @@ public final class LabMessages implements MessageActions.Replies, ReactionReposi
             body.addProperty("expectedRevision", Long.toString(revision));
             body.addProperty("emoji", emoji);
             try {
-                var result = parse(message, lab.object(lab.route("reactions/" + message).put(json(body))));
+                var result = parse(message, lab.object(lab.projection(message, "reactions", "reactions/" + message).put(json(body))));
                 require(result.revision > revision);
                 post(() -> actions.reactions.merge(scope, op, result));
             } catch (IOException | RuntimeException ex) {

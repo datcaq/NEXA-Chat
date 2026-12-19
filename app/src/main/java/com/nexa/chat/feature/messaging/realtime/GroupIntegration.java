@@ -290,10 +290,12 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (text == null || text.length() > 65536) { interrupted(); return; }
             try {
                 var frame = JsonParser.parseString(text).getAsJsonObject();
-                if (frame.has("type") && "timeline.page".equals(string(frame, "type"))
-                        && socket != null && socket.labEcho() && socket.premium() && admitted()
+                if (frame.has("type") && ("timeline.page".equals(string(frame, "type"))
+                        || "timeline.live".equals(string(frame, "type")))
+                        && socket != null && socket.labEcho() && socket.premium()
                         && reader != null && reader.tools() != null && reader.tools().acceptsTimelinePage()) {
-                    reader.tools().event(text);
+                    if (loading) queue(text);
+                    else if (admitted()) reader.tools().event(text);
                     return;
                 }
                 if (!frame.has("type") && frame.has("kind")) {
@@ -458,6 +460,9 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                 if (!admitted()) { end(); return; }
                 if (reader != null && reader.active()) {
                     reader.refreshGroupHistory(group, authority.period, Long.toString(authority.revision), persisted);
+                    var tools = reader.tools();
+                    if (tools != null && tools.acceptsTimelinePage())
+                        persisted.forEach((seq, mid) -> tools.historyIdentity(mid, seq));
                 }
                 persisted.clear();
                 // Re-observe actual visible bubbles only after a complete, verified history.
@@ -475,12 +480,14 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (reader != null && admitted()) {
                 reader.unreadInvalidation().run();
                 reader.history(group, authority.period, Long.toString(authority.revision), persisted);
-                persisted.clear();
                 if (reader.tools() != null) {
-                    if (socket.labEcho() && (!reader.tools().acceptsTimelinePage() || socket.premium()))
-                        reader.tools().subscribed(generation, id, text -> admitted() && socket.send(text));
-                    else reader.tools().close();
+                    if (socket.labEcho() && (!reader.tools().acceptsTimelinePage() || socket.premium())) {
+                        var tools = reader.tools();
+                        tools.subscribed(generation, id, text -> admitted() && socket.send(text));
+                        if (tools.acceptsTimelinePage()) persisted.forEach((seq, mid) -> tools.historyIdentity(mid, seq));
+                    } else reader.tools().close();
                 }
+                persisted.clear();
             }
             while (active() && !buffered.isEmpty()) receive(dequeue());
             if (active() && !request.publish()) end();

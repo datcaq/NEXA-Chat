@@ -19,6 +19,7 @@ import okhttp3.*;
 public final class LabTransport implements AutoCloseable {
     final ChatAdmission scope;
     final HttpUrl origin;
+    final boolean trial;
     final OkHttpClient client;
     private final BooleanSupplier active;
     private final Set<Call> calls = Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -71,6 +72,13 @@ public final class LabTransport implements AutoCloseable {
     }
 
     LabTransport(HttpUrl origin, OkHttpClient client, ChatAdmission scope, BooleanSupplier active) {
+        this(origin, client, scope, active, com.nexa.chat.BuildConfig.PREMIUM_WIRE_TRIAL
+                && com.nexa.chat.BuildConfig.STAGE_DISPOSABLE_LAB && WireTrial.allowed(origin));
+    }
+
+    LabTransport(HttpUrl origin, OkHttpClient client, ChatAdmission scope, BooleanSupplier active, boolean trial) {
+        require(!trial || WireTrial.allowed(origin));
+        this.trial = trial;
         this.origin = origin;
         this.scope = scope;
         this.active = active;
@@ -146,6 +154,20 @@ public final class LabTransport implements AutoCloseable {
         return obj.get(key).isJsonNull() ? null : Instant.parse(string(obj, key));
     }
 
+    Request.Builder resource(String suffix) {
+        require(trial && current());
+        boolean group = scope.type == Type.GROUP;
+        String root = group ? "api/v1/groups/" : "api/v1/conversations/";
+        return new Request.Builder().url(origin + root + scope.conversation + "/" + suffix)
+                .header(group ? "X-Membership-Period" : "X-Direct-Authority", scope.lineage.toString())
+                .header("X-Visibility-Revision", Long.toString(scope.visibility));
+    }
+
+    Request.Builder projection(UUID message, String suffix, String isolatedPath) {
+        require(message != null);
+        return trial ? resource("messages/" + message + "/" + suffix) : route(isolatedPath);
+    }
+
     Request.Builder route(String suffix) {
         return new Request.Builder().url(origin + "api/lab/v3/" + scope.conversation + "/"
                 + scope.lineage + "/" + scope.visibility + "/" + suffix);
@@ -209,7 +231,7 @@ public final class LabTransport implements AutoCloseable {
 
     public void acknowledgeReceived(UUID message) throws IOException {
         require(scope.type == Type.DIRECT && message != null);
-        execute(route("delivery/" + message).put(EMPTY), 204, null, 0);
+        execute(projection(message, "delivery", "delivery/" + message).put(EMPTY), 204, null, 0);
     }
 
     public static final class Receipt {
@@ -238,6 +260,6 @@ public final class LabTransport implements AutoCloseable {
 
     public Receipt senderReceipt(UUID message) throws IOException {
         require(scope.type == Type.DIRECT && message != null);
-        return new Receipt(message, object(route("history/" + message + "/receipt")));
+        return new Receipt(message, object(projection(message, "receipt", "history/" + message + "/receipt")));
     }
 }

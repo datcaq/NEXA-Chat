@@ -87,6 +87,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private final UUID conversation;
     private SessionRepository.Subscription scope;
     private final ArrayDeque<JSONObject> buffered = new ArrayDeque<>();
+    private final ArrayDeque<String> trialFrames = new ArrayDeque<>();
     private final LinkedHashMap<UUID, JSONObject> history = new LinkedHashMap<>();
     private final java.util.HashSet<UUID> seen = new java.util.HashSet<>();
     private final java.util.Map<UUID, UUID> acknowledged = new java.util.HashMap<>();
@@ -226,8 +227,13 @@ public final class DirectRealtimeClient implements AutoCloseable {
                     if (active(current) && socket == source && !overloaded.get()) {
                         if (calling != null && calling.route(text)) return;
                         var frame = new JSONObject(text);
-                        if (labEcho && tools.acceptsTimelinePage() && "timeline.page".equals(frame.optString("type"))) {
+                        if (labEcho && tools.acceptsTimelinePage() && ("timeline.page".equals(frame.optString("type"))
+                                || "timeline.live".equals(frame.optString("type")))) {
                             if (state == State.READY) tools.event(text);
+                            else if (state == State.RECOVERING) {
+                                if (text.length() > 65536 || trialFrames.size() >= MAX_CATCH_UP) recover();
+                                else trialFrames.addLast(text);
+                            }
                         } else if (!frame.has("type") && frame.has("kind")) {
                             if (labEcho && state == State.READY) tools.event(text);
                             else if (negotiated && state == State.READY) observer.onPremiumEvent(text);
@@ -365,8 +371,16 @@ public final class DirectRealtimeClient implements AutoCloseable {
                 if (active(current) && state == State.RECOVERING) {
                     if (tools != null && !labEcho) tools.close();
                     change(State.READY);
-                    if (labEcho && active(current)) tools.subscribed(generation, subscription, text -> active(current)
-                            && state == State.READY && socket.send(text));
+                    if (labEcho && active(current)) {
+                        tools.subscribed(generation, subscription, text -> active(current)
+                                && state == State.READY && socket.send(text));
+                        if (tools.acceptsTimelinePage()) {
+                            for (var row : messages)
+                                tools.historyIdentity(id(row,"messageId"), Long.parseLong(row.getString("serverSequence")));
+                            while (active(current) && state == State.READY && !trialFrames.isEmpty())
+                                tools.event(trialFrames.removeFirst());
+                        }
+                    }
                 }
             } else {
                 page(current, response.getString("nextCursor"), pages + 1);
@@ -469,6 +483,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         subscription = null;
         retirement = null;
         buffered.clear();
+        trialFrames.clear();
         history.clear();
         if (inFlight && pending != null) observer.onSettlement(pending.clientMessageId(), Settlement.AMBIGUOUS);
         inFlight = false;
