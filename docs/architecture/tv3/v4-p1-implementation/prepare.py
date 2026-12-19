@@ -5,17 +5,12 @@ src = Path(__file__).resolve().parents[1]/"final-runtime/runtime"
 out = Path(sys.argv[1]).resolve()
 out.mkdir(exist_ok=False)
 (out/"start.ps1").write_bytes((src/"start.ps1").read_bytes())
-stack = (src/"stack.py").read_text().replace("36000 if serving","39000 if serving").replace("218 if serving","228 if serving")
-stack = stack.replace('    consent=Path',"""    migration=Path("backend/src/main/resources/v4-candidate/V20261219_401__account_preferences.sql").resolve()
-    db["volumes"].append(migration.as_posix()+":/bootstrap/09zzzz-v4.sql:ro")
-    for name in ("app","replica"):
-        services[name]["environment"].update(NEXA_V4_SESSIONS_ENABLED="true",NEXA_V4_ARCHIVE_ENABLED="true",NEXA_V4_WORK_ENABLED="true")
-    consent=Path""")
+stack = (src/"stack.py").read_text().replace("36000 if serving","24000 if serving").replace("218 if serving","226 if serving")
 (out/"stack.py").write_text(stack)
-probe = (src/"serving_probe.py").read_text().replace("3644","3944")
+probe = (src/"serving_probe.py").read_text().replace("3644","2444")
 (out/"vectors.py").write_text(probe.split("first=row(legacy)")[0]+(Path(__file__).parent/"vectors.inc").read_text())
 
-avatar = (src/"avatar_envelopes.py").read_text().replace("3644","3944")
+avatar = (src/"avatar_envelopes.py").read_text().replace("3644","2444")
 (out/"restart.py").write_text(avatar+(Path(__file__).parent/"restart.inc").read_text())
 
 (out/"authority.py").write_text(probe.split('if "--provision"')[0]+(Path(__file__).parent/"authority.inc").read_text())

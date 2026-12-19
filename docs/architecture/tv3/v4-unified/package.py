@@ -1,0 +1,34 @@
+"""Build from the repository root. Only the files below are eligible for distribution."""
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+import hashlib, sys, json, re
+
+here = Path("docs/architecture/tv3/v4-unified")
+runtime = here.parent/"final-runtime"
+jar, output = map(Path,sys.argv[1:])
+digest = lambda data: hashlib.sha256(data).hexdigest()
+data = jar.read_bytes()
+if digest(data) != json.loads((here/"results.json").read_text())["sha256"]:
+    raise ValueError("Unverified artifact")
+files = {"nexa-tv3-v4.jar":data}
+for base, patterns in [
+    (here, ["README.md","results.json","launch.ps1","suites.tsv"]),
+    (runtime, ["serving-openapi.json","runtime/start.ps1","runtime/stack.py","runtime/serving_probe.py"]),
+    (Path("backend/staging"),["compose.yaml","compose.closure.yaml","verify.py","init-db.sh","verify-correlation.sql"]),
+    (Path("backend"),["scripts/day7-android-fixtures.sql","deploy-review/serving-overlay.sql",
+                      "src/main/resources/serving/friend-consent.sql","src/main/resources/premium-candidate/V20261218_1__recipient_progress.sql",
+                      "src/main/resources/v4-candidate/V20261219_401__account_preferences.sql",
+                      *sorted({m for f in ("compose.yaml","compose.closure.yaml") for m in
+                               re.findall(r"\.\./(src/[^:]+\.sql):",(Path("backend/staging")/f).read_text())})])]:
+    for pattern in patterns:
+        paths = list(base.glob(pattern))
+        if not paths: raise FileNotFoundError(pattern)
+        for p in paths:
+            name = p.name if base==here else p.as_posix()
+            files[name] = p.read_bytes().replace(b"\r\n",b"\n")
+files["SHA256SUMS"] = "".join(f"{digest(b)}  {n}\n" for n,b in sorted(files.items())).encode()
+with ZipFile(output,"x",ZIP_DEFLATED,compresslevel=1) as z:
+    for n,b in sorted(files.items()): z.writestr(n,b)
+with ZipFile(output) as z:
+    assert z.testzip() is None and all(z.read(n)==b for n,b in files.items())
+print(output.name,output.stat().st_size,digest(output.read_bytes()))

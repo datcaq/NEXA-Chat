@@ -86,6 +86,11 @@ for port, service in enumerate(("legacy","app","replica"),443):
 if serving:
     caddy=caddy.replace(" handle {"," @deny path /api/lab/* /internal/*\n handle @deny {\n  respond 404\n }\n handle {")
 # Fixed narrow private subnets for the two rehearsals. Docker refuses overlap.
+# One bootstrap per location. No Flyway over externally initialized V4 tables.
+migration=Path("backend/src/main/resources/v4-candidate/V20261219_401__account_preferences.sql").resolve()
+db["volumes"].append(migration.as_posix()+":/bootstrap/09zzzz-v4.sql:ro")
+for key in ("app","replica"):
+    services[key]["environment"].update(NEXA_V4_SESSIONS_ENABLED="true",NEXA_V4_ARCHIVE_ENABLED="true",NEXA_V4_WORK_ENABLED="true")
 for idx,name in enumerate(("database","ingress")):
     config["networks"][name]=config["networks"][name] or {}
     config["networks"][name]["ipam"]={"config":[{"subnet":f"10.239.{218 if serving else 219}.{idx*32}/27"}]}

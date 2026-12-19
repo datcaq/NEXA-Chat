@@ -57,7 +57,10 @@ def vector(name,payload):
 def discovery(p,read):
     result=p.request("GET",caps,200,a)
     print(p.origin.netloc,result)
-    require(result=={"capabilities":{"inbox.v1":True,"read-cursor.v1":read,"read-receipt.v1":False}},"caps")
+    expected={"inbox.v1":True,"read-cursor.v1":read,"read-receipt.v1":False}
+    if read:
+        expected.update({"session-management.v1":True,"chat-archive.v1":True,"work-classification.v1":True})
+    require(result=={"capabilities":expected},"caps")
 discovery(legacy,False)
 legacy.request("GET",inbox+"?filter=UNREAD",400,b)
 if not (root/"friends").exists():
