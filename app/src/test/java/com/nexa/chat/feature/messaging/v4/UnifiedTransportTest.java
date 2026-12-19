@@ -68,6 +68,22 @@ public class UnifiedTransportTest {
     String result(String field,long rev) {
         return "{\"conversationId\":\""+id+"\",\"revision\":"+rev+",\""+field+"\":true}";
     }
+    @Test public void authorizedArchiveCannotDispatchMessageRequests() throws Exception {
+        reply(snapshot(1,false));
+        assertTrue(adapter.connect());
+        step();
+        assertEquals("/api/v1/users/me/archive", take().getPath());
+        var repo = adapter.repository();
+        assertFalse(repo.request(randomUUID()));
+        assertFalse(repo.decide(randomUUID(), true));
+        assertFalse(repo.decide(randomUUID(), false));
+        for (var action : List.of(MessagingContract.Action.REQUEST, MessagingContract.Action.ACCEPT,
+                MessagingContract.Action.REJECT)) {
+            assertFalse(source.submit(new MessagingContract.Command(owner, randomUUID(), action, 1L, null)));
+        }
+        assertNull(server.takeRequest(250, TimeUnit.MILLISECONDS));
+        assertEquals(1, server.getRequestCount());
+    }
     @Test public void gatesAreIndependentAndAbsentMeansOff() throws Exception {
         caps = PremiumInboxWire.capabilities("{\"capabilities\":{\"inbox.v1\":true}}");
         adapter.connect(); sync.bind(inbox);
