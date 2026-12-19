@@ -114,6 +114,59 @@ final class InboxCandidateController {
     });
   }
 
+  @GetMapping("/api/v1/users/me/{domain:archive|work-classification}")
+  ResponseEntity<?> snapshot(Authentication auth, @PathVariable String domain) {
+    boolean work = domain.equals("work-classification");
+    if (!capabilities.containsKey(work ? "work-classification.v1" : "chat-archive.v1")) return NOT_FOUND.response();
+    return host.admitted(auth, InboxPages.Filter.ALL, (actor, scopes) -> {
+      var prefs = new Preferences(database,actor.userId(),work ? "work" : "archived");
+      var selected = prefs.selected();
+      var ids = scopes.stream().filter(s -> selected.contains(new Preferences.Key(s.conversation(),s.lineage())))
+          .map(InboxProjection.Scope::conversation).sorted().toList();
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+          .body(Map.of("revision",prefs.revision(),"conversations",ids));
+    });
+  }
+
+  @PutMapping("/api/v1/users/me/{domain:archive|work-classification}/{conversation}")
+  ResponseEntity<?> classify(Authentication auth, @PathVariable String domain, @PathVariable UUID conversation,
+      @RequestBody com.fasterxml.jackson.databind.JsonNode body) {
+    boolean work = domain.equals("work-classification");
+    if (!capabilities.containsKey(work ? "work-classification.v1" : "chat-archive.v1")) return NOT_FOUND.response();
+    String kind = work ? "work" : "archived";
+    var rev = body.path("expectedRevision");
+    if (body.size()!=4 || !body.path(kind).isBoolean() || !rev.isIntegralNumber()
+        || !rev.canConvertToLong() || rev.longValue()<0) return INVALID_REQUEST.response();
+    UUID operation = uuid(body.path("operationId").asText());
+    UUID authority = uuid(body.path("authorityId").asText());
+    boolean desired = body.path(kind).booleanValue();
+    return host.admitted(auth,InboxPages.Filter.ALL,(actor,scopes) -> {
+      if (scopes.stream().noneMatch(s -> conversation.equals(s.conversation()) && authority.equals(s.lineage())))
+        throw NOT_FOUND.failure();
+      long result = new Preferences(database,actor.userId(),kind).apply(operation,
+          new Preferences.Change(kind,conversation,authority,desired,rev.longValue()));
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+          .body(Map.of("conversationId",conversation,kind,desired,"revision",result));
+    });
+  }
+
+  private static UUID uuid(String value) {
+    try {
+      var parsed = UUID.fromString(value);
+      if (parsed.toString().equalsIgnoreCase(value)) return parsed;
+    } catch (IllegalArgumentException ignored) { }
+    throw INVALID_REQUEST.failure();
+  }
+
+  @ExceptionHandler(DirectMessagingService.Rejected.class)
+  ResponseEntity<?> rejected(DirectMessagingService.Rejected failure) {
+    return switch (failure.failure()) {
+      case UNAUTHENTICATED -> UNAUTHENTICATED.response();
+      case DENIED -> NOT_FOUND.response();
+      default -> AUTHORITY_UNAVAILABLE.response();
+    };
+  }
+
   InboxHost host() { return host; }
 
   @GetMapping("/api/v1/capabilities")

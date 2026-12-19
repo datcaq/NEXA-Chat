@@ -90,7 +90,7 @@ final class InboxHost {
     });
   }
 
-  private <T> T admitted(Authentication authentication, InboxPages.Filter filter,
+  <T> T admitted(Authentication authentication, InboxPages.Filter filter,
       java.util.function.BiFunction<CombinedDirectBackend.VerifiedCaller, List<InboxProjection.Scope>, T> work) {
     var principal = DirectVerifiedPrincipal.from(authentication);
     if (TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException();
