@@ -1,3 +1,5 @@
+> Historical 681e45f record. For current scripts, ports and JAR see [current handoff](../p0-direct-avatar/TV3_TV1_EXECUTABLE_HANDOFF.md).
+
 # TV3 unified serving candidate · local handoff
 
 ## Exact identity and release boundary

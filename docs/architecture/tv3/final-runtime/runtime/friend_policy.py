@@ -58,16 +58,84 @@ def attempt(node,verb,path,token,payload=None):
         data=result.read()
         print(verb,"open" if path.endswith("/direct") else "friend",result.status)
         return result.status
-op=str(uuid4())
+import threading
 path=CONTACTS+"/friend-requests"
-require(attempt(one,"POST",path,c,{"recipientId":ids[1],"operationId":op})==200,"request")
-require(attempt(two,"POST",path+"/"+op+"/accept",b)==200,"accept")
-attempt(one,"POST",path+"/"+op+"/accept",b)
 pair="select id from nexa_relationship_candidate.relationship_pairs where account_low=least('"+ids[1]+"'::uuid,'"+ids[2]+"'::uuid) and account_high=greatest('"+ids[1]+"'::uuid,'"+ids[2]+"'::uuid)"
-require(bool(sql(pair)),"pair exists")
-require(sql("select count(*) from nexa_relationship_candidate.friendships where active and pair_id in ("+pair+")")=="1","active friendship")
-for table in ["direct_disclosure_policies","direct_authority_grants"]:
-    require("0"==sql("select count(*) from nexa_relationship_candidate."+table+" where pair_id in ("+pair+")"),table)
-for node,token,peer in [(one,c,ids[1]),(two,b,ids[2])]:
-    require(attempt(node,"POST",DIRECT+"/direct",token,{"peerUserId":peer})==404,"no implicit disclosure")
-print("PASS no implicit OPEN from friendship without disclosure")
+op=sql("select id from nexa_relationship_candidate.friend_requests where pair_id in ("+pair+") and status='PENDING'") or str(uuid4())
+one.request("POST",path,200,c,{"recipientId":ids[1],"operationId":op})
+accept=path+"/"+op+"/accept"
+two.request("POST",accept,404,a)
+def count(table,condition):
+    return int(sql("select count(*) from nexa_relationship_candidate."+table+" where pair_id in ("+pair+") and "+condition))
+# Disposable constraint forces the second directional write to roll back.
+sql("alter table nexa_relationship_candidate.direct_disclosure_policies add constraint probe_failure check (friendship_request is null or not actor_is_low) not valid")
+try:
+    require(attempt(one,"POST",accept,b)==503,"fail closed")
+    require(count("friendships","active")==count("direct_disclosure_policies","true")==0,"rollback")
+finally:
+    sql("alter table nexa_relationship_candidate.direct_disclosure_policies drop constraint probe_failure")
+print("PASS forced failure rolled back accepted state and policies")
+gate=threading.Barrier(3,timeout=12)
+def race(i):
+    gate.wait()
+    if i==2: return attempt(two,"POST",DIRECT+"/direct",c,{"peerUserId":ids[1]})
+    return attempt([one,two][i],"POST",accept,b)
+with ThreadPoolExecutor(3) as pool:
+    results=list(pool.map(race,range(3)))
+require(results[:2]==[200,200] and results[2] in (201,404),"serialized accept and OPEN")
+one.request("POST",accept,200,b)
+require(count("friendships","active")==1 and count("direct_disclosure_policies","open_permit and metadata_visible and friendship_request='"+op+"'")==2,"bilateral")
+require(count("direct_authority_grants","lifecycle='ACTIVE'")==int(results[2]==201),"no implicit grant")
+left=one.request("POST",DIRECT+"/direct",200 if results[2]==201 else 201,c,{"peerUserId":ids[1]})
+right=two.request("POST",DIRECT+"/direct",200,b,{"peerUserId":ids[2]})
+cid=left["id"]
+require(cid==right["id"] and count("direct_authority_grants","lifecycle='ACTIVE'")==2,"two grants")
+print("PASS concurrent accept, duplicate, OPEN and exactly two directions")
+messages=DIRECT+"/"+cid+"/messages"
+legacy.request("GET",messages,404,a)
+with contextlib.ExitStack() as stack:
+    def channel(token):
+        ws=legacy.connect(token)
+        stack.callback(ws.close,timeout=1)
+        ready=legacy.frame(ws,"connection.ready")
+        legacy.request("POST","/realtime/subscriptions",201,token,{"conversationId":cid},
+                       {"X-Realtime-Connection":ready["connectionGeneration"]})
+        return ws
+    wc,wb=channel(c),channel(b)
+    for sender,receiver,grant in [(wc,wb,left),(wb,wc,right)]:
+        key=str(uuid4())
+        sender.send(json.dumps({"type":"message.send","schemaVersion":1,"conversationId":cid,
+           "payload":{"directAuthorityId":grant["directAuthorityId"],"clientMessageId":key,"body":"consent regression"}}))
+        ack=legacy.frame(sender,"message.ack")["payload"]
+        require(ack["persisted"] and ack["clientMessageId"]==key and legacy.frame(receiver,"message.live")["payload"]["messageId"]==ack["messageId"],"ACK LIVE")
+    for node,token in [(one,b),(two,c)]:
+        require(len(node.request("GET",messages,200,token)["items"])==2,"history")
+    print("PASS two-way ACK LIVE HISTORY and outsider denial")
+    block="/api/v1/users/me/blocks/"+ids[2]
+    one.request("PUT",block,204,b)
+    two.request("GET",messages,404,c)
+    require(count("direct_authority_grants","lifecycle='ACTIVE'")==0,"block retirement")
+    two.request("DELETE",block,204,b)
+    require(count("direct_authority_grants","lifecycle='ACTIVE'")==0,"no revival")
+    fresh=one.request("POST",DIRECT+"/direct",200,c,{"peerUserId":ids[1]})
+    require(fresh["directAuthorityId"]!=left["directAuthorityId"],"fresh grant")
+    print("PASS bilateral retirement and fresh explicit OPEN")
+
+# Third pair for accept vs block. A opts into discovery through its own authenticated API.
+privacy="/api/v1/users/me/privacy"
+settings=one.request("GET",privacy,200,a)
+if not settings["discoverable"]:
+    one.request("PATCH",privacy,200,a,{"expectedVersion":settings["version"],"discoverable":True})
+request=str(uuid4())
+two.request("POST",path,200,c,{"recipientId":ids[0],"operationId":request})
+gate=threading.Barrier(2,timeout=12)
+def conflicting(i):
+    gate.wait()
+    if i: return attempt(one,"POST",path+"/"+request+"/accept",a)
+    return attempt(two,"PUT","/api/v1/users/me/blocks/"+ids[2],a)
+with ThreadPoolExecutor(2) as pool:
+    statuses=list(pool.map(conflicting,range(2)))
+require(statuses[0]==204 and statuses[1] in (200,404),"accept vs block")
+for actor,peer in [(a,ids[2]),(c,ids[0])]:
+    legacy.request("POST",DIRECT+"/direct",404,actor,{"peerUserId":peer})
+print("PASS accept and block deny both directions")

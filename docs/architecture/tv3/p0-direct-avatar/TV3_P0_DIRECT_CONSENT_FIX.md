@@ -1,0 +1,11 @@
+# DIRECT consent after acceptance
+
+Tested source 725bf6fcabc647a23e10e038d011d26f23cd6560 · backend 88bda9396c609cfbc0f129ea76599b6bc4745603 · JAR nexa-tv3-725bf6f.jar · SHA-256 2a3f13ac69724b7bf93966e1412fbd77451e1201fd623bba6b5760a9088b3f10
+
+Previous 86aca0d0 candidate returned 200 for acceptance and duplicate acceptance but 404 for both OPEN directions with no policy and no grants. Candidate account fixtures previously pre-authorized A/B. The updated serving probe deliberately excludes that seed and the manual history step.
+
+TV1 approves the accepted friendship as bilateral consent for messaging and minimum conversation metadata only. ContactsService.resolve checks authenticated recipient and session. PostgresRelationshipWriter accepts pending only under pair and eligibility fences. Serving overlay backend/src/main/resources/serving/friend-consent.sql adds provenance and a prospective history floor. It must be installed before the writer can populate derived rows. Older databases without this overlay keep prior behavior. No changes to Flyway V1, GROUP, R05 or R08.
+
+The two directional rows record the accepted request. Explicit policy rows are preserved. The writer enables only messaging, conversation metadata, prospective conversation history, requested scope and binding of the actor's fresh operations. No profile or phone data is copied. Only authorized OPEN issues grants. History starts from the next sequence at consent and is attached on grant issuance. Block retires active grants. Unblock does not restore them. Unfriend closes derived intervals, disables derived policy and uses existing retirement logic. A new accepted relationship can establish a fresh lineage. No new unfriend REST contract.
+
+Offline reconciliation uses PostgresRelationshipWriter.reconcileFriendship(pair,true) first. Under C5 it requires eligible unblocked actors, one accepted request, active friendship and no prior grant. EXPLICIT, AMBIGUOUS, UNPROVEN, INELIGIBLE or STALE must not be auto-applied. Call with false only for reviewed eligible pairs. Both paths recheck. Test inventory on disposable data included one eligible missing pair, one intentional explicit denial and a repeat that returned RECORDED after repair. No historical bulk grant or production enrollment.

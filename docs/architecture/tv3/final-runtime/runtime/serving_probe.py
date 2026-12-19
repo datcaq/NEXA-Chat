@@ -31,6 +31,11 @@ version=sql("show server_version")
 require(version.startswith("16.16"),"PostgreSQL version")
 print(project, DB, version)
 fixture=Path("backend/scripts/day7-android-fixtures.sql")
+# Use the existing bcrypt account fixture without its historical pre-authorized A/B policy.
+seed,marker,tail=fixture.read_text().partition("WITH pair AS (")
+require(marker and "direct_disclosure_policies" in tail and tail.count("COMMIT;")==1,"unexpected fixture layout")
+fixture=root/"account-seed.sql"
+fixture.write_text(seed+"\\endif\nCOMMIT;\n")
 private=root/"accounts.json"
 if not private.exists():
     require(sql("select count(*) from nexa_auth_candidate.accounts")=="0","fresh fixture only")
@@ -46,6 +51,10 @@ login=[legacy.request("POST","/api/v1/auth/login",200,body={"phoneE164":number,"
 a,b,c=[x["accessToken"] for x in login]
 ids=[legacy.request("GET","/api/v1/users/me",200,x)["id"] for x in (a,b,c)]
 require(len(set(ids))==len(set(x["sessionId"] for x in login))==3,"independent JWT")
+if "--provision" in sys.argv:
+    require(sql("select count(*) from nexa_relationship_candidate.direct_disclosure_policies")=="0","fresh accounts only")
+    print("PASS three independent logins without pre-authorized pairs")
+    sys.exit(0)
 caps="/api/v1/capabilities"
 inbox="/api/v1/inbox"
 def discovery(p,read):
@@ -66,7 +75,9 @@ left=legacy.request("POST",DIRECT+"/direct",200,a,{"peerUserId":ids[1]})
 right=legacy.request("POST",DIRECT+"/direct",200,b,{"peerUserId":ids[0]})
 cid=left["id"]
 require(cid==right["id"],"canonical DIRECT")
-if sql("select count(*) from direct_text_messages")=="0": legacy.sql(fixture,("history=1",))
+require(sql("select count(*) from nexa_relationship_candidate.direct_disclosure_policies where friendship_request is not null")=="2","accepted A/B policies")
+require(sql("select count(*) from nexa_relationship_candidate.direct_history_intervals where closed_revision is null")=="2","authorized intervals")
+print("PASS fresh A/B derived disclosure and history without policy seed")
 messages=DIRECT+"/"+cid+"/messages"
 legacy.request("GET",messages,404,c)
 def transmit():
