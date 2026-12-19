@@ -80,7 +80,7 @@ final class GroupCandidateWire {
     }
 
     boolean retired(JsonObject event, UUID connection, UUID subscription) {
-        if (event == null || !event.has("membershipPeriodId") || !event.has("visibilityRevision")) return false;
+        if (event == null || event.size() != 8 || !event.has("membershipPeriodId") || !event.has("visibilityRevision")) return false;
         try {
             return matchesRetirement(event, connection, subscription);
         } catch (RuntimeException malformed) {

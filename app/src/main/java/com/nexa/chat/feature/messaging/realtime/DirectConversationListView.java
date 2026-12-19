@@ -340,6 +340,10 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 reader = rest.reader(row);
                 if (reader != null) {
                     reader.onUnreadInvalidated(this::refreshGlobalUnread);
+                    var bound = reader;
+                    reader.onMembershipRetired(() -> {
+                        if (reader == bound) groupChanged(conversation,lineage);
+                    });
                     reader.onInvalidated(failure -> {
                         // A 401 belongs to ForegroundAuthSession. Never replay an ambiguous PUT.
                         if (failure == ReadCursorClient.Failure.SESSION) rest.invalidate();
@@ -422,6 +426,15 @@ public final class DirectConversationListView extends ScrollView implements Auto
     public void observeGlobalUnread(java.util.function.Consumer<Long> listener) {
         if (badge==null) listener.accept(null);
         else badge.observe(listener);
+    }
+
+    /** Notify only the affected room. The next Inbox READY rebinds both preferences. */
+    public void groupChanged(UUID group, UUID period) {
+        if (closed || !foreground || !active() || rest == null) return;
+        if (reader != null && reader.boundToGroup(group,period)) retireReader();
+        refreshGlobalUnread();
+        if (visible) rest.refresh(selected,extensions.archivePartition());
+        else rest.invalidate();
     }
 
     public void refreshGlobalUnread() {

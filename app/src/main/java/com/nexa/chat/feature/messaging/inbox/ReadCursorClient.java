@@ -91,9 +91,16 @@ public final class ReadCursorClient implements AutoCloseable {
     private Runnable badge = () -> {};
 
     public void onUnreadInvalidated(Runnable callback) { badge = callback; }
+    private Runnable refreshRetired = () -> {};
+    public void onMembershipRetired(Runnable refresh) { refreshRetired = refresh; }
+    public Runnable retirementRefresh() { return refreshRetired; }
     public Runnable unreadInvalidation() { return badge; }
 
     public void onCommitted(Runnable callback) { committed = callback; }
+
+    public boolean boundToGroup(UUID id, UUID period) {
+        return group && conversation.equals(id) && lineage.equals(period);
+    }
 
     public boolean matches(Summary row) {
         return active() && conversation.equals(row.conversationId())
@@ -230,6 +237,7 @@ public final class ReadCursorClient implements AutoCloseable {
         tools = null;
         if (bound != null) bound.close();
         invalidate = ignored -> {};
+        refreshRetired = () -> {};
         badge = () -> {};
         committed = () -> {};
         if (pending != null) pending.cancel();

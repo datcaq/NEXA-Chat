@@ -42,6 +42,8 @@ final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
                                 var json = com.google.gson.JsonParser.parseString(source.readUtf8());
                                 result = new Reply(response.code(), json.getAsJsonObject());
                             }
+                        } else if (response.code() == 204) {
+                            result = new Reply(204, null);
                         } else if (!response.isSuccessful()) {
                             result = Reply.error(response.code(), response.cacheControl().noStore()
                                     ? errorCode(response.body()) : null);
@@ -93,6 +95,7 @@ final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
         final int status;
         final JsonObject body;
         final HistoryFailure failure;
+        final String code;
         final boolean sendRejected;
 
         Reply(int status, JsonObject body) {
@@ -102,6 +105,7 @@ final class GroupAuthorityResolver implements GroupHostAdapter.Resolver {
 
         private Reply(int status, JsonObject body, String code) {
             this.status = status;
+            this.code = code;
             this.body = status >= 200 && status < 300 ? body : null;
             this.failure = HistoryFailure.classify(status, code);
             // Delivery authorization can fail after commit. Only pre-write errors prove rejection.
