@@ -25,7 +25,7 @@ com.nexa.chat.backend.messaging.DirectRestCursorTest	5	0	0	0
 com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest	18	0	0	0
 com.nexa.chat.backend.messaging.DirectRestRegistrationTest	2	0	0	0
 com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest	12	0	0	0
-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest	31	0	0	0
+com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest	32	0	0	0
 com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest	4	0	0	0
 com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest	7	0	0	0
 com.nexa.chat.backend.messaging.TranslationProviderTest	1	0	0	0

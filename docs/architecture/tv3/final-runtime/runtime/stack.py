@@ -38,6 +38,10 @@ services["replica"]["depends_on"]["app"]={"condition":"service_healthy"}
 progress=Path("backend/src/main/resources/premium-candidate/V20261218_1__recipient_progress.sql").resolve()
 db["volumes"].extend([progress.as_posix()+":/bootstrap/09z-progress.sql:ro","./marker.sql:/bootstrap/09zz-marker.sql:ro"])
 serving="--serving" in sys.argv
+if "--wire-trial" in sys.argv:
+    if serving: raise ValueError("Wire trial is lab only")
+    for name in ("app","replica"):
+        services[name]["environment"]["NEXA_PREMIUM_LAB_WIRE_TRIAL"]="true"
 if serving:
     config["name"]=config["name"].replace("p0lab","p0serv")
     db["volumes"].pop()

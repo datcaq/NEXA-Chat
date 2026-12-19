@@ -188,5 +188,124 @@
       }
     }
   ],
-  "description": "Isolated nexa.premium.lab.v1 replay only. Legacy group.message.live uses the existing socket without this lab schema. No official signaling or public Premium event registration."
+  "description": "Lab replay events. Trial nexa.premium.v1 supports READ_ADVANCED and SUMMARY_CHANGED only. Explicit timeline request/response schemas live in $defs. No public registration.",
+  "$defs": {
+    "timelineSync": {
+      "type": "object",
+      "required": [
+        "type",
+        "conversationId",
+        "lineage",
+        "visibilityRevision",
+        "afterSequence"
+      ],
+      "properties": {
+        "type": {
+          "const": "timeline.sync"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lineage": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "visibilityRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "afterSequence": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "timelinePage": {
+      "type": "object",
+      "required": [
+        "type",
+        "connectionGeneration",
+        "subscriptionId",
+        "conversationId",
+        "lineage",
+        "visibilityRevision",
+        "items"
+      ],
+      "properties": {
+        "type": {
+          "const": "timeline.page"
+        },
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lineage": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "visibilityRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "sequence",
+              "created_at",
+              "own",
+              "kind",
+              "quote",
+              "lane"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sequence": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,18})$"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "own": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "lane": {
+                "const": "canonical"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
 }

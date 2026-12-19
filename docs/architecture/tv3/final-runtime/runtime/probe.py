@@ -154,6 +154,56 @@ def raw(method,url,token,status,data=None,mime=None,bad=False):
         res=conn.getresponse()
         require(res.status==status,method+" binary expected "+str(status)+" got "+str(res.status))
         return res.read()
+trial="--wire-trial" in sys.argv
+if trial:
+    require(all(config["services"][name]["environment"].get("NEXA_PREMIUM_LAB_WIRE_TRIAL")=="true"
+                for name in ("app","replica")),"explicit lab trial required")
+
+def reject_trial(node,protocols,token,status):
+    with contextlib.closing(node.tls()) as tls:
+        try:
+            ws=websocket.create_connection("wss://"+node.origin.netloc+"/realtime",socket=tls,timeout=10,
+                subprotocols=protocols,suppress_origin=True,header={"Authorization":"Bearer "+token} if token else {})
+        except websocket.WebSocketBadStatusException as refused:
+            require(refused.status_code==status,"handshake status "+str(refused.status_code))
+        else:
+            ws.close()
+            raise AssertionError("unapproved upgrade")
+if trial:
+    reject_trial(one,["nexa.premium.v1"],None,401)
+    reject_trial(two,["nexa.premium.v1","nexa.premium.lab.v1"],b,400)
+    print("PASS unauthenticated 401 and mixed protocol 400")
+
+def trial_page(node,viewer,snapshot,grouped):
+    _,conversation,lineage,visibility=viewer.rsplit("/",3)
+    protocol="nexa.premium.v1"
+    with contextlib.closing(websocket.create_connection("wss://"+node.origin.netloc+"/realtime",socket=node.tls(),
+        timeout=12,subprotocols=[protocol],suppress_origin=True,header={"Authorization":"Bearer "+b})) as ws:
+        require(ws.getsubprotocol()==protocol,"exact Premium negotiation")
+        gen=node.frame(ws,"connection.ready")["connectionGeneration"]
+        sid=node.request("POST","/realtime/subscriptions",201,b,{"conversationId":conversation},
+             {"X-Realtime-Connection":gen})["subscriptionId"]
+        base=dict(conversationId=conversation,lineage=lineage,visibilityRevision=visibility)
+        ids=set()
+        if not grouped:
+            sync=dict(base,type="premium.sync",afterRead="0",afterDelivery="0")
+            for repeat in range(2):
+                ws.send(json.dumps(sync))
+                if not repeat:
+                    frames=[json.loads(ws.recv()) for _ in range(2)]
+                    require({x["kind"] for x in frames}=={"READ_ADVANCED","SUMMARY_CHANGED"},"only read invalidations")
+                    ids={x["eventId"] for x in frames}
+                    require(len(ids)==2,"event identity")
+        for after in [0,int(snapshot[0]["sequence"])]:
+            ws.send(json.dumps(dict(base,type="timeline.sync",afterSequence=str(after))))
+            page=json.loads(ws.recv())
+            require(page["type"]=="timeline.page" and page["connectionGeneration"]==gen
+                    and page["subscriptionId"]==sid and all(page[k]==v for k,v in base.items()),"scope and generation")
+            expected=[x for x in reversed(snapshot) if int(x["sequence"])>after][:16]
+            require(page["items"]==expected,"exact canonical REST/WSS rows")
+            if not after: vector("trial-group" if grouped else "trial-direct",page)
+        return ids
+
 def extended(owner,viewer,original,grouped):
     path=owner+"/reply"
     op={"clientMessageId":str(uuid4()),"body":"lab reply","replyToMessageId":original}
@@ -219,11 +269,31 @@ def extended(owner,viewer,original,grouped):
     url=owner+"/typed/"+op+"/VOICE"
     voice=one.request("POST",url,200,a)
     require(voice==two.request("POST",url,200,a),"voice retry")
+    if trial:
+        vector("typed-group" if grouped else "typed-direct",{"voice":voice,"location":point})
     audioPath=viewer+"/typed/"+voice["id"]+"/audio"
     require(raw("GET",audioPath,b,200)==wav,"audio integrity")
     raw("GET",audioPath,c,404)
     require(two.request("GET",viewer+"/typed",200,b)[0]["id"]==voice["id"],"timeline")
     snapshot=two.request("GET",viewer+"/snapshot",200,b)
+    if trial:
+        with contextlib.closing(one.connect(a)) as legacy_socket:
+            one.frame(legacy_socket,"connection.ready")
+            require(trial_page(one,viewer,snapshot,grouped)==trial_page(two,viewer,snapshot,grouped),"cross-node replay")
+        current=group(two,b) if grouped else row(two)
+        require(current["lastVisibleMessage"]["id"]==voice["id"] and current["lastVisibleMessage"]["kind"]=="VOICE",
+                "canonical voice preview")
+        through=int(current["readThrough"])
+        prefix=[x["id"] for x in reversed(snapshot) if int(x["sequence"])>through]
+        require(current["unreadCount"]==len(prefix) and voice["id"] in prefix and point["id"] in prefix,"typed unread")
+        progress={"throughMessageId":voice["id"],"visibilityRevision":current["visibilityRevision"],"observedMessageIds":prefix}
+        if grouped:
+            progress["membershipPeriodId"]=current["membershipPeriod"]
+            one.request("PUT",room+"/read-cursor",200,b,progress)
+        else:
+            one.request("PUT",DIRECT+"/"+cid+"/read-cursor",200,b,progress,{"X-Direct-Authority":right["directAuthorityId"]})
+        require((group(two,b) if grouped else row(two))["unreadCount"]==0,"typed read prefix")
+        print("PASS official trial exact offer/echo, replay, voice preview, typed unread and cursor", "GROUP" if grouped else "DIRECT")
     by_id={x["id"]:x for x in snapshot}
     require(by_id[msg]["quote"]==original and by_id[point["id"]]["kind"]=="LOCATION"
             and by_id[voice["id"]]["kind"]=="VOICE" and not any("latitude" in x for x in snapshot),"merged projection")

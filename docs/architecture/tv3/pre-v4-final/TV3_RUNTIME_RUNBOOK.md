@@ -23,3 +23,14 @@ if ($LASTEXITCODE) { throw "Probe failed" }
 ./launch.ps1 -Stop -Directory $lab
 ```
 Trust only that lab's ca.pem. HTTPS loopback ports 33444 and 33445, legacy 33443. Do not connect production or serving clients to lab routes. Keep private credentials and generated TLS files outside Git.
+
+## Explicit protocol trial
+Use a fresh lab on the loopback ports above, with no other lab running.
+```powershell
+$trial = Join-Path $env:LOCALAPPDATA ("nexa-trial-" + [guid]::NewGuid())
+./launch.ps1 -Lab -WireTrial -Directory $trial
+python docs/architecture/tv3/final-runtime/runtime/probe.py $trial --wire-trial
+if ($LASTEXITCODE) { throw "Trial failed" }
+./launch.ps1 -Stop -Directory $trial
+```
+Only app and replica opt into the protocol trial. The ordinary laboratory profile remains on nexa.premium.lab.v1. Never use the trial against serving or a shared database. The trial does not advertise read-receipt.v1.

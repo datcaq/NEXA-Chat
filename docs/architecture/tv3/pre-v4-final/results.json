@@ -1,12 +1,12 @@
 {
-  "base": "4c5f1c63684521613bbb4e7a4f71d31091af19da",
-  "tested": "748d769244c0e83f7b632e41849108e17ba29664",
-  "tree": "7f27c984f60e6d33ce39e9ebd26c5b5035319ce8",
-  "backend": "21eb546b6bf340fbaa1421820c324958f11d640a",
-  "sha256": "8d0c85b6470fe9c4fca244be520ec0c60182f83403a752ea1cfa25ddc5aa7fb4",
-  "size": 61705381,
+  "base": "b0c42bf09f5fe21baef8ea929545363f3a0615e9",
+  "tested": "b04ba34a638a91a6ce7047a6a24c36742dc66c11",
+  "tree": "864681eea41e3f099d4c02adb1081b1972112e42",
+  "backend": "c984837a9c87c664efe1205195cdf2e5b0d7a105",
+  "sha256": "67b3af28eba6de94a7490c4266abe1d318b99c34f9887070a8dceac69116fea7",
+  "size": 61710296,
   "maven": {
-    "passed": 377,
+    "passed": 378,
     "failed": 0,
     "errors": 0,
     "skipped": 0,
@@ -18,30 +18,33 @@
   "publicPremium": "OFF",
   "tv2": "16df366e3b9bdccdcd1aa3aa8be7824b9a9a6125",
   "logs": {
-    "Verify.log": "25aad59e7c2960f1df726d1ae29f9b093923cc9c6c7c3c7830d345084dc1c4bb",
-    "p1-lab1-start.log": "19ab2c706cbcfa4b761bcf802fcb82c6bce7301f25903549ccc1bd281587b378",
-    "p1-lab1-probe.log": "1ac659ecc1685e29260622ceaed174369109f4743ea38dc51cb112be3f757ce1",
-    "p1-lab1-parser.log": "d7da6485661bcd5593975a32c77f7add6374add5a3c8bc1c71f999c650920b48",
-    "p1-serving1-start.log": "cbd361d86d813a13e83a502bff874a2d0446c216f233e2e9ee30506cd9a062e5",
-    "p1-serving1-cross.log": "520872084a36fc0834195b19cdca1d0e99a181cc7ffd4c57e19c577c69fcc757",
-    "p1-serving1-load.log": "91f5276b4a641e6af34757072f724e368b11829ce15e95a9ee3313b7572801ac"
+    "Verify.log": "dc7a0011eec555add65f371c7cdbdeb3875c8bf632002ea94569b46e36945cc5",
+    "wire-lab1-start.log": "c16660fa9c7ff3959e04e7d5193155ef61d0b31ff7504b2b850fa007697fda8d",
+    "wire-lab1-probe.log": "016ac0abb6394b1eb4db12ff40cdd58c6b6a6862c51ea6b004c0202a295d15ea",
+    "wire-lab1-parser.log": "d7da6485661bcd5593975a32c77f7add6374add5a3c8bc1c71f999c650920b48",
+    "wire-control-start.log": "4439003a82249ab54663f8dd6e2a2dfc8f5f3c042ce15764cdec767aee6b48c4",
+    "wire-control-cross.log": "3efce3ea487c36b47c58856298d98da45df0fa2d47bcc61a34aef7ba58106f02",
+    "wire-control-load.log": "5a3ebeb7acf2922941638881391c0dc779d49e7da3231a8a8da644ccd9754a2d"
   },
   "observations": {
-    "p1-lab1-probe.log": [
+    "wire-lab1-probe.log": [
       "PASS real HTTPS A/B/C, WSS v2, timestamp, preview",
       "PASS two-node first observed prefix",
       "PASS UNREAD=1 and v3.1 projection",
       "PASS nullable UNKNOWN, own ACK and outsider denied",
       "PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2",
+      "PASS unauthenticated 401 and mixed protocol 400",
       "PASS recipient ACK and authorized sender history",
       "PASS negotiated WSS replay across replicas",
       "PASS concealed self-reference and changed authorized parent conflict",
       "PASS reply + scoped reaction DIRECT_VISIBLE",
+      "PASS official trial exact offer/echo, replay, voice preview, typed unread and cursor DIRECT",
       "PASS fenced snapshot identity and quote",
       "PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial",
       "PASS no GROUP ACK or sender disclosure",
       "PASS concealed self-reference and changed authorized parent conflict",
       "PASS reply + scoped reaction SELF_ONLY",
+      "PASS official trial exact offer/echo, replay, voice preview, typed unread and cursor GROUP",
       "PASS fenced snapshot identity and quote",
       "PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial",
       "PASS GROUP upload/retry/settle/download",
@@ -59,20 +62,20 @@
       "PASS clone GROUP and VOICE byte checksums with linkage",
       "PASS populated typed data rejected by migration precondition on restored clone"
     ],
-    "p1-lab1-parser.log": [
+    "wire-lab1-parser.log": [
       "PASS pinned TV2 capability and Inbox parsers",
       "READ_ADVANCED invalidation parser only=true",
       "SUMMARY_CHANGED invalidation parser only=true",
       "DELIVERY_CONFIRMED invalidation parser only=false",
       "PASS parser gates and duplicate suppression, no official handshake claimed"
     ],
-    "p1-serving1-cross.log": [
+    "wire-control-cross.log": [
       "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
-      "PASS reconnect denied 2026-12-19T14:22:06.411595+00:00",
+      "PASS reconnect denied 2026-12-19T15:01:15.966363+00:00",
       "PASS retired period LEFT duplicate 204, stale REST 404",
       "PASS commit, node 2 history before LIVE 6",
       "PASS G14 new period, gap hidden, first LIVE and single history row 6",
-      "PASS reconnect denied 2026-12-19T14:22:12.196986+00:00",
+      "PASS reconnect denied 2026-12-19T15:01:21.549908+00:00",
       "PASS retired period REMOVED duplicate 204, stale REST 404",
       "PASS transfer retry, conflict and reverse ownership",
       "PASS cross-node burst B>A ['7', '8', '9', '10']",
@@ -80,9 +83,9 @@
       "PASS concurrent two-publisher order ['15', '16']",
       "PASS restart, history reconciliation, new generation LIVE"
     ],
-    "p1-serving1-load.log": [
+    "wire-control-load.log": [
       "PASS official protocol not echoed, authenticated legacy fallback on both nodes",
-      "PASS two subscriptions, 20 ordered unique messages + replay + second room, elapsed ms 3773",
+      "PASS two subscriptions, 20 ordered unique messages + replay + second room, elapsed ms 3431",
       "PASS independent retirement, generation replacement and delivery"
     ]
   },
