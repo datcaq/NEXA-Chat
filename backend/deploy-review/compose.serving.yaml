@@ -108,6 +108,7 @@ services:
     - source: application
       target: DATABASE_PASSWORD
     - signing
+    - tv3_metrics
     - verification
     - NEXA_PREMIUM_INBOX_CURSOR_KEY
     - NEXA_MESSAGING_DIRECT_REST_CURSOR_KEY
@@ -167,6 +168,8 @@ secrets:
     file: ${SECRET_ROOT:?set private path}/bootstrap
   application:
     file: ${SECRET_ROOT:?set private path}/application
+  tv3_metrics:
+    file: ${SECRET_ROOT:?set private path}/tv3_metrics
   signing:
     file: ${SECRET_ROOT:?set private path}/signing
   verification:

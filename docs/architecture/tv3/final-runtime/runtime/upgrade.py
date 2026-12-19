@@ -69,7 +69,11 @@ require(sql("select count(*) from media_candidate_chunks",clone)==sql("select co
 print("PASS restored DIRECT media chunks, checksum and linkage")
 print("PASS restore, failed upgrade rollback, lock timeout, repeat apply, message and visibility digest",before)
 
-require(clone!=DB and clone.startswith("restore") or clone!=DB and clone.startswith("upgrade"),"clone only")
-sql("update nexa_auth_candidate.sessions set revoked_at=clock_timestamp() where revoked_at is null",clone)
+require(clone!=DB and clone.startswith("upgrade_"),"clone only")
+sql("""begin;
+    update nexa_auth_candidate.sessions set revoked_at=clock_timestamp() where revoked_at is null;
+    update nexa_auth_candidate.refresh_credentials set consumed_at=clock_timestamp() where consumed_at is null;
+    commit;""",clone)
 require(sql("select count(*) from nexa_auth_candidate.sessions where revoked_at is null",clone)=="0","retire restored sessions")
-print("PASS clone session retirement")
+require(sql("select count(*) from nexa_auth_candidate.refresh_credentials where consumed_at is null",clone)=="0","retire refresh")
+print("PASS clone session and refresh credential retirement")

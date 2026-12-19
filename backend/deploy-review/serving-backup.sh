@@ -29,7 +29,7 @@ case "$1" in
   ;;
  monitor)
   compose ps --format '{{.Service}} {{.Health}}'
-  compose exec -T api bash -ec 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /internal/metrics HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3; cat <&3'
+  compose exec -T api bash -ec 'exec 3<>/dev/tcp/127.0.0.1/8080; key=$(cat /run/secrets/tv3_metrics); [[ $key =~ ^[a-f0-9]{64}$ ]]; printf "GET /internal/metrics HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer %s\r\nConnection: close\r\n\r\n" "$key" >&3; cat <&3'
   ;;
  *) exit 2 ;;
 esac

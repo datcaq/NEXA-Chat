@@ -44,6 +44,21 @@ final class ServingGuard extends OncePerRequestFilter {
       limits.put(k,limit);
     }
   }
+  private boolean metricsAuthorized(HttpServletRequest request) {
+    var values=request.getHeaders("Authorization");
+    if (!values.hasMoreElements()) return false;
+    String value=values.nextElement();
+    if (values.hasMoreElements() || !value.matches("Bearer [a-f0-9]{64}")) return false;
+    try {
+      String expected=Files.readString(Path.of("/run/secrets/tv3_metrics")).strip();
+      return expected.matches("[a-f0-9]{64}") && MessageDigest.isEqual(
+          expected.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+          value.substring(7).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+    } catch (IOException missing) {
+      return false;
+    }
+  }
+
   private boolean ready() throws Exception {
     if(!Boolean.TRUE.equals(db.queryForObject("""
         select exists(select 1 from serving_revision where version=1)
@@ -117,6 +132,7 @@ final class ServingGuard extends OncePerRequestFilter {
           res.setStatus(ready()?204:503);return;
         }
         if(path.equals("/internal/metrics")){
+          if (!metricsAuthorized(req)) {res.setStatus(404);return;}
           res.setContentType("text/plain");
           var out=res.getWriter();
           if(db.getDataSource() instanceof com.zaxxer.hikari.HikariDataSource pool)

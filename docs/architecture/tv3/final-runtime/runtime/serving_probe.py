@@ -162,6 +162,21 @@ def request(p,url):
 for route in ("/internal/ready","/internal/metrics","/api/lab/v3/test"):
     require(request(one,route)[0]==404,"proxy isolation")
 print("PASS privileged paths denied")
+for service in ("app","replica"):
+    for mode,status in (("absent",404),("bad",404),("valid",200)):
+        # Never pass operator credentials through process arguments or host output.
+        outcome=docker("exec","-T",service,"bash","-ec",r"""
+            exec 3<>/dev/tcp/127.0.0.1/8080
+            printf "GET /internal/metrics HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n" >&3
+            case "$1" in
+              valid) printf "Authorization: Bearer %s\r\n" "$(cat /run/secrets/tv3_metrics)" >&3 ;;
+              bad) printf "Authorization: Bearer %064d\r\n" 0 >&3 ;;
+            esac
+            printf "\r\n" >&3
+            cat <&3
+        ""","metrics",mode)
+        require(int(outcome.split()[1])==status and (b"media_available_bytes" in outcome)==(status==200),"metrics gate "+mode)
+print("PASS credential-bound operator metrics on both replicas")
 def boundary():
     # Observe the database clock directly. Wall-clock time on Docker Desktop may jump.
     tick="select floor(extract(epoch from clock_timestamp())/5)::bigint"

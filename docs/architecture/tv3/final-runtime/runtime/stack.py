@@ -41,12 +41,14 @@ serving="--serving" in sys.argv
 if serving:
     config["name"]=config["name"].replace("p0lab","p0serv")
     db["volumes"].pop()
+    (root/"metrics-token").write_text(secrets.token_hex(32))
     consent=Path("backend/src/main/resources/serving/friend-consent.sql").resolve()
     db["volumes"].append(consent.as_posix()+":/bootstrap/09zzz-consent.sql:ro")
     overlay=Path("backend/deploy-review/serving-overlay.sql").resolve()
     db["volumes"].append(overlay.as_posix()+":/bootstrap/09zz-serving.sql:ro")
     for key in ("app","replica","legacy"):
         svc=services[key]
+        svc["volumes"].append("./metrics-token:/run/secrets/tv3_metrics:ro")
         flags=svc["environment"]
         for k in list(flags):
             if k.startswith("NEXA_PREMIUM_LAB_"): del flags[k]
