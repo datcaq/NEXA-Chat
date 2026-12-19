@@ -1,0 +1,202 @@
+{
+  "DIRECT": [
+    {
+      "request": {
+        "emoji": "👍",
+        "expectedRevision": "0"
+      },
+      "result": {
+        "counts": {
+          "👍": "1"
+        },
+        "mine": "👍",
+        "revision": "1",
+        "scope": "DIRECT_VISIBLE"
+      }
+    },
+    {
+      "request": {
+        "emoji": "❤️",
+        "expectedRevision": "1"
+      },
+      "result": {
+        "counts": {
+          "❤️": "1"
+        },
+        "mine": "❤️",
+        "revision": "2",
+        "scope": "DIRECT_VISIBLE"
+      }
+    },
+    {
+      "request": {
+        "emoji": "😆",
+        "expectedRevision": "2"
+      },
+      "result": {
+        "counts": {
+          "😆": "1"
+        },
+        "mine": "😆",
+        "revision": "3",
+        "scope": "DIRECT_VISIBLE"
+      }
+    },
+    {
+      "request": {
+        "emoji": "😮",
+        "expectedRevision": "3"
+      },
+      "result": {
+        "counts": {
+          "😮": "1"
+        },
+        "mine": "😮",
+        "revision": "4",
+        "scope": "DIRECT_VISIBLE"
+      }
+    },
+    {
+      "request": {
+        "emoji": "😢",
+        "expectedRevision": "4"
+      },
+      "result": {
+        "counts": {
+          "😢": "1"
+        },
+        "mine": "😢",
+        "revision": "5",
+        "scope": "DIRECT_VISIBLE"
+      }
+    },
+    {
+      "request": {
+        "emoji": "😡",
+        "expectedRevision": "5"
+      },
+      "result": {
+        "counts": {
+          "😡": "1"
+        },
+        "mine": "😡",
+        "revision": "6",
+        "scope": "DIRECT_VISIBLE"
+      }
+    },
+    {
+      "request": {
+        "emoji": null,
+        "expectedRevision": "6"
+      },
+      "result": {
+        "counts": {},
+        "mine": null,
+        "revision": "7",
+        "scope": "DIRECT_VISIBLE"
+      }
+    }
+  ],
+  "GROUP": [
+    {
+      "request": {
+        "emoji": "👍",
+        "expectedRevision": "0"
+      },
+      "result": {
+        "counts": {
+          "👍": "1"
+        },
+        "mine": "👍",
+        "revision": "1",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": "❤️",
+        "expectedRevision": "1"
+      },
+      "result": {
+        "counts": {
+          "❤️": "1"
+        },
+        "mine": "❤️",
+        "revision": "2",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": "😆",
+        "expectedRevision": "2"
+      },
+      "result": {
+        "counts": {
+          "😆": "1"
+        },
+        "mine": "😆",
+        "revision": "3",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": "😮",
+        "expectedRevision": "3"
+      },
+      "result": {
+        "counts": {
+          "😮": "1"
+        },
+        "mine": "😮",
+        "revision": "4",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": "😢",
+        "expectedRevision": "4"
+      },
+      "result": {
+        "counts": {
+          "😢": "1"
+        },
+        "mine": "😢",
+        "revision": "5",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": "😡",
+        "expectedRevision": "5"
+      },
+      "result": {
+        "counts": {
+          "😡": "1"
+        },
+        "mine": "😡",
+        "revision": "6",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": null,
+        "expectedRevision": "6"
+      },
+      "result": {
+        "counts": {},
+        "mine": null,
+        "revision": "7",
+        "scope": "SELF_ONLY"
+      }
+    }
+  ],
+  "receipt": {
+    "deliveredAt": "2026-12-19T11:36:51.412404Z",
+    "readAt": "2026-12-19T11:36:49.839018Z"
+  }
+}
