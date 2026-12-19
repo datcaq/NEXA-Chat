@@ -63,7 +63,11 @@ public class IdentityProjectionTest {
         var work = new WorkClassification(owner, () -> current);
         var events = new ArrayList<java.util.function.Consumer<WorkSyncAdapter.Snapshot>>();
         int[] stops = {0};
+        var changes = new ArrayList<WorkSyncAdapter.Change>();
         var source = new WorkSyncAdapter.Source() {
+            public boolean submit(Scope scope,WorkSyncAdapter.Change change) {
+                return changes.add(change);
+            }
             public boolean enabled(Scope scope) { return owner.equals(scope); }
             public Runnable subscribe(Scope scope,String revision,
                     java.util.function.Consumer<WorkSyncAdapter.Snapshot> receive) {
@@ -82,14 +86,32 @@ public class IdentityProjectionTest {
         assertEquals(Integer.valueOf(1),first.unreadCount());
         assertNull(first.readThrough());
         assertSame(first,inbox.rows(Filter.ALL).get(0));
+        assertTrue(sync.set(first,false));
+        var op = changes.get(0);
+        assertEquals(4,op.expectedRevision);
+        assertEquals(first.directAuthorityId(),op.authorityId);
+        assertFalse(sync.set(first,false));
+        assertTrue(sync.retry(op));
+        assertSame(op,changes.get(1));
+        assertTrue(work.contains(inbox,first));
+        sync.conflict(op);
+        assertFalse(sync.retry(op));
+        assertFalse(work.available());
+        events.get(1).accept(new WorkSyncAdapter.Snapshot(owner,"7",8,Collections.emptyList()));
+        assertTrue(work.available());
+        assertFalse(work.contains(inbox,first));
+        assertTrue(sync.set(first,true));
+        events.get(1).accept(new WorkSyncAdapter.Snapshot(owner,"7",9,ids));
+        assertTrue(work.contains(inbox,first));
+        assertFalse(sync.retry(changes.get(2)));
         sync.invalidate();
         sync.bind(inbox);
         callback.accept(new WorkSyncAdapter.Snapshot(owner,"7",5,ids));
         assertFalse(work.available());
         current = new Scope(owner.account(),randomUUID(),randomUUID());
-        events.get(1).accept(new WorkSyncAdapter.Snapshot(owner,"7",6,ids));
+        events.get(2).accept(new WorkSyncAdapter.Snapshot(owner,"7",10,ids));
         assertFalse(work.available());
-        assertEquals(2,stops[0]);
+        assertEquals(3,stops[0]);
         assertTrue(inbox.owns(owner,first));
     }
 

@@ -113,7 +113,7 @@
     <string name="home_unavailable_messages">Разговоры будут появляться здесь, когда сообщение подключено.</string>
     <string name="home_unavailable_profile">Ваш профиль и предпочтения будут доступны, как только модуль учетной записи будет подключен.</string>
     <string name="inbox_choose">Выберите привязанность</string>
-    <string name="inbox_copied">Копирован</string>
+    <string name="inbox_copied">Скопировано</string>
     <string name="inbox_pdf">PDF</string>
     <string name="inbox_unread_number">Непрочитанных: %1$d</string>
     <string name="message_quoting">Ответить на %1$s · Отменить</string>
@@ -218,8 +218,8 @@
     <string name="profile_upload_error">Не удалось загрузить фото. Выберите другое до 2 МиБ.</string>
     <string name="profile_uploaded">Фотографии спасены Сохраните любые изменения текста отдельно.</string>
     <string name="profile_wait">Обновление профиля...</string>
-    <string name="quick_choose">Выбирайте друга для сообщения</string>
-    <string name="quick_unavailable">Камера или изображения пикер недоступны</string>
+    <string name="quick_choose">Выберите друга, чтобы написать ему</string>
+    <string name="quick_unavailable">Камера или выбор фото недоступны</string>
     <string name="session_offline">Не может быть проверена сессия. Проверьте свой связь.</string>
     <string name="session_restoring">Проверьте свою сессию...</string>
     <string name="session_uncertain">Ожидает неизвестный результат. Подписывайтесь и снова подписывайте.</string>

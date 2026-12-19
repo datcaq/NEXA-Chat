@@ -24,11 +24,13 @@ public class QuickDataTest {
         }
     }
 
-    @Test public void workIsPrivateToAccountAndThread() {
+    @Test public void temporaryWorkIsPrivateToAccountThreadAndAuthority() {
         UUID a = UUID.randomUUID(), b = UUID.randomUUID(), thread = UUID.randomUUID();
-        String key = QuickData.workKey(a, thread);
-        assertEquals(key, QuickData.workKey(a, thread));
-        assertNotEquals(key, QuickData.workKey(b, thread));
-        assertNotEquals(key, QuickData.workKey(a, UUID.randomUUID()));
+        UUID authority = UUID.randomUUID();
+        String key = QuickData.workKey(a, thread, authority);
+        assertNotEquals(key, QuickData.workKey(a, thread, UUID.randomUUID()));
+        assertEquals(key, QuickData.workKey(a, thread, authority));
+        assertNotEquals(key, QuickData.workKey(b, thread, authority));
+        assertNotEquals(key, QuickData.workKey(a, UUID.randomUUID(), authority));
     }
 }

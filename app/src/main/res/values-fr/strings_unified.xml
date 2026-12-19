@@ -113,7 +113,7 @@
     <string name="home_unavailable_messages">Les conversations apparaîtront ici une fois que le message est connecté.</string>
     <string name="home_unavailable_profile">Votre profil et vos préférences seront disponibles une fois que le module de compte est connecté.</string>
     <string name="inbox_choose">Choisissez un attachement</string>
-    <string name="inbox_copied">Copie</string>
+    <string name="inbox_copied">Copié</string>
     <string name="inbox_pdf">PDF</string>
     <string name="inbox_unread_number">%1$d non lus</string>
     <string name="message_quoting">Répondre à %1$s · Annulation</string>
@@ -218,8 +218,8 @@
     <string name="profile_upload_error">Échec de l’envoi. Choisissez une autre image de 2 MiB maximum.</string>
     <string name="profile_uploaded">Photo sauvée ! Sauver les changements de texte séparément.</string>
     <string name="profile_wait">Mise à jour du profil...</string>
-    <string name="quick_choose">Choisir un ami pour un message</string>
-    <string name="quick_unavailable">Camera ou picker d’image non disponible</string>
+    <string name="quick_choose">Choisissez un ami à qui écrire</string>
+    <string name="quick_unavailable">Impossible d’ouvrir la caméra ou le sélecteur de photos.</string>
     <string name="session_offline">Il n’est pas possible de vérifier la séance. Vérifiez votre connexion.</string>
     <string name="session_restoring">Vérification de votre séance...</string>
     <string name="session_uncertain">Récupérer le résultat inconnu. Signature et signature à nouveau.</string>

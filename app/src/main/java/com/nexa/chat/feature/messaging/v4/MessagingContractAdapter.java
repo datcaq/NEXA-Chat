@@ -11,7 +11,7 @@ public final class MessagingContractAdapter implements AutoCloseable {
     }
 
     public interface Receiver {
-        void snapshot(Scope session, long revision, List<MessagingContract.Request> requests, Set<UUID> archive);
+        void snapshot(Scope session, long revision, List<MessagingContract.Request> requests, Map<UUID, UUID> archive);
         void rejected(MessagingContract.Command command);
     }
 
@@ -49,7 +49,7 @@ public final class MessagingContractAdapter implements AutoCloseable {
         Object ticket = repository.generation();
         Runnable cancel = source.subscribe(session, new Receiver() {
             @Override public void snapshot(Scope owner, long revision,
-                    List<MessagingContract.Request> requests, Set<UUID> archive) {
+                    List<MessagingContract.Request> requests, Map<UUID, UUID> archive) {
                 if (!session.equals(current.get())) close();
                 else if (repository.replace(ticket, owner, revision, requests, archive)) changed.run();
             }

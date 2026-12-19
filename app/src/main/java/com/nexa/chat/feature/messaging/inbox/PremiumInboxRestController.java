@@ -94,6 +94,8 @@ public final class PremiumInboxRestController implements AutoCloseable {
     }
     private static final class UnsupportedEndpoint extends IOException {}
 
+    private static final class InvalidatedPage extends IOException {}
+
     private String request(long id, HttpUrl url) throws IOException {
         if (!live(id)) throw new IOException("Scope retired");
         Call call = client.newCall(new Request.Builder().url(url).get()
@@ -110,6 +112,12 @@ public final class PremiumInboxRestController implements AutoCloseable {
             if (response.code() == 405 || response.code() == 501
                     || (response.code() == 404 && url.encodedPath().equals("/api/v1/capabilities")))
                 throw new UnsupportedEndpoint();
+            if (response.code() == 409 && url.queryParameter("cursor") != null) {
+                var error = com.google.gson.JsonParser.parseString(response.peekBody(4096).string());
+                String code = error.getAsJsonObject().get("code").getAsString();
+                if ("CURSOR_EXPIRED".equals(code) || "MEMBERSHIP_CHANGED".equals(code))
+                    throw new InvalidatedPage();
+            }
             if (response.code() != 200 || response.body() == null) throw new IOException("HTTP " + response.code());
             byte[] bytes = response.peekBody(262145).bytes();
             if (bytes.length > 262144) throw new IOException("Oversized response");
@@ -117,6 +125,10 @@ public final class PremiumInboxRestController implements AutoCloseable {
         } finally { if (running == call) running = null; }
     }
     private void load(long id, PremiumInboxState.Filter filter) {
+        load(id, filter, true);
+    }
+
+    private void load(long id, PremiumInboxState.Filter filter, boolean canRestart) {
         try {
             String discovery = request(id, origin.newBuilder().encodedPath("/api/v1/capabilities").build());
             var discovered = PremiumInboxWire.capabilities(discovery);
@@ -163,6 +175,10 @@ public final class PremiumInboxRestController implements AutoCloseable {
                     callback.accept(Event.READY);
                 }
             });
+        } catch (InvalidatedPage stale) {
+            // Rediscover capability and rebuild from scratch. Never mix grants across pages.
+            if (canRestart && live(id)) load(id, filter, false);
+            else notifyMain(id, Event.FAILED);
         } catch (UnsupportedEndpoint missing) {
             notifyMain(id, Event.UNSUPPORTED);
         } catch (IOException | RuntimeException failure) {

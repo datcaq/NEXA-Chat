@@ -113,7 +113,7 @@
     <string name="home_unavailable_messages">会話はメッセージが接続されたときにここに表示されます。</string>
     <string name="home_unavailable_profile">あなたのプロフィールと好みは、アカウントモジュールが接続された後に利用できます。</string>
     <string name="inbox_choose">添付を選択</string>
-    <string name="inbox_copied">コピー</string>
+    <string name="inbox_copied">コピーしました</string>
     <string name="inbox_pdf">PDF</string>
     <string name="inbox_unread_number">未読%1$d件</string>
     <string name="message_quoting">応答する %1$s · キャンセル</string>
@@ -218,7 +218,7 @@
     <string name="profile_upload_error">アップロードできません。2 MiB 以下の別の画像を選んでください。</string>
     <string name="profile_uploaded">写真は保存 テキストの変更を別々に保存します。</string>
     <string name="profile_wait">プロフィール更新...</string>
-    <string name="quick_choose">友人を選び、メッセージを</string>
+    <string name="quick_choose">メッセージを送る友だちを選択してください</string>
     <string name="quick_unavailable">カメラまたは画像ピッカーが利用できません。</string>
     <string name="session_offline">セッションを確認できない。 接続をチェック</string>
     <string name="session_restoring">セッションをチェックする...</string>

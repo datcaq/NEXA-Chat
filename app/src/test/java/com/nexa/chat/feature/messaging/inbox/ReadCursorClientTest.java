@@ -47,6 +47,18 @@ public class ReadCursorClientTest {
         return client;
     }
 
+    @Test public void changedLineageAfterFirstHistoryRetiresObservations() throws Exception {
+        for (boolean group : new boolean[]{false,true}) {
+            Summary summary = row(group);
+            var cursor = client(summary,true);
+            cursor.visible(last);
+            cursor.history(summary.conversationId(),UUID.randomUUID(),group ? "2" : null,Map.of());
+            cursor.visible(first);
+            assertFalse(cursor.active());
+            assertTrue(requests.isEmpty());
+        }
+    }
+
     private String reply(UUID id, int seq) {
         return "{\"throughMessageId\":\"" + id + "\",\"serverSequence\":\"" + seq
                 + "\",\"visibilityRevision\":\"2\",\"revision\":\"7\"}";
@@ -98,6 +110,43 @@ public class ReadCursorClientTest {
                 assertEquals(last.toString(), json.get("throughMessageId").getAsString());
                 assertEquals("[\"" + first + "\",\"" + last + "\"]", json.get("observedMessageIds").toString());
                 assertTrue(cursor.active());
+            }
+        }
+    }
+
+    @Test public void servingPutCommitIsDiscardedOnSessionChangeBeforeDispatch() throws Exception {
+        try (var server = new okhttp3.mockwebserver.MockWebServer()) {
+            server.start();
+            var client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                var request = chain.request();
+                return chain.proceed(request.newBuilder().url(server.url(request.url().encodedPath())).build());
+            }).build();
+            for (boolean group : List.of(false,true)) {
+                for (boolean retired : List.of(false,true)) {
+                    active = expected;
+                    Summary row = row(group);
+                    server.enqueue(new okhttp3.mockwebserver.MockResponse().setBody(reply(first,2)));
+                    try (var cursor = new ReadCursorClient(client,HttpUrl.get("https://example.invalid"),
+                            expected,() -> active,row,caps(true,false),main::add)) {
+                        List<Boolean> commits = new ArrayList<>();
+                        cursor.onCommitted(() -> commits.add(true));
+                        cursor.history(row.conversationId(),group ? row.membershipPeriod() : row.directAuthorityId(),
+                                group ? "2" : null,Map.of(2L,first,9L,last));
+                        cursor.visible(first);
+                        var sent = server.takeRequest(5,TimeUnit.SECONDS);
+                        assertNotNull(sent);
+                        assertEquals("PUT",sent.getMethod());
+                        assertEquals("/api/v1/" + (group ? "groups/" : "conversations/")
+                                + row.conversationId() + "/read-cursor",sent.getPath());
+                        assertEquals(group ? null : row.directAuthorityId().toString(),sent.getHeader("X-Direct-Authority"));
+                        var body = JsonParser.parseString(sent.getBody().readUtf8()).getAsJsonObject();
+                        assertEquals(1,body.getAsJsonArray("observedMessageIds").size());
+                        if (group) assertEquals(row.membershipPeriod().toString(),body.get("membershipPeriodId").getAsString());
+                        if (retired) active = new Scope(expected.account(),UUID.randomUUID(),UUID.randomUUID());
+                        finish();
+                        assertEquals(retired ? 0 : 1,commits.size());
+                    }
+                }
             }
         }
     }

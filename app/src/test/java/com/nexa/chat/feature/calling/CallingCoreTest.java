@@ -36,6 +36,34 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
                 timeout -> { deadlines.add(timeout); return () -> {}; });
     }
 
+    @Test public void proposedSignalFencesOperationEventGrantAndConnection() {
+        open(true,false,true);
+        assertTrue(call.start());
+        UUID op = randomUUID(), event = randomUUID();
+        var accepted = new CallSignalingDispatcher.Signal(admission.id,owner.conversation,owner.lineage,
+                op,event,7,ACCEPT,null,null);
+        assertFalse(socket.receive(admission,other,new CallSignalingDispatcher.Signal(
+                randomUUID(),owner.conversation,owner.lineage,op,event,7,ACCEPT,null,null)));
+        assertFalse(socket.receive(admission,other,new CallSignalingDispatcher.Signal(
+                admission.id,owner.conversation,randomUUID(),op,event,7,ACCEPT,null,null)));
+        assertTrue(socket.receive(admission,other,accepted));
+        assertFalse(socket.receive(admission,other,new CallSignalingDispatcher.Signal(
+                admission.id,owner.conversation,owner.lineage,op,randomUUID(),12,HANGUP,null,null)));
+        assertFalse(socket.receive(admission,other,new CallSignalingDispatcher.Signal(
+                admission.id,owner.conversation,owner.lineage,randomUUID(),event,12,HANGUP,null,null)));
+        UUID fresh = randomUUID();
+        assertFalse(socket.receive(admission,other,new CallSignalingDispatcher.Signal(
+                admission.id,owner.conversation,owner.lineage,fresh,randomUUID(),5,HANGUP,null,null)));
+        assertTrue(socket.receive(admission,other,new CallSignalingDispatcher.Signal(
+                admission.id,owner.conversation,owner.lineage,fresh,randomUUID(),19,HANGUP,null,null)));
+        var old = admission;
+        owner = new ChatAdmission(session,Type.DIRECT,owner.conversation,owner.lineage,5);
+        open(true,false,true);
+        assertTrue(call.start());
+        assertFalse(socket.receive(old,other,accepted));
+        assertFalse(socket.receive(admission,other,accepted));
+    }
+
     boolean event(CallSignalingPort.Kind kind) {
         return socket.receive(admission, other, randomUUID(), seq += 3, kind,
                 kind == OFFER || kind == ANSWER ? "sdp" : null, kind == ICE ? ice : null);

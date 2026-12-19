@@ -24,8 +24,8 @@ public final class QuickData {
         return !all || onlyWork == marked;
     }
 
-    static String workKey(UUID account, UUID conversation) {
-        return UUID.nameUUIDFromBytes((account.toString() + ":" + conversation.toString())
+    static String workKey(UUID account, UUID conversation, UUID authority) {
+        return UUID.nameUUIDFromBytes((account.toString() + ":" + conversation + ":" + authority.toString())
                 .getBytes(java.nio.charset.StandardCharsets.US_ASCII)).toString();
     }
 }

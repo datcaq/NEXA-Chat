@@ -45,6 +45,45 @@ public class PremiumInboxRestControllerTest {
     private final PremiumInboxRestController controller = new PremiumInboxRestController(
             client, HttpUrl.get("https://example.invalid"), expected, () -> active, events::add, ui::add);
 
+    @Test public void expiredContinuationRestartsOnceAndDropsPreviousAuthority() throws Exception {
+        try (var server = new okhttp3.mockwebserver.MockWebServer()) {
+            server.start();
+            String caps = "{\"capabilities\":{\"inbox.v1\":true,\"read-cursor.v1\":true,\"read-receipt.v1\":false}}";
+            var testClient = new OkHttpClient.Builder().addInterceptor(chain -> {
+                var u = chain.request().url();
+                return chain.proceed(chain.request().newBuilder().url(server.url(u.encodedPath() + (u.encodedQuery() == null ? "" : "?"+u.encodedQuery()))).build());
+            }).build();
+            try (var rest = new PremiumInboxRestController(testClient,HttpUrl.get("https://example.invalid"),
+                    expected,() -> active,events::add,ui::add)) {
+                for (boolean repeat : new boolean[]{false,true}) {
+                    server.enqueue(new okhttp3.mockwebserver.MockResponse().setBody(caps));
+                    server.enqueue(new okhttp3.mockwebserver.MockResponse().setBody(more(ROW)));
+                    server.enqueue(new okhttp3.mockwebserver.MockResponse().setResponseCode(409)
+                            .setBody("{\"code\":\"CURSOR_EXPIRED\"}"));
+                    server.enqueue(new okhttp3.mockwebserver.MockResponse().setBody(caps));
+                    server.enqueue(new okhttp3.mockwebserver.MockResponse().setBody(repeat ? more(ROW)
+                            : page(GROUP.replace("\"unreadCount\":null","\"unreadCount\":0"))));
+                    if (repeat) server.enqueue(new okhttp3.mockwebserver.MockResponse().setResponseCode(409)
+                            .setBody("{\"code\":\"MEMBERSHIP_CHANGED\"}"));
+                    rest.refresh(Filter.ALL);
+                    next().run();
+                    next().run();
+                    assertEquals(repeat ? FAILED : READY,events.get(events.size()-1));
+                    assertEquals(!repeat,rest.projection().valid());
+                    if (!repeat) {
+                        var rows = rest.projection().rows(Filter.ALL);
+                        assertEquals(1,rows.size());
+                        assertEquals(PremiumInboxState.Type.GROUP,rows.get(0).type());
+                        assertEquals(Integer.valueOf(0),rows.get(0).unreadCount());
+                    }
+                    for (String path : List.of("capabilities","inbox","inbox","capabilities","inbox"))
+                        assertEquals("/api/v1/"+path,server.takeRequest().getRequestUrl().encodedPath());
+                    if (repeat) assertEquals(CURSOR,server.takeRequest().getRequestUrl().queryParameter("cursor"));
+                }
+            }
+        }
+    }
+
     @After public void clean() { controller.close(); }
 
     private Runnable next() throws Exception {

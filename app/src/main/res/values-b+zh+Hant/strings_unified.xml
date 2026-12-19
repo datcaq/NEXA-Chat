@@ -113,7 +113,7 @@
     <string name="home_unavailable_messages">通話將在此出現,一旦訊息連線。</string>
     <string name="home_unavailable_profile">您的個人資料和偏好將一旦帳戶模組連線,就可用。</string>
     <string name="inbox_choose">選擇附件</string>
-    <string name="inbox_copied">複製</string>
+    <string name="inbox_copied">已複製</string>
     <string name="inbox_pdf">PDF</string>
     <string name="inbox_unread_number">%1$d 條未讀</string>
     <string name="message_quoting">回覆到 %1$s · 取消</string>
@@ -218,8 +218,8 @@
     <string name="profile_upload_error">上傳失敗，請選擇不超過 2 MiB 的其他圖片。</string>
     <string name="profile_uploaded">照片儲存 儲存任何文字變更單獨。</string>
     <string name="profile_wait">更新個人資料...</string>
-    <string name="quick_choose">選擇一個朋友來傳達資訊</string>
-    <string name="quick_unavailable">相機或影象影象不可用</string>
+    <string name="quick_choose">選擇要傳送訊息的好友</string>
+    <string name="quick_unavailable">無法使用相機或照片選擇器</string>
     <string name="session_offline">無法檢查會議。 檢視您的連線</string>
     <string name="session_restoring">檢視您的會議</string>
     <string name="session_uncertain">重新發現未知的結果。 再登入,再登記。</string>

@@ -62,6 +62,7 @@ public final class PremiumInboxWire {
     private static PremiumInboxState.Preview preview(JsonElement e) throws IOException {
         if (e.isJsonNull()) return null;
         JsonObject p = object(e);
+        if (p.size() != 6) throw new IOException("Unexpected preview shape");
         String kind = string(field(p, "kind"));
         if (!java.util.Arrays.asList("TEXT", "IMAGE", "VIDEO", "FILE").contains(kind)) throw new IOException("Invalid kind");
         String sender = nullableString(field(p,"senderDisplayName"));
@@ -105,6 +106,7 @@ public final class PremiumInboxWire {
     public static Page page(String json) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));
+            if (root.size() != 3) throw new IOException("Unexpected page shape");
             String rev = decimal(field(root,"snapshotRevision"));
             String cursor = nullableString(field(root,"nextCursor"));
             if (cursor != null && !cursor.matches("[A-Za-z0-9_-]{102}")) throw new IOException("Invalid cursor");
@@ -116,6 +118,7 @@ public final class PremiumInboxWire {
             Set<UUID> seen = new HashSet<>();
             for (JsonElement element : array) {
                 JsonObject row = object(element);
+                if (row.size() != 12) throw new IOException("Unexpected summary shape");
                 UUID id = uuid(field(row,"conversationId"));
                 if (!seen.add(id)) throw new IOException("Duplicate conversation");
                 PremiumInboxState.Type type;

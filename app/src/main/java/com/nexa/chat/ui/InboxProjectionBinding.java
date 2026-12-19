@@ -144,8 +144,16 @@ public final class InboxProjectionBinding implements AutoCloseable {
                     group ? preview.senderDisplayName() : null);
         }
         UUID id = row.conversationId();
+        // bind() retires old listeners before installing the current row.
+        button.bind(() -> currentRow(ticket, revision, row), title, stamp, line, row.unreadCount(),
+                avatar, icon, () -> {
+                    // Reject an old click even if a replacement snapshot reused its revision.
+                    if (currentRow(ticket, revision, row) && state.rows(Filter.ALL).contains(row)) open.accept(id);
+                    else button.retire();
+                });
         if (reapply != null) {
-            String key = QuickData.workKey(expected.account(), id);
+            String key = QuickData.workKey(expected.account(), id,
+                    group ? row.membershipPeriod() : row.directAuthorityId());
             button.setTag(R.id.quick_work_mark, work.contains(key));
             button.setOnLongClickListener(v -> {
                 if (!currentRow(ticket, revision, row) || !button.isShown()) return true;
@@ -174,12 +182,6 @@ public final class InboxProjectionBinding implements AutoCloseable {
                 return true;
             });
         }
-        button.bind(() -> currentRow(ticket, revision, row), title, stamp, line, row.unreadCount(),
-                avatar, icon, () -> {
-                    // Reject an old click even if a replacement snapshot reused its revision.
-                    if (currentRow(ticket, revision, row) && state.rows(Filter.ALL).contains(row)) open.accept(id);
-                    else button.retire();
-                });
     }
 
     private void clear() {

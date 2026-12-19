@@ -219,7 +219,7 @@
     <string name="profile_uploaded">Foto gerettet wurde. Speichern Sie alle Textänderungen separat.</string>
     <string name="profile_wait">Aktualisieren Sie das Profil...</string>
     <string name="quick_choose">Wählen Sie einen Freund für eine Nachricht</string>
-    <string name="quick_unavailable">Kamera oder Bildpicker nicht verfügbar</string>
+    <string name="quick_unavailable">Kamera oder Bildauswahl nicht verfügbar</string>
     <string name="session_offline">Die Sitzung kann nicht überprüft werden. Überprüfen Sie Ihre Verbindung.</string>
     <string name="session_restoring">Überprüfen Sie Ihre Sitzung...</string>
     <string name="session_uncertain">Erneuerung des Unbekannten Ergebnisses. Sign und Sign erneut.</string>

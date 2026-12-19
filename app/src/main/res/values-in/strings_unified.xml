@@ -113,7 +113,7 @@
     <string name="home_unavailable_messages">Percakapan akan muncul di sini setelah pesan terhubung.</string>
     <string name="home_unavailable_profile">Profil dan preferensi Anda akan tersedia setelah modul akun terhubung.</string>
     <string name="inbox_choose">Pilih sebuah attachment</string>
-    <string name="inbox_copied">Kopi</string>
+    <string name="inbox_copied">Disalin</string>
     <string name="inbox_pdf">PDF</string>
     <string name="inbox_unread_number">%1$d belum dibaca</string>
     <string name="message_quoting">Menanggapi untuk %1$s · Pembatalan</string>
@@ -218,8 +218,8 @@
     <string name="profile_upload_error">Gagal mengunggah. Pilih gambar lain hingga 2 MiB.</string>
     <string name="profile_uploaded">Foto yang diselamatkan. Simpan perubahan teks secara terpisah.</string>
     <string name="profile_wait">Update Profil...</string>
-    <string name="quick_choose">Pilih teman untuk pesan</string>
-    <string name="quick_unavailable">Foto atau foto picker tidak tersedia</string>
+    <string name="quick_choose">Pilih teman untuk dikirimi pesan</string>
+    <string name="quick_unavailable">Kamera atau pemilih foto tidak tersedia.</string>
     <string name="session_offline">Tidak dapat mengkonfirmasi sesi. Periksa koneksi Anda.</string>
     <string name="session_restoring">Periksa sesi Anda.</string>
     <string name="session_uncertain">Hasil yang tidak diketahui. Tandatangani dan Tandatangan lagi.</string>

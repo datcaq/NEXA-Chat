@@ -118,6 +118,38 @@ public class ProjectionBindingTest {
         });
     }
 
+    @Test public void temporaryWorkSurvivesBindingButNotRetirementOrRegrant() {
+        ui(() -> {
+            var root = list(theme(false, false, 412, 10));
+            var renderer = bind(root);
+            var marks = new HashSet<String>();
+            marks.add(QuickData.workKey(scope.account(), direct, grant));
+            marks.add(QuickData.workKey(scope.account(), group, period));
+            renderer.bindWork(marks, () -> {});
+            state.snapshot(scope, "1", List.of(one(1),
+                    row(group, Type.GROUP, "Group", null, null, 1, 7)));
+            renderer.prepare(Filter.ALL).run();
+            assertEquals(2, root.getChildCount());
+            var old = item(root, 0);
+            for (int i = 0; i < 2; i++) {
+                assertTrue(item(root, i).isLongClickable());
+                assertEquals(Boolean.TRUE, item(root, i).getTag(R.id.quick_work_mark));
+            }
+            acceptedGrant = id();
+            acceptedPeriod = id();
+            state.snapshot(scope, "2", List.of(one(2),
+                    row(group, Type.GROUP, "Group", null, null, 2, 7)));
+            renderer.prepare(Filter.ALL).run();
+            assertFalse(old.isLongClickable());
+            assertEquals(2, root.getChildCount());
+            for (int i = 0; i < 2; i++) {
+                assertTrue(item(root, i).isLongClickable());
+                assertEquals(Boolean.FALSE, item(root, i).getTag(R.id.quick_work_mark));
+            }
+            renderer.close();
+        });
+    }
+
     @Test public void invalidateClosesGenerationEvenWithNewSnapshot() {
         ui(()->{
             var root=list(theme(false,true,412,10));

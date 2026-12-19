@@ -113,7 +113,7 @@
     <string name="home_unavailable_messages">การสนทนาจะปรากฏที่นี่เมื่อข้อความเชื่อมต่อ</string>
     <string name="home_unavailable_profile">โปรไฟล์และข้อกําหนดของคุณจะพร้อมใช้งานเมื่อโมดูลบัญชีเชื่อมต่อ</string>
     <string name="inbox_choose">เลือกข้อกําหนด</string>
-    <string name="inbox_copied">คัดลอก</string>
+    <string name="inbox_copied">คัดลอกแล้ว</string>
     <string name="inbox_pdf">PDF</string>
     <string name="inbox_unread_number">ยังไม่ได้อ่าน %1$d รายการ</string>
     <string name="message_quoting">ตอบให้ %1$s · อะลอ</string>
@@ -218,8 +218,8 @@
     <string name="profile_upload_error">อัปโหลดไม่ได้ โปรดเลือกรูปอื่นขนาดไม่เกิน 2 MiB</string>
     <string name="profile_uploaded">ภาพถ่ายบันทึก เก็บการเปลี่ยนแปลงข้อความใด ๆ โดยแยกต่างหาก</string>
     <string name="profile_wait">ปรับปรุงโปรไฟล์</string>
-    <string name="quick_choose">เลือกเพื่อนเพื่อข้อความ</string>
-    <string name="quick_unavailable">กล้องหรือภาพพิกเกอร์ไม่สามารถใช้ได้</string>
+    <string name="quick_choose">เลือกเพื่อนเพื่อส่งข้อความ</string>
+    <string name="quick_unavailable">ไม่สามารถเปิดกล้องหรือตัวเลือกรูปภาพได้</string>
     <string name="session_offline">ไม่สามารถตรวจสอบการประชุมได้ ตรวจสอบการเชื่อมต่อของคุณ</string>
     <string name="session_restoring">ตรวจสอบการประชุมของคุณ</string>
     <string name="session_uncertain">ผลลัพธ์ที่ไม่มีที่รู้จัก ลงทะเบียนและลงทะเบียนอีกครั้ง</string>
