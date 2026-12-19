@@ -18,6 +18,11 @@ public final class HomeFragment extends Fragment {
     private static final String TAB_KEY = "home.selectedTab";
 
     private final QuickActions quick = new QuickActions(this);
+    final RequestPanel requests = new RequestPanel(this, () -> quick.current.getAsBoolean());
+
+    public void openRequests() {
+        if (isResumed() && getView() != null) requests.open();
+    }
 
     public void bindQuickActions(java.util.function.BooleanSupplier current) {
         quick.current = current;
@@ -26,6 +31,16 @@ public final class HomeFragment extends Fragment {
     private Runnable signOut, create;
     private java.util.function.Supplier<SessionManagement> securityFactory;
     private AccountSecurity security;
+    private java.util.function.Supplier<com.nexa.chat.feature.auth.session.PasswordChange> passwordFactory;
+    private com.nexa.chat.feature.messaging.realtime.DirectConversationListView unreadOwner;
+
+    public void bindPassword(java.util.function.Supplier<com.nexa.chat.feature.auth.session.PasswordChange> factory) {
+        passwordFactory = factory;
+    }
+
+    public void bindGlobalUnread(com.nexa.chat.feature.messaging.realtime.DirectConversationListView list) {
+        unreadOwner = list;
+    }
 
     public void bindSecurity(java.util.function.Supplier<SessionManagement> factory) {
         securityFactory = factory;
@@ -33,12 +48,12 @@ public final class HomeFragment extends Fragment {
 
     void security(Runnable profile, Runnable privacy) {
         if (security != null) security.close();
-        // Public password rotation is not registered on the unified runtime.
         security = new AccountSecurity(this, securityFactory == null ? null : securityFactory.get(),
-                null, signOut, profile, privacy);
+                passwordFactory, profile, privacy);
     }
 
     public void closeSecurity() {
+        requests.clear();
         if (security != null) {
             security.close();
             security = null;
@@ -129,6 +144,12 @@ public final class HomeFragment extends Fragment {
         }
 
         BottomNavigationView navigation = view.findViewById(R.id.home_navigation);
+        if (unreadOwner != null) {
+            unreadOwner.observeGlobalUnread(value -> {
+                if (getView() == view) NavigationUnread.show(navigation, value);
+            });
+            NavigationUnread.show(navigation, unreadOwner.globalUnread());
+        }
         back = new androidx.activity.OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed() {
                 navigation.setSelectedItemId(R.id.home_tab_menu);
@@ -189,6 +210,8 @@ public final class HomeFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        if (unreadOwner != null) unreadOwner.observeGlobalUnread(ignored -> {});
+        closeSecurity();
         if (messages != null && messages.getParent() instanceof ViewGroup) {
             ((ViewGroup) messages.getParent()).removeView(messages);
         }

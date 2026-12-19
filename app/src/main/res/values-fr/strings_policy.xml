@@ -1,0 +1,7 @@
+<resources>
+    <string name="p1_unread_accessible">Messages non lus, %1$d</string>
+    <string name="p1_change_unknown">Modification du mot de passe non confirmée. Reconnectez-vous pour vérifier quel mot de passe fonctionne.</string>
+    <string name="p1_rate_limit">Trop de tentatives. Patientez cinq minutes avant de réessayer.</string>
+    <string name="p1_exchange_unavailable">Service indisponible. Vérifiez votre connexion avant de réessayer.</string>
+    <string name="p1_invalid_password">Vérifiez le nouveau mot de passe et réessayez.</string>
+</resources>

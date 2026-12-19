@@ -22,6 +22,230 @@ public final class GroupsViewModel extends ViewModel {
   public List<Member> members = Collections.emptyList();
   public Summary detail;
   private int generation;
+  private Authority authority;
+  private Approval approval;
+  private final Map<String, String> memberNames = new HashMap<>();
+
+  public enum Action { LEAVE, REMOVE, TRANSFER, INVITE }
+
+  /** In-memory consent for this precise authority. Never restore it after process death. */
+  public static final class Approval {
+    public final Action action;
+    public final UUID target;
+    public final String label;
+    private final UUID period, operation = UUID.randomUUID();
+    private final Authority actor;
+
+    private Approval(Action action, UUID target, String label, UUID period, Authority actor) {
+      this.action = action;
+      this.target = target;
+      this.label = label;
+      this.period = period;
+      this.actor = actor;
+    }
+  }
+
+  public Approval approval() { return approval; }
+
+  public void cancel(Approval pending) {
+    if (approval == pending) approval = null;
+  }
+
+  private boolean admitted() {
+    return ensureScope() && detail != null && detail.conversation != null
+        && Objects.equals(groupId(), detail.conversation.id) && authority != null
+        && authority.matches(groupId(), scope.userId(), repository.lifecycleSession())
+        && authority.role.equals(detail.myRole);
+  }
+
+  public boolean canDisplayDetail() {
+    return detail != null && detail.conversation != null && ensureScope()
+        && (repository.lifecycleSession() == null || admitted());
+  }
+
+  public void resumeManagement() {
+    if (busy || !ensureScope() || repository.lifecycleSession() == null || groupId() == null) return;
+    if ("detail".equals(screen()) || "invite".equals(screen()) || "outgoing".equals(screen()))
+      open(groupId());
+  }
+
+  public String memberName(Member member) {
+    return memberNames.getOrDefault(member.userId, member.userId);
+  }
+
+  // Optional decoration only. The directory cannot grant group membership or a management role.
+  private void resolveMemberNames(int token, int directoryPage) {
+    if (token != generation || !admitted() || !"detail".equals(screen()) || members.isEmpty()) return;
+    try {
+      directory.friends(directoryPage, new GroupRepository.Result<Page<Person>>() {
+        public void failure(String code) {}
+        public void success(Page<Person> page) {
+          scope.dispatch(() -> {
+            if (token != generation || !admitted() || !"detail".equals(screen()) || page == null
+                || page.page != directoryPage || page.items == null) return;
+            boolean changed = false;
+            for (Person person : page.items) {
+              if (person == null || !person.eligible || person.id == null || person.displayName == null
+                  || person.displayName.trim().isEmpty() || !onRoster(person.id)) continue;
+              memberNames.put(person.id, person.displayName);
+              changed = true;
+            }
+            if (changed) notifyChange();
+            if (page.hasNext && directoryPage < 99) resolveMemberNames(token, directoryPage + 1);
+          });
+        }
+      });
+    } catch (java.util.concurrent.RejectedExecutionException unavailable) {
+      // The active roster and its own identifiers remain usable without a directory.
+    }
+  }
+
+  private boolean onRoster(String id) {
+    return members.stream().anyMatch(m -> m != null && "ACTIVE".equals(m.status) && id.equals(m.userId));
+  }
+
+  public boolean canInvite(Person person) {
+    return "invite".equals(screen()) && owner() && person != null && person.eligible
+        && people.contains(person) && canonical(person.id) != null
+        && !scope.userId().toString().equals(person.id) && !onRoster(person.id);
+  }
+
+  public boolean owner() { return admitted() && "OWNER".equals(authority.role); }
+
+  public boolean canLeave() { return admitted() && "MEMBER".equals(authority.role); }
+
+  public boolean canManage(Member target) {
+    return owner() && target != null && members.contains(target) && "ACTIVE".equals(target.status)
+        && "MEMBER".equals(target.role) && canonical(target.userId) != null
+        && !scope.userId().toString().equals(target.userId);
+  }
+
+  private static UUID canonical(String value) {
+    if (value == null) return null;
+    try {
+      var id = UUID.fromString(value);
+      return id.toString().equals(value) ? id : null;
+    } catch (IllegalArgumentException invalid) { return null; }
+  }
+
+  public void prepareLeave() {
+    if (busy || !canLeave() || !"detail".equals(screen())) return;
+    approval = new Approval(Action.LEAVE, scope.userId(), detail.conversation.title,
+        authority.membershipPeriodId, authority);
+    notifyChange();
+  }
+
+  public void prepareMember(Member target, Action action) {
+    if (busy || !canManage(target) || !"detail".equals(screen())
+        || (action != Action.REMOVE && action != Action.TRANSFER)) return;
+    approval = null;
+    busy = true;
+    error = "";
+    int token = ++generation;
+    notifyChange();
+    try {
+      repository.period(groupId(), target.userId, result(token, value -> {
+        if (value == null || value.periodId == null || !canManage(target)) {
+          error = "HTTP_404";
+          return;
+        }
+        String label = memberName(target);
+        if (!label.equals(target.userId)) label += " (" + target.userId + ")";
+        approval = new Approval(action, canonical(target.userId), label, value.periodId, authority);
+      }));
+    } catch (java.util.concurrent.RejectedExecutionException rejected) { admissionRejected(); }
+  }
+
+  public void prepareInvite(Person person) {
+    if (busy || !canInvite(person)) return;
+    approval = new Approval(Action.INVITE, canonical(person.id), person.displayName, null, authority);
+    notifyChange();
+  }
+
+  public void confirm(Approval pending) {
+    if (busy || pending == null || pending != approval || !admitted() || pending.actor != authority) return;
+    approval = null;
+    if (pending.action == Action.LEAVE ? !canLeave() : !owner()) return;
+    busy = true;
+    error = "";
+    int token = ++generation;
+    notifyChange();
+    try {
+      // Confirming from a dialog cannot authorize a new period or a role that changed meanwhile.
+      repository.authority(groupId(), result(token, current -> {
+        if (current == null || !current.matches(groupId(), scope.userId(), repository.lifecycleSession())
+            || !current.role.equals(pending.actor.role)
+            || !current.membershipPeriodId.equals(pending.actor.membershipPeriodId)) {
+          clearDetail();
+          error = "HTTP_404";
+        }
+      }, () -> {
+        if (error.isEmpty()) commit(pending);
+        else { repository.refreshInbox(); notifyChange(); }
+      }));
+    } catch (java.util.concurrent.RejectedExecutionException rejected) { admissionRejected(); }
+  }
+
+  private void commit(Approval pending) {
+    if (!admitted() || authority != pending.actor || busy) return;
+    busy = true;
+    int token = ++generation;
+    String id = groupId();
+    GroupRepository.Result<Void> done = result(token, ignored -> {}, () -> {
+      clearDetail();
+      repository.refreshInbox();
+      if (pending.action == Action.LEAVE) show("groups");
+      else open(id);
+    }, code -> {
+      // An ambiguous outcome is resolved by refetch, never replayed as a fresh operation.
+      clearDetail();
+      saved.set("screen", "detail");
+      if (!isAccessError(code)) repository.refreshInbox();
+    });
+    try {
+      switch (pending.action) {
+        case LEAVE: repository.leave(id, pending.period, done); break;
+        case TRANSFER: repository.transfer(id, pending.operation, new Transfer(pending.target, pending.period), done); break;
+        case REMOVE: repository.remove(id, pending.target, pending.period, done); break;
+        case INVITE:
+          repository.invite(id, new Invite(pending.target), result(token, replies -> {
+            if (replies == null || replies.size() != 1 || replies.get(0) == null
+                || !id.equals(replies.get(0).conversationId)
+                || !pending.target.toString().equals(replies.get(0).inviteeUserId)
+                || !"PENDING".equals(replies.get(0).status)) error = "HTTP_409";
+          }, () -> {
+            if (error.isEmpty()) show("outgoing");
+            else notifyChange();
+          }));
+          break;
+      }
+    } catch (java.util.concurrent.RejectedExecutionException rejected) { admissionRejected(); }
+  }
+
+  private void clearDetail() {
+    memberNames.clear();
+    authority = null;
+    approval = null;
+    detail = null;
+    members = Collections.emptyList();
+    people = Collections.emptyList();
+    invitations = Collections.emptyList();
+    groups = Collections.emptyList();
+    groupsLoaded = false;
+    refreshGroups = true;
+    hasNext = false;
+    requestedPage = page = 0;
+  }
+
+  public void retired() {
+    if (!ensureScope()) return;
+    generation++;
+    busy = false;
+    clearDetail();
+    saved.remove("group");
+    repository.refreshInbox();
+    show("groups");
+  }
   private boolean createFailed;
   private boolean disposed;
   private boolean initialLoadStarted;
@@ -110,12 +334,15 @@ public final class GroupsViewModel extends ViewModel {
 
   public void show(String screen) {
     if (!ensureScope() || busy) return;
+    if ("invite".equals(screen) && !owner()) return;
+    approval = null;
     saved.set("screen", screen);
     page = 0;
     error = "";
     people = Collections.emptyList();
     invitations = Collections.emptyList();
-    members = Collections.emptyList();
+    memberNames.clear();
+    if (!"invite".equals(screen)) members = Collections.emptyList();
     hasNext = false;
     if ("groups".equals(screen)) {
       page = groupsPage();
@@ -174,8 +401,13 @@ public final class GroupsViewModel extends ViewModel {
 
   public void open(String id) {
     if (!ensureScope() || busy) return;
+    authority = null;
+    approval = null;
     saved.set("group", id);
     saved.set("screen", "detail");
+    memberNames.clear();
+    people = Collections.emptyList();
+    invitations = Collections.emptyList();
     detail = null;
     members = Collections.emptyList();
     page = 0;
@@ -186,6 +418,7 @@ public final class GroupsViewModel extends ViewModel {
   public void load(int requestedPage) {
     if (!ensureScope() || busy || requestedPage < 0) return;
     initialLoadStarted = true;
+    approval = null;
     this.requestedPage = requestedPage;
     busy = true;
     error = "";
@@ -194,6 +427,18 @@ public final class GroupsViewModel extends ViewModel {
     notifyChange();
     try {
       switch (screen()) {
+        case "invite":
+          if (!owner()) {
+            busy = false;
+            open(groupId());
+            return;
+          }
+          directory.friends(requestedPage, result(token, v -> {
+            people = v.items;
+            page = v.page;
+            hasNext = v.hasNext;
+          }));
+          break;
         case "create":
           GroupRepository.Result<Page<Person>> callback =
               result(
@@ -244,6 +489,18 @@ public final class GroupsViewModel extends ViewModel {
         case "detail":
           if (detail == null) {
             repository.details(groupId(), result(token, v -> detail = v, () -> load(0)));
+          } else if (repository.lifecycleSession() != null && authority == null) {
+            repository.authority(groupId(), result(token, v -> {
+              if (v == null || !v.matches(groupId(), scope.userId(), repository.lifecycleSession())
+                  || !v.role.equals(detail.myRole) || detail.conversation == null
+                  || !groupId().equals(detail.conversation.id)) {
+                clearDetail();
+                error = "HTTP_404";
+              } else authority = v;
+            }, () -> {
+              if (error.isEmpty()) load(requestedPage);
+              else { repository.refreshInbox(); notifyChange(); }
+            }));
           } else {
             repository.members(
                 groupId(),
@@ -251,9 +508,11 @@ public final class GroupsViewModel extends ViewModel {
                 result(
                     token,
                     v -> {
+                      memberNames.clear();
                       members = v.items;
                       page = v.page;
                       hasNext = v.hasNext;
+                      if (authority != null) resolveMemberNames(token, 0);
                     }));
           }
           break;
@@ -358,6 +617,7 @@ public final class GroupsViewModel extends ViewModel {
               token,
               v -> {
                 createFailed = false;
+                authority = null;
                 detail = v.group;
                 saved.set("group", v.group.conversation.id);
                 saved.set("screen", "detail");
@@ -408,6 +668,16 @@ public final class GroupsViewModel extends ViewModel {
               v -> {
                 invitations = new ArrayList<>(invitations);
                 invitations.removeIf(i -> i.id.equals(v.id));
+                if (accept) {
+                  refreshGroups = true;
+                  repository.refreshInbox();
+                }
+              }, null, code -> {
+                if ("HTTP_409".equals(code)) {
+                  invitations = Collections.emptyList();
+                  refreshGroups = true;
+                  repository.refreshInbox();
+                }
               }));
     } catch (java.util.concurrent.RejectedExecutionException rejected) {
       admissionRejected();
@@ -455,6 +725,12 @@ public final class GroupsViewModel extends ViewModel {
               busy = false;
               if (onFailure != null) onFailure.accept(code);
               if (isAccessError(code)) {
+                if (repository.lifecycleSession() != null && ("detail".equals(screen())
+                    || "invite".equals(screen()) || "members".equals(screen()) || "outgoing".equals(screen()))) {
+                  clearDetail();
+                  saved.set("screen", "detail");
+                  repository.refreshInbox();
+                }
                 String screen = screen();
                 if ("groups".equals(screen) || "detail".equals(screen)) {
                   groups = Collections.emptyList();
@@ -532,6 +808,9 @@ public final class GroupsViewModel extends ViewModel {
     invitations = Collections.emptyList();
     members = Collections.emptyList();
     detail = null;
+    memberNames.clear();
+    authority = null;
+    approval = null;
     error = "SCOPE_EXPIRED";
     notifyChange();
   }

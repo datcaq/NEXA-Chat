@@ -20,6 +20,10 @@ import java.text.DateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.Executors;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxWire.Capabilities;
+import com.nexa.chat.feature.auth.session.PasswordChange.Result;
+import java.util.function.Supplier;
+import java.lang.ref.WeakReference;
 
 /** One transient, scoped surface. Never retains passwords or session lists across owners. */
 final class AccountSecurity implements AutoCloseable {
@@ -28,8 +32,9 @@ final class AccountSecurity implements AutoCloseable {
     private final TextView title;
     private final FrameLayout body;
     private final SessionManagement sessions;
-    private final PasswordChange.PublicContract password;
-    private final Runnable logout, profile, privacy;
+    private final Supplier<com.nexa.chat.feature.auth.session.PasswordChange> password;
+    private Capabilities admitted;
+    private final Runnable profile, privacy;
     private final java.util.concurrent.ExecutorService io = Executors.newSingleThreadExecutor();
     private final TextInputLayout[] fields = new TextInputLayout[3];
     private AlertDialog confirmation;
@@ -38,12 +43,12 @@ final class AccountSecurity implements AutoCloseable {
     private int generation;
     private boolean closed, saving;
 
-    AccountSecurity(HomeFragment host, SessionManagement sessions, PasswordChange.PublicContract password,
-                    Runnable logout, Runnable profile, Runnable privacy) {
+    AccountSecurity(HomeFragment host, SessionManagement sessions,
+                    Supplier<com.nexa.chat.feature.auth.session.PasswordChange> password,
+                    Runnable profile, Runnable privacy) {
         this.host = host;
         this.sessions = sessions;
         this.password = password;
-        this.logout = logout;
         this.profile = profile;
         this.privacy = privacy;
         var context = host.requireContext();
@@ -107,6 +112,7 @@ final class AccountSecurity implements AutoCloseable {
 
     private void start(int label) {
         generation++;
+        admitted = null;
         clearFields();
         screen = label;
         title.setText(label);
@@ -245,7 +251,34 @@ final class AccountSecurity implements AutoCloseable {
 
     private void changePassword() {
         start(R.string.p1_password);
-        if (password == null) note(R.string.p1_password_off, false);
+        admitted = null;
+        if (password == null || sessions == null) {
+            passwordForm(null, 0);
+            return;
+        }
+        progress();
+        int ticket = generation;
+        io.execute(() -> {
+            try {
+                Capabilities caps = sessions.capabilities();
+                deliver(ticket, () -> passwordForm(caps, 0));
+            } catch (SessionManagement.Disabled disabled) {
+                deliver(ticket, () -> passwordForm(null, 0));
+            } catch (IOException | RuntimeException unavailable) {
+                deliver(ticket, () -> {
+                    start(R.string.p1_password);
+                    note(R.string.p1_exchange_unavailable, true);
+                    action(R.string.auth_retry, this::changePassword);
+                });
+            }
+        });
+    }
+
+    private void passwordForm(Capabilities caps, int error) {
+        start(R.string.p1_password);
+        admitted = caps != null && caps.passwordChange ? caps : null;
+        if (admitted == null) note(R.string.p1_password_off, false);
+        if (error != 0) note(error, true);
         int[] hints = {R.string.p1_current, R.string.p1_new, R.string.p1_confirm};
         int[] ids = {R.id.security_current, R.id.security_new, R.id.security_confirm};
         for (int i = 0; i < fields.length; i++) {
@@ -261,10 +294,10 @@ final class AccountSecurity implements AutoCloseable {
         }
         note(R.string.p1_warning, false);
         var submit = action(R.string.p1_password, () -> {
-            if (password != null && valid(true)) confirm(R.string.p1_password, R.string.p1_warning, this::submit);
+            if (admitted != null && valid(true)) confirm(R.string.p1_password, R.string.p1_warning, this::submit);
         });
         submit.setId(R.id.security_submit);
-        submit.setEnabled(password != null);
+        submit.setEnabled(admitted != null);
         TextWatcher watcher = new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
@@ -311,20 +344,40 @@ final class AccountSecurity implements AutoCloseable {
     }
 
     private void submit() {
-        if (password == null || !valid(true)) return;
+        if (password == null || admitted == null || !live() || !valid(true)) return;
+        var exchange = password.get();
+        var caps = admitted;
+        if (exchange == null) { passwordForm(null, 0); return; }
         char[] old = copy(0), next = copy(1);
         start(R.string.p1_password);
         saving = true;
         progress();
         int ticket = generation;
-        password.change(old, next, outcome -> deliver(ticket, () -> {
-            if (outcome == PasswordChange.Outcome.ALL_SESSIONS_RETIRED) {
-                Toast.makeText(host.requireContext(), R.string.p1_changed, Toast.LENGTH_LONG).show();
-                leave(logout);
-            } else {
-                changePassword();
-                note(R.string.p1_change_error, true);
+        var screen = new WeakReference<>(this);
+        var app = host.requireContext().getApplicationContext();
+        var owner = sessions;
+        // The retained owner consumes both arrays, even on a synchronous rejection.
+        boolean accepted = exchange.submit(caps, old, next, result -> {
+            if (result == Result.CHANGED || result == Result.SIGN_IN_REQUIRED || result == Result.UNKNOWN) {
+                int label = result == Result.CHANGED ? R.string.p1_changed
+                        : result == Result.UNKNOWN ? R.string.p1_change_unknown : R.string.auth_session_rejected;
+                if (result == Result.UNKNOWN) owner.requireNewLogin();
+                // CHANGED and SIGN_IN_REQUIRED already retired the owner before this callback.
+                Toast.makeText(app, label, Toast.LENGTH_LONG).show();
+                return;
             }
-        }));
+            AccountSecurity view = screen.get();
+            if (view != null) view.finishPassword(ticket, caps, result);
+        });
+        if (!accepted && ticket == generation && saving) finishPassword(ticket, caps, Result.UNAVAILABLE);
+    }
+
+    private void finishPassword(int ticket, Capabilities caps, Result result) {
+        if (!live() || ticket != generation || !saving) return;
+        saving = false;
+        int error = result == Result.RATE_LIMITED ? R.string.p1_rate_limit
+                : result == Result.UNAVAILABLE ? R.string.p1_exchange_unavailable
+                : result == Result.INVALID ? R.string.p1_invalid_password : R.string.p1_change_error;
+        passwordForm(caps, error);
     }
 }

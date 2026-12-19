@@ -1,0 +1,11 @@
+<resources>
+    <string name="group_manage_invite">メンバーを招待</string>
+    <string name="group_manage_leave">グループを退出</string>
+    <string name="group_manage_remove">メンバーを削除</string>
+    <string name="group_manage_transfer">オーナー権限を譲渡</string>
+    <string name="group_manage_owner_hint">退出する前にオーナー権限を譲渡してください。</string>
+    <string name="group_manage_leave_confirm">「%1$s」から退出しますか？再参加には新しい招待が必要です。</string>
+    <string name="group_manage_remove_confirm">%1$s さんをグループから削除しますか？このチャットにアクセスできなくなります。</string>
+    <string name="group_manage_transfer_confirm">%1$s さんにオーナー権限を譲渡しますか？あなたは一般メンバーになり、管理権限を失います。</string>
+    <string name="group_manage_invite_confirm">%1$s さんをこのグループに招待しますか？</string>
+</resources>

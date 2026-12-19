@@ -110,8 +110,11 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         return reader == null ? null : reader.tools();
     }
 
+    private Runnable refreshBadge = () -> {};
+
     public void bindReader(com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader) {
         this.reader = reader;
+        refreshBadge = reader==null ? () -> {} : reader.unreadInvalidation();
     }
 
     boolean presentationReady() {
@@ -248,7 +251,10 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                     if (!accepted.accepts()) return;
                     state = updated;
                     if (updated == DirectRealtimeClient.State.CONNECTING) rows.clear();
-                    if (updated == DirectRealtimeClient.State.READY) attempts = 0;
+                    if (updated == DirectRealtimeClient.State.READY) {
+                        attempts = 0;
+                        refreshBadge.run();
+                    }
                     if (updated == DirectRealtimeClient.State.RECOVERY_REQUIRED) {
                         retireReader();
                         rows.clear();
@@ -280,6 +286,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                 }
 
                 @Override public void onMessage(JSONObject message) {
+                    if (state == DirectRealtimeClient.State.READY && accepted.accepts()) refreshBadge.run();
                     accepted.deliver(() -> project(com.google.gson.JsonParser.parseString(
                             message.toString()).getAsJsonObject()));
                 }
@@ -411,6 +418,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     @Override public void close() {
         if (closed) return;
         closed = true;
+        refreshBadge = () -> {};
         calls.close();
         retireReader();
         scope.close();

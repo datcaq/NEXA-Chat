@@ -121,12 +121,13 @@ final class AccountMenu {
             if (verified != null) verified.bindMenuIdentity(
                     (TextView)((LinearLayout)identity.getChildAt(1)).getChildAt(0), (ImageView)identity.getChildAt(0));
         }
-        if (create != null || logout == null || contacts != null) section(R.string.nav_connections);
+        section(R.string.nav_connections);
         if (create != null || logout == null)
             row(R.drawable.ic_home_groups, R.string.nav_groups, null, groups).setId(R.id.home_tab_groups);
         if (create != null) row(R.drawable.nx_nav_create, R.string.nav_create, null, create);
         if (contacts != null) row(R.drawable.ic_home_contacts, R.string.nav_invites, null,
                 () -> contactSection.accept(R.id.contacts_invitation_title));
+        if (logout != null) host.requests.addMenuEntry(this);
         section(R.string.nav_settings);
         if (logout != null) row(R.drawable.nx_nav_privacy, R.string.v4_security, null,
                 () -> host.security(verified == null ? null : openProfile,

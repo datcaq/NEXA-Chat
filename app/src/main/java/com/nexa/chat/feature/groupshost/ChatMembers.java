@@ -16,14 +16,16 @@ final class ChatMembers {
     private final GroupsIntegration.Dependencies deps;
     private final BooleanSupplier live;
     private final String group;
+    private final Runnable manage;
     private final Map<String,String> names = new HashMap<>();
     private final Map<String,String> roles = new LinkedHashMap<>();
     private final Map<TextView,String> labels = new IdentityHashMap<>();
     private LinearLayout roster;
     private boolean closed, failed, loaded;
 
-    ChatMembers(ConversationScreen screen, String group, String self, BooleanSupplier live) {
+    ChatMembers(ConversationScreen screen, String group, String self, BooleanSupplier live, Runnable manage) {
         this.screen = screen;
+        this.manage = manage;
         this.group = group;
         this.live = live;
         deps = GroupsIntegration.get();
@@ -130,6 +132,10 @@ final class ChatMembers {
         screen.line(roster,ctx.getText(failed ? R.string.group_host_denied :
                 loaded ? R.string.chat_members : R.string.chat_loading),null);
         if (!loaded || failed) return;
+        if (deps.groups.lifecycleSession() != null)
+            screen.line(roster, ctx.getText(R.string.groups_detail), () -> {
+                if (active() && loaded && !failed) manage.run();
+            });
         for (String id : roles.keySet()) {
             String label = names.getOrDefault(id,ctx.getString(R.string.projection_user));
             var row = screen.line(roster,label + "   ·   " + ctx.getString(role(id)),() -> profile(id));

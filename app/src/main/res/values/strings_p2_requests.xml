@@ -1,0 +1,11 @@
+<resources>
+    <string name="requests_off">Message requests are unavailable on this server. Drafts stay on this screen and are not sent.</string>
+    <string name="requests_policy">Send one text introduction at a time. A request expires after 30 days. If declined, wait 7 days before trying again.</string>
+    <string name="requests_compose">Write an introduction</string>
+    <string name="requests_text">Introduce yourself</string>
+    <string name="requests_pending">Pending. You can only chat after the server confirms acceptance.</string>
+    <string name="requests_accepted">Accepted. This does not add you as friends.</string>
+    <string name="requests_declined">Declined. You can send a new request after 7 days.</string>
+    <string name="requests_expired">This request has expired.</string>
+    <string name="requests_error">Could not update message requests. Try again.</string>
+</resources>

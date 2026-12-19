@@ -1,0 +1,11 @@
+<resources>
+    <string name="requests_off">เซิร์ฟเวอร์นี้ยังไม่รองรับคำขอส่งข้อความ ฉบับร่างจะแสดงในหน้านี้เท่านั้นและจะไม่ถูกส่ง</string>
+    <string name="requests_policy">ส่งคำแนะนำตัวได้ครั้งละหนึ่งข้อความโดยใช้ตัวอักษรเท่านั้น คำขอจะหมดอายุใน 30 วัน หากถูกปฏิเสธ โปรดรอ 7 วันก่อนส่งอีกครั้ง</string>
+    <string name="requests_compose">เขียนข้อความแนะนำตัว</string>
+    <string name="requests_text">แนะนำตัวคุณ</string>
+    <string name="requests_pending">รอการตอบกลับ คุณจะแชทได้เมื่อเซิร์ฟเวอร์ยืนยันว่าคำขอได้รับการยอมรับแล้ว</string>
+    <string name="requests_accepted">ยอมรับแล้ว ระบบจะไม่เพิ่มเพื่อนให้โดยอัตโนมัติ</string>
+    <string name="requests_declined">ปฏิเสธแล้ว ส่งคำขอใหม่ได้หลังจาก 7 วัน</string>
+    <string name="requests_expired">คำขอนี้หมดอายุแล้ว</string>
+    <string name="requests_error">อัปเดตคำขอส่งข้อความไม่ได้ โปรดลองอีกครั้ง</string>
+</resources>

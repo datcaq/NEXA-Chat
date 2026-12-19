@@ -39,6 +39,8 @@ public final class MessagingRepository implements AutoCloseable {
         peers.clear();
         archived.clear();
         ready = false;
+        inFlight.values().removeIf(c -> c.authorityId != null);
+        grants.clear();
     }
 
 
@@ -64,8 +66,8 @@ public final class MessagingRepository implements AutoCloseable {
         revision = next;
         ready = true;
         inFlight.values().removeIf(c -> !eligible(c.target, c.action, c.authorityId)
-                || c.expectedRevision != null && c.expectedRevision !=
-                        (preference(c.action) ? revision : pending.get(c.target).revision)
+                || c.authorityId != null && c.expectedRevision != revision
+                || c.authorityId == null && c.expectedRevision != null && c.expectedRevision != pending.get(c.target).revision
                 || !grants.getOrDefault(c.target, () -> true).get());
         grants.keySet().retainAll(inFlight.keySet());
         return true;
@@ -147,12 +149,28 @@ public final class MessagingRepository implements AutoCloseable {
         return pending.containsKey(target);
     }
 
+    private Long expectedRevision(UUID target, Action action) {
+        if (action == Action.REQUEST) return null;
+        return action == Action.ACCEPT || action == Action.REJECT ? pending.get(target).revision : revision;
+    }
+
+    /** Local archive-filter diagnostic only. Never use this subtotal for the account badge. */
+    Long visibleUnreadSubtotal(PremiumInboxState inbox) {
+        if (!current() || !ready || !inbox.valid()) return null;
+        long total = 0;
+        for (Summary row : inbox.rows(Filter.ALL)) {
+            if (!inbox.owns(scope,row)) return null;
+            if (authority(row).equals(archived.get(row.conversationId()))) continue;
+            if (row.unreadCount() == null) return null;
+            total += row.unreadCount();
+        }
+        return total;
+    }
+
     private boolean submit(UUID target, Action action, UUID authority) {
         if (!current() || !ready || !eligible(target, action, authority) || inFlight.containsKey(target)) return false;
-        Long expected = null;
-        if (preference(action)) expected = revision;
-        if (action == Action.ACCEPT || action == Action.REJECT) expected = pending.get(target).revision;
-        Command command = new Command(scope, target, action, expected, authority);
+        Command command = new Command(scope, target, action,
+                expectedRevision(target, action), authority);
         inFlight.put(target, command);
         if (port.submit(command)) return true;
         inFlight.remove(target, command);

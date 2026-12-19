@@ -151,7 +151,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
         UUID generation, id;
         Socket socket;
         Runnable cancel;
-        boolean loading = true;
+        boolean loading = true, refreshing, refreshAgain;
         int bufferedBytes;
 
         // Non-null only on the single fresh attempt after a rejected continuation.
@@ -183,6 +183,18 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             pending.remove(key);
             var listener = outcomes.remove(key);
             if (listener != null) listener.accept(PERSISTED_ACK);
+            refreshHistory();
+        }
+
+        // ACK has no authoritative body and the server need not echo LIVE to the sender.
+        // Keep the admitted socket and pending sends. Coalesce bursts into one trailing read.
+        void refreshHistory() {
+            if (!admitted()) return;
+            if (refreshing) { refreshAgain = true; return; }
+            refreshing = true;
+            var first = link.first(50, null);
+            if (first == null) { end(); return; }
+            page(first);
         }
 
         void fail(UUID key, SendStatus status) {
@@ -317,6 +329,10 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                     if (loading) { queue(text); return; }
                     var row = delivery.live(generation, text);
                     if (row != null && !link.live(ticket, row)) end();
+                    else if (row != null && reader != null && admitted()) {
+                        reader.unreadInvalidation().run();
+                        if (reader.active()) refreshHistory();
+                    }
                 }
             } catch (IOException | RuntimeException malformed) { if (current == this) interrupted(); }
         }
@@ -361,7 +377,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
         void historyFailed(GroupMembership.Page cursor, HistoryFailure failure) {
             switch (failure) {
                 case INVALID_CURSOR:
-                    if (cursor != null && cursor.cursor != null && previousGeneration == null
+                    if (loading && cursor != null && cursor.cursor != null && previousGeneration == null
                             && link.failed(cursor, GroupMembership.Failure.INVALID_CURSOR)) {
                         // Fence old callbacks before cancellation. Retain only the host request.
                         release();
@@ -400,7 +416,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                 if (link == null || !active()) { end(); return; }
                 cursor = link.first(50, null);
             }
-            if (!link.history(cursor, history)) { end(); return; }
+            if (!link.stageHistory(cursor, history)) { end(); return; }
             if (!active()) return;
             if (reader != null && reader.active()) {
                 for (var item : history.items) {
@@ -410,10 +426,26 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             }
             var next = link.next();
             if (next != null) { page(next); return; }
+            if (refreshing) {
+                if (!admitted()) { end(); return; }
+                if (reader != null && reader.active()) {
+                    reader.refreshGroupHistory(group, authority.period, Long.toString(authority.revision), persisted);
+                }
+                persisted.clear();
+                // Re-observe actual visible bubbles only after a complete, verified history.
+                link.redrawHistory();
+                refreshing = false;
+                if (refreshAgain) {
+                    refreshAgain = false;
+                    refreshHistory();
+                }
+                return;
+            }
             ticket = link.serverBinding(id);
             if (ticket == null) { end(); return; }
             loading = false;
             if (reader != null && admitted()) {
+                reader.unreadInvalidation().run();
                 reader.history(group, authority.period, Long.toString(authority.revision), persisted);
                 persisted.clear();
                 if (reader.tools() != null) {

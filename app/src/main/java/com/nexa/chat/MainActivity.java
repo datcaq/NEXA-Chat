@@ -312,7 +312,10 @@ public class MainActivity extends AppCompatActivity {
                         () -> !bindingClosed && !handedOff && auth.serverSessionId(account, localEpoch)
                                 .filter(expected.sessionId()::equals).isPresent() ? expected : null,
                         (id, period) -> {
-                            navigator.openInbox(this, id.toString(), period, list::refresh,
+                            navigator.openInbox(this, id.toString(), period, () -> {
+                                        list.refreshGlobalUnread();
+                                        list.refresh();
+                                    },
                                     com.nexa.chat.lab.ChatHost.attach(this, auth, list.readerFor(id, period)), list.titleFor(id, period));
                             if (navigator.hasWindow()) list.invalidateSnapshot();
                         });
@@ -331,7 +334,14 @@ public class MainActivity extends AppCompatActivity {
                         HttpUrl.get(BuildConfig.AUTH_BASE_URL), sid.get(),
                         () -> securityOwner.serverSessionId(account, localEpoch).filter(sid.get()::equals).isPresent(),
                         mainExecutor, securityOwner::logout));
+                if (BuildConfig.DEBUG) {
+                    // Keep the auth exchange independent of the Activity's messaging dispatcher.
+                    var template = messagingHttp.newBuilder().dispatcher(new okhttp3.Dispatcher()).build();
+                    home.bindPassword(() -> securityOwner.passwordChange(template, account, localEpoch).orElse(null));
+                }
                 home.bindUnread(messages::selectUnread);
+                home.bindGlobalUnread(messages);
+                messages.bindRequests(home::openRequests);
                 home.bindInvitations(messages.invitations());
             }
             home.bindQuickActions(() -> !bindingClosed && mountedScope == admitted
@@ -489,7 +499,14 @@ public class MainActivity extends AppCompatActivity {
         groupHost = new GroupHostNavigator(scope, auth, messagingHttp, origin,
                 () -> !bindingClosed && !handedOff && (chat == null || !chat.canReattach(auth, admitted)));
         groups = new GroupsIntegration.Dependencies(
-                new RemoteGroupRepository(retrofit.create(GroupApi.class)),
+                new RemoteGroupRepository(retrofit.create(GroupApi.class), scope,
+                        auth.serverSessionId(user, epoch).orElse(null), BuildConfig.STAGE_GROUP_LIFECYCLE,
+                        () -> {
+                            if (messages != null && scope.hasAccess()) {
+                                messages.refreshGlobalUnread();
+                                messages.refresh();
+                            }
+                        }),
                 new GroupPeopleDirectory(retrofit, scope), groupHost, scope);
         GroupsIntegration.install(groups);
         return groups;

@@ -16,6 +16,9 @@ public final class InboxExtensions implements AutoCloseable {
     private final Scope owner;
     private final Supplier<Scope> live;
     private final MessagingContractAdapter adapter;
+    private final PreferenceSource remote;
+    private Runnable openRequests;
+    public void bindRequests(Runnable open) { openRequests = open; }
     private final WorkClassification work;
     private final WorkSyncAdapter sync;
     private final Runnable redraw;
@@ -43,6 +46,7 @@ public final class InboxExtensions implements AutoCloseable {
     public InboxExtensions(LinearLayout strip, Scope owner, Supplier<Scope> live,
                            MessagingContractAdapter.Source source, java.util.function.BooleanSupplier allowArchive,
                            boolean allowRequests, Runnable redraw) {
+        remote = source instanceof PreferenceSource ? (PreferenceSource) source : null;
         this.context = strip.getContext();
         archiveGate = () -> source != null && allowArchive.getAsBoolean();
         requestsEnabled = source != null && allowRequests;
@@ -59,7 +63,8 @@ public final class InboxExtensions implements AutoCloseable {
             if (failed) { retry(); return; }
             if (!ready()) return;
             archived = !archived;
-            render();
+            if (remote != null) remote.reload();
+            else render();
         });
         adapter.observe(this::render);
         adapter.onFailure(() -> {
@@ -69,22 +74,42 @@ public final class InboxExtensions implements AutoCloseable {
     }
 
     public boolean archived() { return archived; }
+
+    public Boolean archivePartition() {
+        return archived && remote != null && remote.archiveEnabled() ? Boolean.TRUE : null;
+    }
+
+    public void onSnapshot(PremiumInboxState state) {
+        resume();
+        sync.bind(state);
+    }
+
+    public boolean workLoading() { return serverWork() && !work.available(); }
+
+    Long visibleUnreadSubtotal(PremiumInboxState inbox) {
+        return adapter.repository().visibleUnreadSubtotal(inbox);
+    }
     public boolean archiveEnabled() { return active() && archiveGate.getAsBoolean(); }
     public boolean serverWork() { return active() && workSource != null && workSource.enabled(owner); }
-    public boolean loadFailed() { return archiveEnabled() && failed; }
+    public boolean loadFailed() {
+        return archiveEnabled() && (failed || remote != null && remote.archiveFailed());
+    }
     public boolean loading() { return archiveEnabled() && !failed && !ready(); }
 
     public void retry() {
         if (!active()) return;
+        if (remote != null) { remote.reload(); return; }
         connected = false;
         resume();
         render();
     }
 
     public void updateBadges(PremiumInboxState state, TextView unread) {
-        unread.setText(R.string.inbox_unread);
+        if (remote == null) unread.setText(R.string.inbox_unread);
         if (!archiveEnabled() || !ready() || failed) return;
-        unread.setText(badge(R.string.inbox_unread, adapter.repository().unread(state, false)));
+        // Only local fixtures use the visible subtotal. Runtime uses GlobalUnread exclusively.
+        if (remote == null)
+            unread.setText(badge(R.string.inbox_unread, adapter.repository().unread(state, false)));
         if (!adapter.repository().savingArchive())
             archive.setText(badge(R.string.v4_archived, adapter.repository().unread(state, true)));
     }
@@ -129,6 +154,7 @@ public final class InboxExtensions implements AutoCloseable {
         if (dialog != null) dialog.dismiss();
         dialog = null;
         sync.invalidate();
+        if (remote != null) remote.invalidate();
         if (connected) adapter.disconnect();
         connected = failed = false;
         archive.setText(R.string.v4_archived);
@@ -187,6 +213,7 @@ public final class InboxExtensions implements AutoCloseable {
     }
 
     private void requests() {
+        if (openRequests != null) { openRequests.run(); return; }
         if (!requestsEnabled || !ready()) { unavailable(); return; }
         long ticket = generation;
         var rows = adapter.repository().requests();
@@ -218,5 +245,7 @@ public final class InboxExtensions implements AutoCloseable {
         adapter.close();
         sync.close();
         work.close();
+        if (remote != null) remote.close();
+        openRequests = null;
     }
 }

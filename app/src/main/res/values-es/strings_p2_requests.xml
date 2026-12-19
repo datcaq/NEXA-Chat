@@ -1,0 +1,11 @@
+<resources>
+    <string name="requests_off">Este servidor no admite solicitudes de mensajes. El borrador solo se muestra en esta pantalla y no se enviará.</string>
+    <string name="requests_policy">Solo puedes enviar una presentación de texto a la vez. La solicitud caduca a los 30 días. Si la rechazan, espera 7 días antes de volver a intentarlo.</string>
+    <string name="requests_compose">Escribir una presentación</string>
+    <string name="requests_text">Preséntate</string>
+    <string name="requests_pending">Pendiente. Solo podrás chatear cuando el servidor confirme que se ha aceptado la solicitud.</string>
+    <string name="requests_accepted">Solicitud aceptada. No se os añadirá automáticamente como amigos.</string>
+    <string name="requests_declined">Solicitud rechazada. Podrás volver a enviarla después de 7 días.</string>
+    <string name="requests_expired">Esta solicitud ha caducado.</string>
+    <string name="requests_error">No se han podido actualizar las solicitudes de mensajes. Vuelve a intentarlo.</string>
+</resources>

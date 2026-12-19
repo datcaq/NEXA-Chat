@@ -1,0 +1,11 @@
+<resources>
+    <string name="group_manage_invite">Undang anggota</string>
+    <string name="group_manage_leave">Keluar dari grup</string>
+    <string name="group_manage_remove">Keluarkan anggota</string>
+    <string name="group_manage_transfer">Alihkan kepemilikan</string>
+    <string name="group_manage_owner_hint">Alihkan kepemilikan sebelum keluar dari grup.</string>
+    <string name="group_manage_leave_confirm">Keluar dari “%1$s”? Anda memerlukan undangan baru untuk bergabung kembali.</string>
+    <string name="group_manage_remove_confirm">Keluarkan %1$s dari grup? Anggota ini akan kehilangan akses ke chat.</string>
+    <string name="group_manage_transfer_confirm">Alihkan kepemilikan ke %1$s? Anda akan menjadi anggota dan kehilangan hak pengelolaan.</string>
+    <string name="group_manage_invite_confirm">Undang %1$s ke grup ini?</string>
+</resources>

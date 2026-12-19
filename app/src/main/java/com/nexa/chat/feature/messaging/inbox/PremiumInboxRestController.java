@@ -73,14 +73,24 @@ public final class PremiumInboxRestController implements AutoCloseable,
         this.callback = Objects.requireNonNull(callback);
         this.state = new PremiumInboxState(scope);
     }
+    public PremiumInboxWire.Capabilities discovery() { return live(generation) ? capabilities : null; }
+
+    // The Global host supplies the session-bound TV2 PreferenceSource. Embedded projection
+    // remains available to clients of the original standalone controller, never both at once.
+    private boolean externalPreferences;
+    public void useExternalPreferences() {
+        if (generation != 0) throw new IllegalStateException("Bind before initial refresh");
+        externalPreferences = true;
+    }
+
     public boolean supportsUnread() { return capabilities != null && capabilities.cursor; }
 
     public boolean supportsArchive() {
-        return capabilities != null && capabilities.archive && live(generation) && state.valid();
+        return !externalPreferences && capabilities != null && capabilities.archive && live(generation) && state.valid();
     }
 
     @Override public boolean enabled(Scope owner) {
-        return capabilities != null && capabilities.work && expected.equals(owner)
+        return !externalPreferences && capabilities != null && capabilities.work && expected.equals(owner)
                 && live(generation) && state.valid();
     }
 
@@ -199,13 +209,18 @@ public final class PremiumInboxRestController implements AutoCloseable,
     public void refresh() { refresh(PremiumInboxState.Filter.ALL); }
 
     public void refresh(PremiumInboxState.Filter filter) {
+        refresh(filter, null);
+    }
+
+    /** null loads all partitions. A partition change always starts a new cursor chain. */
+    public void refresh(PremiumInboxState.Filter filter, Boolean archived) {
         Objects.requireNonNull(filter);
         if (closed) return;
         long id = generation + 1;
         invalidate();
         if (!live(id)) return;
         notifyMain(id, Event.LOADING);
-        worker.execute(() -> load(id, filter));
+        worker.execute(() -> load(id, filter, archived, true));
     }
     private static final class UnsupportedEndpoint extends IOException {}
 
@@ -255,11 +270,7 @@ public final class PremiumInboxRestController implements AutoCloseable,
             return new String(bytes, StandardCharsets.UTF_8);
         } finally { if (running == call) running = null; }
     }
-    private void load(long id, PremiumInboxState.Filter filter) {
-        load(id, filter, true);
-    }
-
-    private void load(long id, PremiumInboxState.Filter filter, boolean canRestart) {
+    private void load(long id, PremiumInboxState.Filter filter, Boolean archived, boolean canRestart) {
         try {
             String discovery = request(id, origin.newBuilder().encodedPath("/api/v1/capabilities").build());
             var discovered = PremiumInboxWire.capabilities(discovery);
@@ -268,7 +279,7 @@ public final class PremiumInboxRestController implements AutoCloseable,
                 return;
             }
             // Preferences join the complete unpartitioned Inbox before any local filter or badge.
-            var requested = discovered.archive || discovered.work
+            var requested = !externalPreferences && (discovered.archive || discovered.work)
                     || filter == PremiumInboxState.Filter.UNREAD && !discovered.cursor
                     ? PremiumInboxState.Filter.ALL : filter;
             List<PremiumInboxState.Summary> all = new ArrayList<>();
@@ -280,6 +291,10 @@ public final class PremiumInboxRestController implements AutoCloseable,
                 if (!live(id) || ++pages > 100) throw new IOException("Pagination limit");
                 HttpUrl.Builder url = origin.newBuilder().encodedPath("/api/v1/inbox")
                         .addQueryParameter("filter", requested.name()).addQueryParameter("limit","100");
+                if (archived != null) {
+                    if (!discovered.archive) throw new UnsupportedEndpoint();
+                    url.addQueryParameter("archived", archived.toString());
+                }
                 if (cursor != null) url.addQueryParameter("cursor",cursor);
                 PremiumInboxWire.Page page = PremiumInboxWire.page(request(id,url.build()));
                 if (revision == null) revision = page.revision;
@@ -300,9 +315,9 @@ public final class PremiumInboxRestController implements AutoCloseable,
             } while (cursor != null);
             if (!live(id)) return;
             Set<UUID> saved = new HashSet<>(), work = new HashSet<>();
-            long nextArchive = discovered.archive ? PremiumInboxWire.preferences(request(id,
+            long nextArchive = !externalPreferences && archived == null && discovered.archive ? PremiumInboxWire.preferences(request(id,
                     origin.newBuilder().encodedPath(ARCHIVE).build()), ids, saved) : -1;
-            long nextWork = discovered.work ? PremiumInboxWire.preferences(request(id,
+            long nextWork = !externalPreferences && archived == null && discovered.work ? PremiumInboxWire.preferences(request(id,
                     origin.newBuilder().encodedPath(WORK).build()), ids, work) : -1;
             Map<UUID, UUID> grants = new HashMap<>();
             for (Summary row : all) {
@@ -312,15 +327,15 @@ public final class PremiumInboxRestController implements AutoCloseable,
             final List<PremiumInboxState.Summary> complete = java.util.Collections.unmodifiableList(all);
             main.execute(() -> {
                 if (!live(id)) return;
-                if (discovered.archive && nextArchive < archiveRevision
-                        || discovered.work && nextWork < workRevision) {
+                if (nextArchive >= 0 && nextArchive < archiveRevision
+                        || nextWork >= 0 && nextWork < workRevision) {
                     callback.accept(Event.FAILED);
                     return;
                 }
                 if (state.snapshot(expected, completeRevision, complete)) {
-                    if (discovered.archive) archiveRevision = nextArchive;
-                    if (discovered.work) workRevision = nextWork;
-                    archived = Collections.unmodifiableMap(grants);
+                    if (nextArchive >= 0) archiveRevision = nextArchive;
+                    if (nextWork >= 0) workRevision = nextWork;
+                    this.archived = Collections.unmodifiableMap(grants);
                     classified = Collections.unmodifiableSet(work);
                     capabilities = discovered;
                     callback.accept(Event.READY);
@@ -328,7 +343,7 @@ public final class PremiumInboxRestController implements AutoCloseable,
             });
         } catch (InvalidatedPage stale) {
             // Rediscover capability and rebuild from scratch. Never mix grants across pages.
-            if (canRestart && live(id)) load(id, filter, false);
+            if (canRestart && live(id)) load(id, filter, archived, false);
             else notifyMain(id, Event.FAILED);
         } catch (UnsupportedEndpoint missing) {
             notifyMain(id, Event.UNSUPPORTED);

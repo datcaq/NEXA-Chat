@@ -20,6 +20,16 @@ public final class RemoteGroupRepository implements GroupRepository {
   private final boolean requiresScope;
   private GroupsAccountScope scope;
   private boolean closed;
+  private UUID lifecycleSession;
+  private Runnable refreshInbox = () -> {};
+
+  public RemoteGroupRepository(GroupApi api, GroupsAccountScope scope, UUID serverSession,
+                               boolean lifecycleCandidate, Runnable refreshInbox) {
+    this(api, scope);
+    // No discovery alias exists. The build gate is set only for the verified TV3 release.
+    if (lifecycleCandidate) lifecycleSession = serverSession;
+    this.refreshInbox = Objects.requireNonNull(refreshInbox);
+  }
 
   /** Compatibility constructor: composition root must bindScope before production use. */
   public RemoteGroupRepository(GroupApi api) {
@@ -114,6 +124,10 @@ public final class RemoteGroupRepository implements GroupRepository {
 
   /** Concrete TV3 API for a cancellable request. GroupRepository signatures stay unchanged. */
   public <T> GroupRequestHandle execute(Supplier<Call<T>> factory, Result<T> callback) {
+    return execute(factory, callback, false);
+  }
+
+  private <T> GroupRequestHandle execute(Supplier<Call<T>> factory, Result<T> callback, boolean noContent) {
     Objects.requireNonNull(factory);
     Objects.requireNonNull(callback);
     if (!canStart()) throw new RejectedExecutionException("Groups scope unavailable");
@@ -138,7 +152,7 @@ public final class RemoteGroupRepository implements GroupRepository {
       }
       requests.add(handle);
     }
-    handle.start(factory, callback);
+    handle.start(factory, callback, noContent);
     return handle;
   }
 
@@ -196,5 +210,42 @@ public final class RemoteGroupRepository implements GroupRepository {
 
   public void respond(String id, boolean accept, Result<Invitation> c) {
     execute(() -> accept ? api.accept(id) : api.reject(id), c);
+  }
+
+  @Override public UUID lifecycleSession() {
+    return lifecycleSession != null && canStart() ? lifecycleSession : null;
+  }
+
+  @Override public void refreshInbox() {
+    if (canStart()) refreshInbox.run();
+  }
+
+  private <T> void lifecycle(Supplier<Call<T>> call, Result<T> result, boolean noContent) {
+    if (lifecycleSession() == null) { result.failure("UNAVAILABLE"); return; }
+    execute(call, result, noContent);
+  }
+
+  @Override public void authority(String group, Result<Authority> result) {
+    lifecycle(() -> api.authority(group), result, false);
+  }
+
+  @Override public void period(String group, String target, Result<Period> result) {
+    lifecycle(() -> api.period(group, target), result, false);
+  }
+
+  @Override public void invite(String group, Invite request, Result<List<Invitation>> result) {
+    lifecycle(() -> api.invite(group, request), result, false);
+  }
+
+  @Override public void leave(String group, UUID period, Result<Void> result) {
+    lifecycle(() -> api.leave(group, period), result, true);
+  }
+
+  @Override public void remove(String group, UUID target, UUID period, Result<Void> result) {
+    lifecycle(() -> api.remove(group, target, period), result, true);
+  }
+
+  @Override public void transfer(String group, UUID operation, Transfer request, Result<Void> result) {
+    lifecycle(() -> api.transfer(group, operation, request), result, true);
   }
 }

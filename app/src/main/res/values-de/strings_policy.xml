@@ -1,0 +1,7 @@
+<resources>
+    <string name="p1_unread_accessible">Ungelesene Nachrichten, %1$d</string>
+    <string name="p1_change_unknown">Die Passwortänderung konnte nicht bestätigt werden. Melde dich erneut an, um das gültige Passwort zu prüfen.</string>
+    <string name="p1_rate_limit">Zu viele Versuche. Warte fünf Minuten und versuche es erneut.</string>
+    <string name="p1_exchange_unavailable">Passwortdienst nicht verfügbar. Prüfe zuerst deine Verbindung.</string>
+    <string name="p1_invalid_password">Prüfe das neue Passwort und versuche es erneut.</string>
+</resources>

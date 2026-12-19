@@ -1,0 +1,11 @@
+<resources>
+    <string name="requests_off">Ce serveur ne prend pas en charge les invitations par message. Le brouillon reste sur cet écran et ne sera pas envoyé.</string>
+    <string name="requests_policy">Un seul message de présentation à la fois, au format texte. La demande expire après 30 jours. En cas de refus, attendez 7 jours avant de réessayer.</string>
+    <string name="requests_compose">Écrire un message de présentation</string>
+    <string name="requests_text">Présentez-vous</string>
+    <string name="requests_pending">En attente. Vous pourrez discuter une fois que le serveur aura confirmé l’acceptation de la demande.</string>
+    <string name="requests_accepted">Demande acceptée. Vous ne devenez pas automatiquement amis.</string>
+    <string name="requests_declined">Demande refusée. Vous pourrez réessayer après 7 jours.</string>
+    <string name="requests_expired">Cette demande a expiré.</string>
+    <string name="requests_error">Impossible de mettre à jour les invitations par message. Réessayez.</string>
+</resources>

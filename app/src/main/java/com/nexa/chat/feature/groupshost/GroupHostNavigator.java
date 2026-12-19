@@ -400,10 +400,29 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             if (attachments != null) attachments.close();
             screen.clearTitle();
             forget();
+            exitUnavailable();
             clear();
         }
 
+        private void exitUnavailable() {
+            if (!current() || GroupsIntegration.get().groups.lifecycleSession() == null) return;
+            // End transient views synchronously. Defer window removal until the transport
+            // has finished draining the previous generation's callbacks.
+            screen.resetPages();
+            screen.post(() -> {
+                if (!current() || session.period().isPresent()) return;
+                forget();
+                dismiss();
+                if (!installed()) return;
+                if (activity instanceof GroupsActivity)
+                    ((GroupsActivity) activity).retireGroup(group.toString());
+                android.widget.Toast.makeText(activity, R.string.group_host_denied,
+                        android.widget.Toast.LENGTH_LONG).show();
+            });
+        }
+
         @Override public void clear() {
+            if (rosterPeriod != null && !suspending && window == this) exitUnavailable();
             if (attachments != null) attachments.reset();
             if (opened) {
                 retireTools();
@@ -444,7 +463,15 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                         ignored -> false, null, null);
                 screen.bindCalls(calls.bind(activity, null));
                 members = new ChatMembers(screen,group.toString(),selfName.get(),
-                        () -> current() && period.equals(session.period().orElse(null)));
+                        () -> current() && period.equals(session.period().orElse(null)), () -> {
+                            if (!current() || !period.equals(session.period().orElse(null))) return;
+                            dismiss();
+                            if (!installed()) return;
+                            if (!(activity instanceof GroupsActivity))
+                                activity.startActivity(new android.content.Intent(activity, GroupsActivity.class)
+                                        .putExtra("manageGroup", group.toString())
+                                        .putExtra("manageEpoch", scope.epoch().toString()));
+                        });
                 members.start();
             }
             if (members != null) members.newRows();

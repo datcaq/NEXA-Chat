@@ -1,0 +1,11 @@
+<resources>
+    <string name="requests_off">Permintaan pesan tidak tersedia di server ini. Draf hanya tampil di layar ini dan tidak akan dikirim.</string>
+    <string name="requests_policy">Anda hanya dapat mengirim satu pesan perkenalan berupa teks dalam satu waktu. Permintaan kedaluwarsa setelah 30 hari. Jika ditolak, tunggu 7 hari sebelum mengirim lagi.</string>
+    <string name="requests_compose">Tulis pesan perkenalan</string>
+    <string name="requests_text">Perkenalkan diri Anda</string>
+    <string name="requests_pending">Menunggu tanggapan. Anda baru dapat mengobrol setelah server mengonfirmasi bahwa permintaan telah diterima.</string>
+    <string name="requests_accepted">Permintaan diterima. Anda berdua tidak otomatis menjadi teman.</string>
+    <string name="requests_declined">Permintaan ditolak. Anda dapat mengirim ulang setelah 7 hari.</string>
+    <string name="requests_expired">Permintaan ini telah kedaluwarsa.</string>
+    <string name="requests_error">Tidak dapat memperbarui permintaan pesan. Coba lagi.</string>
+</resources>

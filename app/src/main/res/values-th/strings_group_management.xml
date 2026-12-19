@@ -1,0 +1,11 @@
+<resources>
+    <string name="group_manage_invite">เชิญสมาชิก</string>
+    <string name="group_manage_leave">ออกจากกลุ่ม</string>
+    <string name="group_manage_remove">นำสมาชิกออก</string>
+    <string name="group_manage_transfer">โอนสิทธิ์เจ้าของ</string>
+    <string name="group_manage_owner_hint">โอนสิทธิ์เจ้าของก่อนออกจากกลุ่ม</string>
+    <string name="group_manage_leave_confirm">ออกจาก “%1$s” ไหม คุณต้องได้รับคำเชิญใหม่เพื่อเข้าร่วมอีกครั้ง</string>
+    <string name="group_manage_remove_confirm">นำ %1$s ออกจากกลุ่มไหม บุคคลนี้จะเข้าถึงแชทไม่ได้อีก</string>
+    <string name="group_manage_transfer_confirm">โอนสิทธิ์เจ้าของให้ %1$s ไหม คุณจะกลายเป็นสมาชิกและเสียสิทธิ์จัดการกลุ่ม</string>
+    <string name="group_manage_invite_confirm">เชิญ %1$s เข้าร่วมกลุ่มนี้ไหม</string>
+</resources>

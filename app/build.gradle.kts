@@ -6,6 +6,7 @@ plugins {
 val stagingPrefix = "nexaStage"
 val stagingGates = mapOf(
     "Group" to "GROUP",
+    "GroupLifecycle" to "GROUP_LIFECYCLE",
     "DirectRetirement" to "DIRECT_RETIREMENT",
     "Media" to "MEDIA",
     "DisposableLab" to "DISPOSABLE_LAB"

@@ -1,0 +1,11 @@
+<resources>
+    <item type="id" name="menu_requests" />
+    <item type="id" name="requests_badge" />
+    <item type="id" name="requests_retry" />
+    <item type="id" name="requests_compose" />
+    <item type="id" name="requests_text" />
+    <item type="id" name="requests_send" />
+    <item type="id" name="requests_block" />
+    <item type="id" name="requests_accept" />
+    <item type="id" name="requests_decline" />
+</resources>

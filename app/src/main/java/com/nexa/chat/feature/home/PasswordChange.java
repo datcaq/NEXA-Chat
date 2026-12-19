@@ -1,18 +1,8 @@
 package com.nexa.chat.feature.home;
 
-import java.util.function.Consumer;
-
-/** No endpoint is registered by the current public TV3 contract. */
+/** Presentation validation only. The scoped TV2 adapter owns the exchange and all proof material. */
 final class PasswordChange {
     enum Problem { REQUIRED, LENGTH, SAME, MISMATCH }
-    enum Outcome { ALL_SESSIONS_RETIRED, REJECTED }
-
-    // A future public binding must verify the current password and immediately exchange a
-    // single-use PASSWORD_CHANGE proof bound to this session, expiring within five minutes.
-    // The binding owns and erases the arrays. The UI never accepts or stores a proof.
-    interface PublicContract {
-        void change(char[] current, char[] replacement, Consumer<Outcome> complete);
-    }
 
     static Problem validate(CharSequence text) {
         int bytes = 0;

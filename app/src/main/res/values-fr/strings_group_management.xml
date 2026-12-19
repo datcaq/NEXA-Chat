@@ -1,0 +1,11 @@
+<resources>
+    <string name="group_manage_invite">Inviter un membre</string>
+    <string name="group_manage_leave">Quitter le groupe</string>
+    <string name="group_manage_remove">Retirer un membre</string>
+    <string name="group_manage_transfer">Transférer la propriété</string>
+    <string name="group_manage_owner_hint">Transférez la propriété avant de quitter le groupe.</string>
+    <string name="group_manage_leave_confirm">Quitter « %1$s » ? Une nouvelle invitation sera nécessaire pour revenir.</string>
+    <string name="group_manage_remove_confirm">Retirer %1$s du groupe ? Cette personne perdra l’accès à la discussion.</string>
+    <string name="group_manage_transfer_confirm">Transférer la propriété à %1$s ? Vous deviendrez membre et perdrez vos droits de gestion.</string>
+    <string name="group_manage_invite_confirm">Inviter %1$s à rejoindre ce groupe ?</string>
+</resources>

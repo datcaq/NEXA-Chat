@@ -106,6 +106,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
     }
 
     private PremiumInboxRestController rest;
+    private com.nexa.chat.feature.messaging.inbox.GlobalUnread badge;
+    private com.nexa.chat.feature.messaging.inbox.PremiumInboxWire.Capabilities badgeDiscovery;
     private InboxProjectionBinding binding;
     private com.nexa.chat.feature.messaging.v4.InboxExtensions extensions;
     // Presentation only. Never shared with another list owner or a backend.
@@ -118,7 +120,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     }
     private Filter selected = Filter.ALL;
     private LinearLayout filters;
-    private boolean drawingPreferences;
+    private boolean drawingPreferences, preferencesFailed;
     private boolean foreground;
     private boolean visible;
 
@@ -146,7 +148,10 @@ public final class DirectConversationListView extends ScrollView implements Auto
         invitations = new com.nexa.chat.feature.messaging.v4.QrInvitationAdapter(
                 expected, scope, null, System::currentTimeMillis);
         this.openGroup = openGroup;
+        if (com.nexa.chat.BuildConfig.DEBUG)
+            badge = new com.nexa.chat.feature.messaging.inbox.GlobalUnread(client,origin,expected,scope,owner::post);
         rest = new PremiumInboxRestController(client, origin, expected, scope, this::onInbox);
+        rest.useExternalPreferences();
         filters = new LinearLayout(getContext());
         filters.setVisibility(GONE);
         var strip = new android.widget.HorizontalScrollView(getContext());
@@ -158,8 +163,25 @@ public final class DirectConversationListView extends ScrollView implements Auto
         addFilter(Filter.UNREAD, R.string.inbox_unread);
         addFilter(Filter.GROUP, R.string.home_groups);
         addFilter(Filter.ALL, R.string.quick_work);
+        var source = com.nexa.chat.BuildConfig.DEBUG
+                ? new com.nexa.chat.feature.messaging.v4.PreferenceSource(
+                        new com.nexa.chat.feature.messaging.v4.V4Http(expected,scope,client,origin,
+                                owner::post,rest::invalidate),
+                        rest.projection(),rest::discovery,() -> {
+                            if (extensions.archived()) { selected = Filter.ALL; workOnly = false; }
+                            refreshGlobalUnread();
+                            refresh();
+                        },
+                        failure -> {
+                            if (failure == 404) retireReader();
+                            if (failure != 409) {
+                                preferencesFailed = true;
+                                status(R.string.messaging_direct_list_error, true);
+                            }
+                        })
+                : null;
         extensions = new com.nexa.chat.feature.messaging.v4.InboxExtensions(filters, expected, scope,
-                rest, rest::supportsArchive, false, () -> {
+                source, () -> source != null && source.archiveEnabled(), false, () -> {
             if (drawingPreferences || !foreground || !active() || !expected.equals(scope.get())
                     || !rest.projection().valid()) return;
             if (extensions.archived()) {
@@ -247,6 +269,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 @Override public void onLost(Network lost) {
                     if (network != this || !lost.equals(currentNetwork)) return;
                     currentNetwork = null;
+                    clearBadge();
                     extensions.pause();
                     retireReader();
                     rest.invalidate();
@@ -260,7 +283,13 @@ public final class DirectConversationListView extends ScrollView implements Auto
         @Override public void onDestroy(LifecycleOwner ownerActivity) { close(); }
     };
 
+    private void clearBadge() {
+        badgeDiscovery = null;
+        if (badge!=null) badge.invalidate();
+    }
+
     private void pauseInbox() {
+        clearBadge();
         extensions.pause();
         retireReader();
         foreground = false;
@@ -272,6 +301,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     private void onInbox(PremiumInboxRestController.Event event) {
         switch (event) {
             case INVALIDATED:
+                preferencesFailed = false;
                 extensions.invalidate();
                 generation++;
                 if (binding != null) binding.close();
@@ -284,16 +314,22 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 status(R.string.messaging_direct_list_loading, false);
                 break;
             case UNSUPPORTED:
+                clearBadge();
                 retireReader();
                 selected = Filter.ALL;
                 workOnly = false;
                 legacy();
                 break;
             case FAILED:
+                clearBadge();
                 retireReader();
                 status(R.string.messaging_direct_list_error, true);
                 break;
             case READY:
+                if (badge!=null && badgeDiscovery!=rest.discovery()) {
+                    badgeDiscovery = rest.discovery();
+                    badge.bind(badgeDiscovery);
+                }
                 if (!rest.supportsUnread() && selected == Filter.UNREAD) selected = Filter.ALL;
                 if (reader != null && (!rest.supportsUnread()
                         || rest.projection().rows(Filter.ALL).stream().noneMatch(reader::matches)))
@@ -302,7 +338,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 filters.setVisibility(VISIBLE);
                 // A synchronous source can publish while subscribing. Consume it in this draw.
                 drawingPreferences = true;
-                try { extensions.resume(); } finally { drawingPreferences = false; }
+                try { extensions.onSnapshot(rest.projection()); } finally { drawingPreferences = false; }
                 styleFilter(0, selected == Filter.ALL && !workOnly && !extensions.archived());
                 styleFilter(3, workOnly);
                 styleFilter(4, false);
@@ -312,8 +348,17 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 styleFilter(2, selected == Filter.GROUP);
                 var state = rest.projection();
                 extensions.updateBadges(state, (TextView) filters.getChildAt(1));
+                renderUnread(globalUnread());
+                if (preferencesFailed) {
+                    status(R.string.messaging_direct_list_error, true);
+                    return;
+                }
+                if (extensions.workLoading() && !extensions.loadFailed()) {
+                    status(R.string.messaging_direct_list_loading, false);
+                    return;
+                }
                 if (extensions.loading() || extensions.loadFailed()) {
-                    status(extensions.loading() ? R.string.p1_archive_loading : R.string.p1_archive_error,
+                    status(!extensions.loadFailed() ? R.string.p1_archive_loading : R.string.p1_archive_error,
                             extensions.loadFailed());
                     return;
                 }
@@ -357,6 +402,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 retireReader();
                 reader = rest.reader(row);
                 if (reader != null) {
+                    reader.onUnreadInvalidated(this::refreshGlobalUnread);
                     reader.onInvalidated(failure -> {
                         // A 401 belongs to ForegroundAuthSession. Never replay an ambiguous PUT.
                         if (failure == ReadCursorClient.Failure.SESSION) rest.invalidate();
@@ -366,7 +412,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
                         } else refresh();
                     });
                     reader.onCommitted(() -> {
-                        if (foreground && visible && !closed) rest.refresh(selected);
+                        refreshGlobalUnread();
+                        if (foreground && visible && !closed) rest.refresh(selected,extensions.archivePartition());
                     });
                 }
                 return reader;
@@ -431,10 +478,37 @@ public final class DirectConversationListView extends ScrollView implements Auto
         if (visible) refresh();
     }
 
+    public void bindRequests(Runnable open) { extensions.bindRequests(open); }
+
+    private void renderUnread(Long count) {
+        if (filters == null || filters.getChildCount() < 2) return;
+        var label = (TextView) filters.getChildAt(1);
+        String title = getContext().getString(R.string.inbox_unread);
+        label.setText(count == null || count == 0 ? title : getContext().getString(
+                R.string.p1_archive_badge, title, count));
+    }
+
+    /** Server total is independent of Inbox filter, partition and pagination. */
+    public Long globalUnread() {
+        return badge!=null && foreground && active() ? badge.value() : null;
+    }
+
+    public void observeGlobalUnread(java.util.function.Consumer<Long> listener) {
+        if (badge==null) listener.accept(null);
+        else badge.observe(count -> {
+            renderUnread(count);
+            listener.accept(count);
+        });
+    }
+
+    public void refreshGlobalUnread() {
+        if (!closed && foreground && active() && badge!=null) badge.refresh();
+    }
+
     public void refresh() {
         retireReader();
         if (rest == null) legacy();
-        else if (foreground && visible && !closed) rest.refresh(selected);
+        else if (foreground && visible && !closed) rest.refresh(selected,extensions.archivePartition());
     }
 
     private void legacy() {
@@ -521,6 +595,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         if (closed) return;
         closed = true;
         if (invitations != null) invitations.close();
+        if (badge!=null) badge.close();
         if (extensions != null) extensions.close();
         retireReader();
         if (rest != null) {

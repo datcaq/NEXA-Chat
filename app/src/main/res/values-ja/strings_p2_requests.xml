@@ -1,0 +1,11 @@
+<resources>
+    <string name="requests_off">このサーバーではメッセージリクエストを利用できません。下書きはこの画面にのみ表示され、送信されません。</string>
+    <string name="requests_policy">一度に送れる自己紹介はテキスト1件のみです。リクエストは30日で期限切れになります。拒否された場合は7日後に再送できます。</string>
+    <string name="requests_compose">自己紹介を書く</string>
+    <string name="requests_text">自己紹介を入力</string>
+    <string name="requests_pending">承認待ちです。サーバーで承認が確認されるとチャットできます。</string>
+    <string name="requests_accepted">承認されました。自動で友だちに追加されることはありません。</string>
+    <string name="requests_declined">拒否されました。7日後に再送できます。</string>
+    <string name="requests_expired">このリクエストは期限切れです。</string>
+    <string name="requests_error">メッセージリクエストを更新できませんでした。もう一度お試しください。</string>
+</resources>

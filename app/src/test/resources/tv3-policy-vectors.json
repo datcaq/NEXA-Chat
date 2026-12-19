@@ -1,0 +1,40 @@
+{
+  "examplesOnly": true,
+  "badge": [
+    {
+      "unreadCount": null
+    },
+    {
+      "unreadCount": 0
+    },
+    {
+      "unreadCount": 3
+    },
+    {
+      "unreadCount": 2147483648
+    }
+  ],
+  "invalidBadge": [
+    {},
+    {
+      "unreadCount": -1
+    },
+    {
+      "unreadCount": "0"
+    }
+  ],
+  "reauth": {
+    "password": "<current>",
+    "purpose": "PASSWORD_CHANGE"
+  },
+  "issued": {
+    "proof": "pc1_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "expiresAt": "2026-12-21T12:05:00Z"
+  },
+  "change": {
+    "proof": "pc1_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "newPassword": "<replacement>"
+  },
+  "successHttp": 204,
+  "socket": "Existing connection.ready and subscription. Revalidate on session retirement. No new event."
+}

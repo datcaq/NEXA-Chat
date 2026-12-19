@@ -1,0 +1,11 @@
+<resources>
+    <string name="requests_off">此服务器暂不支持消息请求。草稿仅在此页面显示，不会发送。</string>
+    <string name="requests_policy">一次只能发送一条文字自我介绍。请求将在 30 天后过期。如遭拒绝，请等待 7 天后再试。</string>
+    <string name="requests_compose">撰写自我介绍</string>
+    <string name="requests_text">介绍一下自己</string>
+    <string name="requests_pending">等待回复。只有在服务器确认请求已被接受后才能聊天。</string>
+    <string name="requests_accepted">已接受。双方不会自动成为好友。</string>
+    <string name="requests_declined">已拒绝。7 天后可以再次发送请求。</string>
+    <string name="requests_expired">此请求已过期。</string>
+    <string name="requests_error">无法更新消息请求。请重试。</string>
+</resources>

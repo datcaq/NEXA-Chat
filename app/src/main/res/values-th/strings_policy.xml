@@ -1,0 +1,7 @@
+<resources>
+    <string name="p1_unread_accessible">ข้อความที่ยังไม่ได้อ่าน %1$d ข้อความ</string>
+    <string name="p1_change_unknown">ยืนยันการเปลี่ยนรหัสผ่านไม่ได้ โปรดลงชื่อเข้าใช้อีกครั้งเพื่อตรวจสอบรหัสผ่านที่ใช้ได้</string>
+    <string name="p1_rate_limit">พยายามหลายครั้งเกินไป โปรดรอ 5 นาทีก่อนลองอีกครั้ง</string>
+    <string name="p1_exchange_unavailable">บริการรหัสผ่านไม่พร้อมใช้งาน โปรดตรวจสอบการเชื่อมต่อก่อนลองอีกครั้ง</string>
+    <string name="p1_invalid_password">ตรวจสอบรหัสผ่านใหม่แล้วลองอีกครั้ง</string>
+</resources>

@@ -1,0 +1,11 @@
+<resources>
+    <string name="requests_off">Máy chủ này chưa hỗ trợ tin nhắn chờ. Bản nháp chỉ hiện trên màn hình này và sẽ không được gửi.</string>
+    <string name="requests_policy">Bạn chỉ có thể gửi một lời giới thiệu bằng văn bản trong lúc chờ phản hồi. Yêu cầu hết hạn sau 30 ngày. Nếu bị từ chối, hãy đợi 7 ngày trước khi gửi lại.</string>
+    <string name="requests_compose">Viết lời giới thiệu</string>
+    <string name="requests_text">Giới thiệu về bạn</string>
+    <string name="requests_pending">Đang chờ phản hồi. Bạn chỉ có thể trò chuyện sau khi máy chủ xác nhận yêu cầu đã được chấp nhận.</string>
+    <string name="requests_accepted">Đã chấp nhận. Hai bạn sẽ không tự động trở thành bạn bè.</string>
+    <string name="requests_declined">Đã từ chối. Bạn có thể gửi lại sau 7 ngày.</string>
+    <string name="requests_expired">Yêu cầu này đã hết hạn.</string>
+    <string name="requests_error">Không thể cập nhật tin nhắn chờ. Hãy thử lại.</string>
+</resources>

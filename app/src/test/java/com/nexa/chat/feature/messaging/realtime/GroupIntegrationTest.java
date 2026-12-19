@@ -156,6 +156,72 @@ public class GroupIntegrationTest implements GroupPresentation.View {
         assertEquals(0,pending);
     }
 
+    @Test public void persistedAckFetchesVerifiedHistoryWithoutReplayOrSelfEcho() {
+        start(); observe();
+        assertTrue(host.sendText("hi"));
+        var receipt = ack(ids.get(0));
+        receipt.getAsJsonObject("payload").addProperty("messageId", new UUID(1,7).toString());
+        frame(receipt);
+        assertEquals(Arrays.asList(DISPATCHED_UNCONFIRMED, PERSISTED_ACK), states);
+        assertEquals(Arrays.asList("4","5"), rows);
+        assertEquals("GET",requests.element().method());
+        assertTrue(requests.element().url().encodedPath().endsWith("/messages"));
+        var page = new JsonArray(); page.add(row(7));
+        reply(200,object("items",page,"nextCursor","older"));
+        reply(200,authority());
+        assertEquals(Arrays.asList("4","5"),rows);
+        assertEquals("older",requests.element().url().queryParameter("cursor"));
+        history(JsonNull.INSTANCE);
+        assertEquals(Arrays.asList("4","5"),rows);
+        reply(200,authority());
+        assertEquals(Arrays.asList("4","5","7"),rows);
+        assertEquals(1,writes.size());
+        assertEquals(1,sockets.size());
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test public void readerBoundLiveCoalescesAndRetiresOnChangedPeriod() throws Exception {
+        var reader = com.nexa.chat.feature.messaging.inbox.HostReaderFixture.group(
+                user, account.epoch(), session, group, period);
+        host.bindReader(reader);
+        start();
+        frame(live(6)); frame(live(7)); frame(live(8));
+        assertEquals(Arrays.asList("4","5","6","7","8"),rows);
+        assertEquals(1,requests.size());
+        var page = new JsonArray();
+        for (int i=6;i>=4;i--) page.add(row(i));
+        reply(200,object("items",page,"nextCursor",JsonNull.INSTANCE));
+        reply(200,authority());
+        assertTrue(reader.active());
+        assertEquals(1,requests.size());
+        assertTrue(requests.element().url().encodedPath().endsWith("/messages"));
+        page.add(row(7)); page.add(row(8));
+        reply(200,object("items",page,"nextCursor",JsonNull.INSTANCE));
+        period=UUID.randomUUID();
+        reply(200,authority());
+        assertTrue(rows.isEmpty());
+        assertFalse(reader.active());
+        assertFalse(allowed);
+        assertTrue(requests.isEmpty());
+        assertEquals(1,sockets.size());
+    }
+
+    @Test public void acknowledgedRefreshFencedByRetirementBeforeAuthorityRecheck() {
+        start(); observe(); assertTrue(host.sendText("hi"));
+        frame(ack(ids.get(0)));
+        history(JsonNull.INSTANCE);
+        var event = envelope("subscription.retired");
+        event.addProperty("code","NOT_FOUND");
+        event.addProperty("membershipPeriodId",period.toString());
+        event.addProperty("visibilityRevision","3");
+        frame(event);
+        reply(200,authority());
+        assertTrue(rows.isEmpty());
+        assertFalse(allowed);
+        assertTrue(requests.isEmpty());
+        assertEquals(1,writes.size());
+    }
+
     @Test public void queuedOldPeriodCannotSurviveRejoinOrRetireReplacement() {
         start(); assertTrue(host.sendText("old"));
         var old = envelope("subscription.retired");
@@ -249,6 +315,14 @@ public class GroupIntegrationTest implements GroupPresentation.View {
                 "persisted",true,"serverSequence","6");
         reply(201,ack);
         assertEquals(0,pending);
+        assertEquals("GET",requests.element().method());
+        var confirmed = row(6);
+        confirmed.add("messageId",ack.get("messageId"));
+        var page = new JsonArray();
+        page.add(confirmed); page.add(row(5)); page.add(row(4));
+        reply(200,object("items",page,"nextCursor",JsonNull.INSTANCE));
+        reply(200,authority());
+        assertEquals(Arrays.asList("4","5","6"),rows);
         assertTrue(host.sendTextRest("two"));
         requests.remove();
         var old = callbacks.remove();

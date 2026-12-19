@@ -155,6 +155,28 @@ public class PremiumInboxRestControllerTest {
         assertTrue(state.rows(Filter.ALL).isEmpty());
     }
 
+    @Test public void partitionsRequireDiscoveryAndCarryTheSameFlagAcrossPages() throws Exception {
+        replies.add(YES);
+        controller.refresh(Filter.ALL,true);
+        next().run();
+        next().run();
+        assertEquals(UNSUPPORTED,events.get(events.size()-1));
+        assertEquals(1,requests.size());
+        String enabled = "{\"capabilities\":{\"inbox.v1\":true,\"chat-archive.v1\":true}}";
+        for (boolean archived : new boolean[]{false,true}) {
+            int start = requests.size();
+            replies.addAll(List.of(enabled,more(ROW),page(GROUP)));
+            controller.refresh(Filter.ALL,archived);
+            next().run();
+            next().run();
+            assertEquals(READY,events.get(events.size()-1));
+            assertNull(requests.get(start+1).queryParameter("cursor"));
+            assertEquals(CURSOR,requests.get(start+2).queryParameter("cursor"));
+            for (int page=1;page<=2;page++)
+                assertEquals(Boolean.toString(archived),requests.get(start+page).queryParameter("archived"));
+        }
+    }
+
     @Test public void rejectsPartialMixedAndCyclicThenRecovers() throws Exception {
         for (String bad : List.of("HTTP503", more(GROUP), page(ROW),
                 page(GROUP).replace("144740", "244740"))) {
