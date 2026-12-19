@@ -142,6 +142,14 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
           || request.getURI().getRawQuery() != null) throw INVALID_REQUEST.failure();
       var actor = actor(request.getPrincipal());
       requireSocketSession(actor);
+      var lab = premium == null ? null : premium.getIfAvailable();
+      if (lab != null && lab.wireTrial) {
+        var offered = request.getHeaders().get("Sec-WebSocket-Protocol");
+        if (offered != null && offered.stream().anyMatch(v -> v.contains(PremiumLab.TRIAL))) {
+          if (!PremiumEvents.negotiated(offered,PremiumLab.TRIAL)) throw INVALID_REQUEST.failure();
+          attributes.put(PremiumLab.TRIAL,Boolean.TRUE);
+        }
+      }
       attributes.put(ACTOR, actor);
       return true;
     } catch (DirectRestErrors.Failure denied) {
@@ -250,8 +258,16 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   }
 
   private final class Handler extends TextWebSocketHandler implements org.springframework.web.socket.SubProtocolCapable {
+    private boolean trial(WebSocketSession socket) {
+      return PremiumLab.TRIAL.equals(socket.getAcceptedProtocol())
+          && Boolean.TRUE.equals(socket.getAttributes().get(PremiumLab.TRIAL));
+    }
+
     @Override public java.util.List<String> getSubProtocols() {
-      return premium!=null && premium.getIfAvailable()!=null ? java.util.List.of(PremiumLab.PROTOCOL) : java.util.List.of();
+      var lab = premium == null ? null : premium.getIfAvailable();
+      if (lab == null) return java.util.List.of();
+      return lab.wireTrial ? java.util.List.of(PremiumLab.PROTOCOL,PremiumLab.TRIAL)
+          : java.util.List.of(PremiumLab.PROTOCOL);
     }
     @Override
     public void afterConnectionEstablished(WebSocketSession socket) throws IOException {
@@ -309,7 +325,8 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         JsonNode node = parse(frame.asBytes(), null);
         switch (string(node, "type")) {
           case "premium.sync" -> {
-            if(!PremiumLab.PROTOCOL.equals(socket.getAcceptedProtocol())) {
+            boolean official = trial(socket);
+            if(!official && !PremiumLab.PROTOCOL.equals(socket.getAcceptedProtocol())) {
               connection.close(CloseStatus.PROTOCOL_ERROR);
               return;
             }
@@ -319,7 +336,22 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
             if (sub==null) throw NOT_FOUND.failure();
             premium.getObject().enqueue((Authentication)socket.getPrincipal(),scope,sub,
                 PremiumLab.decimal(string(node,"afterRead")),PremiumLab.decimal(string(node,"afterDelivery")),
-                pending -> connection.offer(new Output(pending,null,sub,false)));
+                pending -> {
+                  if (!official || !"DELIVERY_CONFIRMED".equals(pending.kind()))
+                    connection.offer(new Output(pending,null,sub,false));
+                });
+          }
+          case "timeline.sync" -> {
+            if (!trial(socket)) {
+              connection.close(CloseStatus.PROTOCOL_ERROR);
+              return;
+            }
+            requireFields(node,Set.of("type","conversationId","lineage","visibilityRevision","afterSequence"));
+            var scope=PremiumLab.target(string(node,"conversationId"),string(node,"lineage"),string(node,"visibilityRevision"));
+            var sub=connection.subscription(scope.conversation());
+            if (sub==null) throw NOT_FOUND.failure();
+            var replay=new PremiumLab.Replay(scope,sub,PremiumLab.decimal(string(node,"afterSequence")));
+            connection.offer(new Output(replay,null,sub,false));
           }
           case "message.send" -> send(connection, node);
           case "group.message.send" -> sendGroup(connection, node);
@@ -669,6 +701,13 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
           "code","NOT_FOUND"),null,null,false));
     }
 
+    void requirePremiumBinding(RecipientProgress.Target scope,UUID id) {
+      var group=groupMembership(scope.conversation(),id);
+      if (group==null) requireEpoch(scope.conversation(),id);
+      else if (!group.periodId().equals(scope.lineage()) || group.visibilityRevision()!=scope.visibility())
+        throw NOT_FOUND.failure();
+    }
+
     void requireEpoch(UUID conversation,UUID id) {
       if (!durable) return;
       Binding binding=bindings.get(conversation);
@@ -744,9 +783,20 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         Output item;
         while (isCurrent() && (item = queue.poll()) != null) {
           try {
+            if (item.frame() instanceof PremiumLab.Replay replay) {
+              var conversation=replay.scope().conversation();
+              if (!replay.subscription().equals(subscription(conversation))) continue;
+              requirePremiumBinding(replay.scope(),replay.subscription());
+              var frame=premium.getObject().replay((Authentication)socket.getPrincipal(),replay,generation);
+              synchronized(this) {
+                if (isCurrent() && replay.subscription().equals(subscription(conversation))) write(frame);
+              }
+              continue;
+            }
             if(item.frame() instanceof PremiumLab.Pending event) {
               var conversation=event.scope().conversation();
               if (!event.subscription().equals(subscription(conversation))) continue;
+              requirePremiumBinding(event.scope(),event.subscription());
               premium.getObject().dispatch((Authentication)socket.getPrincipal(),event,frame -> {
                 synchronized(this) {
                   if(!isCurrent() || !event.subscription().equals(subscription(conversation))) return;

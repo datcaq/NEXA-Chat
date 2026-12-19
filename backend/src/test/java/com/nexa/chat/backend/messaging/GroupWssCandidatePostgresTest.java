@@ -133,6 +133,16 @@ class GroupWssCandidatePostgresTest {
   @AfterAll static void stop() throws Exception { CombinedPersistentBackendPostgresTest.stopJwks(); }
 
   @Test
+  void timelineReplayRequiresSubscriptionAndNonnegativeCheckpoint() {
+    var scope=new RecipientProgress.Target(UUID.randomUUID(),UUID.randomUUID(),1);
+    var subscription=UUID.randomUUID();
+    assertThrows(DirectRestErrors.Failure.class,()->new PremiumLab.Replay(scope,null,0));
+    assertThrows(DirectRestErrors.Failure.class,()->new PremiumLab.Replay(scope,subscription,-1));
+    assertEquals(0,new PremiumLab.Replay(scope,subscription,0).after());
+    assertEquals(Long.MAX_VALUE,new PremiumLab.Replay(scope,subscription,Long.MAX_VALUE).after());
+  }
+
+  @Test
   void premiumRequiresExactBilateralSelection() {
     String protocol = "nexa.premium.v1";
     assertTrue(PremiumEvents.negotiated(List.of(protocol),protocol));

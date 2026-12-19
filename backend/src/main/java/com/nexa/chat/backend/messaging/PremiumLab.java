@@ -25,6 +25,17 @@ import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
 final class PremiumLab {
 
   private final boolean unified;
+  final boolean wireTrial;
+  static final String TRIAL = "nexa.premium.v1";
+
+  record Replay(Target scope, UUID subscription, long after) {
+    Replay {
+      if (scope==null || subscription==null || after<0) throw INVALID_REQUEST.failure();
+    }
+  }
+  record TimelinePage(String type, UUID connectionGeneration, UUID subscriptionId, UUID conversationId,
+      UUID lineage, String visibilityRevision, List<Map<String,Object>> items) {}
+
   private final ReplyCandidate replies;
   private final Reactions reactions;
   private final GroupMediaCandidate media;
@@ -49,6 +60,12 @@ final class PremiumLab {
       throw new IllegalStateException("Lab requires read progress");
     unified=env.getProperty("nexa.premium.lab.canonical",Boolean.class,false);
     host=Objects.requireNonNull(inbox.host());
+    wireTrial = env.getProperty("nexa.premium.lab.wire-trial",Boolean.class,false);
+    if (wireTrial && (!unified || env.matchesProfiles("serving-candidate", "production", "prod")
+        || !"nexa_day7_android_disposable".equals(host.storage().queryForObject("select current_database()",String.class))
+        || !Boolean.TRUE.equals(host.storage().queryForObject(
+            "select to_regclass('public.premium_lab_opt_in') is not null",Boolean.class))))
+      throw new IllegalStateException("Wire trial requires an isolated canonical lab");
     var migrations=org.flywaydb.core.Flyway.configure().dataSource(host.storage().getDataSource())
         .locations(unified?new String[]{"classpath:premium-lab","classpath:premium-unified"}:new String[]{"classpath:premium-lab"}).table("premium_lab_history")
         .baselineVersion("0").baselineOnMigrate(true).load();
@@ -531,7 +548,19 @@ final class PremiumLab {
   }
 
   private ResponseEntity<?> canonicalPage(Authentication auth,Target scope,long before,boolean typedOnly) {
-    return ok(host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+    return ok(canonicalRows(auth, scope, before, typedOnly, null));
+  }
+
+  TimelinePage replay(Authentication auth, Replay request, UUID generation) {
+    if (!wireTrial || request.after()<0) throw NOT_FOUND.failure();
+    Target scope=request.scope();
+    return new TimelinePage("timeline.page",generation,request.subscription(),scope.conversation(),
+        scope.lineage(),Long.toString(scope.visibility()),canonicalRows(auth,scope,0,false,request.after()));
+  }
+
+  private List<Map<String,Object>> canonicalRows(Authentication auth,Target scope,long before,
+      boolean typedOnly,Long after) {
+    return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
       boolean group="GROUP".equals(row.type());
       String table=group?"group_candidate_text_messages":"direct_text_messages";
       String links=group?"candidate_group_reply":"candidate_direct_reply";
@@ -543,8 +572,9 @@ final class PremiumLab {
           " m on m.id=v.id left join premium_kinds k on k.mid=m.id left join "+links+
           " l on l.child=m.id left join visible parent on parent.id=l.parent "+
           "where (:before=0 or m.server_sequence<:before) "+(typedOnly?"and k.kind in ('LOCATION','VOICE') ":"")+
-          "order by m.server_sequence desc limit 50",
-          RecipientProgress.params(actor,row).addValue("before",before));
-    }));
+          (after==null ? "order by m.server_sequence desc limit 50"
+              : "and m.server_sequence>:after order by m.server_sequence asc limit 16"),
+          RecipientProgress.params(actor,row).addValue("before",before).addValue("after",after));
+    });
   }
 }
