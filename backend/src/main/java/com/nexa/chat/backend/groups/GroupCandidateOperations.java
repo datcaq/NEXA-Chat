@@ -192,6 +192,19 @@ public final class GroupCandidateOperations {
     });
   }
 
+  /** Read only committed successors of this connection's server-sampled watermark. */
+  public List<Message> liveBatch(VerifiedCaller caller, Membership expected, long after) {
+    requireOutsideTransaction();
+    return execute(() -> {
+      Membership actual = requireCurrentBinding(caller, expected);
+      return jdbc.query("select " + COLUMNS + """
+          from group_candidate_text_messages where conversation_id=? and server_sequence>=?
+          and server_sequence>? and sender_id<>? order by server_sequence limit 16
+          """, GroupCandidateOperations::stored, actual.conversationId(), actual.firstVisibleSequence(),
+          Math.max(expected.liveAfter(), after), caller.userId()).stream().map(Stored::message).toList();
+    });
+  }
+
   public void revalidateSubscription(VerifiedCaller caller, Membership expected) {
     requireOutsideTransaction();
     execute(() -> requireCurrentBinding(caller, expected));

@@ -481,8 +481,8 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     for (Connection connection : connections.values()) {
       for (var binding : connection.groupBindings().entrySet()) {
         try {
-          groups.revalidateSubscription(connection.actor.ownerCaller(), binding.getValue());
-        } catch (GroupProblem denied) {
+          drainGroup(connection, binding.getKey(), binding.getValue());
+        } catch (RuntimeException failure) {
           connection.retireGroup(binding.getKey());
         }
       }
@@ -494,26 +494,60 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       if (target.actor.userId().equals(message.senderUserId())) continue;
       UUID subscription = target.subscription(message.conversationId());
       var membership = target.groupMembership(message.conversationId(), subscription);
-      if (membership == null || Long.parseLong(message.serverSequence()) <= membership.liveAfter()) continue;
-      var ticket = new Output(Map.of("type", "group.message.live", "schemaVersion", 1,
-          "connectionGeneration", target.generation, "subscriptionId", subscription,
-          "conversationId", message.conversationId(), "payload", message), null, subscription, false,
-          new GroupDelivery(message, membership));
-      try {
-        groupBarrier.reached(Stage.BEFORE_ENQUEUE, message, target.actor.userId());
-        groups.requireDelivery(target.actor.ownerCaller(), membership, message.messageId(), () -> target.reserve(ticket));
-        target.publish(ticket);
-      } catch (GroupProblem denied) {
-        target.cancel(ticket);
-        target.retireGroup(subscription);
-        if (denied.status == 503) target.close(CAPACITY);
-        else if (denied.status == 401) target.close(CloseStatus.POLICY_VIOLATION);
-      } catch (DirectRestErrors.Failure denied) {
-        target.cancel(ticket);
-        if (denied.error() == UNAVAILABLE) target.close(CAPACITY);
-        else target.report(denied.error(), false);
-      }
+      if (membership != null) drainGroup(target, subscription, membership);
     }
+  }
+
+  private static final class GroupProgress {
+    final java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
+    long after;
+    GroupProgress(long watermark) { after = watermark; }
+  }
+
+  // Local notification and replica polling share one ordered reader per subscription.
+  // Never hold the connection monitor across a DB transaction or a socket write.
+  private void drainGroup(Connection target, UUID subscription, GroupCandidateOperations.Membership membership) {
+    GroupProgress progress;
+    synchronized (target) {
+      if (target.groupMembership(membership.conversationId(), subscription) != membership) return;
+      progress = target.progress.get(membership.conversationId());
+    }
+    if (!progress.busy.compareAndSet(false, true)) return;
+    try {
+      for (var message : groups.liveBatch(target.actor.ownerCaller(), membership, progress.after)) {
+        if (target.groupMembership(message.conversationId(), subscription) != membership) return;
+        if (!deliverGroup(target, subscription, membership, message)) return;
+        progress.after = Long.parseLong(message.serverSequence());
+      }
+    } catch (GroupProblem denied) {
+      target.retireGroup(subscription);
+    } finally {
+      progress.busy.set(false);
+    }
+  }
+
+  private boolean deliverGroup(Connection target, UUID subscription, GroupCandidateOperations.Membership membership,
+      GroupCandidateOperations.Message message) {
+    var ticket = new Output(Map.of("type", "group.message.live", "schemaVersion", 1,
+        "connectionGeneration", target.generation, "subscriptionId", subscription,
+        "conversationId", message.conversationId(), "payload", message), null, subscription, false,
+        new GroupDelivery(message, membership));
+    try {
+      groupBarrier.reached(Stage.BEFORE_ENQUEUE, message, target.actor.userId());
+      groups.requireDelivery(target.actor.ownerCaller(), membership, message.messageId(), () -> target.reserve(ticket));
+      target.publish(ticket);
+      return true;
+    } catch (GroupProblem denied) {
+      target.cancel(ticket);
+      target.retireGroup(subscription);
+      if (denied.status == 503) target.close(CAPACITY);
+      else if (denied.status == 401) target.close(CloseStatus.POLICY_VIOLATION);
+    } catch (DirectRestErrors.Failure denied) {
+      target.cancel(ticket);
+      if (denied.error() == UNAVAILABLE) target.close(CAPACITY);
+      else target.report(denied.error(), false);
+    }
+    return false;
   }
 
   private static DirectRestErrors.Failure groupFailure(GroupProblem problem) {
@@ -588,16 +622,19 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       bindings.remove(conversation);
       UUID prior = subscriptions.put(conversation, id);
       if (prior != null) observers.remove(prior);
-      groupMemberships.remove(conversation);
+      groupMemberships.remove(conversation); progress.remove(conversation);
       return id;
     }
 
     private final Set<UUID> observers = new java.util.HashSet<>();
 
+    private final Map<UUID, GroupProgress> progress = new HashMap<>();
+
     synchronized void bindGroup(UUID conversation, UUID subscription,
         GroupCandidateOperations.Membership membership, boolean observe) {
       if (!isCurrent() || !subscription.equals(subscriptions.get(conversation))) throw NOT_FOUND.failure();
       groupMemberships.put(conversation, membership);
+      progress.put(conversation, new GroupProgress(membership.liveAfter()));
       if (observe) observers.add(subscription);
     }
 
@@ -665,7 +702,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       observers.remove(id);
       var removed = subscriptions.entrySet().stream().filter(entry -> entry.getValue().equals(id))
           .map(Map.Entry::getKey).findFirst();
-      removed.ifPresent(conversation -> { bindings.remove(conversation); subscriptions.remove(conversation); groupMemberships.remove(conversation); });
+      removed.ifPresent(conversation -> { bindings.remove(conversation); subscriptions.remove(conversation); groupMemberships.remove(conversation); progress.remove(conversation); });
       return removed.isPresent();
     }
 
@@ -793,6 +830,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       synchronized (this) {
         subscriptions.clear();
         groupMemberships.clear();
+        progress.clear();
         reserved.clear();
         queue.clear();
       }

@@ -128,7 +128,10 @@ with contextlib.closing(two.connect(b)) as ws:
     sub(two,b,gen)
     require(not two.request("GET",messages,200,b)["items"],"no prior history")
     packet=payload(owner)
-    ack=two.request("POST",messages,201,a,packet)
+    publisher=one if "--cross" in sys.argv else two
+    ack=publisher.request("POST",messages,201,a,packet)
+    require(two.request("GET",messages,200,b)["items"][0]["messageId"]==ack["messageId"],"replica history")
+    print("PASS commit, node 2 history before LIVE",ack["serverSequence"])
     ws.settimeout(8)
     live=two.frame(ws,"group.message.live")
     require(live["payload"]["messageId"]==ack["messageId"],"first visible LIVE")
