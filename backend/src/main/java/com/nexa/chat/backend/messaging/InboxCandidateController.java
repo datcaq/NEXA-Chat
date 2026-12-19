@@ -187,7 +187,7 @@ final class InboxCandidateController {
   @GetMapping("/api/v1/inbox")
   ResponseEntity<?> inbox(Authentication auth, @RequestParam MultiValueMap<String,String> query) {
     if (host == null) return NOT_FOUND.response();
-    if (!Set.of("filter", "limit", "cursor").containsAll(query.keySet())
+    if (!Set.of("filter", "limit", "cursor", "archived").containsAll(query.keySet())
         || query.values().stream().anyMatch(values -> values.size() != 1)) return INVALID_REQUEST.response();
     String limit = query.getFirst("limit");
     if (limit != null && !limit.matches("[1-9][0-9]?|100")) return INVALID_REQUEST.response();
@@ -199,7 +199,10 @@ final class InboxCandidateController {
       var selected = filter == null ? InboxPages.Filter.ALL : InboxPages.Filter.valueOf(filter);
       int size = limit == null ? 20 : Integer.parseInt(limit);
       String token = query.getFirst("cursor");
-      var result = progress ? host.progressPage(auth, selected, size, token) : host.page(auth, selected, size, token);
+      String archive = query.getFirst("archived");
+      if (archive != null && (!capabilities.containsKey("chat-archive.v1")
+          || !Set.of("true","false").contains(archive))) return INVALID_REQUEST.response();
+      var result = host.page(auth,selected,size,token,progress,archive == null ? null : Boolean.valueOf(archive));
       return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
           new Page(result.items().stream().map(Item::from).toList(), result.next(), result.revision()));
     } catch (InboxPages.CursorFailure bad) {

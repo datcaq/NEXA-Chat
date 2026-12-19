@@ -1369,12 +1369,12 @@ class GroupWssCandidatePostgresTest {
     var features = caps.getBody().required("capabilities");
     assertTrue(features.required("inbox.v1").booleanValue());
     for (String kind : List.of("work","archived")) {
-      String base = "/api/v1/users/me/"+(kind.equals("work")?"work-classification":"archive");
-      String url = base+"/"+dm.conversation();
+      String prefBase = "/api/v1/users/me/"+(kind.equals("work")?"work-classification":"archive");
+      String url = prefBase+"/"+dm.conversation();
       var payload = new java.util.HashMap<String,Object>(Map.of("operationId",UUID.randomUUID(),
           "authorityId",dm.lineage(),kind,true,"expectedRevision",0));
       for (int i=0;i<2;i++) assertEquals(1,request(HttpMethod.PUT,url,a,payload).getBody().required("revision").asLong());
-      assertEquals(dm.conversation().toString(),request(HttpMethod.GET,base,a,null).getBody()
+      assertEquals(dm.conversation().toString(),request(HttpMethod.GET,prefBase,a,null).getBody()
           .required("conversations").get(0).asText());
       payload.put(kind,false);
       assertEquals(409,request(HttpMethod.PUT,url,a,payload).getStatusCode().value());

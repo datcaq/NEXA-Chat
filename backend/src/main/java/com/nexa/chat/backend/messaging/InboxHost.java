@@ -60,11 +60,24 @@ final class InboxHost {
   }
 
   private Result page(Authentication authentication, InboxPages.Filter filter, int limit, String token, boolean enabled) {
+    return page(authentication,filter,limit,token,enabled,null);
+  }
+
+  Result page(Authentication authentication, InboxPages.Filter filter, int limit, String token,
+              boolean enabled, Boolean archived) {
     if (filter == null || limit < 1 || limit > 100) throw new IllegalArgumentException();
     return admitted(authentication, filter, (actor, scopes) -> {
       var states = new HashMap<UUID,RecipientProgress.State>();
+      String partition = "";
+      if (archived != null) {
+        var preferences = new Preferences(jdbc,actor.userId(),"archived");
+        var selected = preferences.selected();
+        scopes = scopes.stream().filter(s ->
+            selected.contains(new Preferences.Key(s.conversation(),s.lineage())) == archived).toList();
+        partition = "archive/"+archived+"/"+preferences.revision();
+      }
       var page = pages.page(actor, scopes, filter, limit, token,
-          enabled ? new RecipientProgress(this) : null, states);
+          enabled ? new RecipientProgress(this) : null, states, partition);
       var titles = new HashMap<UUID,String>();
       scopes.forEach(scope -> titles.put(scope.conversation(), scope.title()));
       return new Result(page.items().stream().map(row -> {
