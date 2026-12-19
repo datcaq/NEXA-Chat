@@ -31,6 +31,14 @@ $trial = Join-Path $env:LOCALAPPDATA ("nexa-trial-" + [guid]::NewGuid())
 ./launch.ps1 -Lab -WireTrial -Directory $trial
 python docs/architecture/tv3/final-runtime/runtime/probe.py $trial --wire-trial
 if ($LASTEXITCODE) { throw "Trial failed" }
-./launch.ps1 -Stop -Directory $trial
 ```
 Only app and replica opt into the protocol trial. The ordinary laboratory profile remains on nexa.premium.lab.v1. Never use the trial against serving or a shared database. The trial does not advertise read-receipt.v1.
+
+## Unsolicited delivery
+After the complete wire trial probe and before stopping the same private stack, run
+```powershell
+python docs/architecture/tv3/final-runtime/runtime/live_push.py $trial
+if ($LASTEXITCODE) { throw "Push probe failed" }
+./launch.ps1 -Stop -Directory $trial
+```
+Use the lab flag explicitly. The sender uses existing authorized writers. The recipient subscribes on the other JVM and sends no timeline.sync. Each frame must match a persisted snapshot row. These are synthetic test inputs, not Android acceptance.

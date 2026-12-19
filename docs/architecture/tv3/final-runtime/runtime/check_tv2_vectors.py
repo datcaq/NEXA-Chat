@@ -2,7 +2,7 @@
 from pathlib import Path
 import os,subprocess as sp,sys,tempfile
 
-pin="16df366e3b9bdccdcd1aa3aa8be7824b9a9a6125"
+pin="634b11a6889649e5146aa9072e23ef6dc899b20f"
 package="com.nexa.chat.feature.messaging.inbox"
 cache=Path(os.environ.get("GRADLE_USER_HOME",Path.home()/".gradle"))/"caches/modules-2/files-2.1"
 jars=[next((cache/group/artifact/version).glob("*/"+artifact+"-"+version+".jar"))

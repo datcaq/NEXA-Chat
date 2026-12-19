@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TV3 isolated unified V4 candidate",
-    "version": "4.0.0-group-candidate",
+    "version": "4.0.0-pre-v4-live",
     "description": "Local only. Legacy 36443. Isolated policy nodes 36444 and 36445. GROUP text LIVE follows the subscribed connection across replicas via committed stream polling. Reconcile HISTORY on reconnect. Public advanced Premium remains OFF."
   },
   "paths": {
@@ -4593,6 +4593,19 @@
       "schema": {
         "$ref": "#/components/schemas/C1Threshold"
       }
+    }
+  },
+  "x-premium-registry": {
+    "status": "TV3 reserved, joint approval pending. Absent or false is OFF. Malformed is unavailable.",
+    "keys": {
+      "read-receipt.v1": "DIRECT",
+      "premium-wss.v1": "DIRECT/GROUP",
+      "reply.v1": "DIRECT/GROUP",
+      "reaction.v1": "DIRECT/GROUP",
+      "group-media.v1": "GROUP",
+      "voice.v1": "DIRECT/GROUP",
+      "location.v1": "DIRECT/GROUP",
+      "canonical-timeline.v1": "DIRECT/GROUP"
     }
   }
 }

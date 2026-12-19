@@ -188,7 +188,7 @@
       }
     }
   ],
-  "description": "Lab replay events. Trial nexa.premium.v1 supports READ_ADVANCED and SUMMARY_CHANGED only. Explicit timeline request/response schemas live in $defs. No public registration.",
+  "description": "Lab read events. Trial nexa.premium.v1 also uses $defs/timelineLive for unsolicited metadata, $defs/timelineSync and $defs/timelinePage for reconciliation. No serving activation.",
   "$defs": {
     "timelineSync": {
       "type": "object",
@@ -305,6 +305,84 @@
           }
         }
       },
+      "additionalProperties": false
+    },
+    "timelineLive": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "timeline.live"
+        },
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lineage": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "visibilityRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "messageId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "serverSequence": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "kind": {
+              "enum": [
+                "TEXT",
+                "MEDIA",
+                "LOCATION",
+                "VOICE"
+              ]
+            },
+            "replyToMessageId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "messageId",
+            "serverSequence",
+            "createdAt",
+            "kind",
+            "replyToMessageId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "connectionGeneration",
+        "subscriptionId",
+        "conversationId",
+        "lineage",
+        "visibilityRevision",
+        "payload"
+      ],
       "additionalProperties": false
     }
   }

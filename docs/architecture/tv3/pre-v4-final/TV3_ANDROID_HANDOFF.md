@@ -1,7 +1,3 @@
-# Android integration
-TV1 reference 54f36e63370644f9895ed0a693b4533a670cb363. TV2 16df366e3b9bdccdcd1aa3aa8be7824b9a9a6125.
-TV2 debug GroupLifecycle.RELEASE pins the old 87c2aeb0 digest. Independently validate the new ZIP and mounted JAR then update that debug pin. Do not remove the integrity check. Run GroupLifecycleExecutableTest with tv2GroupCandidate=true, first same-node then tv2CrossNode=true, following TV2-V4-GROUP-LIFECYCLE.md. Verify rejoin, one canonical HISTORY row, first LIVE within eight seconds, H06 retirement, unrelated room preserved. TV1 should check Inbox/GlobalUnread, Archive/Work, read cursor and restored session on the same build.
-DirectReceiptClient has no public HISTORY DTO. ReactionRepository and GroupMediaTransfer define ports. LabTransport uses api/lab/v3. These are not serving endpoints. Keep unsupported actions unavailable.
-
-## TV2 decision request
-Use TV3_PUBLIC_CONTRACT_DIFF.md with contract-vectors.json. Validate the proposed scope headers, canonical id/sequence mapping and operation keys without changing the existing public APK until agreed. For wire trials use -Lab -WireTrial only. Support timeline.sync afterSequence and timeline.page as an explicit reconciliation pair if accepted. Ordinary serving must still reject protocol selection. READ_ADVANCED and SUMMARY_CHANGED are the only trial read invalidations. Do not expose sender delivery or assume notification push from replay.
+# Android handoff
+TV2 pin 634b11a6889649e5146aa9072e23ef6dc899b20f. G14 Android same-node and cross-node, H06, rejoin and reconnect previously reported against 8d0c85b6 only. Verify the new digest before updating debug pins. No executable APK result is implied here.
+Read TV3_PUBLIC_CONTRACT_DIFF.md and trial-openapi.json. Use only the isolated trial for negotiated timeline.live. Buffer after subscribe, reconcile REST, discard stale generation and scope, deduplicate messageId. Existing PremiumEvents invalidation parsing does not parse this new frame. Keep all new UI controls unavailable on serving until joint acceptance. TV1 owns lifecycle, privacy and user consent. TV2 owns parser and APK validation.

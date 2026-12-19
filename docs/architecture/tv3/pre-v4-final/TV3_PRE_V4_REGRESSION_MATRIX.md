@@ -4,14 +4,14 @@
 |C01|Backend control|See cross-node and relay logs. APK rerun belongs to TV2.|
 |C02|ROOT_CAUSE_UNRESOLVED|Prior bounded runs only. Historical 404 did not justify changing concealment.|
 |C03|LAB_ONLY|DIRECT ACK and HISTORY. TV2/TV3 need public route, evidence revision and nullable sender HISTORY binding. No GROUP disclosure.|
-|C04|CONTRACT_BLOCKED|Exact nexa.premium.v1 trial echo and scoped replay passed on two JVMs. Public selection and event envelope require TV2 agreement. No unsolicited Premium push claim.|
+|C04|CONTRACT_BLOCKED|Exact nexa.premium.v1 trial echo and scoped replay passed on two JVMs. Public selection and event envelope require TV2 agreement. Unsolicited timeline.live metadata verified in trial only.|
 |C05|LAB_ONLY|DIRECT/GROUP visible references and retry conflicts. Public quote redaction and SEND/ACK/HISTORY/LIVE shape pending TV2/TV3.|
 |C06|LAB_ONLY|DIRECT_VISIBLE and SELF_ONLY. TV2/TV3 need public mutation, revision and aggregate event wire.|
 |C07|LAB_ONLY|Ordered atomic settlement, operation cancellation, retry, quota and download. Public operation path and download mapping pending TV2/TV3.|
 |C08|LAB_ONLY|Per-send consent validated. Public representation depends on canonical typed transport.|
 |C09|LAB_ONLY|WAV upload and authorized playback. Public playback and envelope depend on typed transport.|
-|C10|IMPLEMENTATION_PENDING|Canonical snapshot, negotiated timeline.page replay, Voice preview, observed prefix and unread reset verified in trial. TV3 still needs unsolicited typed LIVE and public HISTORY mapping. Do not order ambiguous legacy rows by timestamp. TV1 data policy needed for ambiguous conversion.|
+|C10|IMPLEMENTATION_PENDING|Canonical snapshot, negotiated timeline.page replay, Voice preview, observed prefix and unread reset verified in trial. Bidirectional cross-node trial push verified. Public HISTORY mapping still pending. Do not order ambiguous legacy rows by timestamp. TV1 data policy needed for ambiguous conversion.|
 |C11|Existing controls|No new client acceptance.|
 |C12|Isolated package|No VPS or production activation.|
 
-TV2 reference 16df366e3b9bdccdcd1aa3aa8be7824b9a9a6125, TV2-P2-PREMIUM.md explicitly scopes the six transports to lab. A serving key cannot be inferred from an isolated path.
+TV2 reference 634b11a6889649e5146aa9072e23ef6dc899b20f. Public Premium keys require joint approval. See results.json for this build.
