@@ -192,9 +192,9 @@ print(subprocess.check_output(["docker","stats","--no-stream","--format","{{.CPU
 
 import io, socket
 from PIL import Image
-def binary(method,url,token,status,data=None,extra=None):
-    with contextlib.closing(http.client.HTTPSConnection(one.origin.hostname,one.origin.port)) as conn:
-        conn.sock=one.tls()
+def binary(method,url,token,status,data=None,extra=None,node=one):
+    with contextlib.closing(http.client.HTTPSConnection(node.origin.hostname,node.origin.port)) as conn:
+        conn.sock=node.tls()
         conn.request(method,url,data,{"Authorization":"Bearer "+token,**(extra or {})})
         res=conn.getresponse()
         require(res.status==status,method+" binary status "+str(res.status))
@@ -249,6 +249,28 @@ mid=sent["message"]["messageId"]
 download=messages+"/"+mid+"/attachments/"+file["attachmentId"]
 require(binary("GET",download,b,200)==blob,"direct complete")
 require(row(one)["lastVisibleMessage"]["id"]==mid,"media identity")
+# Two 2 MB writes fit separately after the committed 9 MB, but never together.
+def compete(entry):
+    node,key=entry
+    body=b"%PDF-1.7\n"+b"x"*2000000+b"\n%%EOF\n"
+    with contextlib.closing(http.client.HTTPSConnection(node.origin.hostname,node.origin.port)) as conn:
+        conn.sock=node.tls()
+        conn.request("POST",DIRECT+"/"+cid+"/attachments",body,{"Authorization":"Bearer "+a,
+            "Idempotency-Key":key,"X-Direct-Authority-Id":left["directAuthorityId"],
+            "Content-Type":"application/pdf","X-File-Name":"budget.pdf","X-Content-SHA256":hashlib.sha256(body).hexdigest()})
+        response=conn.getresponse()
+        value=json.loads(response.read())
+        return response.status,value.get("attachmentId"),value.get("code")
+entries=[(one,str(uuid4())),(two,str(uuid4()))]
+with ThreadPoolExecutor(2) as pool:
+    writes=list(pool.map(compete,entries))
+require(sorted(w[0] for w in writes)==[201,429],"quota race "+str([w[0] for w in writes]))
+winner=next(i for i,w in enumerate(writes) if w[0]==201)
+require(writes[1-winner][2]=="RATE_LIMITED","quota error")
+retry=compete((entries[1-winner][0],entries[winner][1]))
+require(retry[0]==200 and retry[1]==writes[winner][1],"quota retry")
+require(sql("select count(*) from media_candidate_uploads where owner_id='"+ids[0]+"' and storage_purged_at is null")=="2","loser rolled back")
+print("PASS DIRECT owner budget across replicas, 201/429 and 200 replay")
 print("PASS DIRECT attachment-only identity and complete download",len(blob))
 with contextlib.closing(http.client.HTTPSConnection(one.origin.hostname,one.origin.port)) as conn:
     conn.sock=one.tls()

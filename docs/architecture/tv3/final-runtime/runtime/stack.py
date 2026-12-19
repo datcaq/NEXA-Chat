@@ -50,7 +50,7 @@ if serving:
         flags=svc["environment"]
         for k in list(flags):
             if k.startswith("NEXA_PREMIUM_LAB_"): del flags[k]
-        flags.update(SPRING_SERVLET_MULTIPART_ENABLED="true",SPRING_SERVLET_MULTIPART_RESOLVE_LAZILY="true",SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE="3MB",SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE="4MB",SPRING_PROFILES_ACTIVE="serving-candidate",NEXA_SERVING_MEDIA="/tmp",
+        flags.update(NEXA_MEDIA_DIRECT_CANDIDATE_OWNER_BUDGET="12000000",SPRING_SERVLET_MULTIPART_ENABLED="true",SPRING_SERVLET_MULTIPART_RESOLVE_LAZILY="true",SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE="3MB",SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE="4MB",SPRING_PROFILES_ACTIVE="serving-candidate",NEXA_SERVING_MEDIA="/tmp",
             NEXA_SERVING_RESERVE="1048576",NEXA_SERVING_WINDOW="5",
             NEXA_SERVING_TRUST_PROXY="true",NEXA_GROUPS_LIFECYCLE_CANDIDATE_ENABLED="false")
         for op in "auth inbox history send progress reaction upload download socket subscribe other".split():

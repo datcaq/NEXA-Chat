@@ -35,6 +35,25 @@ import org.springframework.transaction.support.TransactionTemplate;
     "nexa.auth.postgres-candidate.enabled", "nexa.privacy.postgres-candidate.enabled",
     "nexa.messaging.direct-rest.enabled"}, havingValue = "true")
 class DirectMediaR1 {
+  static final class CapacityExceeded extends RuntimeException {}
+
+  @Value("${nexa.media.direct-candidate.owner-budget:0}")
+  private long ownerBudget;
+
+  // In the same transaction as the new row. A replay does not reserve more bytes.
+  private void checkCapacity(UUID actor) {
+    if (ownerBudget == 0) return;
+    if (ownerBudget < 0 || !Boolean.TRUE.equals(jdbc.queryForObject(
+        "select current_setting('transaction_isolation')='read committed'", Boolean.class)))
+      throw AUTHORITY_UNAVAILABLE.failure();
+    jdbc.queryForList("select pg_advisory_xact_lock(1943841362,hashtext(?))",actor.toString());
+    Boolean admitted=jdbc.queryForObject("""
+        select coalesce(sum(size_bytes),0)<=? from media_candidate_uploads
+        where owner_id=? and storage_purged_at is null
+        """,Boolean.class,ownerBudget,actor);
+    if (!Boolean.TRUE.equals(admitted)) throw new CapacityExceeded();
+  }
+
   static final int CHUNK_BYTES = 65536;
   private final JdbcTemplate jdbc;
   private final DirectMessageStore conversations;
@@ -109,7 +128,10 @@ class DirectMediaR1 {
             """, facts.id(), request.conversation(), actor.userId(), request.key(), current.id(),
             current.generation(), request.name(), facts.contentType(), facts.kind().name(),
             facts.bytes(), facts.sha256());
-        if (inserted == 1) insertChunks(facts, validated);
+        if (inserted == 1) {
+          checkCapacity(actor.userId());
+          insertChunks(facts, validated);
+        }
         return inserted == 1;
       });
       // Admission is independent of storage commit. A revoked grant never discloses the result.

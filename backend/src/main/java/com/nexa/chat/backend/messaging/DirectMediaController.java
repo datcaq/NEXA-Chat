@@ -106,6 +106,11 @@ class DirectMediaController {
     };
   }
 
+  @ExceptionHandler(DirectMediaR1.CapacityExceeded.class)
+  ResponseEntity<?> capacityExceeded() {
+    return error(429,"RATE_LIMITED","Storage budget exhausted");
+  }
+
   @ExceptionHandler(LocalMediaStaging.Rejected.class)
   ResponseEntity<?> invalidMedia(LocalMediaStaging.Rejected rejected) {
     return switch (rejected.failure()) {
