@@ -5,7 +5,7 @@ import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.*;
 import java.util.*;
 import java.util.function.*;
 
-/** Proposed classification sync on the serialized Inbox owner. No transport or endpoint by default. */
+/** Server classification sync on the serialized Inbox owner. No transport or endpoint by default. */
 public final class WorkSyncAdapter implements AutoCloseable {
     public static final class Change {
         public final UUID operationId = UUID.randomUUID();
@@ -69,9 +69,13 @@ public final class WorkSyncAdapter implements AutoCloseable {
     }
 
     public boolean retry(Change change) {
-        return change != null && pending == change && enabled() && bound.valid()
-                && boundRevision.equals(bound.snapshotRevision()) && projection.available()
-                && source.submit(owner,change);
+        if (change == null || pending != change) return false;
+        if (!enabled() || !bound.valid() || !boundRevision.equals(bound.snapshotRevision())
+                || !projection.available()) {
+            invalidate();
+            return false;
+        }
+        return source.submit(owner,change);
     }
 
     public void conflict(Change change) {

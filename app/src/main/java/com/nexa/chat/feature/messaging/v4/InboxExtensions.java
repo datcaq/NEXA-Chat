@@ -16,6 +16,8 @@ public final class InboxExtensions implements AutoCloseable {
     private final Scope owner;
     private final Supplier<Scope> live;
     private final MessagingContractAdapter adapter;
+    private final PreferenceSource remote;
+    private boolean bound;
     private final WorkClassification work;
     private final WorkSyncAdapter sync;
     private final Runnable redraw;
@@ -26,6 +28,7 @@ public final class InboxExtensions implements AutoCloseable {
 
     public InboxExtensions(LinearLayout strip, Scope owner, Supplier<Scope> live,
                            MessagingContractAdapter.Source source, Runnable redraw) {
+        remote = source instanceof PreferenceSource ? (PreferenceSource)source : null;
         this.context = strip.getContext();
         this.owner = owner;
         this.live = live;
@@ -40,14 +43,20 @@ public final class InboxExtensions implements AutoCloseable {
             if (!ready()) { unavailable(); return; }
             archived = !archived;
             workOnly = false;
-            render();
+            if (remote!=null) remote.reload(); else render();
         });
         classified = button(strip,R.string.v4_work,() -> {
             if (!work.available()) { unavailable(); return; }
+            if (archived && remote!=null) {
+                archived = false;
+                remote.reload();
+                return;
+            }
             workOnly = !workOnly;
             archived = false;
             render();
         });
+        if (remote!=null) requests.setVisibility(android.view.View.GONE);
         adapter.observe(this::render);
     }
 
@@ -65,12 +74,17 @@ public final class InboxExtensions implements AutoCloseable {
     private boolean ready() { return active() && adapter.repository().unreadRequests() != null; }
     private void unavailable() { Toast.makeText(context,R.string.v4_off,Toast.LENGTH_SHORT).show(); }
 
-    public void resume() { if (active()) adapter.connect(); }
+    public void resume() { if (active() && remote==null) adapter.connect(); }
 
     public void invalidate() {
         generation++;
         if (dialog != null) dialog.dismiss();
         dialog = null;
+        if (remote!=null) {
+            bound = false;
+            remote.invalidate();
+            adapter.disconnect();
+        }
         sync.invalidate();
         workOnly = false;
     }
@@ -82,13 +96,17 @@ public final class InboxExtensions implements AutoCloseable {
         archived = false;
     }
 
+    public Boolean archivePartition() {
+        return archived && remote!=null && remote.archiveEnabled() ? Boolean.TRUE : null;
+    }
+
     public void resetFilter() { archived = workOnly = false; }
 
     private void render() {
         if (!active()) return;
         generation++;
         if (dialog != null) dialog.dismiss();
-        var count = adapter.repository().unreadRequests();
+        var count = remote==null ? adapter.repository().unreadRequests() : null;
         requests.setText(context.getString(R.string.v4_requests) + (count == null ? "" : " (" + count + ")"));
         redraw.run();
     }
@@ -96,27 +114,59 @@ public final class InboxExtensions implements AutoCloseable {
     public boolean includes(PremiumInboxState state, Summary row) {
         if (!active() || !state.owns(owner,row)) return false;
         if (workOnly && !work.contains(state,row)) return false;
-        if (!ready()) return !archived;
+        if (!ready()) return !archived && (remote==null || !remote.archiveEnabled());
         return !adapter.repository().filter(state,Collections.singletonList(row),archived).isEmpty();
     }
 
+    public boolean awaitingArchive() {
+        return remote!=null && remote.archiveEnabled() && !ready();
+    }
+
+    public boolean archiveFailed() {
+        return remote!=null && remote.archiveFailed();
+    }
+
+    public Long globalUnread(PremiumInboxState complete) {
+        return adapter.repository().globalUnread(complete);
+    }
+
+    public void onSnapshot(PremiumInboxState state) {
+        if (remote!=null && !bound && active()) {
+            bound = true;
+            if (remote.archiveEnabled()) adapter.connect();
+            else archived = false;
+            sync.bind(state);
+        }
+    }
+
     public void bind(InboxProjectionBinding binding, PremiumInboxState state) {
+        onSnapshot(state);
         sync.bind(state);
         archive.setSelected(archived);
         classified.setSelected(workOnly);
         archive.setAlpha(archived ? 1f : .7f);
         classified.setAlpha(workOnly ? 1f : .7f);
-        if (!ready()) return;
+        if (!ready() && !work.available()) return;
         binding.onHold(row -> {
             if (!includes(state,row)) return;
             long ticket = generation;
             boolean target = !archived;
             int label = target ? R.string.v4_archive : R.string.v4_unarchive;
-            dialog = new AlertDialog.Builder(context).setTitle(label)
+            List<String> labels = new ArrayList<>();
+            List<Runnable> actions = new ArrayList<>();
+            if (ready()) {
+                labels.add(context.getString(label));
+                actions.add(() -> adapter.repository().archive(state,row,target));
+            }
+            if (work.available()) {
+                boolean add = !work.contains(state,row);
+                labels.add((add ? "+ " : "− ") + context.getString(R.string.v4_work));
+                actions.add(() -> sync.set(row,add));
+            }
+            dialog = new AlertDialog.Builder(context)
                     .setNegativeButton(android.R.string.cancel,null)
-                    .setPositiveButton(label,(d,which) -> {
-                        if (generation == ticket && includes(state,row))
-                            adapter.repository().archive(state,row,target);
+                    .setItems(labels.toArray(new String[0]),(d,which) -> {
+                        if (generation == ticket && includes(state,row)) actions.get(which).run();
                     }).show();
         });
     }
@@ -153,5 +203,6 @@ public final class InboxExtensions implements AutoCloseable {
         adapter.close();
         sync.close();
         work.close();
+        if (remote!=null) remote.close();
     }
 }

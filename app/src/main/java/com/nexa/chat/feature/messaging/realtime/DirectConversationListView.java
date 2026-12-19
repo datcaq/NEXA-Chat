@@ -135,8 +135,17 @@ public final class DirectConversationListView extends ScrollView implements Auto
         addFilter(Filter.ALL, R.string.inbox_all);
         addFilter(Filter.UNREAD, R.string.inbox_unread);
         addFilter(Filter.GROUP, R.string.home_groups);
-        // No public V4 Source on the current serving contract.
-        extensions = new com.nexa.chat.feature.messaging.v4.InboxExtensions(filters,expected,scope,null,() -> {
+        var source = com.nexa.chat.BuildConfig.DEBUG
+                ? new com.nexa.chat.feature.messaging.v4.PreferenceSource(
+                        new com.nexa.chat.feature.messaging.v4.V4Http(expected,scope,client,origin,
+                                owner::post,rest::invalidate),
+                        rest.projection(),rest::discovery,this::refresh,
+                        failure -> {
+                            if (failure == 404) retireReader();
+                            if (extensions.archiveFailed()) status(R.string.messaging_direct_list_error,true);
+                        })
+                : null;
+        extensions = new com.nexa.chat.feature.messaging.v4.InboxExtensions(filters,expected,scope,source,() -> {
             if (!foreground || !active() || !expected.equals(scope.get()) || !rest.projection().valid()) return;
             if (binding != null) binding.close();
             binding = null;
@@ -269,6 +278,12 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 styleFilter(1, selected == Filter.UNREAD);
                 styleFilter(2, selected == Filter.GROUP);
                 var state = rest.projection();
+                extensions.onSnapshot(state);
+                if (extensions.awaitingArchive()) {
+                    boolean failed = extensions.archiveFailed();
+                    status(failed ? R.string.messaging_direct_list_error : R.string.messaging_direct_list_loading,failed);
+                    return;
+                }
                 if (state.rows(selected).isEmpty()) {
                     noMatch.setVisibility(VISIBLE);
                     return;
@@ -313,7 +328,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                         } else refresh();
                     });
                     reader.onCommitted(() -> {
-                        if (foreground && visible && !closed) rest.refresh(selected);
+                        if (foreground && visible && !closed) rest.refresh(selected,extensions.archivePartition());
                     });
                 }
                 return reader;
@@ -377,10 +392,17 @@ public final class DirectConversationListView extends ScrollView implements Auto
         if (visible) refresh();
     }
 
+    /** Badge input for the global host, only from an unpartitioned ALL load. */
+    public Long globalUnread() {
+        if (rest == null || extensions == null || selected != Filter.ALL
+                || extensions.archivePartition()!=null || !foreground || !active()) return null;
+        return extensions.globalUnread(rest.projection());
+    }
+
     public void refresh() {
         retireReader();
         if (rest == null) legacy();
-        else if (foreground && visible && !closed) rest.refresh(selected);
+        else if (foreground && visible && !closed) rest.refresh(selected,extensions.archivePartition());
     }
 
     private void legacy() {

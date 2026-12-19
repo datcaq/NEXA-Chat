@@ -74,8 +74,12 @@ public final class PremiumInboxWire {
                 bool(field(p,"own")), sender, kind, excerpt);
     }
     public static final class Capabilities {
-        public final boolean inbox, cursor, receipt;
-        private Capabilities(boolean inbox, boolean cursor, boolean receipt) {
+        public final boolean inbox, cursor, receipt, archive, work, sessions;
+        private Capabilities(boolean inbox, boolean cursor, boolean receipt,
+                             boolean archive, boolean work, boolean sessions) {
+            this.archive = inbox && archive;
+            this.work = inbox && work;
+            this.sessions = sessions;
             this.inbox = inbox;
             this.cursor = inbox && cursor;
             this.receipt = this.cursor && receipt;
@@ -89,12 +93,15 @@ public final class PremiumInboxWire {
     public static Capabilities capabilities(String json) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));
-            if (!root.has("capabilities")) return new Capabilities(false, false, false);
+            if (!root.has("capabilities")) return new Capabilities(false, false, false, false, false, false);
             JsonObject caps = object(root.get("capabilities"));
             JsonElement enabled = caps.get("inbox.v1");
             return new Capabilities(enabled != null && bool(enabled),
                     caps.has("read-cursor.v1") && bool(caps.get("read-cursor.v1")),
-                    caps.has("read-receipt.v1") && bool(caps.get("read-receipt.v1")));
+                    caps.has("read-receipt.v1") && bool(caps.get("read-receipt.v1")),
+                    caps.has("chat-archive.v1") && bool(caps.get("chat-archive.v1")),
+                    caps.has("work-classification.v1") && bool(caps.get("work-classification.v1")),
+                    caps.has("session-management.v1") && bool(caps.get("session-management.v1")));
         } catch (RuntimeException invalid) { throw new IOException("Invalid capabilities", invalid); }
     }
     static long bigint(String value) {

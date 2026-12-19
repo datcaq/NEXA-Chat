@@ -57,6 +57,8 @@ public final class PremiumInboxRestController implements AutoCloseable {
         this.callback = Objects.requireNonNull(callback);
         this.state = new PremiumInboxState(scope);
     }
+    public PremiumInboxWire.Capabilities discovery() { return live(generation) ? capabilities : null; }
+
     public boolean supportsUnread() { return capabilities != null && capabilities.cursor; }
 
     public ReadCursorClient reader(PremiumInboxState.Summary row) {
@@ -84,13 +86,18 @@ public final class PremiumInboxRestController implements AutoCloseable {
     public void refresh() { refresh(PremiumInboxState.Filter.ALL); }
 
     public void refresh(PremiumInboxState.Filter filter) {
+        refresh(filter, null);
+    }
+
+    /** null loads all partitions. A partition change always starts a new cursor chain. */
+    public void refresh(PremiumInboxState.Filter filter, Boolean archived) {
         Objects.requireNonNull(filter);
         if (closed) return;
         long id = generation + 1;
         invalidate();
         if (!live(id)) return;
         notifyMain(id, Event.LOADING);
-        worker.execute(() -> load(id, filter));
+        worker.execute(() -> load(id, filter, archived, true));
     }
     private static final class UnsupportedEndpoint extends IOException {}
 
@@ -124,11 +131,7 @@ public final class PremiumInboxRestController implements AutoCloseable {
             return new String(bytes, StandardCharsets.UTF_8);
         } finally { if (running == call) running = null; }
     }
-    private void load(long id, PremiumInboxState.Filter filter) {
-        load(id, filter, true);
-    }
-
-    private void load(long id, PremiumInboxState.Filter filter, boolean canRestart) {
+    private void load(long id, PremiumInboxState.Filter filter, Boolean archived, boolean canRestart) {
         try {
             String discovery = request(id, origin.newBuilder().encodedPath("/api/v1/capabilities").build());
             var discovered = PremiumInboxWire.capabilities(discovery);
@@ -147,6 +150,10 @@ public final class PremiumInboxRestController implements AutoCloseable {
                 if (!live(id) || ++pages > 100) throw new IOException("Pagination limit");
                 HttpUrl.Builder url = origin.newBuilder().encodedPath("/api/v1/inbox")
                         .addQueryParameter("filter", requested.name()).addQueryParameter("limit","100");
+                if (archived != null) {
+                    if (!discovered.archive) throw new UnsupportedEndpoint();
+                    url.addQueryParameter("archived", archived.toString());
+                }
                 if (cursor != null) url.addQueryParameter("cursor",cursor);
                 PremiumInboxWire.Page page = PremiumInboxWire.page(request(id,url.build()));
                 if (revision == null) revision = page.revision;
@@ -177,7 +184,7 @@ public final class PremiumInboxRestController implements AutoCloseable {
             });
         } catch (InvalidatedPage stale) {
             // Rediscover capability and rebuild from scratch. Never mix grants across pages.
-            if (canRestart && live(id)) load(id, filter, false);
+            if (canRestart && live(id)) load(id, filter, archived, false);
             else notifyMain(id, Event.FAILED);
         } catch (UnsupportedEndpoint missing) {
             notifyMain(id, Event.UNSUPPORTED);
