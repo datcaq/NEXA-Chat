@@ -72,25 +72,28 @@ final class GroupMediaCandidate {
 
   UUID settle(Authentication auth,Target target,UUID key,String caption,List<UUID> uploads) {
     var ordered=List.copyOf(uploads);
-    if (ordered.isEmpty() || new HashSet<>(ordered).size()!=ordered.size()) throw INVALID_REQUEST.failure();
+    if (ordered.isEmpty() || ordered.size()>8 || new HashSet<>(ordered).size()!=ordered.size()) throw INVALID_REQUEST.failure();
     var caller=DirectVerifiedPrincipal.from(auth).ownerCaller();
     var db=host.storage();
-    return CandidateGroupSend.apply(groups,caller,target.conversation(),target.lineage(),key,caption==null || caption.isEmpty()?"[Attachment]":caption,result->{
+    boolean hasCaption=caption!=null && !caption.isEmpty();
+    return CandidateGroupSend.apply(groups,caller,target.conversation(),target.lineage(),key,hasCaption?caption:"[Attachment]",result->{
       if (result.membership().visibilityRevision()!=target.visibility()) throw MEMBERSHIP_CHANGED.failure();
       UUID id=result.message().messageId();
       if (!result.created()) {
         var linked=db.queryForList("select id from candidate_group_upload where message_id=? order by ordinal",UUID.class,id);
-        if (!linked.equals(ordered)) throw new ReplyCandidate.Changed();
+        if (!linked.equals(ordered) || !Boolean.valueOf(hasCaption).equals(db.queryForObject(
+            "select caption_present from candidate_group_upload where message_id=? and ordinal=0",
+            Boolean.class,id))) throw new ReplyCandidate.Changed();
         return;
       }
       for (int i=0;i<ordered.size();i++) {
         int changed;
         try {
           changed=db.update("""
-            update candidate_group_upload set message_id=?,ordinal=? where id=? and actor=? and conversation_id=?
+            update candidate_group_upload set message_id=?,ordinal=?,caption_present=? where id=? and actor=? and conversation_id=?
             and period=? and visibility=? and message_id is null and expires_at>clock_timestamp()
             and encode(sha256(content),'hex')=checksum
-            """,id,i,ordered.get(i),caller.userId(),target.conversation(),target.lineage(),target.visibility());
+            """,id,i,hasCaption,ordered.get(i),caller.userId(),target.conversation(),target.lineage(),target.visibility());
         } catch(org.springframework.dao.DataAccessException failure) {
           if (failure.getMostSpecificCause() instanceof java.sql.SQLException sql && "P4201".equals(sql.getSQLState()))
             throw new TransferBudget.Exhausted();

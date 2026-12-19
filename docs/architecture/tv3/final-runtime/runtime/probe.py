@@ -269,6 +269,18 @@ settled=one.request("POST",ga+"/media",200,a,bare)
 require(two.request("POST",ga+"/media",200,a,bare)==settled,"no caption retry")
 two.request("POST",ga+"/media",409,a,dict(bare,attachmentIds=ordered[::-1]))
 require(group(two,b)["lastVisibleMessage"]["kind"]=="FILE","projected media kind")
+one.request("POST",ga+"/media",409,a,dict(bare,body="[Attachment]"))
+require(two.request("POST",ga+"/media",200,a,dict(bare,body=""))==settled,"empty caption retry")
+batch=[staged("application/pdf",pdf+b" "*i) for i in range(1,9)]
+packet={"clientMessageId":str(uuid4()),"attachmentIds":batch}
+one.request("POST",ga+"/media",400,a,dict(packet,attachmentIds=batch+[str(uuid4())]))
+one.request("POST",ga+"/media",400,a,dict(packet,attachmentIds=[batch[0],batch[0]]))
+committed=one.request("POST",ga+"/media",200,a,packet)
+require(two.request("POST",ga+"/media",200,a,packet)==committed,"eight attachments replay")
+for i,attachment in enumerate(batch,1):
+    resource=gb+"/history/"+committed["messageId"]+"/media/"+attachment
+    require(raw("GET",resource,b,200)==pdf+b" "*i,"ordered bytes")
+print("PASS caption sentinel, eight attachments, duplicate and oversize rejection")
 print("PASS ordered GROUP captionless retry and reorder conflict")
 # Isolated rehearsal only. Move the policy through limiting states, then restore it.
 def budget(field,value):
