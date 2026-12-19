@@ -1,5 +1,47 @@
 # TV2 / TV3 Premium public contract freeze — pre-V4
 
+## Wire trial alignment at TV3 8bb8af5b
+
+This section supersedes the earlier blanket negotiation freeze only for the explicit disposable wire trial. The [TV3 diff](https://github.com/datcaq/NEXA-Chat/blob/8bb8af5bfe5174d10a262cab7aaf29a3ad6da7f1/docs/architecture/tv3/pre-v4-final/TV3_PUBLIC_CONTRACT_DIFF.md) references an older Android revision. The Android parent here is 634b11a6889649e5146aa9072e23ef6dc899b20f. Preserve its verified GROUP release pin and G14 evidence. This separate artifact is for the lab trial.
+
+### Gate and field decisions
+
+The [serving OpenAPI](https://github.com/datcaq/NEXA-Chat/blob/8bb8af5bfe5174d10a262cab7aaf29a3ad6da7f1/docs/architecture/tv3/final-runtime/serving-openapi.json) still declares 28 paths. Its required keys are inbox.v1, read-cursor.v1 and read-receipt.v1. Optional keys are session-management.v1, chat-archive.v1, work-classification.v1, global-unread.v1 and password-change.v1. Preserve existing independent checks. Receipt remains false.
+
+TV2 accepts the proposed spellings for discussion only. Missing or unregistered means OFF. No additional capability was added to Android. R and M in the following table mean the conversation or group and its message resource as defined by the TV3 diff. None of the proposed routes below is dispatched.
+
+| Surface | TV2 decision and exact remaining difference |
+|---|---|
+| read-receipt.v1 | DIRECT only. Empty recipient PUT M/delivery → 204 and sender GET M/receipt are proposals. Existing isolated receipt fields messageId, deliveredAt and readAt match. Both times must be present, each nullable. Both null means UNKNOWN. Committed read permits SEEN with deliveredAt still null. Otherwise only persisted recipient evidence permits DELIVERED. Do not infer from SEND ACK. Sender HISTORY nesting and disclosure remain unsigned. Trial does not request receipt evidence or accept DELIVERY_CONFIRMED. |
+| premium-wss.v1 | Only the trial executes exact singleton offer and echo nexa.premium.v1 on authenticated /realtime 101. Ordinary lab retains nexa.premium.lab.v1. Existing connection.ready and POST /realtime/subscriptions supply generation and subscription. premium.sync uses conversationId, lineage, visibilityRevision, afterRead and afterDelivery. Only READ_ADVANCED and SUMMARY_CHANGED reach the existing scoped invalidation parser. Same revision can occur on both. Deduplicate eventId and allow gaps. No push guarantee. |
+| reply.v1 | Agree clientMessageId, body and replyToMessageId on TEXT SEND. ACK fields messageId, clientMessageId and nullable replyToMessageId match the lab. Public LIVE and HISTORY lack the nullable target. Keep separate authorized lookup in lab. Remove hidden quotes. Require target in ordered operation fingerprint, concealed 404 for hidden parent and conflict 409 for a changed visible parent. |
+| reaction.v1 | Agree GET/PUT M/reactions with operationId, expectedRevision and nullable emoji for remove. Match messageId, revision, mine nullable, counts and scope. Decimal string counts, actor revision, DIRECT_VISIBLE or GROUP SELF_ONLY. No roster. TV3 must confirm same-revision peer aggregate refresh on SUMMARY_CHANGED and publish public schemas. |
+| group-media.v1 | Lab upload returns attachmentId distinct from operationId. Cancel by operation before settlement. Proposed R/uploads/{operationId} and R/messages MEDIA must retain X-Content-SHA256, ordered 1–8 distinct attachmentIds, optional body and atomic commitment. Metadata id,mime,length,sha agrees. Decide whole-file streaming versus 65536-byte offset chunks, cutoff on revoke, quota and retry before binding. |
+| voice.v1 | Agree audio/wav PCM_S16LE mono 16000 Hz, 60000 ms and 2000000 bytes maximum, mime,codec,rate,samples,millis,bytes,sha256. Public voice-uploads, clientMessageId equal to stage operationId, VOICE SEND and M/audio remain proposed. Preserve checksum across retries and authorized playback. |
+| location.v1 | Agree per-send consent true, finite point.latitude, point.longitude and optional accuracyMeters. Typed detail uses accuracy rather than accuracyMeters. VOICE location fields are null. LOCATION sha256 is null. No coordinates in events or Inbox. Public LOCATION SEND and authorized M/typed need approval. |
+| canonical-timeline.v1 | Accept the trial mapping id → messageId and sequence → serverSequence solely for validation and invalidation. Typed detail uses seq, page uses sequence, never both. created_at is an instant. Captures include +07:00 offsets despite proposed UTC. Confirm public timestamp format, DIRECT type versus GROUP messageType and FILE/IMAGE/VIDEO preview mapping. Do not merge typed rows into public HISTORY or LIVE. |
+
+Agree in principle to X-Direct-Authority or X-Membership-Period plus X-Visibility-Revision for new subresources only. Keep existing SEND and upload headers unchanged. The lab uses room/lineage/revision in its private path. Do not send an actor field or reuse an operation across actors, resources or lineages. Replay requires the identical ordered payload. The trial does not define new HTTP errors or mutations.
+
+### Trial binding and TV1 integration
+
+Integrate this cumulative branch once on a TV1 integration worktree. Keep the release build unchanged. Do not enable the trial for Final APK. TV1 should preserve the ChatTools subscription overload carrying both UUIDs and both foreground owners. No new dialer, renderer, persisted replay cache or automatic polling. Keep TV1 GROUP history refresh and TV2 retirement. Do not substitute the trial JAR for the GROUP serving pin.
+
+Only for an independently verified isolated stack launched with -Lab -WireTrial use debug properties -PnexaStageDisposableLab=true -PnexaPremiumWireTrial=true -PnexaStageGroup=true and set nexaAuthBaseUrl to the trusted bare HTTPS app or replica origin on 33444 or 33445. Existing authenticated admission and TLS hostname verification remain mandatory. Rebuild without those flags for normal use. No fallback to an alternative protocol.
+
+After current subscription and HISTORY, timeline.sync sends conversationId, lineage, visibilityRevision and afterSequence as strings. timeline.page echoes scope plus connectionGeneration and subscriptionId, not afterSequence. Validate up to 16 ascending canonical rows with id, sequence, created_at, own, kind, quote and lane. No contiguous sequence assumption. Only a complete page may advance the in-memory cursor and invalidate the projection. Subsequent explicit refreshes can request the next page. Reconnect starts at zero after REST recovery. The page is not a durable history or delivery acknowledgment. The [event schema](https://github.com/datcaq/NEXA-Chat/blob/8bb8af5bfe5174d10a262cab7aaf29a3ad6da7f1/docs/architecture/tv3/final-runtime/events.schema.json) puts timelineSync and timelinePage in $defs, outside the invalidation oneOf.
+
+### Evidence
+
+[Release tv3-pre-v4-wire-8bb8af5bfe](https://github.com/datcaq/NEXA-Chat/releases/tag/tv3-pre-v4-wire-8bb8af5bfe), tested source b04ba34a638a91a6ce7047a6a24c36742dc66c11.
+ZIP SHA-256 d9346191279e61f0b085aeb5617359a8e78a9ded20c694f179afbcb4a2ec6f66.
+JAR SHA-256 67b3af28eba6de94a7490c4266abe1d318b99c34f9887070a8dceac69116fea7. Verified ZIP, JAR, three mounted JARs and disposable CA with 127.0.0.1 SAN.
+
+* Official host Python probe.py --wire-trial against Java completed with 33 PASS checkpoints. Unauthenticated offer 401, mixed offer 400. DIRECT and GROUP singleton negotiation and two replay positions matched REST, including typed preview, unread and cursor. No Android live claim.
+* Focused Android JVM and MockWebServer with trial build flags 107 passed. Default build 82 passed. Suites overlap. Seven WireTrialTest cases use synthetic [captured vectors](https://github.com/datcaq/NEXA-Chat/blob/8bb8af5bfe5174d10a262cab7aaf29a3ad6da7f1/docs/architecture/tv3/pre-v4-final/contract-vectors.json). Release Java compile passed. No G14 rerun or device acceptance in this delivery.
+
+## Earlier freeze record
+
 **Decision: freeze the existing boundary. Public Premium transport OFF.** This is the TV2 compatibility proposal for joint sign-off. TV3 has published no new serving fields. TV1 may consume the existing baseline and the [Android G14 retest](TV2-V4-GROUP-LIFECYCLE.md). This document neither registers an operation nor claims joint approval.
 
 ## Immutable inputs
