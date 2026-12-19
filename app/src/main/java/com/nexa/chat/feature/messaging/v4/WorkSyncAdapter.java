@@ -5,9 +5,24 @@ import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.*;
 import java.util.*;
 import java.util.function.*;
 
-/** Read-only projection on the serialized Inbox owner. No transport or endpoint by default. */
+/** Proposed classification sync on the serialized Inbox owner. No transport or endpoint by default. */
 public final class WorkSyncAdapter implements AutoCloseable {
+    public static final class Change {
+        public final UUID operationId = UUID.randomUUID();
+        public final UUID conversationId, authorityId;
+        public final boolean work;
+        public final long expectedRevision;
+
+        private Change(Summary row, boolean work, long revision) {
+            conversationId = row.conversationId();
+            authorityId = row.directAuthorityId() == null ? row.membershipPeriod() : row.directAuthorityId();
+            this.work = work;
+            expectedRevision = revision;
+        }
+    }
+
     public interface Source {
+        default boolean submit(Scope owner, Change change) { return false; }
         boolean enabled(Scope scope);
         Runnable subscribe(Scope scope, String inboxRevision, Consumer<Snapshot> receive);
     }
@@ -32,6 +47,40 @@ public final class WorkSyncAdapter implements AutoCloseable {
     private final Source source;
     private Runnable cancel = () -> {};
     private boolean closed, subscribed;
+    private Change pending;
+    private PremiumInboxState bound;
+    private String boundRevision;
+    private long confirmed = -1;
+
+    // Serialize against the account snapshot. Retry only an ambiguous submission.
+    public boolean set(Summary row, boolean value) {
+        if (!enabled() || bound == null || !bound.valid() || !boundRevision.equals(bound.snapshotRevision())) {
+            invalidate();
+            return false;
+        }
+        if (confirmed < 0 || !projection.available() || row == null || !bound.owns(owner,row)
+                || projection.contains(bound,row) == value) return false;
+        if (pending != null) return false;
+        Change change = new Change(row,value,confirmed);
+        pending = change;
+        if (source.submit(owner,change)) return true;
+        if (pending == change) pending = null;
+        return false;
+    }
+
+    public boolean retry(Change change) {
+        return change != null && pending == change && enabled() && bound.valid()
+                && boundRevision.equals(bound.snapshotRevision()) && projection.available()
+                && source.submit(owner,change);
+    }
+
+    public void conflict(Change change) {
+        if (change == null || pending != change) return;
+        PremiumInboxState inbox = bound;
+        invalidate();
+        changed.run();
+        bind(inbox);
+    }
 
     public WorkSyncAdapter(Scope owner, Supplier<Scope> live, WorkClassification projection,
                            Source source, Runnable changed) {
@@ -48,7 +97,8 @@ public final class WorkSyncAdapter implements AutoCloseable {
 
     public void bind(PremiumInboxState inbox) {
         if (!enabled() || !inbox.valid()) { invalidate(); return; }
-        if (subscribed) return;
+        if (subscribed && bound == inbox && boundRevision.equals(inbox.snapshotRevision())) return;
+        if (subscribed) invalidate();
         Object ticket = projection.ticket();
         String revision = inbox.snapshotRevision();
         Map<UUID,Summary> rows = new HashMap<>();
@@ -56,6 +106,8 @@ public final class WorkSyncAdapter implements AutoCloseable {
             if (!inbox.owns(owner,row)) return;
             rows.put(row.conversationId(),row);
         }
+        bound = inbox;
+        boundRevision = revision;
         subscribed = true;
         Runnable stop = source.subscribe(owner,revision,snapshot -> {
             if (ticket != projection.ticket()) return;
@@ -71,7 +123,11 @@ public final class WorkSyncAdapter implements AutoCloseable {
                 if (row == null || !inbox.owns(owner,row)) return;
                 matches.add(row);
             }
-            if (projection.replace(ticket,owner,snapshot.revision,inbox,matches)) changed.run();
+            if (projection.replace(ticket,owner,snapshot.revision,inbox,matches)) {
+                confirmed = snapshot.revision;
+                pending = null;
+                changed.run();
+            }
         });
         if (ticket != projection.ticket()) stop.run();
         else cancel = stop;
@@ -79,6 +135,10 @@ public final class WorkSyncAdapter implements AutoCloseable {
 
     public void invalidate() {
         subscribed = false;
+        pending = null;
+        bound = null;
+        boundRevision = null;
+        confirmed = -1;
         projection.invalidate();
         Runnable stop = cancel;
         cancel = () -> {};

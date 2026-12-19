@@ -6,6 +6,42 @@ import java.util.UUID;
 public final class CallSignalingDispatcher implements CallSignalingPort, AutoCloseable {
     private final CallSignalingPort writer;
     private DirectCall call;
+    private final java.util.Set<UUID> operations = new java.util.HashSet<>();
+
+    /** PROPOSED decoded DIRECT envelope. Sender and generation come from the verified channel. */
+    public static final class Signal {
+        final UUID callId, conversationId, authorityId, operationId, eventId;
+        final long revision;
+        final Kind type;
+        final String sdp;
+        final IceCandidateQueue.Candidate ice;
+
+        public Signal(UUID callId, UUID conversationId, UUID authorityId, UUID operationId, UUID eventId,
+                      long revision, Kind type, String sdp, IceCandidateQueue.Candidate ice) {
+            this.callId = callId;
+            this.conversationId = conversationId;
+            this.authorityId = authorityId;
+            this.operationId = operationId;
+            this.eventId = eventId;
+            this.revision = revision;
+            this.type = type;
+            this.sdp = sdp;
+            this.ice = ice;
+        }
+    }
+
+    public boolean receive(CallAdmission generation, UUID sender, Signal signal) {
+        if (closed || call == null || generation == null || generation != call.scope
+                || !generation.valid() || !generation.direct() || signal == null
+                || !generation.id.equals(signal.callId)
+                || !generation.chat.conversation.equals(signal.conversationId)
+                || !generation.chat.lineage.equals(signal.authorityId)
+                || signal.operationId == null || !operations.add(signal.operationId)) return false;
+        if (receive(generation, sender, signal.eventId, signal.revision, signal.type, signal.sdp, signal.ice))
+            return true;
+        operations.remove(signal.operationId);
+        return false;
+    }
     private boolean closed;
     private final java.util.Set<UUID> admitted = new java.util.HashSet<>();
 
@@ -16,6 +52,7 @@ public final class CallSignalingDispatcher implements CallSignalingPort, AutoClo
     boolean bind(DirectCall next) {
         if (closed || writer == OFF || !next.scope.valid() || call != null && !call.terminal()
                 || admitted.size() >= 1024 || !admitted.add(next.id())) return false;
+        operations.clear();
         call = next;
         return true;
     }
@@ -37,6 +74,7 @@ public final class CallSignalingDispatcher implements CallSignalingPort, AutoClo
 
     @Override public void close() {
         closed = true;
+        operations.clear();
         admitted.clear();
         if (call != null) call.close();
         call = null;

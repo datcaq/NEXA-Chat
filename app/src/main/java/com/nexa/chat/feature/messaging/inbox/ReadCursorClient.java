@@ -117,12 +117,13 @@ public final class ReadCursorClient implements AutoCloseable {
 
     /** Supply the entire authorized HISTORY before any viewport observations. Never include LIVE. */
     public void history(UUID id, UUID authority, String groupVisibility, Map<Long, UUID> persisted) {
-        if (!active() || loaded) return;
+        if (!active()) return;
         if (!conversation.equals(id) || !lineage.equals(authority)
                 || (group ? !visibility.equals(groupVisibility) : groupVisibility != null)) {
             close();
             return;
         }
+        if (loaded) return;
         for (var entry : persisted.entrySet()) {
             if (entry.getKey() <= 0 || entry.getValue() == null || !ids.add(entry.getValue())) {
                 close();

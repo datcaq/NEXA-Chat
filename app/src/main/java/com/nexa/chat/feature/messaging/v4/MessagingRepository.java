@@ -12,7 +12,8 @@ public final class MessagingRepository implements AutoCloseable {
     private final Supplier<Scope> live;
     private final MessagingContract port;
     private final Map<UUID, Request> pending = new LinkedHashMap<>();
-    private final Set<UUID> archived = new HashSet<>();
+    private final Map<UUID, UUID> archived = new HashMap<>();
+    private final Set<UUID> peers = new HashSet<>();
     private final Map<UUID, Command> inFlight = new HashMap<>();
     private long revision = -1;
     private Object generation = new Object();
@@ -35,27 +36,35 @@ public final class MessagingRepository implements AutoCloseable {
     public void reconnect() {
         generation = new Object();
         pending.clear();
+        peers.clear();
         archived.clear();
         ready = false;
     }
 
 
     /** Complete authorized snapshot, never inferred from local message arrival. */
-    public boolean replace(Object ticket, Scope owner, long next, List<Request> requests, Set<UUID> archive) {
+    public boolean replace(Object ticket, Scope owner, long next, List<Request> requests, Map<UUID, UUID> archive) {
         if (archive == null || requests == null || !current() || ticket != generation || !scope.equals(owner) || next < 0
                 || next < revision || ready && next == revision) return false;
-        for (UUID id : archive) if (id == null) return false;
+        for (UUID id : archive.keySet()) if (id == null || archive.get(id) == null) return false;
         Map<UUID, Request> rows = new LinkedHashMap<>();
         for (Request row : requests) {
-            if (row == null || rows.put(row.id, row) != null) return false;
+            if (row == null || (!scope.account().equals(row.recipient) && !scope.account().equals(row.sender))
+                    || rows.put(row.id, row) != null) return false;
         }
         pending.clear();
-        for (Request row : rows.values()) if (row.status == Status.PENDING) pending.put(row.id, row);
+        peers.clear();
+        for (Request row : rows.values()) if (row.status == Status.PENDING) {
+            boolean incoming = scope.account().equals(row.recipient);
+            peers.add(incoming ? row.sender : row.recipient);
+            if (incoming) pending.put(row.id, row);
+        }
         archived.clear();
-        archived.addAll(archive);
+        archived.putAll(archive);
         revision = next;
         ready = true;
-        inFlight.values().removeIf(c -> !eligible(c.target, c.action)
+        inFlight.values().removeIf(c -> !eligible(c.target, c.action, c.authorityId)
+                || c.expectedRevision != null && c.expectedRevision != pending.get(c.target).revision
                 || !grants.getOrDefault(c.target, () -> true).get());
         grants.keySet().retainAll(inFlight.keySet());
         return true;
@@ -75,20 +84,28 @@ public final class MessagingRepository implements AutoCloseable {
     public List<Summary> filter(PremiumInboxState inbox, List<Summary> rows, boolean archivedOnly) {
         Map<UUID, Summary> result = new LinkedHashMap<>();
         if (current() && ready) for (Summary row : rows) {
-            if (inbox.owns(scope, row) && archived.contains(row.conversationId()) == archivedOnly)
+            if (inbox.owns(scope, row) && authority(row).equals(archived.get(row.conversationId())) == archivedOnly)
                 result.put(row.conversationId(), row);
         }
         return new ArrayList<>(result.values());
     }
 
+    private static UUID authority(Summary row) {
+        return row.directAuthorityId() != null ? row.directAuthorityId() : row.membershipPeriod();
+    }
+
+    public boolean request(UUID recipient) {
+        return submit(recipient, Action.REQUEST, null);
+    }
+
     public boolean decide(UUID request, boolean accept) {
-        return submit(request, accept ? Action.ACCEPT : Action.DECLINE);
+        return submit(request, accept ? Action.ACCEPT : Action.REJECT, null);
     }
 
     public boolean archive(PremiumInboxState inbox, Summary row, boolean value) {
         if (!current() || row == null || !inbox.owns(scope, row)) return false;
         UUID id = row.conversationId();
-        if (!submit(id, value ? Action.ARCHIVE : Action.UNARCHIVE)) return false;
+        if (!submit(id, value ? Action.ARCHIVE : Action.UNARCHIVE, authority(row))) return false;
         if (inFlight.containsKey(id)) {
             var original = new java.lang.ref.WeakReference<>(row);
             grants.put(id, () -> {
@@ -99,15 +116,17 @@ public final class MessagingRepository implements AutoCloseable {
         return true;
     }
 
-    private boolean eligible(UUID target, Action action) {
+    private boolean eligible(UUID target, Action action, UUID authority) {
+        if (action == Action.REQUEST) return target != null && !target.equals(scope.account()) && !peers.contains(target);
         if (action == Action.ARCHIVE || action == Action.UNARCHIVE)
-            return archived.contains(target) == (action == Action.UNARCHIVE);
+            return authority.equals(archived.get(target)) == (action == Action.UNARCHIVE);
         return pending.containsKey(target);
     }
 
-    private boolean submit(UUID target, Action action) {
-        if (!current() || !ready || !eligible(target, action) || inFlight.containsKey(target)) return false;
-        Command command = new Command(scope, target, action, revision);
+    private boolean submit(UUID target, Action action, UUID authority) {
+        if (!current() || !ready || !eligible(target, action, authority) || inFlight.containsKey(target)) return false;
+        Command command = new Command(scope, target, action,
+                action == Action.ACCEPT || action == Action.REJECT ? pending.get(target).revision : null, authority);
         inFlight.put(target, command);
         if (port.submit(command)) return true;
         inFlight.remove(target, command);

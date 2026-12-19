@@ -33,9 +33,9 @@ public class InboxExtensionsDeviceTest {
                 var tools = new InboxExtensions(strip,scope,() -> scope,source,() -> {});
                 tools.resume();
                 var pending = new MessagingContract.Request(randomUUID(),randomUUID(),
-                        MessagingContract.Status.PENDING,true);
+                        scope.account(),1,MessagingContract.Status.PENDING,true);
                 callbacks.get(0).snapshot(scope,1,Collections.singletonList(pending),
-                        Collections.singleton(row.conversationId()));
+                        Collections.singletonMap(row.conversationId(),row.membershipPeriod()));
                 assertTrue(((Button)strip.getChildAt(0)).getText().toString().endsWith("(1)"));
                 assertFalse(tools.includes(state,row));
                 strip.getChildAt(1).performClick();
@@ -43,7 +43,7 @@ public class InboxExtensionsDeviceTest {
                 assertEquals(Integer.valueOf(6),row.unreadCount());
                 tools.pause();
                 tools.resume();
-                callbacks.get(0).snapshot(scope,2,Collections.singletonList(pending),Collections.emptySet());
+                callbacks.get(0).snapshot(scope,2,Collections.singletonList(pending),Collections.emptyMap());
                 assertFalse(((Button)strip.getChildAt(0)).getText().toString().endsWith("(1)"));
                 tools.close();
                 assertFalse(tools.includes(state,row));
