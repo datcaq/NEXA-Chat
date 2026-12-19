@@ -1,12 +1,12 @@
 {
-  "base": "8bb8af5bfe5174d10a262cab7aaf29a3ad6da7f1",
-  "tested": "e0d21fe1fe6e5b20afdfa06c694647582fe5c8ba",
-  "tree": "99950ba848915fb76f261c9d9edecd0d686091f9",
-  "backend": "ab9139f3580eae657ef8daab93676cd5da1255e9",
-  "sha256": "74c6eb74234e3a6784d934465f7d1f369f15b296e9d9af8db3eba6f3bdbb183d",
-  "size": 61722513,
+  "base": "d33251eb7b0e8fcb21a528f6414347cf7b182301",
+  "tested": "dc10c087caf4d1d75d04e5bfa25bb3b3de2d9c7c",
+  "tree": "fcde378865ec5c9adf73a7be38af3a4e9f60ac49",
+  "backend": "e4b30ad953a4e31c83bf1a9824f0dd7968271220",
+  "sha256": "aee9d75b271f1df59157358b05a6fa5421f7e7f97c7067a5508fac2f840179bd",
+  "size": 61722698,
   "maven": {
-    "passed": 380,
+    "passed": 382,
     "failed": 0,
     "errors": 0,
     "skipped": 0,
@@ -16,93 +16,23 @@
   "android": "pending for this digest",
   "mediaCause": "ROOT_CAUSE_UNRESOLVED",
   "publicPremium": "OFF",
-  "tv2": "634b11a6889649e5146aa9072e23ef6dc899b20f",
-  "priorRun": {
-    "exit": 1,
-    "passed": 371,
-    "failed": 1,
-    "errors": 1,
-    "skipped": 0,
-    "note": "Forced media link rollback expected 503, got 404. Independent PostgreSQL Testcontainer startup error. Same-source retry with new disposable database."
-  },
-  "settlement": {
-    "passed": 3,
-    "exit": 0
-  },
+  "tv2": "25896921d705b17bc507a8b0df8647316eb701c5",
   "logs": {
-    "pkg1-live4/Verify.log": "208daa5351d06e17fc53bf383a62051bdad89833aeec4eb607042ad4d8fc40b6",
-    "live-lab4-start.log": "feb60bdc0fa020a3e88fd8a2cd063c641155771481eba806716e0599061d3aaa",
-    "live-lab4-probe.log": "eeb78017a4914dac99b67ecc670ff307f376268c534dbd6a7045fce7b8038c16",
-    "live-lab4-parser.log": "f9be268c497d1d6ddbeddfce865fa3115dc840fd75f597da435fc4f2436edaae",
-    "live-lab4-push.log": "e7560f9d4879dfdc5dac99e2b35bb3efd6604d907e2f7b9a6b200126c24e4c64",
-    "live-serving4-start.log": "e1d01d97c1763923b405722ed89a87be0167f7bddf5f7706195ffdd65a9732eb",
-    "live-serving4-cross.log": "7bed109a11402f8ab4308bbcd652450bd2e5c6de7f7d3326078412eac13de02e",
-    "live-serving4-load.log": "9b4591fc15a7eb5e40481ac6e8cbf78ee8da9153fc4c2b24d22584be94c91854",
-    "live-policy4-start.log": "4d6cd73d4b800389660b8b7701bab86585840747f2d08ac0ad8fde7cd7fb05b6",
-    "live-policy4-badge.log": "35046acb596a653d972ca0b38fc9a0b447b7da97447814bd141ca7811fd9dd1c",
-    "live-policy4-password.log": "eafc1e3fd74c8c6781eb55dd479bece7d5f45f22d7617c043652a6906b0d9fe8",
-    "fix4-friend-before.log": "b212b68db6fd689a9d2f1976508d07001e24b1aa62df64403ff6d76026f78f13",
-    "fix4-friend-writer.log": "dc4f2236335ca7fd3ddcb407287baed5c188e203ef36af0b59665a975f1a903a",
-    "fix4-friend-after.log": "413393d52f9328d2299c5321505d6e1ad9d7154f961120b53f4e7e339ed56c84",
-    "pkg1-live4/Settlement.log": "0e45fdfbc051be9a99c7cc487c1e8666187df9c21a745d0016210c8a82421ce3",
-    "pkg1-live3/Verify.log": "75d69bd85c367e03f3071332d7a44df1b2442bda04bd621bef7194a9117c3675",
-    "live-policy2-password.log": "fe0f33ab8a3a9593506f1d6c953ebadf1a3db44a7bab4bb3177a552df330b6f9"
+    "Settlement.log": "da09aaf898a3635276e4fa657d8336b83849cc4d3608f246b13c128781520953",
+    "Verify.log": "4d25e6bb24e618dc96c59cffeabcda50133cacfda0dab6c86d7be30e6e96a5b8",
+    "public5-start.log": "08089960e5ed80399e0fa4e7d2a609b8a23a9548f39e1ae6daaae751a1fa2786",
+    "public5-cross.log": "b084ffae4402c030e05f15028fb6b0f99b480ed44058b9804282348701df53fd",
+    "public5-rollback.log": "730842de8c585854e4fc2c2d1bc530e0084fa1762bac507dc386c2ff2b9af691",
+    "public5-media.log": "19eb37288158a5cb31acd67e1b93909d51622cc38690de64bfadddfa17f763ef"
   },
   "observations": {
-    "live-lab4-start.log": [],
-    "live-lab4-probe.log": [
-      "PASS real HTTPS A/B/C, WSS v2, timestamp, preview",
-      "PASS two-node first observed prefix",
-      "PASS UNREAD=1 and v3.1 projection",
-      "PASS nullable UNKNOWN, own ACK and outsider denied",
-      "PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2",
-      "PASS unauthenticated 401 and mixed protocol 400",
-      "PASS recipient ACK and authorized sender history",
-      "PASS negotiated WSS replay across replicas",
-      "PASS concealed self-reference and changed authorized parent conflict",
-      "PASS reply + scoped reaction DIRECT_VISIBLE",
-      "PASS official trial exact offer/echo, replay, voice preview, typed unread and cursor DIRECT",
-      "PASS fenced snapshot identity and quote",
-      "PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial",
-      "PASS no GROUP ACK or sender disclosure",
-      "PASS concealed self-reference and changed authorized parent conflict",
-      "PASS reply + scoped reaction SELF_ONLY",
-      "PASS official trial exact offer/echo, replay, voice preview, typed unread and cursor GROUP",
-      "PASS fenced snapshot identity and quote",
-      "PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial",
-      "PASS GROUP upload/retry/settle/download",
-      "PASS caption sentinel, eight attachments, duplicate and oversize rejection",
-      "PASS ordered GROUP captionless retry and reorder conflict",
-      "PASS concurrent upload retry, pending/committed/capacity rejection, release",
-      "PASS full file bytes 11000016",
-      "PASS PNG JPEG MP4 structure, MIME, hash, expiry, cancellation, concurrent settlement, rollback, cross-account denial",
-      "PASS voice and media after process restart",
-      "PASS cancellation, logout and removal during download plus interrupted upload",
-      "PASS GROUP observed prefix, outsider denial, retirement and fresh period",
-      "PASS HTTP leave during upload and download, stale settlement and old attachment after rejoin",
-      "PASS retired session rejected across instances",
-      "PASS restored 9 table digests including Flyway lineage on isolated clone",
-      "PASS clone GROUP and VOICE byte checksums with linkage",
-      "PASS populated typed data rejected by migration precondition on restored clone"
-    ],
-    "live-lab4-parser.log": [
-      "PASS pinned TV2 capability and Inbox parsers",
-      "PASS parser gates and duplicate suppression, no official handshake claimed"
-    ],
-    "live-lab4-push.log": [
-      "PASS unsolicited DIRECT 33444 33445 [('TEXT', '7'), ('LOCATION', '8'), ('VOICE', '9'), ('MEDIA', '10'), ('TEXT', '11')]",
-      "PASS unsolicited DIRECT 33445 33444 [('TEXT', '12'), ('LOCATION', '13'), ('VOICE', '14'), ('MEDIA', '15'), ('TEXT', '16')]",
-      "PASS unsolicited GROUP 33444 33445 [('TEXT', '2'), ('LOCATION', '3'), ('VOICE', '4'), ('MEDIA', '5'), ('TEXT', '6')]",
-      "PASS unsolicited GROUP 33445 33444 [('TEXT', '7'), ('LOCATION', '8'), ('VOICE', '9'), ('MEDIA', '10'), ('TEXT', '11')]"
-    ],
-    "live-serving4-start.log": [],
-    "live-serving4-cross.log": [
+    "public5-cross.log": [
       "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
-      "PASS reconnect denied 2026-12-19T16:06:09.475724+00:00",
+      "PASS reconnect denied 2026-12-19T16:26:34.598923+00:00",
       "PASS retired period LEFT duplicate 204, stale REST 404",
       "PASS commit, node 2 history before LIVE 6",
       "PASS G14 new period, gap hidden, first LIVE and single history row 6",
-      "PASS reconnect denied 2026-12-19T16:06:14.916500+00:00",
+      "PASS reconnect denied 2026-12-19T16:26:40.177371+00:00",
       "PASS retired period REMOVED duplicate 204, stale REST 404",
       "PASS transfer retry, conflict and reverse ownership",
       "PASS cross-node burst B>A ['7', '8', '9', '10']",
@@ -110,38 +40,27 @@
       "PASS concurrent two-publisher order ['15', '16']",
       "PASS restart, history reconciliation, new generation LIVE"
     ],
-    "live-serving4-load.log": [
-      "PASS official protocol not echoed, authenticated legacy fallback on both nodes",
-      "PASS two subscriptions, 20 ordered unique messages + replay + second room, elapsed ms 2740",
-      "PASS independent retirement, generation replacement and delivery"
-    ],
-    "live-policy4-start.log": [],
-    "live-policy4-badge.log": [
+    "public5-rollback.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
-      "PASS unavailable preference storage returns 503",
-      "PASS two-node first observed prefix",
-      "PASS UNREAD=1 and v3.1 projection",
-      "PASS DIRECT unknown, Work, archive, incoming, unarchive, delivery and read races",
-      "PASS GROUP account isolation, multi-page aggregate and stale cursor",
-      "PASS restart, GROUP HTTP leave, rejoin, block and retirement"
+      "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+      "forced linkage witness 1|t unchanged True",
+      "PASS 36444 36445 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
+      "forced linkage witness 1|t unchanged True",
+      "PASS 36445 36444 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
+      "PASS 36444 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY",
+      "PASS 36445 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY"
     ],
-    "live-policy4-password.log": [
-      "PASS revoked issuer and mismatched credential binding",
-      "PASS purpose, wrong credentials, 429, TTL, digest, ownership, session, unchanged, byte limit and expiry",
-      "PASS database failure rolled back proof and account",
-      "PASS active GROUP WSS retired within ms from race start 2660",
-      "PASS single winner, login race, 72 UTF-8 bytes, refresh/access retirement, replay, preservation and log scan"
-    ],
-    "fix4-friend-before.log": [
+    "public5-media.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
-      "PASS marked before unfriend"
-    ],
-    "fix4-friend-writer.log": [
-      "PASS concurrent password rotation, single winner and retired caller"
-    ],
-    "fix4-friend-after.log": [
-      "PASS unfriend both preferences hidden",
-      "PASS refriend both preferences hidden"
+      "PASS media 0 replay + recipient download + unrelated concealment",
+      "PASS restart after upload and current grant check",
+      "PASS media 1 replay + recipient download + unrelated concealment",
+      "PASS media 2 replay + recipient download + unrelated concealment",
+      "PASS media 3 replay + recipient download + unrelated concealment"
     ]
+  },
+  "settlement": {
+    "passed": 3,
+    "exit": 0
   }
 }

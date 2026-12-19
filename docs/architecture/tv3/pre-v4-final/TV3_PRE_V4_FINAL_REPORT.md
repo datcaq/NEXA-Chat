@@ -1,12 +1,9 @@
 # PRE_V4_PARTIAL_EXPLICIT_BLOCKERS_REMAIN
 
-Tested commit e0d21fe1fe6e5b20afdfa06c694647582fe5c8ba, backend tree ab9139f3580eae657ef8daab93676cd5da1255e9. JAR SHA-256 74c6eb74234e3a6784d934465f7d1f369f15b296e9d9af8db3eba6f3bdbb183d.
-Java 21, Maven 3.9.16 clean verify, PostgreSQL 16.16. All 380 tests passed. See suites.tsv and results.json for run-level evidence. HTTP and WSS probes are separate.
+Tested commit dc10c087caf4d1d75d04e5bfa25bb3b3de2d9c7c, backend tree e4b30ad953a4e31c83bf1a9824f0dd7968271220. JAR SHA-256 aee9d75b271f1df59157358b05a6fa5421f7e7f97c7067a5508fac2f840179bd.
+Maven clean verify 382 passed, 0 failures, 0 errors, 0 skipped. The three focused Settlement tests overlap the full suite. See suites.tsv and results.json.
 
-An earlier run on this commit had one forced media linkage 404 instead of 503 and one Testcontainers startup error. The independent Settlement suite passed 3/3 and the clean rerun passed 380/380 with no test changes.
+Only serving was exercised for this artifact. Separate public from inherited lab vectors. The registry rejects unsupported activation and mixed profiles exclude trial controllers and scheduling. Both serving JVMs verified expired upload concealment and forced linkage failure after PostgreSQL reached a synthetic trigger. No sequence, message or linkage survived failure. Retry created exactly one row. An authorized replay returned the same ACK and HISTORY identity. No conclusion about the historical intermittent 404.
+DIRECT WSS LIVE was observed locally on each JVM with cross-node replay. GROUP delivery was exercised across nodes. Android acceptance pending.
 
-An additional concurrent password test on 43df638 returned 503 during session revocation. PostgreSQL reported a deadlock between account and session locks. The session fence now materializes the verified owner lock before the joined row lock. The same password test on this build required one winner, old bearer retirement and rejection of replay.
-
-The isolated opt-in trial delivered 20 unsolicited timeline.live metadata frames between JVMs in both directions for DIRECT and GROUP. The probe checks canonical identity against persisted rows without subscriber sync. Reconnect still requires replay or refetch. Serving keeps Premium keys absent or false. No Android APK result on this build.
-
-TV2 and TV3 must settle the public transport differences listed in TV3_PUBLIC_CONTRACT_DIFF.md before activation. TV3 still needs public typed SEND/HISTORY, embedded sender receipt reconciliation and reaction invalidations. TV1 must resolve ambiguous legacy conversion policy. Historical DIRECT media 404 remains unresolved. No shared deployment.
+TV2 25896921d705b17bc507a8b0df8647316eb701c5 reserves typed replay for trial only. Public receipts and sender HISTORY disclosure, typed transport, Reply, Reaction, GROUP MEDIA and Premium negotiation remain unsigned. TV1 must settle legacy retention and disclosure. TV2 and TV3 must freeze transport details before registration. Production remains off.

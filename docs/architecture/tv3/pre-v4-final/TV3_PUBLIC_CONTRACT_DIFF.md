@@ -1,6 +1,6 @@
 # TV2 decision diff — Premium on the existing socket and canonical store
 
-Serving activation OFF. Joint approval pending. TV2 634b11a6889649e5146aa9072e23ef6dc899b20f, TV2-PREMIUM-PUBLIC-CONTRACT-FREEZE.md, LabTransport, LabMessages, LabMedia, LabTyped, LabSocket and PremiumEvents. Existing behavior is defined in serving-openapi.json (serving) and openapi.json (debug lab). LabTransport constructs /api/lab/v3/{room}/{lineage}/{revision}. Do not rewrite that prefix or send lab credentials to another host.
+Serving activation OFF. Joint approval pending. TV2 25896921d705b17bc507a8b0df8647316eb701c5, TV2-PREMIUM-PUBLIC-CONTRACT-FREEZE.md, LabTransport, LabMessages, LabMedia, LabTyped, LabSocket and PremiumEvents. Existing behavior is defined in serving-openapi.json (serving) and openapi.json (debug lab). LabTransport constructs /api/lab/v3/{room}/{lineage}/{revision}. Do not rewrite that prefix or send lab credentials to another host.
 
 ## Common rules to decide
 R = /api/v1/conversations/{conversationId} for DIRECT or /api/v1/groups/{group} for GROUP. M = R/messages/{messageId}. Reuse the authenticated bearer session. Never supply an actor in the body. Preserve the existing SEND fields and headers. For new subresources propose X-Direct-Authority for DIRECT or X-Membership-Period for GROUP and X-Visibility-Revision for both. Revalidate current scope at dispatch. Discard cached evidence, media and resume checkpoints on account, session, period, grant or visibility change.

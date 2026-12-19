@@ -6,7 +6,10 @@ $rt = Join-Path $env:LOCALAPPDATA ("nexa-" + [guid]::NewGuid())
 ./launch.ps1 -Directory $rt
 $tools = "docs/architecture/tv3/final-runtime/runtime"
 python "$tools/cross_node.py" $rt
-python "$tools/relay_load.py" $rt
+python "$tools/public_settlement.py" $rt
+if ($LASTEXITCODE) { throw "Public rollback regression failed" }
+python "$tools/direct_reliability.py" $rt
+if ($LASTEXITCODE) { throw "Media reliability probe failed" }
 ./launch.ps1 -Directory $rt -Stop
 ```
 Use only a new directory. The first probe restarts the disposable DB and JVMs. Keep accounts.json and all private material local.
@@ -42,3 +45,5 @@ if ($LASTEXITCODE) { throw "Push probe failed" }
 ./launch.ps1 -Stop -Directory $trial
 ```
 Use the lab flag explicitly. The sender uses existing authorized writers. The recipient subscribes on the other JVM and sends no timeline.sync. Each frame must match a persisted snapshot row. These are synthetic test inputs, not Android acceptance.
+
+Run once in a fresh disposable stack. The rollback probe creates a synthetic upload, expires a second one, and installs a transaction failure trigger scoped to the first UUID. Its independent sequence witnesses linkage before rollback. Both objects are dropped in finally. Never point at shared data.

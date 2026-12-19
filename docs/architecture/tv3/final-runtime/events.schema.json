@@ -384,6 +384,173 @@
         "payload"
       ],
       "additionalProperties": false
+    },
+    "servingDirectTextSend": {
+      "type": "object",
+      "required": [
+        "type",
+        "schemaVersion",
+        "conversationId",
+        "payload"
+      ],
+      "properties": {
+        "type": {
+          "const": "message.send"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "directAuthorityId",
+            "clientMessageId",
+            "body"
+          ],
+          "properties": {
+            "directAuthorityId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "clientMessageId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "body": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "servingDirectTextAck": {
+      "type": "object",
+      "required": [
+        "type",
+        "schemaVersion",
+        "payload"
+      ],
+      "properties": {
+        "type": {
+          "const": "message.ack"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "messageId",
+            "clientMessageId",
+            "conversationId",
+            "senderId",
+            "serverSequence",
+            "createdAt",
+            "persisted"
+          ],
+          "properties": {
+            "messageId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "clientMessageId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "conversationId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "senderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "serverSequence": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "persisted": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "servingDirectTextLive": {
+      "type": "object",
+      "required": [
+        "type",
+        "schemaVersion",
+        "connectionGeneration",
+        "subscriptionId",
+        "conversationId",
+        "payload"
+      ],
+      "properties": {
+        "type": {
+          "const": "message.live"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "messageId",
+            "senderId",
+            "serverSequence",
+            "createdAt",
+            "body"
+          ],
+          "properties": {
+            "messageId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "senderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "serverSequence": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "body": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     }
   }
 }
