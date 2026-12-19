@@ -224,7 +224,6 @@
     <string name="session_restoring">Periksa sesi Anda.</string>
     <string name="session_uncertain">Hasil yang tidak diketahui. Tandatangani dan Tandatangan lagi.</string>
     <string name="unblock_confirm">Buka blokir? Obrolan tidak akan dibuka kembali.</string>
-    <string name="v4_account">Edit profil Anda dan kontrol siapa yang dapat menemukan Anda melalui telepon. Perubahan kata sandi, perubahan telepon, pengelolaan perangkat dan penghapusan akun tidak tersedia di server ini.</string>
     <string name="v4_archive">Arsipkan</string>
     <string name="v4_archived">Diarsipkan</string>
     <string name="v4_disable">Matikan kamera</string>

@@ -224,7 +224,6 @@
     <string name="session_restoring">セッションをチェックする...</string>
     <string name="session_uncertain">未知の結果を更新します。 再び登録して、再びサインします。</string>
     <string name="unblock_confirm">ブロックを解除しますか？チャットは自動的に再開されません。</string>
-    <string name="v4_account">プロフィールを編集し、電話であなたを見つけることができる人をコントロールします。 パスワードの変更、電話の変更やデバイス管理、アカウントの削除は、このサーバーでは利用できません。</string>
     <string name="v4_archive">アーカイブ</string>
     <string name="v4_archived">アーカイブ済み</string>
     <string name="v4_disable">カメラをオフ</string>

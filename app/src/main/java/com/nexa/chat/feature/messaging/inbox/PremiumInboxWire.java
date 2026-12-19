@@ -74,11 +74,13 @@ public final class PremiumInboxWire {
                 bool(field(p,"own")), sender, kind, excerpt);
     }
     public static final class Capabilities {
-        public final boolean inbox, cursor, receipt;
-        private Capabilities(boolean inbox, boolean cursor, boolean receipt) {
+        public final boolean inbox, cursor, receipt, archive, work;
+        private Capabilities(boolean inbox, boolean cursor, boolean receipt, boolean archive, boolean work) {
             this.inbox = inbox;
             this.cursor = inbox && cursor;
             this.receipt = this.cursor && receipt;
+            this.archive = inbox && archive;
+            this.work = inbox && work;
         }
     }
 
@@ -89,18 +91,46 @@ public final class PremiumInboxWire {
     public static Capabilities capabilities(String json) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));
-            if (!root.has("capabilities")) return new Capabilities(false, false, false);
+            if (!root.has("capabilities")) return new Capabilities(false, false, false, false, false);
             JsonObject caps = object(root.get("capabilities"));
             JsonElement enabled = caps.get("inbox.v1");
             return new Capabilities(enabled != null && bool(enabled),
                     caps.has("read-cursor.v1") && bool(caps.get("read-cursor.v1")),
-                    caps.has("read-receipt.v1") && bool(caps.get("read-receipt.v1")));
+                    caps.has("read-receipt.v1") && bool(caps.get("read-receipt.v1")),
+                    caps.has("chat-archive.v1") && bool(caps.get("chat-archive.v1")),
+                    caps.has("work-classification.v1") && bool(caps.get("work-classification.v1")));
         } catch (RuntimeException invalid) { throw new IOException("Invalid capabilities", invalid); }
     }
     static long bigint(String value) {
         if (value == null || !value.matches("0|[1-9][0-9]{0,18}"))
             throw new IllegalArgumentException("Invalid unsigned bigint");
         return Long.parseLong(value);
+    }
+
+    private static long preferenceRevision(JsonObject root) throws IOException {
+        var revision = field(root, "revision");
+        if (!revision.isJsonPrimitive() || !revision.getAsJsonPrimitive().isNumber())
+            throw new IOException("Expected integer revision");
+        try { return bigint(revision.getAsString()); }
+        catch (IllegalArgumentException invalid) { throw new IOException("Invalid revision", invalid); }
+    }
+
+    static long preferences(String json, Set<UUID> admitted, Set<UUID> selected) throws IOException {
+        JsonObject root = object(JsonParser.parseString(json));
+        var rows = field(root, "conversations");
+        if (root.size() != 2 || !rows.isJsonArray()) throw new IOException("Invalid preference snapshot");
+        for (JsonElement item : rows.getAsJsonArray()) {
+            UUID id = uuid(item);
+            if (!admitted.contains(id) || !selected.add(id)) throw new IOException("Invalid preference row");
+        }
+        return preferenceRevision(root);
+    }
+
+    static long confirmation(String json, UUID conversation, String field, boolean expected) throws IOException {
+        var root = object(JsonParser.parseString(json));
+        if (root.size() != 3 || !conversation.equals(uuid(field(root, "conversationId")))
+                || bool(field(root, field)) != expected) throw new IOException("Mismatched preference update");
+        return preferenceRevision(root);
     }
 
     public static Page page(String json) throws IOException {

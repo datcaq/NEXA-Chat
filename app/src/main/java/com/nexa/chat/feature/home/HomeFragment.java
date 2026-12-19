@@ -24,6 +24,32 @@ public final class HomeFragment extends Fragment {
     }
 
     private Runnable signOut, create;
+    private java.util.function.Supplier<SessionManagement> securityFactory;
+    private AccountSecurity security;
+
+    public void bindSecurity(java.util.function.Supplier<SessionManagement> factory) {
+        securityFactory = factory;
+    }
+
+    void security(Runnable profile, Runnable privacy) {
+        if (security != null) security.close();
+        // Public password rotation is not registered on the unified runtime.
+        security = new AccountSecurity(this, securityFactory == null ? null : securityFactory.get(),
+                null, signOut, profile, privacy);
+    }
+
+    public void closeSecurity() {
+        if (security != null) {
+            security.close();
+            security = null;
+        }
+    }
+
+    @Override public void onStop() {
+        closeSecurity();
+        super.onStop();
+    }
+
     private androidx.activity.OnBackPressedCallback back;
 
     public void bindMenu(Runnable signOut, Runnable create) {

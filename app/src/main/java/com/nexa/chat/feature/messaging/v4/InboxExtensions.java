@@ -19,47 +19,95 @@ public final class InboxExtensions implements AutoCloseable {
     private final WorkClassification work;
     private final WorkSyncAdapter sync;
     private final Runnable redraw;
-    private final Button requests, archive, classified;
+    private final Button requests, archive;
+    private final java.util.function.BooleanSupplier archiveGate;
+    private final boolean requestsEnabled;
+    private final WorkSyncAdapter.Source workSource;
+    private boolean connected, failed;
     private AlertDialog dialog;
-    private boolean archived, workOnly, closed;
+    private boolean archived, closed;
     private long generation;
 
     public InboxExtensions(LinearLayout strip, Scope owner, Supplier<Scope> live,
                            MessagingContractAdapter.Source source, Runnable redraw) {
+        this(strip, owner, live, source, source != null, source != null, redraw);
+    }
+
+    /** Each feature is admitted separately by the authenticated transport owner. */
+    public InboxExtensions(LinearLayout strip, Scope owner, Supplier<Scope> live,
+                           MessagingContractAdapter.Source source, boolean allowArchive,
+                           boolean allowRequests, Runnable redraw) {
+        this(strip, owner, live, source, () -> allowArchive, allowRequests, redraw);
+    }
+
+    public InboxExtensions(LinearLayout strip, Scope owner, Supplier<Scope> live,
+                           MessagingContractAdapter.Source source, java.util.function.BooleanSupplier allowArchive,
+                           boolean allowRequests, Runnable redraw) {
         this.context = strip.getContext();
+        archiveGate = () -> source != null && allowArchive.getAsBoolean();
+        requestsEnabled = source != null && allowRequests;
+        workSource = source instanceof WorkSyncAdapter.Source ? (WorkSyncAdapter.Source) source : null;
         this.owner = owner;
         this.live = live;
         this.redraw = redraw;
         adapter = new MessagingContractAdapter(owner,live,source);
         work = new WorkClassification(owner,live);
-        sync = new WorkSyncAdapter(owner,live,work,
-                source instanceof WorkSyncAdapter.Source ? (WorkSyncAdapter.Source)source : null,
-                () -> strip.post(this::render));
+        sync = new WorkSyncAdapter(owner,live,work,workSource,() -> strip.post(this::render));
         requests = button(strip,R.string.v4_requests,this::requests);
         archive = button(strip,R.string.v4_archived,() -> {
-            if (!ready()) { unavailable(); return; }
+            if (!archiveEnabled()) { unavailable(); return; }
+            if (failed) { retry(); return; }
+            if (!ready()) return;
             archived = !archived;
-            workOnly = false;
             render();
         });
-        classified = button(strip,R.string.v4_work,() -> {
-            if (!work.available()) { unavailable(); return; }
-            workOnly = !workOnly;
-            archived = false;
-            render();
-        });
-        // The host supplies a local-only chip until a Work source is bound.
-        if (!(source instanceof WorkSyncAdapter.Source)) classified.setVisibility(android.view.View.GONE);
         adapter.observe(this::render);
+        adapter.onFailure(() -> {
+            failed = true;
+            render();
+        });
+    }
+
+    public boolean archived() { return archived; }
+    public boolean archiveEnabled() { return active() && archiveGate.getAsBoolean(); }
+    public boolean serverWork() { return active() && workSource != null && workSource.enabled(owner); }
+    public boolean loadFailed() { return archiveEnabled() && failed; }
+    public boolean loading() { return archiveEnabled() && !failed && !ready(); }
+
+    public void retry() {
+        if (!active()) return;
+        connected = false;
+        resume();
+        render();
+    }
+
+    public void updateBadges(PremiumInboxState state, TextView unread) {
+        unread.setText(R.string.inbox_unread);
+        if (!archiveEnabled() || !ready() || failed) return;
+        unread.setText(badge(R.string.inbox_unread, adapter.repository().unread(state, false)));
+        if (!adapter.repository().savingArchive())
+            archive.setText(badge(R.string.v4_archived, adapter.repository().unread(state, true)));
+    }
+
+    private String badge(int label, Long total) {
+        return total == null || total <= 0 ? context.getString(label)
+                : context.getString(R.string.p1_archive_badge, context.getString(label), total);
     }
 
     private Button button(LinearLayout strip, int label, Runnable action) {
         var button = new Button(context,null,0);
         button.setText(label);
         button.setAllCaps(false);
-        button.setMinHeight(Math.round(48 * context.getResources().getDisplayMetrics().density));
+        float density = context.getResources().getDisplayMetrics().density;
+        button.setTextSize(14);
+        button.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        button.setMinHeight(Math.round(48 * density));
+        button.setMinimumHeight(Math.round(48 * density));
+        button.setStateListAnimator(null);
         button.setOnClickListener(v -> { if (active()) action.run(); });
-        strip.addView(button);
+        var layout = new LinearLayout.LayoutParams(-2, -2);
+        layout.setMarginEnd(Math.round(8 * density));
+        strip.addView(button, layout);
         return button;
     }
 
@@ -67,49 +115,63 @@ public final class InboxExtensions implements AutoCloseable {
     private boolean ready() { return active() && adapter.repository().unreadRequests() != null; }
     private void unavailable() { Toast.makeText(context,R.string.v4_off,Toast.LENGTH_SHORT).show(); }
 
-    public void resume() { if (active()) adapter.connect(); }
+    public void resume() {
+        if (!archiveEnabled()) archived = false;
+        if (!active() || connected || !(archiveEnabled() || requestsEnabled)) return;
+        connected = true;
+        failed = false;
+        if (archiveEnabled()) archive.setText(R.string.p1_archive_loading);
+        adapter.connect();
+    }
 
     public void invalidate() {
         generation++;
         if (dialog != null) dialog.dismiss();
         dialog = null;
         sync.invalidate();
-        workOnly = false;
+        if (connected) adapter.disconnect();
+        connected = failed = false;
+        archive.setText(R.string.v4_archived);
+        requests.setText(R.string.v4_requests);
     }
 
     public void pause() {
         invalidate();
-        adapter.disconnect();
-        requests.setText(R.string.v4_requests);
         archived = false;
     }
 
-    public void resetFilter() { archived = workOnly = false; }
+    public void resetFilter() { archived = false; }
 
     private void render() {
         if (!active()) return;
         generation++;
         if (dialog != null) dialog.dismiss();
-        var count = adapter.repository().unreadRequests();
+        if (archiveEnabled()) {
+            int label = failed ? R.string.p1_archive_retry : !ready() ? R.string.p1_archive_loading
+                    : adapter.repository().savingArchive() ? R.string.p1_archive_saving : R.string.v4_archived;
+            archive.setText(label);
+        }
+        var count = requestsEnabled ? adapter.repository().unreadRequests() : null;
         requests.setText(context.getString(R.string.v4_requests) + (count == null ? "" : " (" + count + ")"));
         redraw.run();
     }
 
     public boolean includes(PremiumInboxState state, Summary row) {
         if (!active() || !state.owns(owner,row)) return false;
-        if (workOnly && !work.contains(state,row)) return false;
-        if (!ready()) return !archived;
+        if (!archiveEnabled()) return true;
+        if (!ready() || failed) return false;
         return !adapter.repository().filter(state,Collections.singletonList(row),archived).isEmpty();
     }
 
     public void bind(InboxProjectionBinding binding, PremiumInboxState state) {
         sync.bind(state);
-        archive.setSelected(archived);
-        classified.setSelected(workOnly);
-        archive.setAlpha(archived ? 1f : .7f);
-        classified.setAlpha(workOnly ? 1f : .7f);
-        if (!ready()) return;
-        binding.onHold(row -> {
+        if (serverWork() && work.available()) {
+            binding.bindConfirmedWork(row -> work.contains(state, row), (row, value) -> {
+                if (includes(state, row) && !sync.set(row, value)) unavailable();
+            });
+        }
+        if (!archiveEnabled() || !ready() || failed || adapter.repository().savingArchive()) return;
+        binding.onHold(archived ? R.string.v4_unarchive : R.string.v4_archive, row -> {
             if (!includes(state,row)) return;
             long ticket = generation;
             boolean target = !archived;
@@ -117,14 +179,15 @@ public final class InboxExtensions implements AutoCloseable {
             dialog = new AlertDialog.Builder(context).setTitle(label)
                     .setNegativeButton(android.R.string.cancel,null)
                     .setPositiveButton(label,(d,which) -> {
-                        if (generation == ticket && includes(state,row))
-                            adapter.repository().archive(state,row,target);
+                        if (generation != ticket || !includes(state,row)) return;
+                        if (!adapter.repository().archive(state,row,target)) failed = true;
+                        render();
                     }).show();
         });
     }
 
     private void requests() {
-        if (!ready()) { unavailable(); return; }
+        if (!requestsEnabled || !ready()) { unavailable(); return; }
         long ticket = generation;
         var rows = adapter.repository().requests();
         var labels = new String[rows.size()];

@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">Sessions actives</string>
+    <string name="p1_sessions_hint">Consultez vos connexions et fermez une session.</string>
+    <string name="p1_session_details">Détails de la session</string>
+    <string name="p1_this_device">Cet appareil</string>
+    <string name="p1_another_session">Autre session</string>
+    <string name="p1_started">Connexion le %1$s</string>
+    <string name="p1_session_id">ID de session</string>
+    <string name="p1_end">Fermer cette session</string>
+    <string name="p1_end_here">Vous serez déconnecté sur cet appareil. Reconnectez-vous pour continuer.</string>
+    <string name="p1_end_other">La session sélectionnée sera fermée. Vous resterez connecté sur cet appareil.</string>
+    <string name="p1_ended">Session fermée</string>
+    <string name="p1_empty">Aucune session active</string>
+    <string name="p1_session_error">Impossible de charger les sessions. Vérifiez votre connexion et réessayez.</string>
+    <string name="p1_end_error">Impossible de confirmer la déconnexion. Actualisez la liste des sessions pour vérifier.</string>
+    <string name="p1_unavailable">La gestion des sessions est indisponible sur ce serveur.</string>
+    <string name="p1_password">Modifier le mot de passe</string>
+    <string name="p1_password_off">Ce serveur ne permet pas de modifier le mot de passe. Votre mot de passe ne sera pas envoyé.</string>
+    <string name="p1_current">Mot de passe actuel</string>
+    <string name="p1_new">Nouveau mot de passe</string>
+    <string name="p1_confirm">Confirmer le nouveau mot de passe</string>
+    <string name="p1_required">Saisissez un mot de passe.</string>
+    <string name="p1_length">Utilisez au maximum 72 octets en UTF-8. Certains caractères occupent plusieurs octets.</string>
+    <string name="p1_different">Choisissez un autre mot de passe.</string>
+    <string name="p1_mismatch">Les nouveaux mots de passe ne correspondent pas.</string>
+    <string name="p1_warning">La modification du mot de passe vous déconnectera de tous vos appareils, y compris celui-ci. Vous devrez vous reconnecter.</string>
+    <string name="p1_changed">Mot de passe modifié. Reconnectez-vous.</string>
+    <string name="p1_change_error">Impossible de modifier le mot de passe. Vérifiez votre mot de passe actuel et réessayez.</string>
+</resources>

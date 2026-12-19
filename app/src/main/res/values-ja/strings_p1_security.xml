@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">ログイン中のセッション</string>
+    <string name="p1_sessions_hint">ログイン状況を確認し、セッションごとにログアウトできます。</string>
+    <string name="p1_session_details">セッションの詳細</string>
+    <string name="p1_this_device">このデバイス</string>
+    <string name="p1_another_session">他のセッション</string>
+    <string name="p1_started">ログイン日時：%1$s</string>
+    <string name="p1_session_id">セッション ID</string>
+    <string name="p1_end">このセッションからログアウト</string>
+    <string name="p1_end_here">このデバイスからログアウトします。続けるには再度ログインしてください。</string>
+    <string name="p1_end_other">選択したセッションからログアウトします。このデバイスではログインしたままになります。</string>
+    <string name="p1_ended">セッションからログアウトしました</string>
+    <string name="p1_empty">ログイン中のセッションはありません</string>
+    <string name="p1_session_error">セッションを読み込めませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="p1_end_error">ログアウトを確認できませんでした。セッション一覧を再読み込みしてご確認ください。</string>
+    <string name="p1_unavailable">このサーバーではセッションを管理できません。</string>
+    <string name="p1_password">パスワードの変更</string>
+    <string name="p1_password_off">このサーバーではパスワードを変更できません。パスワードは送信されません。</string>
+    <string name="p1_current">現在のパスワード</string>
+    <string name="p1_new">新しいパスワード</string>
+    <string name="p1_confirm">新しいパスワードの確認</string>
+    <string name="p1_required">パスワードを入力してください。</string>
+    <string name="p1_length">UTF-8 で 72 バイト以内にしてください。文字によっては複数のバイトを使用します。</string>
+    <string name="p1_different">別のパスワードを設定してください。</string>
+    <string name="p1_mismatch">新しいパスワードが一致しません。</string>
+    <string name="p1_warning">パスワードを変更すると、このデバイスを含むすべてのデバイスからログアウトします。再度ログインが必要です。</string>
+    <string name="p1_changed">パスワードを変更しました。再度ログインしてください。</string>
+    <string name="p1_change_error">パスワードを変更できませんでした。現在のパスワードを確認して、もう一度お試しください。</string>
+</resources>

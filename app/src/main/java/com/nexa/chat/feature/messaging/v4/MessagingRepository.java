@@ -64,7 +64,8 @@ public final class MessagingRepository implements AutoCloseable {
         revision = next;
         ready = true;
         inFlight.values().removeIf(c -> !eligible(c.target, c.action, c.authorityId)
-                || c.expectedRevision != null && c.expectedRevision != pending.get(c.target).revision
+                || c.expectedRevision != null && c.expectedRevision !=
+                        (preference(c.action) ? revision : pending.get(c.target).revision)
                 || !grants.getOrDefault(c.target, () -> true).get());
         grants.keySet().retainAll(inFlight.keySet());
         return true;
@@ -90,6 +91,29 @@ public final class MessagingRepository implements AutoCloseable {
         return new ArrayList<>(result.values());
     }
 
+    /** Count the whole authorized Inbox before applying search, Work or conversation-type filters. */
+    public Long unread(PremiumInboxState inbox, boolean archivedOnly) {
+        if (!current() || !ready || !inbox.valid()) return null;
+        long total = 0;
+        for (Summary row : inbox.rows(Filter.ALL)) {
+            if (!inbox.owns(scope, row)) return null;
+            if (authority(row).equals(archived.get(row.conversationId())) != archivedOnly) continue;
+            if (row.unreadCount() == null) return null;
+            total += row.unreadCount();
+        }
+        return total;
+    }
+
+    private static boolean preference(Action action) {
+        return action == Action.ARCHIVE || action == Action.UNARCHIVE;
+    }
+
+    public boolean savingArchive() {
+        if (!current()) return false;
+        for (Command command : inFlight.values()) if (preference(command.action)) return true;
+        return false;
+    }
+
     private static UUID authority(Summary row) {
         return row.directAuthorityId() != null ? row.directAuthorityId() : row.membershipPeriod();
     }
@@ -103,7 +127,7 @@ public final class MessagingRepository implements AutoCloseable {
     }
 
     public boolean archive(PremiumInboxState inbox, Summary row, boolean value) {
-        if (!current() || row == null || !inbox.owns(scope, row)) return false;
+        if (!current() || savingArchive() || row == null || !inbox.owns(scope, row)) return false;
         UUID id = row.conversationId();
         if (!submit(id, value ? Action.ARCHIVE : Action.UNARCHIVE, authority(row))) return false;
         if (inFlight.containsKey(id)) {
@@ -125,8 +149,10 @@ public final class MessagingRepository implements AutoCloseable {
 
     private boolean submit(UUID target, Action action, UUID authority) {
         if (!current() || !ready || !eligible(target, action, authority) || inFlight.containsKey(target)) return false;
-        Command command = new Command(scope, target, action,
-                action == Action.ACCEPT || action == Action.REJECT ? pending.get(target).revision : null, authority);
+        Long expected = null;
+        if (preference(action)) expected = revision;
+        if (action == Action.ACCEPT || action == Action.REJECT) expected = pending.get(target).revision;
+        Command command = new Command(scope, target, action, expected, authority);
         inFlight.put(target, command);
         if (port.submit(command)) return true;
         inFlight.remove(target, command);
@@ -139,9 +165,11 @@ public final class MessagingRepository implements AutoCloseable {
                 && grants.getOrDefault(command.target, () -> true).get() && port.submit(command);
     }
 
-    public void rejected(Object ticket, Command command) {
-        if (current() && generation == ticket && command != null && inFlight.remove(command.target, command))
-            grants.remove(command.target);
+    public boolean rejected(Object ticket, Command command) {
+        if (!current() || generation != ticket || command == null || !inFlight.remove(command.target, command))
+            return false;
+        grants.remove(command.target);
+        return true;
     }
 
     @Override public void close() {

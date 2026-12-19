@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">로그인 중인 세션</string>
+    <string name="p1_sessions_hint">로그인 상태를 확인하고 원하는 세션에서 로그아웃할 수 있습니다.</string>
+    <string name="p1_session_details">세션 세부정보</string>
+    <string name="p1_this_device">이 기기</string>
+    <string name="p1_another_session">다른 세션</string>
+    <string name="p1_started">로그인 일시: %1$s</string>
+    <string name="p1_session_id">세션 ID</string>
+    <string name="p1_end">이 세션에서 로그아웃</string>
+    <string name="p1_end_here">이 기기에서 로그아웃됩니다. 계속하려면 다시 로그인하세요.</string>
+    <string name="p1_end_other">선택한 세션에서 로그아웃됩니다. 이 기기에서는 로그인 상태가 유지됩니다.</string>
+    <string name="p1_ended">세션에서 로그아웃되었습니다</string>
+    <string name="p1_empty">로그인 중인 세션이 없습니다</string>
+    <string name="p1_session_error">세션을 불러올 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.</string>
+    <string name="p1_end_error">로그아웃 여부를 확인할 수 없습니다. 세션 목록을 새로고침하여 확인하세요.</string>
+    <string name="p1_unavailable">이 서버에서는 세션 관리를 지원하지 않습니다.</string>
+    <string name="p1_password">비밀번호 변경</string>
+    <string name="p1_password_off">이 서버에서는 비밀번호를 변경할 수 없습니다. 비밀번호는 전송되지 않습니다.</string>
+    <string name="p1_current">현재 비밀번호</string>
+    <string name="p1_new">새 비밀번호</string>
+    <string name="p1_confirm">새 비밀번호 확인</string>
+    <string name="p1_required">비밀번호를 입력하세요.</string>
+    <string name="p1_length">UTF-8 기준 72바이트 이내로 입력하세요. 일부 문자는 여러 바이트를 사용합니다.</string>
+    <string name="p1_different">다른 비밀번호를 선택하세요.</string>
+    <string name="p1_mismatch">새 비밀번호가 일치하지 않습니다.</string>
+    <string name="p1_warning">비밀번호를 변경하면 이 기기를 포함한 모든 기기에서 로그아웃됩니다. 다시 로그인해야 합니다.</string>
+    <string name="p1_changed">비밀번호가 변경되었습니다. 다시 로그인하세요.</string>
+    <string name="p1_change_error">비밀번호를 변경할 수 없습니다. 현재 비밀번호를 확인하고 다시 시도하세요.</string>
+</resources>

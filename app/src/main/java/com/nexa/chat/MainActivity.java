@@ -18,6 +18,7 @@ import com.nexa.chat.feature.auth.AuthFragment;
 import com.nexa.chat.feature.auth.session.ForegroundAuthSession;
 import com.nexa.chat.feature.auth.session.SessionSnapshot;
 import com.nexa.chat.feature.home.HomeFragment;
+import com.nexa.chat.feature.home.SessionManagement;
 import com.nexa.chat.feature.contacts.ContactsFragment;
 import com.nexa.chat.feature.contacts.GroupPeopleDirectory;
 import com.nexa.chat.feature.contacts.ContactsV1Wire;
@@ -184,6 +185,9 @@ public class MainActivity extends AppCompatActivity {
         if (mountedScope != null && (admitted == null
                 || !admitted.getSessionEpoch().equals(mountedScope.getSessionEpoch())
                 || !admitted.getCurrentUserId().equals(mountedScope.getCurrentUserId()))) {
+            // A recovery overlay can hide Home without stopping the fragment.
+            var previous = getSupportFragmentManager().findFragmentById(R.id.main_content);
+            if (previous instanceof HomeFragment) ((HomeFragment) previous).closeSecurity();
             clearMessaging();
             clearGroups();
             clearProfile();
@@ -320,6 +324,13 @@ public class MainActivity extends AppCompatActivity {
             }
             var home = new HomeFragment(contacts, profile, inbox, openGroups);
             if (scopedInbox) {
+                ForegroundAuthSession securityOwner = auth;
+                var mainExecutor = androidx.core.content.ContextCompat.getMainExecutor(getApplicationContext());
+                home.bindSecurity(() -> new SessionManagement(
+                        securityOwner.scopedHttpClient(messagingHttp, account, localEpoch),
+                        HttpUrl.get(BuildConfig.AUTH_BASE_URL), sid.get(),
+                        () -> securityOwner.serverSessionId(account, localEpoch).filter(sid.get()::equals).isPresent(),
+                        mainExecutor, securityOwner::logout));
                 home.bindUnread(messages::selectUnread);
                 home.bindInvitations(messages.invitations());
             }

@@ -14,7 +14,7 @@ import java.util.function.IntConsumer;
 
 final class AccountMenu {
     private final Context context;
-    private final LinearLayout content;
+    final LinearLayout content;
     private LinearLayout card;
     private final HomeFragment host;
 
@@ -28,7 +28,7 @@ final class AccountMenu {
         parent.addView(scroll);
     }
 
-    private int dp(int n) { return Math.round(context.getResources().getDisplayMetrics().density * n); }
+    int dp(int n) { return Math.round(context.getResources().getDisplayMetrics().density * n); }
 
     private LinearLayout column() {
         var result = new LinearLayout(context);
@@ -43,7 +43,7 @@ final class AccountMenu {
         return bg;
     }
 
-    private TextView text(CharSequence value, int size, int color) {
+    TextView text(CharSequence value, int size, int color) {
         var label = new TextView(context);
         label.setText(value);
         label.setTextSize(size);
@@ -51,7 +51,7 @@ final class AccountMenu {
         return label;
     }
 
-    private void section(int title) {
+    void section(int title) {
         if (title != 0) {
             var heading = text(context.getString(title), 14, R.color.home_secondary);
             heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -64,7 +64,7 @@ final class AccountMenu {
         content.addView(card);
     }
 
-    private LinearLayout row(int icon, int title, String subtitle, Runnable action) {
+    LinearLayout row(int icon, int title, String subtitle, Runnable action) {
         boolean account = title == R.string.nav_user;
         boolean exit = title == R.string.auth_logout;
         int tint = exit ? R.color.nx_error : R.color.home_accent;
@@ -128,6 +128,9 @@ final class AccountMenu {
         if (contacts != null) row(R.drawable.ic_home_contacts, R.string.nav_invites, null,
                 () -> contactSection.accept(R.id.contacts_invitation_title));
         section(R.string.nav_settings);
+        if (logout != null) row(R.drawable.nx_nav_privacy, R.string.v4_security, null,
+                () -> host.security(verified == null ? null : openProfile,
+                        () -> profileSection.accept(R.id.privacy_action))).setId(R.id.menu_security);
         int[] modes = {AppCompatDelegate.MODE_NIGHT_NO, AppCompatDelegate.MODE_NIGHT_YES,
                 AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM};
         String[] names = {context.getString(R.string.nav_light), context.getString(R.string.nav_dark),
@@ -170,16 +173,6 @@ final class AccountMenu {
                 .setPositiveButton(android.R.string.ok,null).show());
         if (logout != null) {
             section(R.string.nav_account);
-            if (verified != null) row(R.drawable.nx_nav_privacy, R.string.v4_security, null, () ->
-                    new MaterialAlertDialogBuilder(context).setTitle(R.string.v4_security)
-                            .setMessage(R.string.v4_account)
-                            .setPositiveButton(R.string.home_profile, (dialog,i) -> {
-                                if (host.isResumed()) openProfile.run();
-                            })
-                            .setNeutralButton(R.string.nav_privacy, (dialog,i) -> {
-                                if (host.isResumed()) profileSection.accept(R.id.privacy_action);
-                            })
-                            .setNegativeButton(android.R.string.cancel, null).show());
             row(R.drawable.nx_nav_exit, R.string.auth_logout, null, () ->
                     new MaterialAlertDialogBuilder(context).setTitle(R.string.nav_confirm)
                     .setNegativeButton(android.R.string.cancel,null)

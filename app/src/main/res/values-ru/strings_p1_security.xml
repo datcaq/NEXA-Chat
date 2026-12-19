@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">Активные сеансы</string>
+    <string name="p1_sessions_hint">Проверьте, где выполнен вход, и завершите нужный сеанс.</string>
+    <string name="p1_session_details">Сведения о сеансе</string>
+    <string name="p1_this_device">Это устройство</string>
+    <string name="p1_another_session">Другой сеанс</string>
+    <string name="p1_started">Вход выполнен %1$s</string>
+    <string name="p1_session_id">ID сеанса</string>
+    <string name="p1_end">Завершить этот сеанс</string>
+    <string name="p1_end_here">Вы выйдете из аккаунта на этом устройстве. Чтобы продолжить, войдите снова.</string>
+    <string name="p1_end_other">Выбранный сеанс будет завершён. На этом устройстве вы останетесь в аккаунте.</string>
+    <string name="p1_ended">Сеанс завершён</string>
+    <string name="p1_empty">Нет активных сеансов</string>
+    <string name="p1_session_error">Не удалось загрузить список сеансов. Проверьте подключение и повторите попытку.</string>
+    <string name="p1_end_error">Не удалось подтвердить выход. Обновите список сеансов, чтобы проверить результат.</string>
+    <string name="p1_unavailable">Управление сеансами на этом сервере недоступно.</string>
+    <string name="p1_password">Изменить пароль</string>
+    <string name="p1_password_off">На этом сервере нельзя изменить пароль. Ваш пароль не будет отправлен.</string>
+    <string name="p1_current">Текущий пароль</string>
+    <string name="p1_new">Новый пароль</string>
+    <string name="p1_confirm">Подтвердите новый пароль</string>
+    <string name="p1_required">Введите пароль.</string>
+    <string name="p1_length">Используйте не более 72 байт в кодировке UTF-8. Некоторые символы занимают несколько байт.</string>
+    <string name="p1_different">Выберите другой пароль.</string>
+    <string name="p1_mismatch">Новые пароли не совпадают.</string>
+    <string name="p1_warning">После смены пароля вы выйдете из аккаунта на всех устройствах, включая это. Вам потребуется войти снова.</string>
+    <string name="p1_changed">Пароль изменён. Войдите снова.</string>
+    <string name="p1_change_error">Не удалось изменить пароль. Проверьте текущий пароль и повторите попытку.</string>
+</resources>

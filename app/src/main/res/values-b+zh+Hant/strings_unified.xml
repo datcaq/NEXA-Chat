@@ -224,7 +224,6 @@
     <string name="session_restoring">檢視您的會議</string>
     <string name="session_uncertain">重新發現未知的結果。 再登入,再登記。</string>
     <string name="unblock_confirm">要解除遮蔽嗎？不會自動重新開啟聊天。</string>
-    <string name="v4_account">編輯您的個人資料,並控制誰可以透過電話找到您。 密碼更改、電話更改和裝置管理和帳戶刪除在此伺服器上不可用。</string>
     <string name="v4_archive">歸檔</string>
     <string name="v4_archived">已歸檔</string>
     <string name="v4_disable">關閉攝像頭</string>

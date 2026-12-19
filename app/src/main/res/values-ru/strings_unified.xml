@@ -224,7 +224,6 @@
     <string name="session_restoring">Проверьте свою сессию...</string>
     <string name="session_uncertain">Ожидает неизвестный результат. Подписывайтесь и снова подписывайте.</string>
     <string name="unblock_confirm">Разблокировать пользователя? Чаты не откроются заново.</string>
-    <string name="v4_account">Редактировать свой профиль и контролировать, кто может найти вас по телефону. Изменения пароля, телефонные изменения, управление устройством и удаление счета недоступны на этом сервере.</string>
     <string name="v4_archive">В архив</string>
     <string name="v4_archived">В архиве</string>
     <string name="v4_disable">Выключить камеру</string>

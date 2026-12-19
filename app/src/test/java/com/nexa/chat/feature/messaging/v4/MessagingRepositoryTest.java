@@ -159,4 +159,89 @@ public class MessagingRepositoryTest {
         assertFalse(repo.decide(id,true));
         assertTrue(sent.isEmpty());
     }
+
+    @Test public void archivedUnreadExcludesOnlyMatchingGrantAndSurvivesNewMessages() {
+        var direct = new Summary(randomUUID(), Type.DIRECT, "Work", null, Instant.EPOCH, "1", "1",
+                randomUUID(), null, null, 4, "5");
+        inbox.snapshot(scope, "17", List.of(row, direct));
+        var work = new WorkClassification(scope, () -> current);
+        assertTrue(work.replace(work.ticket(), scope, 41, inbox, List.of(direct)));
+        assertNull(repo.unread(inbox, false));
+        snapshot(8, Status.REJECTED, false);
+        assertEquals(Long.valueOf(12), repo.unread(inbox, false));
+        assertTrue(repo.archive(inbox, row, true));
+        assertEquals(Long.valueOf(8), sent.get(0).expectedRevision);
+        assertEquals(Long.valueOf(12), repo.unread(inbox, false));
+        assertFalse(repo.archive(inbox, direct, true));
+        snapshot(9, Status.REJECTED, true);
+        assertFalse(repo.savingArchive());
+        assertTrue(work.contains(inbox, direct));
+        assertEquals(Long.valueOf(4), repo.unread(inbox, false));
+        assertEquals(Long.valueOf(8), repo.unread(inbox, true));
+        var newer = new Summary(id, Type.GROUP, null, null, Instant.EPOCH, "2", "2",
+                null, row.membershipPeriod(), null, 9, "7");
+        inbox.snapshot(scope, "18", List.of(newer, direct));
+        assertEquals(Long.valueOf(9), repo.unread(inbox, true));
+        assertEquals(Long.valueOf(4), repo.unread(inbox, false));
+        assertTrue(repo.archive(inbox, newer, false));
+        assertEquals(Long.valueOf(9), sent.get(1).expectedRevision);
+        assertEquals(Long.valueOf(4), repo.unread(inbox, false));
+        snapshot(10, Status.REJECTED, false);
+        assertEquals(Long.valueOf(13), repo.unread(inbox, false));
+        assertEquals("7", newer.readThrough());
+        assertTrue(work.contains(inbox, direct));
+        inbox.invalidate();
+        assertNull(repo.unread(inbox, true));
+    }
+
+    @Test public void aggregateDoesNotInventUnknownCountsOrInheritRetiredArchive() {
+        var unknown = new Summary(id, Type.GROUP, "", null, Instant.EPOCH, "1", "3",
+                null, randomUUID(), null, null, null);
+        inbox.snapshot(scope, "1", List.of(unknown));
+        snapshot(8, Status.REJECTED, true);
+        assertNull(repo.unread(inbox, false));
+        assertEquals(Long.valueOf(0), repo.unread(inbox, true));
+        assertEquals(List.of(unknown), repo.filter(inbox, List.of(unknown), false));
+        current = new Scope(scope.account(), randomUUID(), randomUUID());
+        assertNull(repo.unread(inbox, true));
+        assertNull(repo.unread(inbox, false));
+    }
+
+    @Test public void archiveConflictRefetchesBeforeNewOperationAndOldCallbacksStayFenced() {
+        var callbacks = new ArrayList<MessagingContractAdapter.Receiver>();
+        var source = new MessagingContractAdapter.Source() {
+            public Runnable subscribe(Scope owner, MessagingContractAdapter.Receiver receiver) {
+                callbacks.add(receiver);
+                return () -> {};
+            }
+            public boolean submit(Command command) { return sent.add(command); }
+        };
+        var adapter = new MessagingContractAdapter(scope, () -> current, source);
+        int[] errors = {0};
+        adapter.onFailure(() -> errors[0]++);
+        assertTrue(adapter.connect());
+        inbox.snapshot(scope, "99", List.of(row));
+        callbacks.get(0).snapshot(scope, 12, List.of(), Map.of());
+        repo = adapter.repository();
+        assertTrue(repo.archive(inbox, row, true));
+        assertEquals(Long.valueOf(12), sent.get(0).expectedRevision);
+        callbacks.get(0).rejected(sent.get(0));
+        assertEquals(2, callbacks.size());
+        assertFalse(repo.archive(inbox, row, true));
+        callbacks.get(0).failed();
+        callbacks.get(0).snapshot(scope, 200, List.of(), Map.of(id, row.membershipPeriod()));
+        assertNull(repo.unread(inbox, false));
+        assertEquals(0, errors[0]);
+        callbacks.get(1).snapshot(scope, 13, List.of(), Map.of());
+        assertTrue(repo.archive(inbox, row, true));
+        assertEquals(Long.valueOf(13), sent.get(1).expectedRevision);
+        assertNotEquals(sent.get(0).operation, sent.get(1).operation);
+        callbacks.get(1).snapshot(scope, 14, List.of(), Map.of());
+        assertFalse(repo.savingArchive());
+        assertEquals(Long.valueOf(8), repo.unread(inbox, false));
+        callbacks.get(1).failed();
+        assertEquals(1, errors[0]);
+        assertNull(repo.unread(inbox, false));
+        adapter.close();
+    }
 }

@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">Sesiones activas</string>
+    <string name="p1_sessions_hint">Consulta dónde has iniciado sesión y cierra las sesiones que quieras.</string>
+    <string name="p1_session_details">Detalles de la sesión</string>
+    <string name="p1_this_device">Este dispositivo</string>
+    <string name="p1_another_session">Otra sesión</string>
+    <string name="p1_started">Inicio de sesión el %1$s</string>
+    <string name="p1_session_id">ID de sesión</string>
+    <string name="p1_end">Cerrar esta sesión</string>
+    <string name="p1_end_here">Se cerrará la sesión en este dispositivo. Vuelve a iniciar sesión para continuar.</string>
+    <string name="p1_end_other">Se cerrará la sesión que seleccionaste. Seguirás conectado en este dispositivo.</string>
+    <string name="p1_ended">Sesión cerrada</string>
+    <string name="p1_empty">No hay sesiones activas</string>
+    <string name="p1_session_error">No se han podido cargar las sesiones. Comprueba la conexión e inténtalo de nuevo.</string>
+    <string name="p1_end_error">No se ha podido confirmar el cierre de sesión. Actualiza la lista de sesiones para comprobarlo.</string>
+    <string name="p1_unavailable">La gestión de sesiones no está disponible en este servidor.</string>
+    <string name="p1_password">Cambiar contraseña</string>
+    <string name="p1_password_off">Este servidor no permite cambiar la contraseña. Tu contraseña no se enviará.</string>
+    <string name="p1_current">Contraseña actual</string>
+    <string name="p1_new">Nueva contraseña</string>
+    <string name="p1_confirm">Confirmar nueva contraseña</string>
+    <string name="p1_required">Introduce una contraseña.</string>
+    <string name="p1_length">Usa como máximo 72 bytes en UTF-8. Algunos caracteres ocupan más de un byte.</string>
+    <string name="p1_different">Elige una contraseña diferente.</string>
+    <string name="p1_mismatch">Las nuevas contraseñas no coinciden.</string>
+    <string name="p1_warning">Al cambiar la contraseña, se cerrará la sesión en todos tus dispositivos, incluido este. Tendrás que volver a iniciar sesión.</string>
+    <string name="p1_changed">Contraseña cambiada. Vuelve a iniciar sesión.</string>
+    <string name="p1_change_error">No se ha podido cambiar la contraseña. Comprueba tu contraseña actual e inténtalo de nuevo.</string>
+</resources>

@@ -224,7 +224,6 @@
     <string name="session_restoring">당신의 세션을 확인하십시오.</string>
     <string name="session_uncertain">낯선 결과를 새롭게 해줍니다. 다시 서명하고 다시 서명을 하세요.</string>
     <string name="unblock_confirm">차단을 해제할까요? 대화가 다시 열리지는 않습니다.</string>
-    <string name="v4_account">프로필을 편집하고 전화로 찾을 수있는 사람을 제어합니다. 암호 변경, 전화 변경, 장치 관리 및 계정 삭제는 이 서버에서 사용할 수 없습니다.</string>
     <string name="v4_archive">보관</string>
     <string name="v4_archived">보관함</string>
     <string name="v4_disable">카메라 끄기</string>

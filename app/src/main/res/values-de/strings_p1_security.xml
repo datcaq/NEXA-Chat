@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">Aktive Sitzungen</string>
+    <string name="p1_sessions_hint">Prüfen Sie, wo Sie angemeldet sind, und beenden Sie einzelne Sitzungen.</string>
+    <string name="p1_session_details">Sitzungsdetails</string>
+    <string name="p1_this_device">Dieses Gerät</string>
+    <string name="p1_another_session">Andere Sitzung</string>
+    <string name="p1_started">Angemeldet am %1$s</string>
+    <string name="p1_session_id">Sitzungs-ID</string>
+    <string name="p1_end">Diese Sitzung beenden</string>
+    <string name="p1_end_here">Sie werden auf diesem Gerät abgemeldet. Melden Sie sich erneut an, um fortzufahren.</string>
+    <string name="p1_end_other">Die ausgewählte Sitzung wird beendet. Auf diesem Gerät bleiben Sie angemeldet.</string>
+    <string name="p1_ended">Sitzung beendet</string>
+    <string name="p1_empty">Keine aktiven Sitzungen</string>
+    <string name="p1_session_error">Sitzungen konnten nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+    <string name="p1_end_error">Die Abmeldung konnte nicht bestätigt werden. Laden Sie die Sitzungsliste zur Überprüfung neu.</string>
+    <string name="p1_unavailable">Die Sitzungsverwaltung ist auf diesem Server nicht verfügbar.</string>
+    <string name="p1_password">Passwort ändern</string>
+    <string name="p1_password_off">Auf diesem Server sind keine Passwortänderungen möglich. Ihr Passwort wird nicht gesendet.</string>
+    <string name="p1_current">Aktuelles Passwort</string>
+    <string name="p1_new">Neues Passwort</string>
+    <string name="p1_confirm">Neues Passwort bestätigen</string>
+    <string name="p1_required">Geben Sie ein Passwort ein.</string>
+    <string name="p1_length">Verwenden Sie höchstens 72 Byte in UTF-8. Einige Zeichen belegen mehrere Byte.</string>
+    <string name="p1_different">Wählen Sie ein anderes Passwort.</string>
+    <string name="p1_mismatch">Die neuen Passwörter stimmen nicht überein.</string>
+    <string name="p1_warning">Wenn Sie Ihr Passwort ändern, werden Sie auf allen Geräten abgemeldet, auch auf diesem. Danach müssen Sie sich erneut anmelden.</string>
+    <string name="p1_changed">Passwort geändert. Melden Sie sich erneut an.</string>
+    <string name="p1_change_error">Das Passwort konnte nicht geändert werden. Prüfen Sie Ihr aktuelles Passwort und versuchen Sie es erneut.</string>
+</resources>

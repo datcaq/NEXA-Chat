@@ -31,7 +31,20 @@ public final class InboxProjectionBinding implements AutoCloseable {
     private final Consumer<UUID> open;
     private Consumer<Summary> hold;
 
-    public void onHold(Consumer<Summary> action) { hold = action; }
+    private int holdLabel;
+    private Predicate<Summary> confirmedWork;
+    private java.util.function.BiConsumer<Summary,Boolean> changeWork;
+
+    public void onHold(int label, Consumer<Summary> action) {
+        holdLabel = label;
+        hold = action;
+    }
+
+    public void bindConfirmedWork(Predicate<Summary> confirmed,
+                                  java.util.function.BiConsumer<Summary,Boolean> submit) {
+        confirmedWork = confirmed;
+        changeWork = submit;
+    }
     private long generation;
     private Runnable reapply;
     private java.util.Set<String> work;
@@ -101,11 +114,6 @@ public final class InboxProjectionBinding implements AutoCloseable {
             if (!authorized.test(row)) continue;
             var button = new InboxRow(list.getContext());
             bind(button, row, clock, ticket, revision);
-            if (hold != null) button.setOnLongClickListener(v -> {
-                if (hold == null || !currentRow(ticket,revision,row) || button.getParent() != list) return false;
-                hold.accept(row);
-                return true;
-            });
             list.addView(button);
         }
         if (!live() || ticket != generation || !revision.equals(state.snapshotRevision())) clear();
@@ -151,29 +159,43 @@ public final class InboxProjectionBinding implements AutoCloseable {
                     if (currentRow(ticket, revision, row) && state.rows(Filter.ALL).contains(row)) open.accept(id);
                     else button.retire();
                 });
-        if (reapply != null) {
+        if (reapply != null || confirmedWork != null || hold != null) {
             String key = QuickData.workKey(expected.account(), id,
                     group ? row.membershipPeriod() : row.directAuthorityId());
-            button.setTag(R.id.quick_work_mark, work.contains(key));
+            boolean hasWork = reapply != null || confirmedWork != null;
+            boolean marked = confirmedWork != null ? confirmedWork.test(row) : work != null && work.contains(key);
+            button.setTag(R.id.quick_work_mark, marked);
             button.setOnLongClickListener(v -> {
                 if (!currentRow(ticket, revision, row) || !button.isShown()) return true;
-                boolean marked = work.contains(key);
+                boolean selected = confirmedWork != null ? confirmedWork.test(row) : work != null && work.contains(key);
                 android.widget.PopupMenu menu = new android.widget.PopupMenu(context, button);
-                menu.getMenu().add(marked ? R.string.quick_remove : R.string.quick_move);
+                if (hasWork) menu.getMenu().add(0, R.id.quick_work_mark, 0,
+                        selected ? R.string.quick_remove : R.string.quick_move);
+                if (hold != null) menu.getMenu().add(0, holdLabel, 1, holdLabel);
                 menu.setOnMenuItemClickListener(action -> {
                     if (!currentRow(ticket, revision, row) || !button.isShown()
                             || !state.rows(Filter.ALL).contains(row)) return true;
-                    if (marked) work.remove(key); else work.add(key);
-                    button.setTag(R.id.quick_work_mark, !marked);
+                    if (action.getItemId() == holdLabel && hold != null) {
+                        hold.accept(row);
+                        return true;
+                    }
+                    if (action.getItemId() != R.id.quick_work_mark || !hasWork) return true;
+                    if (changeWork != null) {
+                        if (confirmedWork.test(row) == selected) changeWork.accept(row, !selected);
+                        return true;
+                    }
+                    if (work.contains(key) != selected) return true;
+                    if (selected) work.remove(key); else work.add(key);
+                    button.setTag(R.id.quick_work_mark, !selected);
                     reapply.run();
                     com.google.android.material.snackbar.Snackbar.make(list,
-                            marked ? R.string.quick_removed : R.string.quick_added,
+                            selected ? R.string.quick_removed : R.string.quick_added,
                             com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
                             .setAction(R.string.quick_undo, undo -> {
-                                if (!currentRow(ticket, revision, row) || work.contains(key) == marked
+                                if (!currentRow(ticket, revision, row) || work.contains(key) == selected
                                         || !state.rows(Filter.ALL).contains(row)) return;
-                                if (marked) work.add(key); else work.remove(key);
-                                button.setTag(R.id.quick_work_mark, marked);
+                                if (selected) work.add(key); else work.remove(key);
+                                button.setTag(R.id.quick_work_mark, selected);
                                 reapply.run();
                             }).show();
                     return true;

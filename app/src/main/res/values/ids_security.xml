@@ -1,0 +1,10 @@
+<resources>
+    <item name="menu_security" type="id" />
+    <item name="security_sessions" type="id" />
+    <item name="security_password" type="id" />
+    <item name="security_current" type="id" />
+    <item name="security_new" type="id" />
+    <item name="security_confirm" type="id" />
+    <item name="security_submit" type="id" />
+    <item name="security_revoke" type="id" />
+</resources>

@@ -224,7 +224,6 @@
     <string name="session_restoring">Überprüfen Sie Ihre Sitzung...</string>
     <string name="session_uncertain">Erneuerung des Unbekannten Ergebnisses. Sign und Sign erneut.</string>
     <string name="unblock_confirm">Blockierung aufheben? Chats werden dadurch nicht wieder geöffnet.</string>
-    <string name="v4_account">Bearbeiten Sie Ihr Profil und kontrollieren Sie, wer Sie per Telefon finden kann. Passwortänderungen, Telefonnummeränderungen und Gerätverwaltung und Konto-Einstellung sind auf diesem Server nicht verfügbar.</string>
     <string name="v4_archive">Archivieren</string>
     <string name="v4_archived">Archiviert</string>
     <string name="v4_disable">Kamera ausschalten</string>

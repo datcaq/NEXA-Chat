@@ -2,7 +2,6 @@
     <string name="v4_security">Tài khoản và bảo mật</string>
     <string name="v4_forgot">Quên mật khẩu?</string>
     <string name="v4_recovery">Máy chủ chưa hỗ trợ khôi phục mật khẩu. Hãy liên hệ quản trị viên. Không chia sẻ mật khẩu hoặc mã xác minh.</string>
-    <string name="v4_account">Chỉnh sửa hồ sơ và chọn ai có thể tìm bạn bằng số điện thoại. Máy chủ chưa hỗ trợ đổi mật khẩu, đổi số, quản lý thiết bị và xóa tài khoản.</string>
     <string name="v4_play">Phát video</string>
     <string name="v4_pause">Tạm dừng</string>
     <string name="v4_loading">Đang tải video…</string>

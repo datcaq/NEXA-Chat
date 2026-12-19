@@ -50,4 +50,60 @@ public class InboxExtensionsDeviceTest {
             });
         }
     }
+
+    @Test public void archiveLoadingRetryAndBadgesUseOnlyCurrentConfirmedMembership() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                var scope = new Scope(randomUUID(), randomUUID(), randomUUID());
+                var inbox = new PremiumInboxState(scope);
+                var direct = new Summary(randomUUID(), Type.DIRECT, null, null, Instant.EPOCH, "1", "1",
+                        randomUUID(), null, null, 5, "3");
+                var group = new Summary(randomUUID(), Type.GROUP, null, null, Instant.EPOCH, "1", "1",
+                        null, randomUUID(), null, 2, "7");
+                inbox.snapshot(scope, "7", Arrays.asList(direct, group));
+                var strip = new LinearLayout(activity);
+                var unread = new Button(activity);
+                var callbacks = new ArrayList<MessagingContractAdapter.Receiver>();
+                var source = new MessagingContractAdapter.Source() {
+                    public Runnable subscribe(Scope owner, MessagingContractAdapter.Receiver receiver) {
+                        callbacks.add(receiver);
+                        return () -> {};
+                    }
+                    public boolean submit(MessagingContract.Command command) { fail(); return false; }
+                };
+                var ui = new InboxExtensions(strip, scope, () -> scope, source, true, false, () -> {});
+                ui.resume();
+                assertTrue(ui.loading());
+                assertFalse(ui.includes(inbox, direct));
+                callbacks.get(0).failed();
+                assertTrue(ui.loadFailed());
+                var archived = (Button) strip.getChildAt(1);
+                archived.performClick();
+                assertTrue(ui.loading());
+                callbacks.get(0).snapshot(scope, 9, Collections.emptyList(), Collections.emptyMap());
+                assertTrue(ui.loading());
+                callbacks.get(1).snapshot(scope, 1, Collections.emptyList(),
+                        Collections.singletonMap(group.conversationId(), group.membershipPeriod()));
+                assertFalse(ui.loading());
+                ui.updateBadges(inbox, unread);
+                assertEquals(activity.getString(com.nexa.chat.R.string.p1_archive_badge,
+                        activity.getString(com.nexa.chat.R.string.inbox_unread), 5L), unread.getText().toString());
+                assertEquals(activity.getString(com.nexa.chat.R.string.p1_archive_badge,
+                        activity.getString(com.nexa.chat.R.string.v4_archived), 2L), archived.getText().toString());
+                assertTrue(ui.includes(inbox, direct));
+                assertFalse(ui.includes(inbox, group));
+                archived.performClick();
+                assertTrue(ui.archived());
+                assertTrue(ui.includes(inbox, group));
+                assertFalse(ui.includes(inbox, direct));
+                callbacks.get(1).snapshot(scope, 2, Collections.emptyList(), Collections.emptyMap());
+                ui.updateBadges(inbox, unread);
+                assertFalse(ui.includes(inbox, group));
+                assertEquals(activity.getString(com.nexa.chat.R.string.p1_archive_badge,
+                        activity.getString(com.nexa.chat.R.string.inbox_unread), 7L), unread.getText().toString());
+                assertEquals("7", group.readThrough());
+                ui.close();
+            });
+        }
+    }
 }

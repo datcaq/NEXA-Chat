@@ -224,7 +224,6 @@
     <string name="session_restoring">查看您的会议</string>
     <string name="session_uncertain">重新发现未知的结果。 再登录,再登记。</string>
     <string name="unblock_confirm">要解除屏蔽吗？不会自动重新开启聊天。</string>
-    <string name="v4_account">编辑您的个人资料,并控制谁可以通过电话找到您。 密码更改、电话更改和设备管理和帐户删除在此服务器上不可用。</string>
     <string name="v4_archive">归档</string>
     <string name="v4_archived">已归档</string>
     <string name="v4_disable">关闭摄像头</string>

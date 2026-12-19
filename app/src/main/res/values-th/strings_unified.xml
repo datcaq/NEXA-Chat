@@ -224,7 +224,6 @@
     <string name="session_restoring">ตรวจสอบการประชุมของคุณ</string>
     <string name="session_uncertain">ผลลัพธ์ที่ไม่มีที่รู้จัก ลงทะเบียนและลงทะเบียนอีกครั้ง</string>
     <string name="unblock_confirm">เลิกบล็อกไหม การแชทจะไม่เปิดขึ้นอีกโดยอัตโนมัติ</string>
-    <string name="v4_account">การแก้ไขโปรไฟล์ของคุณและควบคุมผู้ที่สามารถค้นหาคุณโดยโทรศัพท์ การเปลี่ยนแปลงรหัสผ่านการเปลี่ยนแปลงโทรศัพท์การจัดการอุปกรณ์และการลบบัญชีไม่สามารถใช้ได้บนเซิร์ฟเวอร์นี้</string>
     <string name="v4_archive">เก็บถาวร</string>
     <string name="v4_archived">เก็บถาวรแล้ว</string>
     <string name="v4_disable">ปิดกล้อง</string>

@@ -13,6 +13,7 @@ public final class MessagingContractAdapter implements AutoCloseable {
     public interface Receiver {
         void snapshot(Scope session, long revision, List<MessagingContract.Request> requests, Map<UUID, UUID> archive);
         void rejected(MessagingContract.Command command);
+        default void failed() {}
     }
 
     private final Scope session;
@@ -33,7 +34,9 @@ public final class MessagingContractAdapter implements AutoCloseable {
     public MessagingRepository repository() { return repository; }
 
     private Runnable changed = () -> {};
+    private Runnable failed = () -> {};
     public void observe(Runnable listener) { changed = Objects.requireNonNull(listener); }
+    public void onFailure(Runnable listener) { failed = Objects.requireNonNull(listener); }
 
     public void disconnect() {
         repository.reconnect();
@@ -54,7 +57,19 @@ public final class MessagingContractAdapter implements AutoCloseable {
                 else if (repository.replace(ticket, owner, revision, requests, archive)) changed.run();
             }
             @Override public void rejected(MessagingContract.Command command) {
-                repository.rejected(ticket, command);
+                if (!repository.rejected(ticket, command)) return;
+                if (command.action == MessagingContract.Action.ARCHIVE
+                        || command.action == MessagingContract.Action.UNARCHIVE) {
+                    // A definitive rejection (including 409) retires this operation. Reconcile first.
+                    connect();
+                    changed.run();
+                }
+            }
+            @Override public void failed() {
+                if (closed || ticket != repository.generation()) return;
+                if (!session.equals(current.get())) { close(); return; }
+                disconnect();
+                failed.run();
             }
         });
         if (closed || ticket != repository.generation()) { cancel.run(); return false; }
@@ -66,6 +81,7 @@ public final class MessagingContractAdapter implements AutoCloseable {
         if (closed) return;
         closed = true;
         changed = () -> {};
+        failed = () -> {};
         repository.close();
         unsubscribe.run();
         unsubscribe = () -> {};

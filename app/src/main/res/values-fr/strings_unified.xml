@@ -224,7 +224,6 @@
     <string name="session_restoring">Vérification de votre séance...</string>
     <string name="session_uncertain">Récupérer le résultat inconnu. Signature et signature à nouveau.</string>
     <string name="unblock_confirm">Débloquer cette personne ? Les discussions ne seront pas rouvertes.</string>
-    <string name="v4_account">Éditionnez votre profil et contrôlez qui peut vous trouver par téléphone. Les changements de mot de passe, les changements téléphoniques, la gestion du dispositif et la suppression de l’account ne sont pas disponibles sur ce serveur.</string>
     <string name="v4_archive">Archiver</string>
     <string name="v4_archived">Archivées</string>
     <string name="v4_disable">Désactiver la caméra</string>

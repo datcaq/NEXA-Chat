@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">登入中的工作階段</string>
+    <string name="p1_sessions_hint">查看目前的登入狀態，並選擇要登出的工作階段。</string>
+    <string name="p1_session_details">工作階段詳細資料</string>
+    <string name="p1_this_device">這部裝置</string>
+    <string name="p1_another_session">其他工作階段</string>
+    <string name="p1_started">登入時間：%1$s</string>
+    <string name="p1_session_id">工作階段 ID</string>
+    <string name="p1_end">登出這個工作階段</string>
+    <string name="p1_end_here">你將在這部裝置上登出。請重新登入以繼續。</string>
+    <string name="p1_end_other">選取的工作階段將會登出。這部裝置會維持登入狀態。</string>
+    <string name="p1_ended">已登出該工作階段</string>
+    <string name="p1_empty">目前沒有登入中的工作階段</string>
+    <string name="p1_session_error">無法載入工作階段。請檢查網路連線後再試一次。</string>
+    <string name="p1_end_error">無法確認是否已登出。請重新載入工作階段清單以查看狀態。</string>
+    <string name="p1_unavailable">這台伺服器目前不支援管理工作階段。</string>
+    <string name="p1_password">變更密碼</string>
+    <string name="p1_password_off">這台伺服器目前不支援變更密碼。系統不會傳送你的密碼。</string>
+    <string name="p1_current">目前的密碼</string>
+    <string name="p1_new">新密碼</string>
+    <string name="p1_confirm">確認新密碼</string>
+    <string name="p1_required">請輸入密碼。</string>
+    <string name="p1_length">密碼以 UTF-8 編碼後不得超過 72 個位元組。部分字元會占用多個位元組。</string>
+    <string name="p1_different">請選擇其他密碼。</string>
+    <string name="p1_mismatch">兩次輸入的新密碼不一致。</string>
+    <string name="p1_warning">變更密碼後，你會在所有裝置上登出，包括這部裝置。屆時你需要重新登入。</string>
+    <string name="p1_changed">密碼已變更。請重新登入。</string>
+    <string name="p1_change_error">無法變更密碼。請檢查目前的密碼後再試一次。</string>
+</resources>

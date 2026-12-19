@@ -224,7 +224,6 @@
     <string name="session_restoring">Verificar su sesión...</string>
     <string name="session_uncertain">Revisor de resultados desconocidos. Se inscribe y se inscribe de nuevo.</string>
     <string name="unblock_confirm">¿Desbloquear a esta persona? Los chats no se reabrirán.</string>
-    <string name="v4_account">Redigir su perfil y controlar quién puede encontrarlo por teléfono. Los cambios de contraseña, los cambios de teléfono, la gestión del dispositivo y la eliminación de la cuenta no están disponibles en este servidor.</string>
     <string name="v4_archive">Archivar</string>
     <string name="v4_archived">Archivados</string>
     <string name="v4_disable">Desactivar cámara</string>
