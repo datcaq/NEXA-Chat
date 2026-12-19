@@ -48,6 +48,12 @@ ids=[legacy.request("GET","/api/v1/users/me",200,x)["id"] for x in (a,b,c)]
 require(len(set(ids))==len(set(x["sessionId"] for x in login))==3,"independent JWT")
 caps="/api/v1/capabilities"
 inbox="/api/v1/inbox"
+def vector(name,payload):
+    # Only synthetic fixtures from this private stack. Never export cursors or tokens.
+    data=json.dumps(payload,sort_keys=True,indent=2)
+    require(not any(word in data.lower() for word in ("accesstoken","refreshtoken","bearer ","password","phonee164")),"vector privacy")
+    (root/(name+".json")).write_text(data+"\n",encoding="utf8")
+
 def discovery(p,read):
     result=p.request("GET",caps,200,a)
     print(p.origin.netloc,result)
@@ -86,9 +92,14 @@ first=row(legacy)
 require(first["lastVisibleMessage"]["excerpt"]=="Premium runtime" and first["unreadCount"] is None,"preview")
 datetime.fromisoformat(first["visibleUpdatedAt"])
 print("PASS real HTTPS A/B/C, WSS v2, timestamp, preview")
-require(sql("select count(*) from premium_lab_history where success and type='SQL'")=="9","lab migrations")
+require(sql("select string_agg(version,',' order by installed_rank) from premium_lab_history where success and type='SQL'")==
+        "1,2,3,4,5,6,20261218.2,20261219.1,20261219.2,20261220.1","lab migration lineage")
 discovery(one,True)
 discovery(two,True)
+vector("capabilities-vector",one.request("GET",caps,200,a))
+page=one.request("GET",inbox,200,b)
+require(not page.get("nextCursor") and not page.get("cursor"),"single page")
+vector("inbox-vector",page)
 require(one.request("GET",inbox,200,c)["items"]==[],"C isolation")
 path=DIRECT+"/"+cid+"/read-cursor"
 headers={"X-Direct-Authority":right["directAuthorityId"]}
@@ -140,6 +151,13 @@ def extended(owner,viewer,original,grouped):
     two.request("POST",path,404,a,{**op,"clientMessageId":str(uuid4()),"replyToMessageId":message if grouped else str(uuid4())})
     require(two.request("POST",path,200,a,op)==sent,"retry reply")
     msg=sent["messageId"]
+    # A child cannot quote itself. Conflict requires two authorized, strictly earlier parents.
+    two.request("POST",path,404,a,dict(op,replyToMessageId=msg))
+    nested=dict(op,clientMessageId=str(uuid4()),replyToMessageId=msg)
+    child=one.request("POST",path,200,a,nested)
+    two.request("POST",path,409,a,dict(nested,replyToMessageId=original))
+    require(two.request("POST",path,200,a,nested)==child,"changed parent did not alter binding")
+    print("PASS concealed self-reference and changed authorized parent conflict")
     url=viewer+"/history/"+msg+"/reply"
     require(two.request("GET",url,200,b)["replyToMessageId"]==original,"viewer quote")
     one.request("GET",url,404,c)
@@ -150,6 +168,18 @@ def extended(owner,viewer,original,grouped):
     require(state["counts"]=={mutation["emoji"]:"1"},"reaction count")
     other=one.request("GET",owner+url,200,a)
     require(other["counts"]==({} if grouped else state["counts"]),"aggregate scope")
+    changes=[{"request":mutation,"result":state}]
+    two.request("PUT",viewer+url,409,b,dict(mutation,emoji=None))
+    two.request("PUT",viewer+url,409,b,dict(mutation,operationId=str(uuid4())))
+    one.request("GET",viewer+url,404,c)
+    for emoji in ("\u2764\ufe0f","\U0001f606","\U0001f62e","\U0001f622","\U0001f621",None):
+        change={"operationId":str(uuid4()),"expectedRevision":state["revision"],"emoji":emoji}
+        state=two.request("PUT",viewer+url,200,b,change)
+        require(state["mine"]==emoji and state["counts"]==({} if emoji is None else {emoji:"1"}),"reaction transition")
+        require(one.request("PUT",viewer+url,200,b,change)==state,"cross replica dedupe")
+        changes.append({"request":change,"result":state})
+    require(not one.request("GET",owner+url,200,a)["counts"],"removed")
+    vector("group-actions" if grouped else "direct-actions",{"reply":op,"ack":sent,"reactions":changes})
     print("PASS reply + scoped reaction",other["scope"])
     op=str(uuid4())
     url=owner+"/typed/"+op+"/LOCATION"
@@ -189,6 +219,7 @@ def extended(owner,viewer,original,grouped):
     require(seq==sorted(set(seq),reverse=True) and snapshot[0]["id"]==voice["id"],"canonical order")
     older=two.request("GET",viewer+"/typed?before="+str(seq[0]),200,b)
     require(any(x["id"]==point["id"] for x in older) and all(int(x["sequence"])<seq[0] for x in older),"exclusive before")
+    vector("group-snapshot" if grouped else "direct-snapshot",snapshot)
     print("PASS fenced snapshot identity and quote")
     print("PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial")
     return audioPath
@@ -205,6 +236,7 @@ one.request("PUT",ack,204,b)
 one.request("PUT",ack,404,c)
 evidence=one.request("GET",own+"/history/"+message+"/receipt",200,a)
 require(evidence["deliveredAt"] and evidence["readAt"],"sender receipt")
+vector("receipt-vector",evidence)
 print("PASS recipient ACK and authorized sender history")
 def sync(p):
     with contextlib.closing(websocket.create_connection("wss://"+p.origin.netloc+"/realtime",socket=p.tls(),
@@ -217,6 +249,7 @@ def sync(p):
                             visibilityRevision=str(row(p)["visibilityRevision"]),afterRead="0",afterDelivery="0")))
         frames=[json.loads(ws.recv()) for _ in range(3)]
         require({x["kind"] for x in frames}=={"DELIVERY_CONFIRMED","SUMMARY_CHANGED","READ_ADVANCED"},"event set")
+        vector("wss-vector",frames)
         return {x["eventId"] for x in frames}
 require(sync(one)==sync(two),"cross replica event identity")
 print("PASS negotiated WSS replay across replicas")
@@ -280,6 +313,7 @@ require(two.request("POST",ga+"/media",200,a,packet)==committed,"eight attachmen
 for i,attachment in enumerate(batch,1):
     resource=gb+"/history/"+committed["messageId"]+"/media/"+attachment
     require(raw("GET",resource,b,200)==pdf+b" "*i,"ordered bytes")
+vector("group-media-vector",{"request":packet,"response":committed,"retryChangedOrder":409,"retryLiteralCaption":409})
 print("PASS caption sentinel, eight attachments, duplicate and oversize rejection")
 print("PASS ordered GROUP captionless retry and reorder conflict")
 # Isolated rehearsal only. Move the policy through limiting states, then restore it.
@@ -436,3 +470,13 @@ for check in (
     require(sql(check)==sql(check,clone) and int(sql(check))>0,"restored attachment graph")
 require(sql("select count(*) from candidate_group_upload where encode(sha256(content),'hex')<>checksum",clone)=="0","group file integrity")
 print("PASS clone GROUP and VOICE byte checksums with linkage")
+
+
+# Re-execute only the actual migration admission check on the populated clone.
+migration=Path("backend/src/main/resources/premium-unified/V20261219_2__canonical.sql").read_bytes()
+guard=migration.split(b"CREATE TABLE premium_canonical",1)[0]
+require(b"RAISE EXCEPTION" in guard and int(sql("select count(*) from lab_typed",clone))>0,"guard fixture")
+blocked=subprocess.run(cmd+["exec","-T","db","psql","-XAtq","-v","ON_ERROR_STOP=1","-U","nexa_staging","-d",clone],
+                       input=guard,capture_output=True,timeout=30)
+require(blocked.returncode!=0 and b"Legacy typed lane requires independent reconciliation" in blocked.stderr,"legacy conversion must fail closed")
+print("PASS populated typed data rejected by migration precondition on restored clone")

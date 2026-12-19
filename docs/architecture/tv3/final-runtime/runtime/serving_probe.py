@@ -57,6 +57,12 @@ if "--provision" in sys.argv:
     sys.exit(0)
 caps="/api/v1/capabilities"
 inbox="/api/v1/inbox"
+def vector(name,payload):
+    # Only synthetic fixtures from this private stack. Never export cursors or tokens.
+    data=json.dumps(payload,sort_keys=True,indent=2)
+    require(not any(word in data.lower() for word in ("accesstoken","refreshtoken","bearer ","password","phonee164")),"vector privacy")
+    (root/(name+".json")).write_text(data+"\n",encoding="utf8")
+
 def discovery(p,read):
     result=p.request("GET",caps,200,a)
     print(p.origin.netloc,result)
@@ -100,6 +106,10 @@ print("PASS real HTTPS A/B/C, WSS v2, timestamp, preview")
 require(sql("select version from serving_revision")=="1" and sql("select to_regclass('premium_lab_history') is null")=="t","serving lineage")
 discovery(one,True)
 discovery(two,True)
+vector("capabilities-vector",one.request("GET",caps,200,a))
+page=one.request("GET",inbox,200,b)
+require(not page.get("nextCursor") and not page.get("cursor"),"single page")
+vector("inbox-vector",page)
 require(one.request("GET",inbox,200,c)["items"]==[],"C isolation")
 path=DIRECT+"/"+cid+"/read-cursor"
 headers={"X-Direct-Authority":right["directAuthorityId"]}
@@ -191,7 +201,10 @@ with ThreadPoolExecutor(6) as pool:
     results=list(pool.map(lambda n:request(one if n%2 else two,messages),range(12)))
 print("shared history statuses",[x[0] for x in results])
 require(sum(x[0]==200 for x in results)==8 and sum(x[0]==429 and x[2]=="5" for x in results)==4,"rate window")
+# Respect the last server Retry-After as well as the database boundary.
+deadline=time.monotonic()+max(int(retry) for code,_,retry in results if code==429)
 boundary()
+time.sleep(max(0,deadline-time.monotonic()))
 recovered=request(one,messages)[0]
 print("recovered",recovered)
 require(recovered==200,"rate recovery")
@@ -319,5 +332,13 @@ try:
     require(health()==503,"database outage")
 finally:
     docker("up","-d","--wait","--wait-timeout","220")
+# Compose can reuse a healthy app status from before the database outage.
+deadline=time.monotonic()+30
+while True:
+    current=health()
+    print("actual recovery readiness",current)
+    if current==204: break
+    require(current==503 and time.monotonic()<deadline,"database readiness recovery timeout")
+    time.sleep(0.5)
 require(health()==204,"database healthy")
 print("PASS internal readiness 204 503 204")

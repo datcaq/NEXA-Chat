@@ -1,0 +1,65 @@
+[
+  {
+    "created_at": "2026-12-19T08:05:04.915+00:00",
+    "id": "b0b9e044-30b6-4b8f-ae15-bdd305abae86",
+    "kind": "VOICE",
+    "lane": "canonical",
+    "own": false,
+    "quote": null,
+    "sequence": "7"
+  },
+  {
+    "created_at": "2026-12-19T08:05:02.589+00:00",
+    "id": "5407e4c5-0c43-46a8-a70c-f5272d99ec5c",
+    "kind": "LOCATION",
+    "lane": "canonical",
+    "own": false,
+    "quote": null,
+    "sequence": "6"
+  },
+  {
+    "created_at": "2026-12-19T08:04:58.191+00:00",
+    "id": "3a3fff40-d55f-488a-8379-3598caeebc42",
+    "kind": "TEXT",
+    "lane": "canonical",
+    "own": false,
+    "quote": "f105640e-5ec6-4df6-8977-79c8484ba535",
+    "sequence": "5"
+  },
+  {
+    "created_at": "2026-12-19T08:04:55.888+00:00",
+    "id": "f105640e-5ec6-4df6-8977-79c8484ba535",
+    "kind": "TEXT",
+    "lane": "canonical",
+    "own": false,
+    "quote": "f0e392e2-d56b-4850-9786-f62de4c07939",
+    "sequence": "4"
+  },
+  {
+    "created_at": "2026-12-19T07:37:21.476+00:00",
+    "id": "f0e392e2-d56b-4850-9786-f62de4c07939",
+    "kind": "TEXT",
+    "lane": "canonical",
+    "own": false,
+    "quote": "0c4441cd-3ab7-476b-abe9-45bf05be8777",
+    "sequence": "3"
+  },
+  {
+    "created_at": "2026-12-19T07:31:43.101+00:00",
+    "id": "0c4441cd-3ab7-476b-abe9-45bf05be8777",
+    "kind": "TEXT",
+    "lane": "canonical",
+    "own": false,
+    "quote": null,
+    "sequence": "2"
+  },
+  {
+    "created_at": "2026-12-19T07:30:49.544+00:00",
+    "id": "aa772df8-329a-4087-a1ca-eb82326333e5",
+    "kind": "TEXT",
+    "lane": "canonical",
+    "own": false,
+    "quote": null,
+    "sequence": "1"
+  }
+]

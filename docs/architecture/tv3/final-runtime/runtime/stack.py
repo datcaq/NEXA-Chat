@@ -88,6 +88,6 @@ if serving:
 # Fixed narrow private subnets for the two rehearsals. Docker refuses overlap.
 for idx,name in enumerate(("database","ingress")):
     config["networks"][name]=config["networks"][name] or {}
-    config["networks"][name]["ipam"]={"config":[{"subnet":f"10.239.{218 if serving else 213}.{idx*32}/27"}]}
+    config["networks"][name]["ipam"]={"config":[{"subnet":f"10.239.{218 if serving else 219}.{idx*32}/27"}]}
 (root/"Caddyfile").write_text(caddy)
 (root/"compose.yaml").write_text(yaml.safe_dump(config))

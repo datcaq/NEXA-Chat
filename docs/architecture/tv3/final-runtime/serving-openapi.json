@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "TV3 serving rehearsal - enabled Inbox and progress routes",
+    "title": "TV3 isolated serving candidate - Inbox, progress and DIRECT attachments",
     "version": "3.2.0-candidate",
     "description": "Loopback only. 36443 legacy, 36444 and 36445 progress. No public receipt or Premium WSS capability."
   },
@@ -136,7 +136,7 @@
             "bearer": []
           }
         ],
-        "description": "Authenticated disposable C2 candidate. No parameters. No-store.",
+        "description": "No additional Premium keys. Absent keys are OFF. Legacy exposes Inbox, progress nodes also expose read-cursor.v1. read-receipt.v1 stays false.",
         "responses": {
           "200": {
             "description": "Current flags",
@@ -423,6 +423,198 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{conversationId}/attachments": {
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path"
+          },
+          {
+            "name": "X-Direct-Authority-Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "header"
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "header"
+          },
+          {
+            "name": "X-File-Name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          },
+          {
+            "name": "X-Content-SHA256",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "*/*": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectAttachment"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectAttachment"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED. Actor persisted-byte budget exhausted or request throttled. Never retry with a new key to evade limits."
+          },
+          "default": {
+            "description": "Invalid input, revoked session, concealed denial, key conflict, invalid media or unavailable authority"
+          }
+        },
+        "description": "Raw supported media type. Scope and grant rechecked during upload. Candidate owner cap includes pending and linked bytes until purged."
+      }
+    },
+    "/api/v1/conversations/{conversationId}/messages/{messageId}/attachments/{attachmentId}": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path"
+          },
+          {
+            "name": "messageId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path"
+          },
+          {
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized, chunk-fenced stream",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unauthorized, hidden or unavailable"
+          }
+        }
+      },
+      "head": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path"
+          },
+          {
+            "name": "messageId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path"
+          },
+          {
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized metadata"
+          },
+          "default": {
+            "description": "Unauthorized, hidden or unavailable"
           }
         }
       }
@@ -959,6 +1151,53 @@
             "type": "string",
             "pattern": "^(0|[1-9][0-9]*)$",
             "description": "Opaque decimal HMAC. Compare strings for equality. Never parse as a 64-bit counter."
+          }
+        }
+      },
+      "DirectAttachment": {
+        "type": "object",
+        "properties": {
+          "attachmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "messageId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "originalFileName": {
+            "type": "string"
+          },
+          "checksum": {
+            "type": "string"
+          },
+          "uploadState": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

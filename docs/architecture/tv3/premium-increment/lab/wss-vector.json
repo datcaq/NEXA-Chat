@@ -1,0 +1,38 @@
+[
+  {
+    "conversationId": "dcd8df87-4e5a-41dd-a11a-594b7650665d",
+    "conversationType": "DIRECT",
+    "eventId": "e5bc7432-68aa-49a9-b7ce-c36c186e51d5",
+    "kind": "READ_ADVANCED",
+    "lineage": "b2f07639-58e4-49e9-8e15-afa649cf7bcf",
+    "payload": {
+      "serverSequence": "2",
+      "throughMessageId": "0c4441cd-3ab7-476b-abe9-45bf05be8777"
+    },
+    "revision": "2",
+    "visibilityRevision": "2"
+  },
+  {
+    "conversationId": "dcd8df87-4e5a-41dd-a11a-594b7650665d",
+    "conversationType": "DIRECT",
+    "eventId": "11e13b0b-4e7d-46bb-9de4-2443ea036be4",
+    "kind": "SUMMARY_CHANGED",
+    "lineage": "b2f07639-58e4-49e9-8e15-afa649cf7bcf",
+    "payload": {},
+    "revision": "2",
+    "visibilityRevision": "2"
+  },
+  {
+    "conversationId": "dcd8df87-4e5a-41dd-a11a-594b7650665d",
+    "conversationType": "DIRECT",
+    "eventId": "563377c7-93f0-4d28-8b7c-c49c0e86917c",
+    "kind": "DELIVERY_CONFIRMED",
+    "lineage": "b2f07639-58e4-49e9-8e15-afa649cf7bcf",
+    "payload": {
+      "deliveredAt": "2026-12-19T07:37:18.642088Z",
+      "messageId": "0c4441cd-3ab7-476b-abe9-45bf05be8777"
+    },
+    "revision": "1",
+    "visibilityRevision": "2"
+  }
+]

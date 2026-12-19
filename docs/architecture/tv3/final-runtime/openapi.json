@@ -722,6 +722,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Changed operation or unknown historical caption presence."
           }
         },
         "requestBody": {
@@ -758,7 +761,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Lab only. Missing, null and empty caption are equivalent. Literal [Attachment] is a distinct caption. Ordered IDs and caption presence are immutable on replay."
       }
     },
     "/api/lab/v3/{room}/{lineage}/{revision}/history/{message}/media": {

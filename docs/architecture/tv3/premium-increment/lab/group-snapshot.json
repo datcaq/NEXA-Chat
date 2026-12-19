@@ -1,0 +1,47 @@
+[
+  {
+    "created_at": "2026-12-19T08:05:16.297+00:00",
+    "id": "40edc5b4-0ac2-4207-95b9-986d2233dc88",
+    "kind": "VOICE",
+    "lane": "canonical",
+    "own": false,
+    "quote": null,
+    "sequence": "5"
+  },
+  {
+    "created_at": "2026-12-19T08:05:14.601+00:00",
+    "id": "39771e81-1d66-413f-b573-e55eb1e715fa",
+    "kind": "LOCATION",
+    "lane": "canonical",
+    "own": false,
+    "quote": null,
+    "sequence": "4"
+  },
+  {
+    "created_at": "2026-12-19T08:05:12.363+00:00",
+    "id": "9bc2dcf1-8a65-473a-af56-46a4fbec8616",
+    "kind": "TEXT",
+    "lane": "canonical",
+    "own": false,
+    "quote": "d26f0569-a0d6-4a71-99e6-a0c8b8c55ff4",
+    "sequence": "3"
+  },
+  {
+    "created_at": "2026-12-19T08:05:10.869+00:00",
+    "id": "d26f0569-a0d6-4a71-99e6-a0c8b8c55ff4",
+    "kind": "TEXT",
+    "lane": "canonical",
+    "own": false,
+    "quote": "57af223d-bc62-4540-8a7d-6b9368e5d650",
+    "sequence": "2"
+  },
+  {
+    "created_at": "2026-12-19T08:05:10.130+00:00",
+    "id": "57af223d-bc62-4540-8a7d-6b9368e5d650",
+    "kind": "TEXT",
+    "lane": "canonical",
+    "own": false,
+    "quote": null,
+    "sequence": "1"
+  }
+]
