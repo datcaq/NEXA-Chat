@@ -22,6 +22,10 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
     public enum Action { VOICE, VIDEO, ACCEPT, DECLINE, CANCEL, END, MUTE, SPEAKER, CAMERA, FLIP, JOIN, LEAVE }
     public interface Port {
         boolean current();
+        default Object admission() { return this; }
+        default boolean busy() { return false; }
+        default int statusLabel() { return 0; }
+        default void releaseTiles() {}
         default boolean available(Action action) { return true; }
         boolean allowed(Action action);
         boolean video();
@@ -41,28 +45,63 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
     private final AppCompatActivity host;
     private final Port port;
     private final LinearLayout slot;
-    private final androidx.activity.result.ActivityResultLauncher<String[]> consent;
+    private androidx.activity.result.ActivityResultLauncher<String[]> consent;
     private android.app.Dialog dialog;
     private LinearLayout content;
     private Action pending;
     private State requestedFrom;
-    private boolean closed;
+    private Object pendingAdmission;
+    private String[] requested;
+    private boolean resultReady, granted, closed;
+    private Chronometer timer;
+    private long renderId;
 
     CallPanel(AppCompatActivity activity, LinearLayout header, Port scoped) {
         host = activity;
         port = scoped;
         slot = new LinearLayout(host);
         header.addView(slot);
+        port.observe(this::render);
+        host.getLifecycle().addObserver(this);
+    }
+
+    private void ask(String[] names) {
+        // Each request gets one registration so results from a superseded prompt cannot
+        // authorize an identical action on another call.
         consent = host.getActivityResultRegistry().register("call-"+java.util.UUID.randomUUID(),
                 new ActivityResultContracts.RequestMultiplePermissions(), grants -> {
-                    Action action = pending;
-                    pending = null;
-                    if (action != null && !closed && port.current() && port.state() == requestedFrom
-                            && permitted(action) && port.available(action) && ready(action)) port.dispatch(action);
+                    if (pending == null || closed || requested != names) return;
+                    granted = true;
+                    for (String permission : names)
+                        granted &= Boolean.TRUE.equals(grants.get(permission));
+                    resultReady = true;
+                    completePermission();
                 });
-        host.getLifecycle().addObserver(this);
-        port.observe(this::render);
-        render();
+        consent.launch(names);
+    }
+
+    private void forgetPermission() {
+        if (consent != null) consent.unregister();
+        consent = null;
+        pending = null;
+        requestedFrom = null;
+        pendingAdmission = null;
+        requested = null;
+        granted = resultReady = false;
+    }
+
+    // Android can return a permission result before the activity has resumed.
+    // Check both the original admission and the exact requested transition again.
+    private void completePermission() {
+        if (!resultReady || !host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) return;
+        Action action = pending;
+        boolean relevant = action != null && permitted(action) && port.admission() == pendingAdmission
+                && port.state() == requestedFrom && port.available(action)
+                && java.util.Arrays.equals(requested, permissions(action));
+        boolean accepted = granted && relevant && ready(action);
+        forgetPermission();
+        if (accepted) port.dispatch(action);
+        else if (relevant) Toast.makeText(host, R.string.call_permission, Toast.LENGTH_SHORT).show();
     }
 
     private boolean permitted(Action a) {
@@ -85,7 +124,11 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
     }
 
     private void act(Action a) {
-        if (!permitted(a) || pending != null) return;
+        if (!permitted(a)) return;
+        if (pending != null) {
+            if (a != Action.END && a != Action.DECLINE && a != Action.CANCEL && a != Action.LEAVE) return;
+            forgetPermission();
+        }
         if (!port.available(a)) {
             Toast.makeText(host, a == Action.VIDEO ? R.string.v4_video_off : R.string.v4_voice_off,
                     Toast.LENGTH_SHORT).show();
@@ -95,14 +138,29 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
         else {
             pending = a;
             requestedFrom = port.state();
-            consent.launch(permissions(a));
+            pendingAdmission = port.admission();
+            requested = permissions(a);
+            try { ask(requested); }
+            catch (IllegalStateException | SecurityException unavailable) {
+                forgetPermission();
+                Toast.makeText(host, R.string.call_permission, Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
     private void icon(Action action, int drawable, int label) {
         if (!port.allowed(action)) return;
         var button = ConversationScreen.icon(host,drawable,label);
-        button.setOnClickListener(v -> act(action));
+        long ticket = renderId;
+        button.setOnClickListener(v -> { if (ticket == renderId && v.isEnabled()) act(action); });
+        if (!port.available(action)) {
+            button.setEnabled(false);
+            button.setAlpha(0.48f);
+            int hint = port.busy() ? R.string.call_busy :
+                    action == Action.VIDEO ? R.string.v4_video_off : R.string.v4_voice_off;
+            button.setContentDescription(host.getText(hint));
+            button.setTooltipText(host.getText(hint));
+        }
         slot.addView(button);
     }
 
@@ -111,17 +169,23 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
         Button b = new Button(host);
         b.setText(label);
         b.setAllCaps(false);
-        b.setOnClickListener(v -> act(a));
+        long ticket = renderId;
+        b.setEnabled(port.available(a));
+        b.setOnClickListener(v -> { if (ticket == renderId && v.isEnabled()) act(a); });
         line.addView(b);
     }
 
     private void clear() {
+        renderId++;
         slot.removeAllViews();
+        if (timer != null) timer.stop();
+        timer = null;
         if (content != null) {
             for (int i=0; i<content.getChildCount(); i++)
                 if (content.getChildAt(i) instanceof GridLayout) ((GridLayout)content.getChildAt(i)).removeAllViews();
             content.removeAllViews();
         }
+        port.releaseTiles();
         if (dialog != null) dialog.dismiss();
         dialog = null;
         content = null;
@@ -129,7 +193,7 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
 
     private void render() {
         if (closed) return;
-        if (!port.current()) { close(); return; }
+        if (!port.current() || host.isFinishing() || host.isDestroyed()) { close(); return; }
         clear();
         if (!host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;
         State state = port.state();
@@ -139,24 +203,39 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
             return;
         }
         dialog = new android.app.Dialog(host, R.style.Theme_NEXAChat);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        var window = dialog.getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
         content = new LinearLayout(host);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER_HORIZONTAL);
         content.setBackgroundResource(R.color.home_background);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+            var safe = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                    | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            return insets;
+        });
         TextView heading = new TextView(host);
         heading.setTextAppearance(R.style.NexaSection);
         heading.setGravity(Gravity.CENTER);
         heading.setCompoundDrawablesWithIntrinsicBounds(0,R.drawable.ic_home_profile,0,0);
-        heading.setText(port.identity()+"\n"+host.getString(state.label));
+        int label = port.statusLabel();
+        heading.setMaxLines(3);
+        heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        heading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        heading.setText(port.identity()+"\n"+host.getString(label == 0 ? state.label : label));
         content.addView(heading);
         if (state == State.CONNECTED && port.connectedElapsedRealtime() > 0) {
-            var timer = new Chronometer(host);
+            timer = new Chronometer(host);
             timer.setBase(port.connectedElapsedRealtime());
             timer.start();
             content.addView(timer);
         }
         var grid = new GridLayout(host);
-        var tiles = port.tiles();
+        var tiles = state == State.CONNECTED && port.video() && resumed()
+                ? port.tiles() : java.util.Collections.<View>emptyList();
         int columns = tiles.size() > 1 ? 2 : 1;
         grid.setColumnCount(columns);
         for (int i=0;i<tiles.size();i++) {
@@ -173,7 +252,8 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
         button(line,Action.DECLINE,R.string.v4_decline);
         button(line,Action.CANCEL,R.string.v4_cancel);
         button(line,Action.JOIN,R.string.v4_join);
-        button(line,Action.END,R.string.v4_end);
+        boolean terminal = state == State.ENDED || state == State.FAILED;
+        button(line,Action.END,terminal ? android.R.string.ok : R.string.v4_end);
         button(line,Action.LEAVE,R.string.v4_leave);
         button(line,Action.MUTE,port.muted()?R.string.v4_unmute:R.string.v4_mute);
         button(line,Action.SPEAKER,port.speaker()?R.string.v4_ear:R.string.v4_speaker);
@@ -181,25 +261,31 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
         button(line,Action.FLIP,R.string.v4_flip);
         content.addView(scroll);
         dialog.setContentView(content);
-        boolean terminal = state == State.ENDED || state == State.FAILED;
         dialog.setCancelable(terminal);
+        long ticket = renderId;
         if (terminal) dialog.setOnCancelListener(d -> {
-            if (permitted(Action.END) && port.state() == state) port.dispatch(Action.END);
+            if (ticket == renderId && permitted(Action.END) && port.state() == state) port.dispatch(Action.END);
         });
         dialog.show();
+        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
     }
 
-    public void onStart(LifecycleOwner owner) { render(); }
-    public void onStop(LifecycleOwner owner) { pending = null; clear(); }
+    private boolean resumed() {
+        return host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED);
+    }
+
+    public void onStart(LifecycleOwner owner) { if (!resumed()) render(); }
+    public void onResume(LifecycleOwner owner) { render(); completePermission(); }
+    public void onPause(LifecycleOwner owner) { port.releaseTiles(); }
+    public void onStop(LifecycleOwner owner) { forgetPermission(); clear(); }
     public void onDestroy(LifecycleOwner owner) { close(); }
     public void close() {
         if (closed) return;
         closed = true;
-        pending = null;
+        forgetPermission();
         clear();
         host.getLifecycle().removeObserver(this);
-        consent.unregister();
-        ((ViewGroup)slot.getParent()).removeView(slot);
+        if (slot.getParent() instanceof ViewGroup) ((ViewGroup)slot.getParent()).removeView(slot);
         port.detach();
     }
 }

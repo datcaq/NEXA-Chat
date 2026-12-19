@@ -1,0 +1,5 @@
+<resources>
+    <string name="media_seek">เลื่อนตำแหน่งวิดีโอ</string>
+    <string name="media_open_pdf">เปิด PDF · %1$s</string>
+    <string name="media_share_item">แชร์ · %1$s</string>
+</resources>

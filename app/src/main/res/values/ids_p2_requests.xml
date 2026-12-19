@@ -8,4 +8,8 @@
     <item type="id" name="requests_block" />
     <item type="id" name="requests_accept" />
     <item type="id" name="requests_decline" />
+    <item type="id" name="requests_outgoing" />
+    <item type="id" name="requests_incoming" />
+    <item type="id" name="requests_resend" />
+    <item type="id" name="requests_existing" />
 </resources>

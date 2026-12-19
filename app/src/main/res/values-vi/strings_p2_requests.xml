@@ -8,4 +8,7 @@
     <string name="requests_declined">Đã từ chối. Bạn có thể gửi lại sau 7 ngày.</string>
     <string name="requests_expired">Yêu cầu này đã hết hạn.</string>
     <string name="requests_error">Không thể cập nhật tin nhắn chờ. Hãy thử lại.</string>
+    <string name="requests_new_intro">Viết lời giới thiệu mới</string>
+    <string name="requests_reverse">Người này đã gửi cho bạn một tin nhắn chờ. Hãy xem yêu cầu đó trước khi trò chuyện.</string>
+    <string name="requests_view">Xem yêu cầu</string>
 </resources>

@@ -8,4 +8,7 @@
     <string name="requests_declined">Demande refusée. Vous pourrez réessayer après 7 jours.</string>
     <string name="requests_expired">Cette demande a expiré.</string>
     <string name="requests_error">Impossible de mettre à jour les invitations par message. Réessayez.</string>
+    <string name="requests_new_intro">Écrire un nouveau message de présentation</string>
+    <string name="requests_reverse">Cette personne vous a déjà envoyé une demande. Consultez-la avant de commencer à discuter.</string>
+    <string name="requests_view">Voir la demande</string>
 </resources>

@@ -8,4 +8,7 @@
     <string name="requests_declined">Permintaan ditolak. Anda dapat mengirim ulang setelah 7 hari.</string>
     <string name="requests_expired">Permintaan ini telah kedaluwarsa.</string>
     <string name="requests_error">Tidak dapat memperbarui permintaan pesan. Coba lagi.</string>
+    <string name="requests_new_intro">Tulis perkenalan baru</string>
+    <string name="requests_reverse">Orang ini sudah mengirim permintaan kepada Anda. Tinjau permintaan tersebut sebelum mengobrol.</string>
+    <string name="requests_view">Lihat permintaan</string>
 </resources>

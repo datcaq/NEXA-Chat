@@ -1,0 +1,9 @@
+<resources>
+    <string name="call_busy">Ein anderer Anruf läuft</string>
+    <string name="call_timeout">Zeitlimit für Anruf überschritten</string>
+    <string name="call_declined">Anruf abgelehnt</string>
+    <string name="call_cancelled">Anruf abgebrochen</string>
+    <string name="call_permission">Erlaube den Zugriff auf Mikrofon oder Kamera, um diese Funktion zu nutzen.</string>
+    <string name="call_local_video">Dein Video</string>
+    <string name="call_remote_video">Video der anderen Person</string>
+</resources>

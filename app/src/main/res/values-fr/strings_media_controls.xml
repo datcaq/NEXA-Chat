@@ -1,0 +1,5 @@
+<resources>
+    <string name="media_seek">Avancer ou reculer dans la vidéo</string>
+    <string name="media_open_pdf">Ouvrir le PDF · %1$s</string>
+    <string name="media_share_item">Partager · %1$s</string>
+</resources>

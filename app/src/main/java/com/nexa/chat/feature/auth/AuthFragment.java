@@ -166,10 +166,17 @@ public final class AuthFragment extends Fragment {
         otp.setOnEditorActionListener((field, action, event) -> submitFromKeyboard(submit, action));
 
         view.findViewById(R.id.auth_forgot).setOnClickListener(v ->
-                new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.v4_forgot).setMessage(R.string.v4_recovery)
-                        .setPositiveButton(android.R.string.ok, null).show());
+                AccountAction.show(this, AccountAction.Operation.RECOVER, this::isResumed, null));
         view.findViewById(R.id.auth_switch).setOnClickListener(v -> {
+            // Keep the demo registration preview out of the real, authenticated launcher.
+            if (foreground != null && viewModel.screen() == AuthViewModel.Screen.SIGN_IN
+                    && !viewModel.hasRegistrationOwner()) {
+                resetPassword(password, passwordField);
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.auth_register).setMessage(R.string.account_register_off)
+                        .setPositiveButton(android.R.string.ok, null).show();
+                return;
+            }
             countryField.setError(null);
             phoneField.setError(null);
             otpField.setError(null);

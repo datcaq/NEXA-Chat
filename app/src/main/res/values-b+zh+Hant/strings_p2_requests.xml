@@ -8,4 +8,7 @@
     <string name="requests_declined">已拒絕。7 天後可以再次傳送邀請。</string>
     <string name="requests_expired">這則邀請已失效。</string>
     <string name="requests_error">無法更新訊息邀請。請再試一次。</string>
+    <string name="requests_new_intro">撰寫新的自我介紹</string>
+    <string name="requests_reverse">對方已向你傳送訊息請求。請先查看該請求，再開始聊天。</string>
+    <string name="requests_view">查看請求</string>
 </resources>

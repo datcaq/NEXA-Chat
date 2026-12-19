@@ -8,4 +8,7 @@
     <string name="requests_declined">已拒绝。7 天后可以再次发送请求。</string>
     <string name="requests_expired">此请求已过期。</string>
     <string name="requests_error">无法更新消息请求。请重试。</string>
+    <string name="requests_new_intro">撰写新的自我介绍</string>
+    <string name="requests_reverse">对方已向你发送消息请求。请先查看该请求，再开始聊天。</string>
+    <string name="requests_view">查看请求</string>
 </resources>

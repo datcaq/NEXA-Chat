@@ -8,4 +8,7 @@
     <string name="requests_declined">Declined. You can send a new request after 7 days.</string>
     <string name="requests_expired">This request has expired.</string>
     <string name="requests_error">Could not update message requests. Try again.</string>
+    <string name="requests_new_intro">Write a new introduction</string>
+    <string name="requests_reverse">This person already sent you a request. Review it before starting a chat.</string>
+    <string name="requests_view">View request</string>
 </resources>

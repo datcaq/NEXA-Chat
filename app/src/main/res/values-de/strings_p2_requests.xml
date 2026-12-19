@@ -8,4 +8,7 @@
     <string name="requests_declined">Abgelehnt. Nach 7 Tagen können Sie eine neue Anfrage senden.</string>
     <string name="requests_expired">Diese Anfrage ist abgelaufen.</string>
     <string name="requests_error">Nachrichtenanfragen konnten nicht aktualisiert werden. Versuchen Sie es erneut.</string>
+    <string name="requests_new_intro">Neue Vorstellung schreiben</string>
+    <string name="requests_reverse">Diese Person hat dir bereits eine Anfrage gesendet. Sieh sie dir vor dem Chatten an.</string>
+    <string name="requests_view">Anfrage ansehen</string>
 </resources>

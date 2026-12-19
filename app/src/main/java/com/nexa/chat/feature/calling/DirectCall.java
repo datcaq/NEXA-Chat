@@ -23,6 +23,9 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
     private final IceCandidateQueue local = new IceCandidateQueue(), remote = new IceCandidateQueue();
     private final Set<UUID> events = new HashSet<>();
     private Runnable changed = () -> {};
+    enum EndReason { NORMAL, TIMEOUT, DECLINED, CANCELLED }
+    private EndReason reason = EndReason.NORMAL;
+    EndReason endReason() { return reason; }
     private boolean micOn;
     private long connectedAt;
     void observe(Runnable listener) { changed = listener; }
@@ -65,7 +68,10 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
         long token = ++deadline;
         cancel.run();
         if (next != CONNECTED) cancel = timer.schedule(() -> {
-            if (token == deadline && active()) finish(FAILED, exitKind());
+            if (token == deadline && active()) {
+                reason = EndReason.TIMEOUT;
+                finish(FAILED, exitKind());
+            }
         });
         changed.run();
         return true;
@@ -155,6 +161,8 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
                         } catch (RuntimeException error) { failed(); }
                     });
                     break;
+                case REJECT: reason = EndReason.DECLINED; close(); break;
+                case CANCEL: reason = EndReason.CANCELLED; close(); break;
                 default: close();
             }
             return true;
@@ -174,16 +182,41 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
     @Override public void connected() { if (started && active()) { connected = true; checkConnected(); } }
     @Override public void disconnected() {
         connected = false;
-        if (state() == CONNECTED) move(RECONNECTING);
+        if (state() == CONNECTED && move(RECONNECTING)) stopMedia();
     }
 
     void foreground(boolean value) {
         foreground = value;
-        if (!value && started && active()) {
-            boolean muted = microphone(false);
+        if (!value && started && active()) stopMedia();
+    }
+
+    private void stopMedia() {
+        try {
+            boolean muted = !micOn || microphone(false);
             boolean stopped = !videoOn || camera(false);
             if (!muted || !stopped) failed();
-        }
+        } finally { audio.releaseRoute(); }
+    }
+
+    @Override public void mediaChanged() {
+        if (started && active()) changed.run();
+    }
+
+    boolean canRoute() {
+        return started && foreground && state() == CONNECTED && audio.canRoute();
+    }
+
+    boolean speakerOn() { return canRoute() && audio.speakerOn(); }
+
+    boolean routeSpeaker(boolean enabled) {
+        if (!canRoute() || !audio.routeSpeaker(enabled)) return false;
+        mediaChanged();
+        return true;
+    }
+
+    CallVideoOutput videoOutput() {
+        return started && foreground && scope.video && state() == CONNECTED
+                && peer instanceof CallVideoOutput ? (CallVideoOutput) peer : null;
     }
 
     private boolean canCapture() {
@@ -236,7 +269,14 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
             try { if (started) audio.microphone(false); }
             finally {
                 try { if (started && scope.video) camera.camera(false); }
-                finally { micOn = videoOn = false; peer.close(); changed.run(); }
+                finally {
+                    micOn = videoOn = false;
+                    try { if (started) audio.releaseRoute(); }
+                    finally {
+                        try { peer.close(); }
+                        finally { changed.run(); }
+                    }
+                }
             }
         }
     }

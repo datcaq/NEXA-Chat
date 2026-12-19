@@ -1,0 +1,13 @@
+<resources>
+    <string name="account_delete">アカウントを削除</string>
+    <string name="account_delete_warning">チャットやグループに再びアクセスできなくなる可能性があります。本人確認後に確定してください。</string>
+    <string name="account_phone_hint">サーバーが新しい番号を確認するまで現在の番号が使われます。</string>
+    <string name="account_action_off">このサーバーはこの操作に対応していません。変更はありません。</string>
+    <string name="account_resend">コードを再送信</string>
+    <string name="account_wait">%1$d 秒後に再試行してください</string>
+    <string name="account_conflict">新しい番号を使用できません。番号を確認してください。</string>
+    <string name="account_unconfirmed">サーバーで変更を確認できませんでした。再試行する前にアカウントを確認してください。</string>
+    <string name="account_confirmed">サーバーが変更を確認しました。</string>
+    <string name="account_register_off">このサーバーでは登録できません。既存のアカウントを使用してください。</string>
+    <string name="account_international">+ と国番号を付けて入力してください。</string>
+</resources>

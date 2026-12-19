@@ -32,6 +32,18 @@ public final class AccountSecurityDeviceTest {
         return scenario;
     }
 
+    @Test public void unsupportedAccountChangesDoNotCollectCredentialsOrOfferSubmission() {
+        try (var scenario = open()) {
+            for (int id : new int[]{R.id.security_phone, R.id.security_delete}) {
+                onView(withId(id)).perform(scrollTo(), click());
+                onView(withId(R.id.account_action_off)).check(matches(isDisplayed()));
+                onView(isAssignableFrom(EditText.class)).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+                onView(withText(android.R.string.cancel)).perform(click());
+            }
+            onView(withId(R.id.security_password)).check(matches(isDisplayed()));
+        }
+    }
+
     @Test public void disabledSessionsShowNoDeviceInventoryAndBackReturnsToMenu() {
         try (var scenario = open()) {
             onView(withId(R.id.security_sessions)).perform(click());

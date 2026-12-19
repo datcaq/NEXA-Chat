@@ -325,7 +325,12 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                             || !group.equals(uuid(frame,"conversationId"))) return;
                     if (binding == null) { queue(text); return; }
                     if (!binding.matches(authority, generation, uuid(frame,"subscriptionId"))) return;
-                    if ("subscription.retired".equals(type)) { binding.retired(frame); return; }
+                    if ("subscription.retired".equals(type)) {
+                        // Disconnect synchronously clears the old reader and all queued deliveries.
+                        Runnable refresh = reader == null ? null : reader.retirementRefresh();
+                        if (binding.retired(frame) && refresh != null) refresh.run();
+                        return;
+                    }
                     if (loading) { queue(text); return; }
                     var row = delivery.live(generation, text);
                     if (row != null && !link.live(ticket, row)) end();

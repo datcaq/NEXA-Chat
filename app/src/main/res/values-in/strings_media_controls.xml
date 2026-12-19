@@ -1,0 +1,5 @@
+<resources>
+    <string name="media_seek">Geser posisi video</string>
+    <string name="media_open_pdf">Buka PDF · %1$s</string>
+    <string name="media_share_item">Bagikan · %1$s</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="call_busy">正在進行另一通通話</string>
+    <string name="call_timeout">通話逾時</string>
+    <string name="call_declined">通話已被拒絕</string>
+    <string name="call_cancelled">通話已取消</string>
+    <string name="call_permission">請允許使用麥克風或相機以使用此功能。</string>
+    <string name="call_local_video">我的視訊</string>
+    <string name="call_remote_video">對方視訊</string>
+</resources>

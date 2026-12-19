@@ -577,4 +577,69 @@ public class LabTransportTest {
         socket.connect();
         offsets("17","48");
     }
+
+    // TV3 2211c9f025 lab probe, projected to reaction exchanges and sender receipt only.
+    private JsonObject exchanges() throws IOException {
+        try (var stream = Objects.requireNonNull(getClass().getResourceAsStream("/p2-lab.json"));
+             var reader = new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8)) {
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        }
+    }
+
+    @Test public void replayDirectLabReactions() throws Exception { replay(Type.DIRECT); }
+    @Test public void replayGroupLabReactions() throws Exception { replay(Type.GROUP); }
+
+    private void replay(Type type) throws Exception {
+        bind(type);
+        var transitions = exchanges().getAsJsonArray(type.name());
+        assertEquals(7, transitions.size());
+        Set<UUID> operations = new HashSet<>();
+        try (var messages = new LabMessages(lab, main::add, code -> fail("Unexpected HTTP " + code))) {
+            var actions = messages.actions;
+            server.enqueue(json(obj("replyToMessageId", null)));
+            server.enqueue(json(reactions(message, "0", null, obj())));
+            actions.live(actions.row(message, null, null));
+            drain(2);
+            take("GET", prefix + "history/" + message + "/reply");
+            String path = prefix + "reactions/" + message;
+            take("GET", path);
+            for (var step : transitions) {
+                var request = step.getAsJsonObject().getAsJsonObject("request");
+                var response = step.getAsJsonObject().getAsJsonObject("result");
+                response.addProperty("messageId", message.toString());
+                server.enqueue(json(response));
+                var emoji = request.get("emoji");
+                String mine = emoji.isJsonNull() ? null : emoji.getAsString();
+                assertTrue(actions.reactions.toggle(message,
+                        mine == null ? actions.reactions.get(message).mine : mine));
+                drain(1);
+                var actual = JsonParser.parseString(take("PUT", path).getBody().readUtf8()).getAsJsonObject();
+                assertTrue(operations.add(UUID.fromString(actual.remove("operationId").getAsString())));
+                assertEquals(request, actual);
+                var row = actions.reactions.get(message);
+                assertEquals(response.get("revision").getAsLong(), row.revision);
+                assertEquals(mine, row.mine);
+                assertEquals(mine == null ? Map.of() : Map.of(mine, BigInteger.ONE), row.counts);
+                assertWrongScopeRejected(messages, response, type);
+            }
+        }
+    }
+
+    private void assertWrongScopeRejected(LabMessages messages, JsonObject response, Type type) {
+        var wrong = response.deepCopy();
+        wrong.addProperty("scope", type == Type.DIRECT ? "SELF_ONLY" : "DIRECT_VISIBLE");
+        assertThrows(IllegalArgumentException.class, () -> messages.parse(message, wrong));
+    }
+
+    @Test public void replaySenderReceiptRequiresExactMessage() throws Exception {
+        var receipt = exchanges().getAsJsonObject("receipt");
+        receipt.addProperty("messageId", message.toString());
+        server.enqueue(json(receipt));
+        var row = lab.senderReceipt(message);
+        assertNotNull(row.deliveredAt);
+        assertNotNull(row.readAt);
+        take("GET", prefix + "history/" + message + "/receipt");
+        server.enqueue(json(receipt));
+        assertThrows(IllegalArgumentException.class, () -> lab.senderReceipt(randomUUID()));
+    }
 }

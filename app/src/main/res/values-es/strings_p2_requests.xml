@@ -8,4 +8,7 @@
     <string name="requests_declined">Solicitud rechazada. Podrás volver a enviarla después de 7 días.</string>
     <string name="requests_expired">Esta solicitud ha caducado.</string>
     <string name="requests_error">No se han podido actualizar las solicitudes de mensajes. Vuelve a intentarlo.</string>
+    <string name="requests_new_intro">Escribir otra presentación</string>
+    <string name="requests_reverse">Esta persona ya te envió una solicitud. Revísala antes de iniciar el chat.</string>
+    <string name="requests_view">Ver solicitud</string>
 </resources>

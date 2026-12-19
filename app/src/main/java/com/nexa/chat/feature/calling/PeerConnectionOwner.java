@@ -9,6 +9,7 @@ public interface PeerConnectionOwner extends AutoCloseable {
         void connected();
         void disconnected();
         void failed();
+        default void mediaChanged() {}
     }
     void start(CallAdmission admission, Listener listener);
     // Complete after setLocalDescription succeeds, and after gathering when non-trickle.

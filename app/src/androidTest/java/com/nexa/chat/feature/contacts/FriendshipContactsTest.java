@@ -29,7 +29,7 @@ public class FriendshipContactsTest {
     @Test public void acceptDeclineAndRefreshKeepDirectDisabledAndRecreationFailsClosed() throws Exception {
         UUID account = UUID.randomUUID();
         var fragment = new ContactsFragment(
-                ContactsRepositoryProvider.create(true, account), account, () -> true, true);
+                new FakeContactRepository(account), account, () -> true, true);
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> activity.getSupportFragmentManager().beginTransaction()
                     .replace(R.id.main_content, fragment).commitNow());

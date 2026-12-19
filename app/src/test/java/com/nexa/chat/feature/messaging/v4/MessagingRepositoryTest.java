@@ -244,4 +244,52 @@ public class MessagingRepositoryTest {
         assertNull(repo.unread(inbox, false));
         adapter.close();
     }
+
+    @Test public void separateRequestFoldersRetainOnlyCurrentAuthorizedRows() {
+        Request outgoing = new Request(randomUUID(), scope.account(), randomUUID(), 1, Status.PENDING, true);
+        Request incoming = new Request(id, sender, scope.account(), 1, Status.PENDING, true);
+        Request declined = new Request(randomUUID(), scope.account(), sender, 2, Status.REJECTED, false);
+        assertTrue(repo.replace(ticket, scope, 1, List.of(outgoing, incoming, declined), Map.of()));
+        assertEquals(List.of(outgoing, declined), repo.requestRows(true));
+        assertEquals(List.of(incoming), repo.requestRows(false));
+        assertEquals(List.of(incoming), repo.requests());
+        assertSame(incoming, repo.pendingWith(sender));
+        assertSame(outgoing, repo.pendingWith(outgoing.recipient));
+        assertEquals(Integer.valueOf(1), repo.unreadRequests());
+        assertFalse(repo.decide(outgoing.id, true));
+        assertFalse(repo.decide(declined.id, false));
+        assertFalse(repo.request(sender));
+        assertTrue(repo.ownsRequest(incoming));
+        Request accepted = new Request(id, sender, scope.account(), 2, Status.ACCEPTED, false);
+        assertTrue(repo.replace(ticket, scope, 2, List.of(accepted), Map.of()));
+        assertFalse(repo.ownsRequest(incoming));
+        assertTrue(repo.ownsRequest(accepted));
+        assertNull(repo.pendingWith(sender));
+        assertTrue(repo.requestRows(true).isEmpty());
+        assertEquals(List.of(accepted), repo.requestRows(false));
+        assertTrue(repo.requests().isEmpty());
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test public void opposingPendingRowsAreRejectedAtomicallyAndReconnectScrubsBothDirections() {
+        var outgoing = new Request(randomUUID(),scope.account(),sender,1,Status.PENDING,false);
+        var incoming = new Request(id,sender,scope.account(),2,Status.PENDING,true);
+        assertTrue(repo.replace(ticket,scope,1,List.of(outgoing),Map.of()));
+        assertFalse(repo.replace(ticket,scope,2,List.of(outgoing,incoming),Map.of()));
+        assertSame(outgoing,repo.pendingWith(sender));
+        assertEquals(Integer.valueOf(0),repo.unreadRequests());
+        assertTrue(repo.replace(ticket,scope,2,List.of(incoming),Map.of()));
+        assertFalse(repo.ownsRequest(outgoing));
+        repo.reconnect();
+        assertNull(repo.pendingWith(sender));
+        assertFalse(repo.ownsRequest(incoming));
+        assertNull(repo.unreadRequests());
+        assertTrue(repo.requestRows(false).isEmpty());
+        assertFalse(repo.replace(ticket,scope,3,List.of(incoming),Map.of()));
+        assertTrue(repo.replace(repo.generation(),scope,3,List.of(outgoing),Map.of()));
+        current = new Scope(scope.account(), randomUUID(), randomUUID());
+        assertFalse(repo.ownsRequest(outgoing));
+        assertTrue(repo.requestRows(true).isEmpty());
+        assertNull(repo.pendingWith(sender));
+    }
 }

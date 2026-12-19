@@ -21,7 +21,20 @@ require(stagingArguments.values.all { it == "true" || it == "false" }) {
     "Staging flags require exactly true or false"
 }
 
+// A remote or ordinary debug APK must never carry the in-memory contacts fixture.
+val contactsDemo = gradle.startParameter.projectProperties["nexaContactsDemo"] == "true"
+require(!contactsDemo || providers.gradleProperty("nexaContactsRemote").orNull != "true") {
+    "Choose either local demo contacts or remote contacts"
+}
+
 android {
+    sourceSets.getByName("release").java.srcDir("src/contactsReal/java")
+    if (contactsDemo) {
+        sourceSets.getByName("debug").java.srcDirs("src/contactsDemo/java", "src/contactsFixture/java")
+    } else {
+        sourceSets.getByName("debug").java.srcDir("src/contactsReal/java")
+        sourceSets.getByName("androidTest").java.srcDir("src/contactsFixture/java")
+    }
     // Only tests may compile in-memory conversation fixtures.
     sourceSets.getByName("test").java.srcDir("src/sharedTest/java")
     sourceSets.getByName("androidTest").java.srcDir("src/sharedTest/java")
@@ -63,7 +76,7 @@ android {
             manifestPlaceholders["nexaDebugNetworkConfig"] =
                 if (providers.gradleProperty("nexaDisposableUserCa").orNull == "true")
                     "@xml/auth_disposable_network" else "@xml/auth_local_network"
-            buildConfigField("boolean", "CONTACTS_DEMO", (providers.gradleProperty("nexaContactsDemo").orNull == "true").toString())
+            buildConfigField("boolean", "CONTACTS_DEMO", contactsDemo.toString())
             buildConfigField("boolean", "CONTACTS_REMOTE", (providers.gradleProperty("nexaContactsRemote").orNull == "true").toString())
             val authUrl = providers.gradleProperty("nexaAuthBaseUrl").orNull.orEmpty()
             require(authUrl.none { it.isISOControl() || it == '\"' || it == '\\' })

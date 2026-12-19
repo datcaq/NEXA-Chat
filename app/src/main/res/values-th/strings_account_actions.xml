@@ -1,0 +1,13 @@
+<resources>
+    <string name="account_delete">ลบบัญชี</string>
+    <string name="account_delete_warning">คุณอาจเสียสิทธิ์เข้าถึงแชตและกลุ่มอย่างถาวร โปรดยืนยันหลังตรวจสอบตัวตนแล้วเท่านั้น</string>
+    <string name="account_phone_hint">หมายเลขปัจจุบันจะยังใช้ได้จนกว่าเซิร์ฟเวอร์จะตรวจสอบหมายเลขใหม่</string>
+    <string name="account_action_off">เซิร์ฟเวอร์ยังไม่รองรับการดำเนินการนี้ ไม่มีการเปลี่ยนแปลง</string>
+    <string name="account_resend">ส่งรหัสอีกครั้ง</string>
+    <string name="account_wait">ลองอีกครั้งใน %1$d วินาที</string>
+    <string name="account_conflict">ใช้หมายเลขใหม่ไม่ได้ โปรดตรวจสอบอีกครั้ง</string>
+    <string name="account_unconfirmed">เซิร์ฟเวอร์ยังไม่ยืนยันการเปลี่ยนแปลง โปรดตรวจสอบบัญชีก่อนลองอีกครั้ง</string>
+    <string name="account_confirmed">เซิร์ฟเวอร์ยืนยันการเปลี่ยนแปลงแล้ว</string>
+    <string name="account_register_off">เซิร์ฟเวอร์นี้ยังไม่รองรับการลงทะเบียน โปรดใช้บัญชีที่มีอยู่</string>
+    <string name="account_international">ป้อนหมายเลขที่ขึ้นต้นด้วย + และรหัสประเทศ</string>
+</resources>

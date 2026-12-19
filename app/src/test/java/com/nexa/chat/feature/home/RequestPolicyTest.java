@@ -40,4 +40,17 @@ public class RequestPolicyTest {
         assertTrue(RequestPolicy.hasText("Xin chào"));
         assertTrue(RequestPolicy.hasText("你好"));
     }
+
+    @Test public void resendRequiresSenderPermissionAndNeverGuessesMissingDeclineTime() {
+        Instant now = SENT.plus(Duration.ofDays(7));
+        assertFalse(RequestPolicy.mayResend(DECLINED, true, false, null, now));
+        assertFalse(RequestPolicy.mayResend(DECLINED, true, false, SENT, now.minusNanos(1)));
+        assertTrue(RequestPolicy.mayResend(DECLINED, true, false, SENT, now));
+        assertFalse(RequestPolicy.mayResend(DECLINED, true, true, SENT, now));
+        assertFalse(RequestPolicy.mayResend(DECLINED, false, false, SENT, now));
+        assertFalse(RequestPolicy.mayResend(PENDING, true, false, SENT, now));
+        assertFalse(RequestPolicy.mayResend(ACCEPTED, true, false, SENT, now));
+        assertFalse(RequestPolicy.mayResend(EXPIRED, false, false, null, now));
+        assertTrue(RequestPolicy.mayResend(EXPIRED, true, false, null, now));
+    }
 }

@@ -83,6 +83,9 @@ public final class AuthViewModel extends ViewModel {
     }
 
     @MainThread
+    boolean hasRegistrationOwner() { return repository != null; }
+
+    @MainThread
     boolean isRegistrationPending() {
         return pending != null;
     }

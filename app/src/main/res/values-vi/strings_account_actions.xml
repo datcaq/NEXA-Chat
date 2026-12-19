@@ -1,0 +1,13 @@
+<resources>
+    <string name="account_delete">Xóa tài khoản</string>
+    <string name="account_delete_warning">Bạn có thể mất vĩnh viễn quyền truy cập các cuộc trò chuyện và nhóm. Chỉ xác nhận sau khi đã xác minh danh tính.</string>
+    <string name="account_phone_hint">Số hiện tại vẫn được sử dụng cho đến khi máy chủ xác minh số mới.</string>
+    <string name="account_action_off">Máy chủ chưa hỗ trợ thao tác này. Chưa có thay đổi nào.</string>
+    <string name="account_resend">Gửi lại mã</string>
+    <string name="account_wait">Thử lại sau %1$d giây</string>
+    <string name="account_conflict">Không thể sử dụng số mới. Hãy kiểm tra lại.</string>
+    <string name="account_unconfirmed">Máy chủ chưa xác nhận thay đổi. Hãy kiểm tra tài khoản trước khi thử lại.</string>
+    <string name="account_confirmed">Máy chủ đã xác nhận thay đổi.</string>
+    <string name="account_register_off">Máy chủ chưa hỗ trợ đăng ký. Hãy dùng tài khoản có sẵn.</string>
+    <string name="account_international">Nhập số bắt đầu bằng dấu + và mã quốc gia.</string>
+</resources>

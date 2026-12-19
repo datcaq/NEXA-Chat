@@ -8,4 +8,7 @@
     <string name="requests_declined">Запрос отклонён. Повторный запрос можно отправить через 7 дней.</string>
     <string name="requests_expired">Срок действия запроса истёк.</string>
     <string name="requests_error">Не удалось обновить запросы на переписку. Повторите попытку.</string>
+    <string name="requests_new_intro">Написать новое приветствие</string>
+    <string name="requests_reverse">Этот человек уже отправил вам запрос. Просмотрите его перед началом чата.</string>
+    <string name="requests_view">Посмотреть запрос</string>
 </resources>

@@ -13,7 +13,8 @@ public final class MessagingRepository implements AutoCloseable {
     private final MessagingContract port;
     private final Map<UUID, Request> pending = new LinkedHashMap<>();
     private final Map<UUID, UUID> archived = new HashMap<>();
-    private final Set<UUID> peers = new HashSet<>();
+    private final Map<UUID, Request> requestRows = new LinkedHashMap<>();
+    private final Map<UUID, Request> peers = new HashMap<>();
     private final Map<UUID, Command> inFlight = new HashMap<>();
     private long revision = -1;
     private Object generation = new Object();
@@ -36,6 +37,7 @@ public final class MessagingRepository implements AutoCloseable {
     public void reconnect() {
         generation = new Object();
         pending.clear();
+        requestRows.clear();
         peers.clear();
         archived.clear();
         ready = false;
@@ -54,13 +56,19 @@ public final class MessagingRepository implements AutoCloseable {
             if (row == null || (!scope.account().equals(row.recipient) && !scope.account().equals(row.sender))
                     || rows.put(row.id, row) != null) return false;
         }
+        // Reject conflicting directions as one invalid snapshot. Never pick a winner by order.
+        Map<UUID, Request> activePairs = new HashMap<>();
+        for (Request row : rows.values()) if (row.status == Status.PENDING) {
+            UUID peer = scope.account().equals(row.recipient) ? row.sender : row.recipient;
+            if (activePairs.put(peer, row) != null) return false;
+        }
+        requestRows.clear();
+        requestRows.putAll(rows);
         pending.clear();
         peers.clear();
-        for (Request row : rows.values()) if (row.status == Status.PENDING) {
-            boolean incoming = scope.account().equals(row.recipient);
-            peers.add(incoming ? row.sender : row.recipient);
-            if (incoming) pending.put(row.id, row);
-        }
+        peers.putAll(activePairs);
+        for (Request row : rows.values()) if (row.status == Status.PENDING
+                && scope.account().equals(row.recipient)) pending.put(row.id, row);
         archived.clear();
         archived.putAll(archive);
         revision = next;
@@ -75,6 +83,24 @@ public final class MessagingRepository implements AutoCloseable {
 
     public List<Request> requests() {
         return current() ? new ArrayList<>(pending.values()) : Collections.emptyList();
+    }
+
+    /** Authorized decision history and pending rows. This never grants access to a chat. */
+    public List<Request> requestRows(boolean sent) {
+        if (!current() || !ready) return Collections.emptyList();
+        List<Request> result = new ArrayList<>();
+        for (Request row : requestRows.values())
+            if (scope.account().equals(row.sender) == sent) result.add(row);
+        return result;
+    }
+
+    public boolean ownsRequest(Request row) {
+        return current() && ready && row != null && requestRows.get(row.id) == row;
+    }
+
+    /** Both directions occupy the same pair. The recipient alone may decide. */
+    public Request pendingWith(UUID peer) {
+        return current() && ready ? peers.get(peer) : null;
     }
 
     public Integer unreadRequests() {
@@ -143,7 +169,7 @@ public final class MessagingRepository implements AutoCloseable {
     }
 
     private boolean eligible(UUID target, Action action, UUID authority) {
-        if (action == Action.REQUEST) return target != null && !target.equals(scope.account()) && !peers.contains(target);
+        if (action == Action.REQUEST) return target != null && !target.equals(scope.account()) && !peers.containsKey(target);
         if (action == Action.ARCHIVE || action == Action.UNARCHIVE)
             return authority.equals(archived.get(target)) == (action == Action.UNARCHIVE);
         return pending.containsKey(target);

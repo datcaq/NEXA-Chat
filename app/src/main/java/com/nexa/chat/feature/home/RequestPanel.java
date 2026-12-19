@@ -7,14 +7,17 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.radiobutton.MaterialRadioButton;
 import com.nexa.chat.R;
 import com.nexa.chat.feature.messaging.v4.MessagingContract.Request;
 import com.nexa.chat.feature.messaging.v4.MessagingRepository;
 import java.time.Instant;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
@@ -26,8 +29,17 @@ final class RequestPanel {
         final String name, text;
         final Instant sent;
         final Runnable block;
+        final Instant declinedAt;
+        final boolean resendPermitted;
 
         Preview(Request row, String name, String text, Instant sent, Runnable block) {
+            this(row, name, text, sent, block, null, false);
+        }
+
+        Preview(Request row, String name, String text, Instant sent, Runnable block,
+                Instant declinedAt, boolean resendPermitted) {
+            this.declinedAt = declinedAt;
+            this.resendPermitted = resendPermitted;
             this.row = row;
             this.name = name;
             this.text = text;
@@ -45,6 +57,9 @@ final class RequestPanel {
     private Function<Request, Preview> preview;
     private Runnable reload;
     private boolean failed;
+    private boolean sentFolder;
+    private UUID selectedPeer;
+    private boolean introductionPermitted;
     private boolean pendingPair;
     private Instant declinedAt;
 
@@ -56,6 +71,9 @@ final class RequestPanel {
     // Called on the UI thread only by a verified Requests owner. The public runtime has none yet.
     void present(MessagingRepository repository, Function<Request, Preview> preview, Runnable reload, boolean failed) {
         if (!live()) { clear(); return; }
+        if (this.repository != repository) sentFolder = false;
+        // Pair eligibility is scoped to a single successful disclosure, even after reconnect.
+        resetSelection();
         this.repository = repository;
         this.preview = preview;
         this.reload = reload;
@@ -64,11 +82,28 @@ final class RequestPanel {
         if (dialog != null) open();
     }
 
-    /** Optional pair-specific restrictions supplied by an authorized recipient selection. */
+    /** Older callers can restrict a draft without disclosing an account identifier. */
     void introductionState(boolean pendingEitherWay, Instant declined) {
         if (!live()) return;
+        resetSelection();
         pendingPair = pendingEitherWay;
         declinedAt = declined;
+    }
+
+    /** Recipient and privacy eligibility are supplied by the authorized owner, never by text input. */
+    void introductionState(UUID peer, boolean permitted, Instant declined) {
+        if (count() == null || peer == null) { resetSelection(); return; }
+        pendingPair = false;
+        selectedPeer = peer;
+        introductionPermitted = permitted;
+        declinedAt = declined;
+    }
+
+    private void resetSelection() {
+        selectedPeer = null;
+        introductionPermitted = false;
+        declinedAt = null;
+        pendingPair = false;
     }
 
     void addMenuEntry(AccountMenu menu) {
@@ -94,7 +129,10 @@ final class RequestPanel {
         if (badge == null) return;
         Integer unread = count();
         if (unread != null && unread > 0) for (Request row : repository.requests()) {
-            if (row.unread && disclosed(row) == null) { unread = null; break; }
+            if (!row.unread) continue;
+            Preview entry = disclosed(row);
+            // Hide an uncertain badge until a fresh snapshot confirms the expiry.
+            if (entry == null || state(entry) != RequestPolicy.State.PENDING) { unread = null; break; }
         }
         boolean visible = unread != null && unread > 0;
         badge.setVisibility(visible ? View.VISIBLE : View.GONE);
@@ -109,8 +147,8 @@ final class RequestPanel {
         reload = null;
         failed = false;
         refreshBadge();
-        pendingPair = false;
-        declinedAt = null;
+        resetSelection();
+        sentFolder = false;
         badge = null;
     }
 
@@ -151,6 +189,9 @@ final class RequestPanel {
         var button = new MaterialButton(host.requireContext());
         button.setText(label);
         button.setAllCaps(false);
+        button.setSingleLine(false);
+        button.setMinHeight(page.dp(48));
+        button.setSaveEnabled(false);
         button.setId(id);
         button.setEnabled(click != null);
         AlertDialog owner = dialog;
@@ -175,24 +216,72 @@ final class RequestPanel {
             progress.setContentDescription(host.getText(R.string.auth_loading));
             page.content.addView(progress);
         } else {
+            folders(page);
+            var rows = repository.requestRows(sentFolder);
             boolean empty = true;
-            for (Request row : repository.requests()) {
+            for (Request row : rows) {
                 Preview entry = disclosed(row);
                 if (entry == null) continue;
                 empty = false;
                 var label = action(page, R.string.v4_requests, View.NO_ID, () -> details(row));
                 label.setText(entry.name);
-                if (row.unread) label.setTypeface(null, android.graphics.Typeface.BOLD);
+                var status = state(entry);
+                if (!sentFolder && row.unread && status == RequestPolicy.State.PENDING)
+                    label.setTypeface(null, android.graphics.Typeface.BOLD);
                 note(page, entry.text);
+                if (sentFolder || status != RequestPolicy.State.PENDING)
+                    note(page, host.getText(statusText(status)));
             }
-            if (empty) note(page, host.getText(R.string.v4_no_requests));
+            if (empty) {
+                if (rows.isEmpty()) note(page, host.getText(R.string.v4_no_requests));
+                else {
+                    note(page, host.getText(R.string.requests_error));
+                    action(page, R.string.auth_retry, R.id.requests_retry, reload);
+                }
+            }
         }
         note(page, host.getText(R.string.requests_policy));
-        action(page, R.string.requests_compose, R.id.requests_compose, this::compose);
+        action(page, R.string.requests_compose, R.id.requests_compose,
+                repository != null && count() == null ? null : this::compose);
+    }
+
+    private void folders(AccountMenu page) {
+        var folders = new RadioGroup(host.requireContext());
+        folders.setOrientation(RadioGroup.HORIZONTAL);
+        for (boolean sent : new boolean[] {false, true}) {
+            var option = new MaterialRadioButton(host.requireContext());
+            option.setId(sent ? R.id.requests_outgoing : R.id.requests_incoming);
+            option.setText(sent ? R.string.contacts_sent : R.string.contacts_received);
+            option.setMinHeight(page.dp(48));
+            option.setSingleLine(false);
+            option.setSaveEnabled(false);
+            folders.addView(option, new RadioGroup.LayoutParams(0, -2, 1f));
+        }
+        folders.check(sentFolder ? R.id.requests_outgoing : R.id.requests_incoming);
+        AlertDialog owner = dialog;
+        folders.setOnCheckedChangeListener((group, id) -> {
+            if (owner != dialog || !live() || !host.isResumed() || id == View.NO_ID) return;
+            sentFolder = id == R.id.requests_outgoing;
+            open();
+        });
+        page.content.addView(folders, -1, -2);
+    }
+
+    private static RequestPolicy.State state(Preview entry) {
+        return RequestPolicy.state(entry.row.status, entry.sent, Instant.now());
+    }
+
+    private static int statusText(RequestPolicy.State state) {
+        switch (state) {
+            case ACCEPTED: return R.string.requests_accepted;
+            case DECLINED: return R.string.requests_declined;
+            case EXPIRED: return R.string.requests_expired;
+            default: return R.string.requests_pending;
+        }
     }
 
     private Preview authorized(Request row) {
-        if (count() == null || !repository.requests().contains(row)) return null;
+        if (count() == null || !repository.ownsRequest(row)) return null;
         return disclosed(row);
     }
 
@@ -210,13 +299,19 @@ final class RequestPanel {
         var page = page(R.string.v4_requests, true);
         page.content.addView(page.text(entry.name, 19, R.color.home_text));
         note(page, entry.text);
-        var state = RequestPolicy.state(row.status, entry.sent, Instant.now());
-        note(page, host.getText(state == RequestPolicy.State.EXPIRED ? R.string.requests_expired
-                : state == RequestPolicy.State.ACCEPTED ? R.string.requests_accepted
-                : state == RequestPolicy.State.DECLINED ? R.string.requests_declined : R.string.requests_pending));
-        if (state == RequestPolicy.State.PENDING) {
-            action(page, R.string.contacts_friend_accept, R.id.requests_accept, () -> decide(row, true));
-            action(page, R.string.contacts_friend_reject, R.id.requests_decline, () -> decide(row, false));
+        var state = state(entry);
+        note(page, host.getText(statusText(state)));
+        boolean outgoing = repository.requestRows(true).contains(row);
+        if (!outgoing && state == RequestPolicy.State.PENDING) {
+            action(page, R.string.v4_accept, R.id.requests_accept, () -> decide(row, true));
+            action(page, R.string.v4_decline, R.id.requests_decline, () -> decide(row, false));
+        } else if (outgoing && (state == RequestPolicy.State.EXPIRED || state == RequestPolicy.State.DECLINED)) {
+            action(page, R.string.requests_new_intro, R.id.requests_resend, canResend(entry) ? () -> {
+                Preview latest = authorized(row);
+                if (latest == null || !canResend(latest)) { open(); return; }
+                introductionState(row.recipient, true, latest.declinedAt);
+                compose();
+            } : null);
         }
         action(page, R.string.block_action, R.id.requests_block, entry.block == null ? null : () -> {
             var confirm = page(R.string.block_action, true);
@@ -229,10 +324,16 @@ final class RequestPanel {
         });
     }
 
+    private boolean canResend(Preview entry) {
+        return repository.requestRows(true).contains(entry.row)
+                && RequestPolicy.mayResend(state(entry), entry.resendPermitted,
+                        repository.pendingWith(entry.row.recipient) != null, entry.declinedAt, Instant.now());
+    }
+
     private void decide(Request row, boolean accept) {
         Preview latest = authorized(row);
-        if (latest == null || RequestPolicy.state(row.status, latest.sent, Instant.now())
-                != RequestPolicy.State.PENDING) { open(); return; }
+        if (latest == null || !repository.requests().contains(row)
+                || state(latest) != RequestPolicy.State.PENDING) { open(); return; }
         // Submission grants nothing. Wait for a verified replacement before showing any outcome.
         if (repository.decide(row.id, accept)) dismiss();
         else {
@@ -245,6 +346,21 @@ final class RequestPanel {
     private void compose() {
         var page = page(R.string.requests_compose, true);
         note(page, host.getText(R.string.requests_policy));
+        if (selectedPeer != null) {
+            if (!introductionPermitted || count() == null) {
+                note(page, host.getText(R.string.requests_off));
+                return;
+            }
+            Request pending = repository.pendingWith(selectedPeer);
+            if (pending != null) {
+                Preview existing = authorized(pending);
+                if (existing == null) { note(page, host.getText(R.string.requests_off)); return; }
+                boolean incoming = repository.requests().contains(pending);
+                note(page, host.getText(incoming ? R.string.requests_reverse : statusText(state(existing))));
+                action(page, R.string.requests_view, R.id.requests_existing, () -> details(pending));
+                return;
+            }
+        }
         if (!RequestPolicy.mayIntroduce(live(), pendingPair, declinedAt, Instant.now())) {
             note(page, host.getText(pendingPair ? R.string.requests_pending : R.string.requests_declined));
             return;

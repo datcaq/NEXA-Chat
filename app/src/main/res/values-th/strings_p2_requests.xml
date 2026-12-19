@@ -8,4 +8,7 @@
     <string name="requests_declined">ปฏิเสธแล้ว ส่งคำขอใหม่ได้หลังจาก 7 วัน</string>
     <string name="requests_expired">คำขอนี้หมดอายุแล้ว</string>
     <string name="requests_error">อัปเดตคำขอส่งข้อความไม่ได้ โปรดลองอีกครั้ง</string>
+    <string name="requests_new_intro">เขียนข้อความแนะนำตัวใหม่</string>
+    <string name="requests_reverse">บุคคลนี้ส่งคำขอถึงคุณแล้ว โปรดตรวจสอบคำขอก่อนเริ่มแชท</string>
+    <string name="requests_view">ดูคำขอ</string>
 </resources>

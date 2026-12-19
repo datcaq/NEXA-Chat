@@ -8,4 +8,7 @@
     <string name="requests_declined">拒否されました。7日後に再送できます。</string>
     <string name="requests_expired">このリクエストは期限切れです。</string>
     <string name="requests_error">メッセージリクエストを更新できませんでした。もう一度お試しください。</string>
+    <string name="requests_new_intro">新しい自己紹介を書く</string>
+    <string name="requests_reverse">この相手からすでにリクエストが届いています。チャットを始める前に確認してください。</string>
+    <string name="requests_view">リクエストを表示</string>
 </resources>

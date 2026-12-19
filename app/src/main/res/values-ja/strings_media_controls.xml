@@ -1,0 +1,5 @@
+<resources>
+    <string name="media_seek">動画の再生位置を変更</string>
+    <string name="media_open_pdf">PDF を開く · %1$s</string>
+    <string name="media_share_item">共有 · %1$s</string>
+</resources>

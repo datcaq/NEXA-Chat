@@ -1,0 +1,13 @@
+<resources>
+    <string name="account_delete">Konto löschen</string>
+    <string name="account_delete_warning">Der Zugriff auf Chats und Gruppen kann dauerhaft verloren gehen. Erst nach der Identitätsprüfung bestätigen.</string>
+    <string name="account_phone_hint">Die bisherige Nummer bleibt aktiv, bis der Server die neue bestätigt.</string>
+    <string name="account_action_off">Dieser Server unterstützt die Aktion nicht. Es wurde nichts geändert.</string>
+    <string name="account_resend">Code erneut senden</string>
+    <string name="account_wait">In %1$d s erneut versuchen</string>
+    <string name="account_conflict">Die neue Nummer kann nicht verwendet werden. Bitte prüfen.</string>
+    <string name="account_unconfirmed">Keine Bestätigung vom Server. Prüfe zuerst dein Konto.</string>
+    <string name="account_confirmed">Der Server hat die Änderung bestätigt.</string>
+    <string name="account_register_off">Registrierung ist auf diesem Server nicht verfügbar. Verwende ein bestehendes Konto.</string>
+    <string name="account_international">Gib die Nummer mit + und Ländervorwahl ein.</string>
+</resources>

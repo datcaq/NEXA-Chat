@@ -1,6 +1,7 @@
 package com.nexa.chat.feature.home;
 
 import android.graphics.Typeface;
+import com.nexa.chat.feature.auth.AccountAction;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.*;
@@ -38,6 +39,7 @@ final class AccountSecurity implements AutoCloseable {
     private final java.util.concurrent.ExecutorService io = Executors.newSingleThreadExecutor();
     private final TextInputLayout[] fields = new TextInputLayout[3];
     private AlertDialog confirmation;
+    private AccountAction accountAction;
     private AccountMenu page;
     private int screen;
     private int generation;
@@ -103,6 +105,7 @@ final class AccountSecurity implements AutoCloseable {
         if (closed) return;
         closed = true;
         if (confirmation != null) confirmation.dismiss();
+        if (accountAction != null) accountAction.close();
         clearFields();
         if (sessions != null) sessions.close();
         io.shutdown();
@@ -128,11 +131,22 @@ final class AccountSecurity implements AutoCloseable {
                 this::load).setId(R.id.security_sessions);
         page.row(R.drawable.nx_lock, R.string.p1_password, null, this::changePassword)
                 .setId(R.id.security_password);
+        page.row(R.drawable.nx_lock, R.string.auth_change_number, null,
+                () -> accountAction(AccountAction.Operation.PHONE)).setId(R.id.security_phone);
+        page.row(R.drawable.nx_nav_privacy, R.string.account_delete, null,
+                () -> accountAction(AccountAction.Operation.DELETE)).setId(R.id.security_delete);
         if (profile != null) {
             page.section(R.string.nav_settings);
             page.row(R.drawable.ic_home_profile, R.string.home_profile, null, () -> leave(profile));
             page.row(R.drawable.nx_nav_privacy, R.string.nav_privacy, null, () -> leave(privacy));
         }
+    }
+
+    private void accountAction(AccountAction.Operation operation) {
+        if (!live() || !host.isResumed()) return;
+        if (accountAction != null) accountAction.close();
+        // No scoped TV2 owner or TV3 verification contract is published for these operations.
+        accountAction = AccountAction.show(host, operation, this::live, null);
     }
 
     private void leave(Runnable action) {
