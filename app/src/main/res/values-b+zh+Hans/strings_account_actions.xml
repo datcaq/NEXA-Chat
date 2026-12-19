@@ -10,4 +10,5 @@
     <string name="account_confirmed">服务器已确认更改。</string>
     <string name="account_register_off">此服务器暂不支持注册，请使用已有账号。</string>
     <string name="account_international">请输入带 + 和国家代码的号码。</string>
+    <string name="account_code_required">请输入验证码。</string>
 </resources>

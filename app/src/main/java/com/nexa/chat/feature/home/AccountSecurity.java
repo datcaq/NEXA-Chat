@@ -369,14 +369,12 @@ final class AccountSecurity implements AutoCloseable {
         int ticket = generation;
         var screen = new WeakReference<>(this);
         var app = host.requireContext().getApplicationContext();
-        var owner = sessions;
         // The retained owner consumes both arrays, even on a synchronous rejection.
         boolean accepted = exchange.submit(caps, old, next, result -> {
             if (result == Result.CHANGED || result == Result.SIGN_IN_REQUIRED || result == Result.UNKNOWN) {
                 int label = result == Result.CHANGED ? R.string.p1_changed
                         : result == Result.UNKNOWN ? R.string.p1_change_unknown : R.string.auth_session_rejected;
-                if (result == Result.UNKNOWN) owner.requireNewLogin();
-                // CHANGED and SIGN_IN_REQUIRED already retired the owner before this callback.
+                // The scoped exchange already retired the owner before this callback.
                 Toast.makeText(app, label, Toast.LENGTH_LONG).show();
                 return;
             }
@@ -389,8 +387,14 @@ final class AccountSecurity implements AutoCloseable {
     private void finishPassword(int ticket, Capabilities caps, Result result) {
         if (!live() || ticket != generation || !saving) return;
         saving = false;
+        if (result == Result.UNAVAILABLE) {
+            // Retry only rechecks capabilities. A fresh form and confirmation are required.
+            start(R.string.p1_password);
+            note(R.string.p1_exchange_unavailable, true);
+            action(R.string.auth_retry, this::changePassword);
+            return;
+        }
         int error = result == Result.RATE_LIMITED ? R.string.p1_rate_limit
-                : result == Result.UNAVAILABLE ? R.string.p1_exchange_unavailable
                 : result == Result.INVALID ? R.string.p1_invalid_password : R.string.p1_change_error;
         passwordForm(caps, error);
     }

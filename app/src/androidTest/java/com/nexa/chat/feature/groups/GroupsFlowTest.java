@@ -198,7 +198,9 @@ public class GroupsFlowTest {
       Assert.assertEquals(0, groups.left);
       onView(withText(R.string.group_manage_leave)).perform(scrollTo(), click());
       scenario.recreate();
-      onView(withId(android.R.id.button1)).perform(click());
+      // The activity and its restored confirmation dialog are distinct window roots.
+      onView(withId(android.R.id.button1))
+          .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
       onView(withText(R.string.groups_no_groups)).check(matches(isDisplayed()));
       onView(withText("Study 0")).check(doesNotExist());
       Assert.assertEquals(1, groups.left);

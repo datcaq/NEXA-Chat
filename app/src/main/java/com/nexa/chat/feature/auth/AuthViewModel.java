@@ -159,18 +159,28 @@ public final class AuthViewModel extends ViewModel {
             return;
         }
 
-        AuthRepository.Request request = repository.startRegistrationChallenge(
-                phoneE164, new AuthRepository.ChallengeCallback() {
-                    @Override
-                    public void onChallenge(RegistrationChallenge challenge) {
-                        deliver(attempt, challenge, null);
-                    }
+        AuthRepository.ChallengeCallback callback = new AuthRepository.ChallengeCallback() {
+            @Override
+            public void onChallenge(RegistrationChallenge challenge) {
+                deliver(attempt, challenge, null);
+            }
 
-                    @Override
-                    public void onFailure(AuthFailure failure) {
-                        deliver(attempt, null, failure);
-                    }
-                });
+            @Override
+            public void onFailure(AuthFailure failure) {
+                deliver(attempt, null, failure);
+            }
+        };
+        AuthRepository.Request request;
+        try {
+            request = repository.startRegistrationChallenge(phoneE164, callback);
+        } catch (RejectedExecutionException | IllegalStateException unavailable) {
+            finish(attempt, null, AuthFailure.UNAVAILABLE);
+            return;
+        }
+        if (request == null) {
+            finish(attempt, null, AuthFailure.UNAVAILABLE);
+            return;
+        }
 
         // Inline callbacks or an observer may already have replaced the attempt.
         if (pending == attempt) {
@@ -198,6 +208,7 @@ public final class AuthViewModel extends ViewModel {
             return;
         }
         pending = null;
+        if (challenge == null && failure == null) failure = AuthFailure.UNAVAILABLE;
         Screen next = challenge == null ? Screen.REGISTER : Screen.OTP;
         state.setValue(new State(next, false, Feedback.NONE, failure, challenge));
     }

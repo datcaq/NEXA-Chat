@@ -172,7 +172,7 @@
                         android:layout_height="wrap_content"
                         android:importantForAutofill="no"
                         android:imeOptions="actionDone|flagNoPersonalizedLearning"
-                        android:inputType="number"
+                        android:inputType="numberPassword"
                         android:saveEnabled="false"
                         android:textDirection="ltr" />
                 </com.google.android.material.textfield.TextInputLayout>

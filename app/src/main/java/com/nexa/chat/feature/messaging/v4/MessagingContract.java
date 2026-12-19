@@ -43,5 +43,6 @@ public interface MessagingContract {
 
     // True only after submission. An ambiguous result must retry the same command.
     boolean submit(Command command);
+    default boolean includesRequests() { return true; }
     MessagingContract OFF = command -> false;
 }

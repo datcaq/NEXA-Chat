@@ -93,7 +93,15 @@ public final class AccountAction implements AutoCloseable, DefaultLifecycleObser
         lifecycle.addObserver(this);
         if (!live()) { close(); return; }
         dialog.show();
-        display(owner == null ? null : owner.initial());
+        Page initial = null;
+        if (owner != null) {
+            try { initial = owner.initial(); }
+            catch (IllegalStateException | java.util.concurrent.RejectedExecutionException unavailable) {
+                label(R.string.auth_challenge_unavailable);
+                return;
+            }
+        }
+        display(initial);
     }
 
     private boolean live() {
@@ -118,7 +126,20 @@ public final class AccountAction implements AutoCloseable, DefaultLifecycleObser
         input.setSingleLine(true);
         input.setSaveEnabled(false);
         input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_ACTION_DONE);
+        int ticket = generation;
+        boolean firstPassword = page.step == Step.RESET && fields.isEmpty();
+        input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING |
+                (firstPassword ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE));
+        input.setOnEditorActionListener((v, action, event) -> {
+            if (ticket != generation || closed) return true;
+            if (firstPassword && action == EditorInfo.IME_ACTION_NEXT && fields.size() == 2) {
+                fields.get(1).requestFocus();
+                return true;
+            }
+            if (action != EditorInfo.IME_ACTION_DONE) return false;
+            send(false);
+            return true;
+        });
         fields.add(input);
         body.addView(input, -1, -2);
         return input;
@@ -128,7 +149,10 @@ public final class AccountAction implements AutoCloseable, DefaultLifecycleObser
         MaterialButton result = new MaterialButton(body.getContext());
         result.setText(title);
         result.setAllCaps(false);
-        result.setOnClickListener(v -> send(again));
+        int ticket = generation;
+        result.setOnClickListener(v -> {
+            if (ticket == generation && v == (again ? resend : submit)) send(again);
+        });
         body.addView(result, -1, -2);
         return result;
     }
@@ -154,6 +178,11 @@ public final class AccountAction implements AutoCloseable, DefaultLifecycleObser
         if (owner == null || next == null || !allowed(operation, next.step)) {
             label(operation == Operation.RECOVER ? R.string.v4_recovery : R.string.account_action_off)
                     .setId(R.id.account_action_off);
+            return;
+        }
+        if (next.error == Error.UNCONFIRMED || (next.error == Error.RATE_LIMIT && next.retryAt <= 0)) {
+            label(next.error == Error.UNCONFIRMED ? R.string.account_unconfirmed
+                    : R.string.auth_challenge_rate_limited);
             return;
         }
         int password = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD |
@@ -197,23 +226,27 @@ public final class AccountAction implements AutoCloseable, DefaultLifecycleObser
     }
 
     private void refresh() {
-        if (!live() || pending || submit == null) return;
+        if (!live()) { close(); return; }
+        if (pending || submit == null) return;
         body.removeCallbacks(timer);
         long delay = page.seconds(SystemClock.elapsedRealtime());
-        boolean ambiguous = page.error == Error.UNCONFIRMED;
-        boolean limited = page.error == Error.RATE_LIMIT && (delay > 0 || page.retryAt <= 0);
-        submit.setEnabled(!ambiguous && !limited && (consent == null || consent.isChecked()));
-        if (resend != null) resend.setEnabled(!ambiguous && !limited && delay == 0);
-        if (delay > 0 && (limited || resend != null)) {
+        boolean limited = page.error == Error.RATE_LIMIT && delay > 0;
+        submit.setEnabled(!limited && (consent == null || consent.isChecked()));
+        for (var input : fields) input.setEnabled(!limited);
+        if (consent != null) consent.setEnabled(!limited);
+        if (resend != null) {
+            resend.setEnabled(delay == 0);
+            resend.setText(delay > 0 && !limited ? host.getString(R.string.account_wait, delay)
+                    : host.getString(R.string.account_resend));
+        }
+        if (delay > 0 && (limited || resend != null)) body.postDelayed(timer, 1000);
+        if (limited) {
             status.setText(host.getString(R.string.account_wait, delay));
-            body.postDelayed(timer, 1000);
         } else {
             switch (page.error) {
                 case INVALID: status.setText(R.string.auth_challenge_rejected); break;
                 case CONFLICT: status.setText(R.string.account_conflict); break;
-                case RATE_LIMIT: status.setText(limited ? host.getString(R.string.auth_challenge_rate_limited) : ""); break;
                 case UNAVAILABLE: status.setText(R.string.auth_challenge_unavailable); break;
-                case UNCONFIRMED: status.setText(R.string.account_unconfirmed); break;
                 default: status.setText("");
             }
         }
@@ -221,7 +254,8 @@ public final class AccountAction implements AutoCloseable, DefaultLifecycleObser
     }
 
     private void send(boolean again) {
-        if (!live() || pending || owner == null) return;
+        if (!live()) { close(); return; }
+        if (pending || owner == null) return;
         refresh();
         var action = again ? resend : submit;
         if (action == null || !action.isEnabled()) return;
@@ -234,7 +268,12 @@ public final class AccountAction implements AutoCloseable, DefaultLifecycleObser
                 phone = value.toString().trim().startsWith("+") ? PhoneNumberValidator.toE164(value.toString(), "ZZ") : null;
                 if (phone == null) { input.setError(host.getString(R.string.auth_error_phone_invalid)); return; }
             } else {
-                if (value.length() == 0) { input.setError(host.getString(R.string.auth_challenge_rejected)); return; }
+                if (value.length() == 0) {
+                    input.setError(host.getString(page.step == Step.VERIFY
+                            ? R.string.account_code_required : R.string.auth_error_password_required));
+                    input.requestFocus();
+                    return;
+                }
                 if (page.step == Step.RESET && !android.text.TextUtils.equals(value, fields.get(1).getText())) {
                     fields.get(1).setError(host.getString(R.string.p1_mismatch)); return;
                 }

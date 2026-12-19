@@ -96,7 +96,7 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
     }
 
     private boolean begin() {
-        if (!move(CONNECTING)) return false;
+        if (!move(CONNECTING) || !active()) return false;
         started = true;
         try {
             peer.start(scope, this);

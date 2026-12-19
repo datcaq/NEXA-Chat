@@ -10,4 +10,5 @@
     <string name="account_confirmed">Server telah mengonfirmasi perubahan.</string>
     <string name="account_register_off">Pendaftaran tidak tersedia di server ini. Gunakan akun yang sudah ada.</string>
     <string name="account_international">Masukkan nomor dengan + dan kode negara.</string>
+    <string name="account_code_required">Masukkan kode verifikasi.</string>
 </resources>

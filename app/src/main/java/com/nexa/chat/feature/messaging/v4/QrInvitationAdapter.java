@@ -67,12 +67,20 @@ public final class QrInvitationAdapter implements AutoCloseable {
         return pending;
     }
 
-    public boolean confirm(Identity identity) {
+    public boolean canInvite(Identity identity) {
         if (!available() || identity == null || identity != pending) return false;
-        pending = null;
-        if (!verifier.invitationsEnabled(owner) || !available() || identity.expiresAt <= clock.getAsLong())
-            return false;
-        return verifier.invite(new Invitation(owner,identity)) && available();
+        return identity.expiresAt > clock.getAsLong() && verifier.invitationsEnabled(owner)
+                && available() && identity == pending && identity.expiresAt > clock.getAsLong();
+    }
+
+    public void discard(Identity identity) {
+        if (identity == pending) pending = null;
+    }
+
+    public boolean confirm(Identity identity) {
+        boolean allowed = canInvite(identity);
+        discard(identity);
+        return allowed && verifier.invite(new Invitation(owner,identity)) && available();
     }
     @Override public void close() { closed = true; pending = null; }
 }

@@ -137,7 +137,7 @@ public final class InboxExtensions implements AutoCloseable {
     }
 
     private boolean active() { return !closed && owner.equals(live.get()); }
-    private boolean ready() { return active() && adapter.repository().unreadRequests() != null; }
+    private boolean ready() { return active() && adapter.repository().snapshotReady(); }
     private void unavailable() { Toast.makeText(context,R.string.v4_off,Toast.LENGTH_SHORT).show(); }
 
     public void resume() {

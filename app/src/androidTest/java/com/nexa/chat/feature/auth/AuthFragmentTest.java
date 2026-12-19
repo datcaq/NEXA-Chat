@@ -120,6 +120,48 @@ public final class AuthFragmentTest {
     }
 
     @Test
+    public void issuedChallengeWithoutVerifierDoesNotRequestACodeOrStartAPreview() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                beginRegistration(activity);
+                repository.callback.onChallenge(new RegistrationChallenge("reference-never-displayed"));
+                EditText otp = activity.findViewById(R.id.auth_otp);
+                assertFalse(otp.isEnabled());
+                assertEquals(0, otp.length());
+                TextView description = activity.findViewById(R.id.auth_description);
+                assertEquals(activity.getString(R.string.auth_challenge_description), description.getText().toString());
+                otp.onEditorAction(EditorInfo.IME_ACTION_DONE);
+                assertEquals(1, repository.starts);
+                assertFalse(activity.findViewById(R.id.auth_submit).isEnabled());
+                assertNull(activity.findViewById(R.id.home_navigation));
+                activity.findViewById(R.id.auth_switch).performClick();
+                assertTrue(activity.findViewById(R.id.auth_submit).isEnabled());
+            });
+        }
+    }
+
+    @Test
+    public void openingRecoveryClearsPasswordAndResetsVisibilityBeforeShowingUnavailableState() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                EditText password = activity.findViewById(R.id.auth_password);
+                password.setText(Character.toString('x'));
+                var toggle = passwordToggle(activity);
+                toggle.performClick();
+                assertTrue(isWindowSecure(activity));
+                activity.findViewById(R.id.auth_forgot).performClick();
+                assertEquals(0, password.length());
+                assertPasswordMasked(password, toggle);
+                assertFalse(isWindowSecure(activity));
+                assertEquals(0, repository.starts);
+            });
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(
+                    R.id.account_action_off)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                    androidx.test.espresso.matcher.ViewMatchers.isDisplayed()));
+        }
+    }
+
+    @Test
     public void eachRepositoryFailureRendersItsMappedMessageAndEnablesRetry() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
@@ -284,6 +326,7 @@ public final class AuthFragmentTest {
                 EditText otp = activity.findViewById(R.id.auth_otp);
                 otp.setText("123456");
                 assertEquals(6, otp.length());
+                assertTrue(isWindowSecure(activity));
             });
 
             scenario.moveToState(Lifecycle.State.STARTED);

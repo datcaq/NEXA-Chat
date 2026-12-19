@@ -19,6 +19,8 @@ public class ContactsDeviceHttpTest {
     @Test public void verifiedAccountsExchangeInvitationAndLogoutRetiresOldScope() throws Exception {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         String password = com.nexa.chat.fixture.DisposableAuthFixture.argument("contactsFixturePassword");
+        // Keep the original shared fixture option, but allow independently issued credentials.
+        String peerPassword = com.nexa.chat.fixture.DisposableAuthFixture.argument("contactsFixturePasswordB");
         Assume.assumeTrue(BuildConfig.CONTACTS_REMOTE && !BuildConfig.CONTACTS_DEMO
                 && com.nexa.chat.fixture.DisposableAuthFixture.enabled() && password != null);
         String phoneA = com.nexa.chat.fixture.DisposableAuthFixture.argument("contactsFixtureA");
@@ -27,12 +29,15 @@ public class ContactsDeviceHttpTest {
         var b = new ForegroundAuthSession(BuildConfig.AUTH_BASE_URL);
         try {
             login(a, phoneA, password);
-            login(b, phoneB, password);
+            login(b, phoneB, peerPassword == null ? password : peerPassword);
             var aScope = a.sessions().currentSnapshot();
             var bScope = b.sessions().currentSnapshot();
             assertNotEquals(aScope.getCurrentUserId(), bScope.getCurrentUserId());
             var aContacts = ContactsV1Wire.bind(BuildConfig.AUTH_BASE_URL, a, aScope);
             var bContacts = ContactsV1Wire.bind(BuildConfig.AUTH_BASE_URL, b, bScope);
+            var before = new java.util.HashSet<UUID>();
+            for (var row : bContacts.loadFriendships().friends) assertTrue(before.add(row.id));
+            assertFalse(before.contains(aScope.getCurrentUserId()));
             var peer = aContacts.search(phoneB).orElseThrow();
             assertEquals(bScope.getCurrentUserId(), peer.id);
             UUID invite = UUID.randomUUID();
@@ -45,11 +50,17 @@ public class ContactsDeviceHttpTest {
             assertEquals(aScope.getCurrentUserId(), incoming.get(0).sender.id);
             bContacts.respond(invite, FriendshipRepository.Response.ACCEPT, UUID.randomUUID());
             assertTrue(bContacts.loadFriendships().inbox.isEmpty());
-            assertEquals(bScope.getCurrentUserId(), aContacts.loadFriendships().friends.get(0).id);
-            assertEquals(aScope.getCurrentUserId(), bContacts.loadFriendships().friends.get(0).id);
+            assertEquals(1L, aContacts.loadFriendships().friends.stream()
+                    .filter(row -> bScope.getCurrentUserId().equals(row.id)).count());
+            assertEquals(1L, bContacts.loadFriendships().friends.stream()
+                    .filter(row -> aScope.getCurrentUserId().equals(row.id)).count());
             instrumentation.runOnMainSync(a::logout);
             assertThrows(ContactRepository.Failure.class, aContacts::loadFriendships);
-            assertEquals(1, bContacts.loadFriendships().friends.size());
+            var expected = new java.util.HashSet<>(before);
+            expected.add(aScope.getCurrentUserId());
+            var afterLogout = new java.util.HashSet<UUID>();
+            for (var row : bContacts.loadFriendships().friends) assertTrue(afterLogout.add(row.id));
+            assertEquals(expected, afterLogout);
         } finally {
             instrumentation.runOnMainSync(() -> { a.close(); b.close(); });
         }

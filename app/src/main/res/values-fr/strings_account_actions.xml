@@ -10,4 +10,5 @@
     <string name="account_confirmed">Le serveur a confirmé la modification.</string>
     <string name="account_register_off">Inscription indisponible sur ce serveur. Utilisez un compte existant.</string>
     <string name="account_international">Saisissez le numéro avec + et l’indicatif du pays.</string>
+    <string name="account_code_required">Saisissez le code de vérification.</string>
 </resources>

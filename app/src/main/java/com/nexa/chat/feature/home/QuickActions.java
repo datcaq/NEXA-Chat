@@ -304,18 +304,24 @@ final class QuickActions {
                     }).setNegativeButton(android.R.string.cancel, null).show();
         }
         else if (invitations != null && invitations.available()) {
-            var identity = invitations.inspect(raw);
-            if (identity == null || expected != ticket || !active()) {
+            var source = invitations;
+            var identity = source.inspect(raw);
+            if (identity == null || source != invitations || expected != ticket || !active()) {
+                source.discard(identity);
                 if (expected == ticket && active())
                     Toast.makeText(home.requireContext(), R.string.quick_invalid, Toast.LENGTH_LONG).show();
                 return;
             }
-            dialog = new AlertDialog.Builder(home.requireContext()).setTitle(R.string.v4_qr)
+            var preview = new AlertDialog.Builder(home.requireContext()).setTitle(R.string.v4_qr)
                     .setMessage(identity.peer.toString())
-                    .setPositiveButton(R.string.contacts_invite, (d, which) -> {
-                        if (ticket == expected && active() && !invitations.confirm(identity))
-                            Toast.makeText(home.requireContext(), R.string.quick_unavailable, Toast.LENGTH_LONG).show();
-                    }).setNegativeButton(android.R.string.cancel,null).show();
+                    .setOnDismissListener(d -> source.discard(identity));
+            if (source.canInvite(identity)) {
+                preview.setPositiveButton(R.string.contacts_invite, (d, which) -> {
+                    if (ticket == expected && active() && source == invitations && !source.confirm(identity))
+                        Toast.makeText(home.requireContext(), R.string.quick_unavailable, Toast.LENGTH_LONG).show();
+                }).setNegativeButton(android.R.string.cancel, null);
+            } else preview.setPositiveButton(android.R.string.ok, null);
+            dialog = preview.show();
         } else Toast.makeText(home.requireContext(), R.string.quick_invalid, Toast.LENGTH_LONG).show();
     }
 

@@ -17,6 +17,19 @@ import okhttp3.*;
 
 /** One foreground host, one exclusive socket lease. All reducer transitions run on UI. */
 final class GroupIntegration implements GroupHostAdapter.Resolver {
+    // Opt-in debug evidence. No message bodies, raw identifiers, credentials or user metadata.
+    private static void traceDelivery(String event, UUID messageId) {
+        if (!MessagingFeatures.GROUP) return;
+        try {
+            if (!android.util.Log.isLoggable("NexaG14", android.util.Log.DEBUG)) return;
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(
+                    messageId.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            android.util.Log.d("NexaG14", event + " sha256=" + okio.ByteString.of(digest).hex());
+        } catch (java.security.NoSuchAlgorithmException | RuntimeException ignored) {
+            // Diagnostics must never interrupt ACK settlement or trigger a history retry.
+        }
+    }
+
     interface Socket {
         boolean send(String text);
         void close();
@@ -182,6 +195,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (!admitted()) return;
             pending.remove(key);
             var listener = outcomes.remove(key);
+            traceDelivery("persisted.ack", ack.messageId);
             if (listener != null) listener.accept(PERSISTED_ACK);
             refreshHistory();
         }
@@ -335,6 +349,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                     var row = delivery.live(generation, text);
                     if (row != null && !link.live(ticket, row)) end();
                     else if (row != null && reader != null && admitted()) {
+                        traceDelivery("group.message.live", row.messageId);
                         reader.unreadInvalidation().run();
                         if (reader.active()) refreshHistory();
                     }

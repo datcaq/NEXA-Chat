@@ -10,4 +10,5 @@
     <string name="account_confirmed">Сервер подтвердил изменение.</string>
     <string name="account_register_off">Регистрация на этом сервере недоступна. Используйте существующий аккаунт.</string>
     <string name="account_international">Введите номер с плюсом и кодом страны.</string>
+    <string name="account_code_required">Введите код подтверждения.</string>
 </resources>

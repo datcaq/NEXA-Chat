@@ -90,11 +90,6 @@ public final class SessionManagement implements AutoCloseable {
                 request("/api/v1/capabilities", null));
     }
 
-    // An ambiguous change must be resolved by a fresh login, never by replaying either POST.
-    void requireNewLogin() {
-        owner.execute(() -> { if (current.getAsBoolean()) retire.run(); });
-    }
-
     List<Session> load() throws IOException {
         if (!enabled(request("/api/v1/capabilities", null))) throw new Disabled();
         return parse(request(PATH, null), sid);

@@ -103,8 +103,10 @@ public final class MessagingRepository implements AutoCloseable {
         return current() && ready ? peers.get(peer) : null;
     }
 
+    boolean snapshotReady() { return current() && ready; }
+
     public Integer unreadRequests() {
-        if (!current() || !ready) return null;
+        if (!snapshotReady() || !port.includesRequests()) return null;
         int count = 0;
         for (Request row : pending.values()) if (row.unread) count++;
         return count;

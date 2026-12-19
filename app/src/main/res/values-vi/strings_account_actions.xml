@@ -10,4 +10,5 @@
     <string name="account_confirmed">Máy chủ đã xác nhận thay đổi.</string>
     <string name="account_register_off">Máy chủ chưa hỗ trợ đăng ký. Hãy dùng tài khoản có sẵn.</string>
     <string name="account_international">Nhập số bắt đầu bằng dấu + và mã quốc gia.</string>
+    <string name="account_code_required">Hãy nhập mã xác minh.</string>
 </resources>

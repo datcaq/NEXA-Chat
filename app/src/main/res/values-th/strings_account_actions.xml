@@ -10,4 +10,5 @@
     <string name="account_confirmed">เซิร์ฟเวอร์ยืนยันการเปลี่ยนแปลงแล้ว</string>
     <string name="account_register_off">เซิร์ฟเวอร์นี้ยังไม่รองรับการลงทะเบียน โปรดใช้บัญชีที่มีอยู่</string>
     <string name="account_international">ป้อนหมายเลขที่ขึ้นต้นด้วย + และรหัสประเทศ</string>
+    <string name="account_code_required">กรอกรหัสยืนยัน</string>
 </resources>
