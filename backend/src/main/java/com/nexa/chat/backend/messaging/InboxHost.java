@@ -89,6 +89,22 @@ final class InboxHost {
     });
   }
 
+  Long globalUnread(Authentication auth) {
+    return admitted(auth, InboxPages.Filter.ALL, (actor, scopes) -> {
+      var archived = new Preferences(jdbc,actor.userId(),"archived").selected();
+      var visible = scopes.stream().filter(scope -> !archived.contains(
+          new Preferences.Key(scope.conversation(),scope.lineage()))).toList();
+      var progress = new RecipientProgress(this);
+      long total = 0;
+      for (var row : new InboxProjection(jdbc,unified).load(actor,visible)) {
+        var state = progress.projected(actor.userId(),row);
+        if (state == null || state.unread() > Long.MAX_VALUE-total) return null;
+        total += state.unread();
+      }
+      return total;
+    });
+  }
+
   // Internal receipt candidate uses the same discovery, admission and final session check.
   <T> T withScope(Authentication auth, UUID conversation, UUID lineage, long revision,
                   java.util.function.BiFunction<UUID, InboxProjection.Row, T> operation) {

@@ -71,6 +71,10 @@ final class InboxCandidateController {
     if (enabled(env,"v4.sessions")) flags.put("session-management.v1", true);
     if (inbox && enabled(env,"v4.archive")) flags.put("chat-archive.v1", true);
     if (inbox && enabled(env,"v4.work")) flags.put("work-classification.v1", true);
+    if (read && flags.containsKey("chat-archive.v1") && enabled(env,"v4.badge"))
+      flags.put("global-unread.v1", true);
+    if (flags.containsKey("session-management.v1") && enabled(env,"v4.password"))
+      flags.put("password-change.v1", true);
     return Map.copyOf(flags);
   }
 
@@ -165,6 +169,78 @@ final class InboxCandidateController {
       case DENIED -> NOT_FOUND.response();
       default -> AUTHORITY_UNAVAILABLE.response();
     };
+  }
+
+  @JsonInclude(JsonInclude.Include.ALWAYS)
+  record Badge(Long unreadCount) {}
+
+  @GetMapping("/api/v1/inbox/global-unread")
+  ResponseEntity<?> badge(Authentication auth) {
+    if (!capabilities.containsKey("global-unread.v1")) return NOT_FOUND.response();
+    try {
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Badge(host.globalUnread(auth)));
+    } catch (GroupProblem failure) {
+      return switch (failure.status) {
+        case 401 -> UNAUTHENTICATED.response();
+        case 404 -> MEMBERSHIP_CHANGED.response();
+        default -> AUTHORITY_UNAVAILABLE.response();
+      };
+    }
+  }
+
+  private record Issued(String proof, Instant expiresAt) {
+    @Override public String toString() { return "Issued[redacted]"; }
+  }
+
+  @PostMapping("/api/v1/auth/reauth")
+  ResponseEntity<?> reauth(Authentication auth, jakarta.servlet.http.HttpServletRequest request) {
+    return password(auth,request,true);
+  }
+
+  @PostMapping("/api/v1/users/me/password")
+  ResponseEntity<?> passwordChange(Authentication auth, jakarta.servlet.http.HttpServletRequest request) {
+    return password(auth,request,false);
+  }
+
+  private static ResponseEntity<?> authError(int status, String code, String message) {
+    return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
+        .body(Map.of("code",code,"message",message,"requestId",UUID.randomUUID()));
+  }
+
+  private static final com.fasterxml.jackson.databind.ObjectReader BODY =
+      new com.fasterxml.jackson.databind.ObjectMapper()
+          .enable(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+          .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+          .readerFor(com.fasterxml.jackson.databind.JsonNode.class);
+
+  private ResponseEntity<?> password(Authentication auth, jakarta.servlet.http.HttpServletRequest request, boolean issue) {
+    if (!capabilities.containsKey("password-change.v1")) return NOT_FOUND.response();
+    var invalid = authError(400,"INVALID_REQUEST","Invalid request");
+    var actor = DirectVerifiedPrincipal.from(auth).ownerCaller();
+    try {
+      if (request.getQueryString()!=null || request.getContentType()==null ||
+          !request.getContentType().split(";",2)[0].trim().equalsIgnoreCase("application/json")) return invalid;
+      byte[] bytes = request.getInputStream().readNBytes(2049);
+      if (bytes.length>2048) return invalid;
+      com.fasterxml.jackson.databind.JsonNode body = BODY.readValue(bytes);
+      if (body==null || !body.isObject() || body.size()!=2) return invalid;
+      var result = new com.nexa.chat.backend.auth.PasswordProof(database,tx,sessions).execute(
+          actor.userId(),actor.sessionId(),actor::withinTokenLifetime,issue,
+          body.path(issue?"password":"newPassword").textValue(),body.path(issue?"purpose":"proof").textValue());
+      return switch (result.status()) {
+        case ISSUED -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(new Issued(result.proof(),result.expiresAt()));
+        case CHANGED -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        case LIMITED -> authError(429,"RATE_LIMITED","Too many requests");
+        case INVALID -> invalid;
+        case RETIRED -> authError(401,"UNAUTHENTICATED","Authentication required");
+        case REJECTED -> authError(401,"INVALID_CREDENTIALS","Invalid credentials");
+      };
+    } catch (java.io.IOException malformed) {
+      return invalid;
+    } catch (org.springframework.dao.DataAccessException | org.springframework.transaction.TransactionException failure) {
+      return authError(503,"SERVICE_UNAVAILABLE","Service unavailable");
+    }
   }
 
   InboxHost host() { return host; }

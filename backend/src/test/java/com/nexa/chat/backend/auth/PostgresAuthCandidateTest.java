@@ -162,6 +162,15 @@ class PostgresAuthCandidateTest {
   }
 
   @Test
+  void proofByteLimitRejectsTruncation() {
+    String boundary = Character.toString(0x754c).repeat(24);
+    assertTrue(PasswordProof.valid(boundary));
+    assertTrue(!PasswordProof.valid(boundary+"a"));
+    assertTrue(!PasswordProof.valid("a".repeat(73)));
+    assertTrue(!PasswordProof.valid("  "));
+  }
+
+  @Test
   void passwordRotationRetiresEveryFamily() throws Exception {
     var first = success(login(PHONE_A,PASSWORD_A));
     var second = success(login(PHONE_A,PASSWORD_A));
