@@ -69,6 +69,14 @@
       "call.busy",
       "call.history"
     ],
-    "turn": "/api/v1/calls/{call}/turn-lease"
+    "turn": "/api/v1/calls/{call}/turn-lease",
+    "flags": {
+      "NEXA_LOCAL_RECONNECT_PROBE": "only lab freshNegotiationV1 and PostgreSQL boundary witness",
+      "NEXA_LOCAL_TURN_PROBE": "coturn TLS private relay",
+      "NEXA_LOCAL_AVD_PROBE": "only with SFU probe, loopback TLS 446 and ICE TCP 37881",
+      "NEXA_LOCAL_SFU_PROBE": "LiveKit backend-managed control",
+      "NEXA_LOCAL_ACCOUNT_PROBE": "encrypted disposable provider"
+    },
+    "publicPackage2": false
   }
 }

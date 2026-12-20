@@ -13,6 +13,11 @@ with ThreadPoolExecutor(2) as pool:
 assert len({x["opaque"] for x in codes})==2
 row=sql(f"select encode(digest,'hex') from p2_identity_codes where issuer='{ids[1]}' and retired_at is null and expires_at-issued_at=interval '300 seconds'")
 current,old=sorted(codes,key=lambda x:hashlib.sha256(x["opaque"].encode()).hexdigest()!=row)
+print("WITNESS",sql(f"""select clock_timestamp(),q.xmin::text,q.issued_at,q.expires_at,
+    q.issued_at<=clock_timestamp(),s.revoked_at is null,s.absolute_expires_at>clock_timestamp()
+    from p2_identity_codes q join nexa_auth_candidate.sessions s on q.issuing_session=s.id
+    where issuer='{ids[1]}' and retired_at is null"""))
+assert sql(f"select count(*) from p2_identity_codes where issuer='{ids[1]}' and retired_at is null")=="1"
 verify(two,old,404)
 for node in (one,two):
     assert verify(node,current,200)=={"peer":ids[1],"expiresAt":current["expiresAt"]}

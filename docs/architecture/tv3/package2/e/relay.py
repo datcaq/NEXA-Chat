@@ -43,6 +43,7 @@ class Side:
             assert 0<r["expires"]-r["issued"]<=90000 and r["turns"].startswith("turns:")
             assert int(r["username"].split(":")[0])*1000==r["expires"]
             assert hmac.compare_digest(base64.b64decode(r["password"]),hmac.digest((root/"turn-key").read_bytes(),r["username"].encode(),"sha1"))
+            print("LEASE",self.node.origin.port,r["issued"],r["expires"])
             return r["username"]
 A=Side(one,a,left["directAuthorityId"])
 B=Side(two,b,right["directAuthorityId"])
@@ -131,9 +132,26 @@ A.recv("sync.error")
 key=connect()
 before=A.lease(key)
 B.lease(key)
+def witness():
+    # Only predicates and clocks, never session identifiers, grants or credentials.
+    fact=sql(f"""select json_build_object('db',clock_timestamp(),'tx',transaction_timestamp(),
+      'state',c.state,'revision',c.revision,'route_xmin',r.xmin::text,
+      'caller_current',h.generation='{A.scope["connectionGeneration"]}' and h.subscription='{A.scope["subscriptionId"]}',
+      'session',s.revoked_at is null and s.absolute_expires_at>clock_timestamp(),
+      'period',h.lineage=r.caller_grant and h.visibility=r.caller_rev,
+      'previous',caller_lease,'renewable',caller_lease<clock_timestamp()-interval '5 seconds')
+      from p2_call_route r join p2_call c on c.id=r.call_id
+      join p2_call_channel h on h.actor=r.caller and h.room=c.room
+      join nexa_auth_candidate.sessions s on s.id=r.caller_sid
+      where r.call_id='{key}'""")
+    print("WITNESS",one.origin.port, time.time_ns(),fact)
 A.lease(key,404)
+witness()
 time.sleep(6)
-assert A.lease(key)!=before
+try:
+    assert A.lease(key)!=before
+finally:
+    witness()
 previous=B
 B=Side(two,b,right["directAuthorityId"])
 assert previous.scope["connectionGeneration"]!=B.scope["connectionGeneration"]

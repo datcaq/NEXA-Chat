@@ -16,6 +16,9 @@ two.request("POST",path,404,c,headers=hb)
 leases=[node.request("POST",path,200,user,headers=h) for node,user,h in [(one,a,ha),(two,b,hb)]]
 if "--three" in sys.argv:
     # Dedicated instance only. A/C consent changes the default isolation fixture.
+    assert not config["services"]["db"].get("ports")
+    sql(f"""insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable)
+        values('{ids[2]}',true) on conflict(user_id) do update set discoverable=true""")
     rid=str(uuid4())
     legacy.request("POST",CONTACTS+"/friend-requests",200,a,{"recipientId":ids[2],"operationId":rid})
     legacy.request("POST",CONTACTS+"/friend-requests/"+rid+"/accept",200,c)

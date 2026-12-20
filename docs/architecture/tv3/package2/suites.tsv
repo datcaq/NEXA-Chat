@@ -1,6 +1,6 @@
 suite	passed
 com.nexa.chat.backend.auth.AccessTokensTest	5
-com.nexa.chat.backend.auth.AccountChallengesPostgresTest	13
+com.nexa.chat.backend.auth.AccountChallengesPostgresTest	15
 com.nexa.chat.backend.auth.AccountPasswordCheckTest	5
 com.nexa.chat.backend.auth.AuthRestContractTest	8
 com.nexa.chat.backend.auth.AuthRestUnavailableTest	1
@@ -29,6 +29,7 @@ com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest	18
 com.nexa.chat.backend.messaging.DirectRestRegistrationTest	2
 com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest	12
 com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest	34
+com.nexa.chat.backend.messaging.LeaseWindowTest	1
 com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest	4
 com.nexa.chat.backend.messaging.PackageCallsTest	3
 com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest	7

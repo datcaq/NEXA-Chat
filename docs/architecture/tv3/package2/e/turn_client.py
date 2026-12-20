@@ -17,18 +17,20 @@ async def check():
         sock.sendto(bytes(query),(host,3478))
         result=stun.parse_message(sock.recv(2048))
         assert result.transaction_id==query.transaction_id and "XOR-MAPPED-ADDRESS" in result.attributes
-        print("PASS STUN UDP and authenticated TLS channel")
+        if "--bridge" not in sys.argv:print("PASS STUN UDP and authenticated TLS channel")
     def client():
         item=leases[0]
         return Connection(ice_controlling=True,use_ipv6=False,turn_server=(host,5349),turn_ssl=ctx,
             turn_transport="tcp",turn_username=item["username"],turn_password=item["password"],
             transport_policy=TransportPolicy.RELAY)
-    pool=[client() for _ in range(3)]
-    try:
-        for c in pool:await c.gather_candidates()
-        assert [len(c.local_candidates) for c in pool]==[1,1,0]
-        print("PASS two allocations, third denied")
-    finally:await asyncio.gather(*(c.close() for c in pool))
+    bridge="--bridge" in sys.argv
+    if not bridge:
+        pool=[client() for _ in range(3)]
+        try:
+            for c in pool:await c.gather_candidates()
+            assert [len(c.local_candidates) for c in pool]==[1,1,0]
+            print("PASS two allocations, third denied")
+        finally:await asyncio.gather(*(c.close() for c in pool))
     async def media(relayed):
         source=iter(leases)
         def new():
@@ -45,6 +47,9 @@ async def check():
             if relayed:
                 lines=[l for l in lines if not l.startswith("a=candidate:") or " typ relay " in l]
                 assert any(" typ relay " in l for l in lines)
+            if bridge:
+                print("SDP "+json.dumps("\r\n".join(lines)+"\r\n"),flush=True)
+                lines=json.loads(sys.stdin.readline()).splitlines()
             await recipient.setRemoteDescription(RTCSessionDescription(sdp="\r\n".join(lines)+"\r\n",type=desc.type))
         async def decode(track):
             first=await track.recv()
@@ -68,6 +73,10 @@ async def check():
                 for pc in (left,right):
                     ice=pc.getTransceivers()[0].sender.transport.transport._connection
                     assert ice._nominated and all(pair.local_candidate.type==pair.remote_candidate.type=="relay" for pair in ice._nominated.values())
+            if bridge:
+                print("MEDIA",flush=True)
+                assert json.loads(await asyncio.to_thread(sys.stdin.readline))=="close"
+                return
             print("PASS selected relay/relay both directions",flush=True)
             remaining=max(x["expires"]/1000 for x in leases)-time.time()
             assert 0<remaining<100
@@ -94,7 +103,7 @@ async def check():
                     if endpoint.track is not None:endpoint.track.stop()
             await asyncio.gather(left.close(),right.close())
         assert left.connectionState==right.connectionState=="closed"
-        print("PASS peers closed")
+        if not bridge:print("PASS peers closed")
     await media(True)
 
 asyncio.run(asyncio.wait_for(check(),155))

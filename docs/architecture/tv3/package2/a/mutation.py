@@ -3,7 +3,7 @@ import subprocess as sp, tempfile, os, json, http.client, contextlib
 from datetime import datetime, timedelta
 from pathlib import Path
 exec(Path(__file__).with_name("requests.py").read_text().split('if "--alternate"')[0])
-pin="1801c7275cc5e1192aa6e96ec5c47e9ae3fd8833"
+pin="a6f5d6d4d15a68074d2ff6cc3a2ce744acca7a09"
 gson=Path(os.environ["GSON_JAR"]).resolve(strict=True)
 jdk=Path(os.environ["JAVA_HOME"])/"bin"
 base="/api/v1/message-requests"

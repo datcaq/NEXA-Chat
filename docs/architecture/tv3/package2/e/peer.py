@@ -66,7 +66,18 @@ async def exercise():
         while any(r.isconnected() for r in rooms):await asyncio.sleep(.05)
     for reader in tasks:reader.cancel()
     await asyncio.gather(task,*tasks,return_exceptions=True)
-    await asyncio.gather(*(r.disconnect() for r in rooms))
+    # livekit 1.0.20 Room.disconnect returns before unsubscribing on remote close.
+    # Drain the SDK listener before detaching only this room's own queue.
+    from livekit.rtc._ffi_client import FfiClient
+    for room in rooms:
+        if room.isconnected():
+            await room.disconnect()
+        else:
+            if not room._task.done():room._task.cancel()
+            try:await room._task
+            except asyncio.CancelledError:pass
+            FfiClient.instance.queue.unsubscribe(room._ffi_queue)
+    assert not any(q is room._ffi_queue for q,_ in FfiClient.instance.queue._subscribers for room in rooms)
     await source.aclose()
     if visual:await camera.aclose()
     print("ROOM_CLOSED",flush=True)

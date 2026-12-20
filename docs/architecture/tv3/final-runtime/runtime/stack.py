@@ -139,6 +139,31 @@ if serving and "--package2" in sys.argv and __import__("os").environ.get("NEXA_L
     (root/"service.yaml").write_text(yaml.safe_dump({"keys":{issuer:key},"rtc":{"use_external_ip":False,"port_range_start":50100,"port_range_end":50200}}))
     services["sfu"]={"image":"livekit/livekit-server:v1.8.4","command":["--config","/service.yaml"],"volumes":["./service.yaml:/service.yaml:ro"],"networks":["ingress"]}
     caddy+="https://nexa-stage.test:446 {\n tls /run/tls/cert.pem /run/tls/key.pem\n reverse_proxy sfu:7880\n}\n"
+    if __import__("os").environ.get("NEXA_LOCAL_AVD_PROBE")=="1":
+        # The SFU has only one IPv4 interface. Its private ICE address is also
+        # Android Emulator's host alias. Forward ICE TCP on loopback.
+        config["networks"]["avdmedia"]={"ipam":{"config":[{"subnet":"10.0.2.0/29"}]}}
+        services["sfu"]["networks"]={"avdmedia":{"ipv4_address":"10.0.2.2"}}
+        services["sfu"]["ports"]=["127.0.0.1:37881:37881/tcp"]
+        proxy["networks"]["avdmedia"]={}
+        proxy["ports"].append("127.0.0.1:446:447")
+        service=yaml.safe_load((root/"service.yaml").read_text())
+        service["rtc"]={"use_external_ip":False,"udp_port":37882,"tcp_port":37881}
+        (root/"service.yaml").write_text(yaml.safe_dump(service))
+        caddy+="""https://nexa-stage.test:447 {
+ tls /run/tls/cert.pem /run/tls/key.pem
+ @signal {
+  method GET
+  path /rtc /rtc/validate /rtc/v1
+ }
+ handle @signal {
+  reverse_proxy sfu:7880
+ }
+ handle {
+  respond 404
+ }
+}
+"""
     for node in ("app","replica"):
         services[node]["environment"]["NEXA_PACKAGE2_SFU_ENABLED"]="true"
         services[node]["volumes"].extend(["./sfu-id:/run/secrets/sfu-id:ro","./sfu-key:/run/secrets/sfu-key:ro","./ca.pem:/run/secrets/sfu-ca:ro"])

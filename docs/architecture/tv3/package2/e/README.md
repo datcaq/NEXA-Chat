@@ -1,6 +1,6 @@
 # Isolated DIRECT calling integration
 
-TV2 reference `1801c7275cc5e1192aa6e96ec5c47e9ae3fd8833`. Use the existing authenticated foreground /realtime connection with exact nexa.premium.v1 offer and echo. No additional socket. Public discovery stays off. In a disposable shell only set `$env:NEXA_LOCAL_CALL_PROBE="1"` before `./launch.ps1 -Package2 -Directory $rt`. Never publish the run directory. A fresh stack generates separate private keys for ephemeral signaling and test TURN issuance. The localhost URLs are for exercising issuance only. This stack does not run a TURN server.
+TV2 reference `a6f5d6d4d15a68074d2ff6cc3a2ce744acca7a09`. Use the existing authenticated foreground /realtime connection with exact nexa.premium.v1 offer and echo. No additional socket. Public discovery stays off. In a disposable shell only set `$env:NEXA_LOCAL_CALL_PROBE="1"` before `./launch.ps1 -Package2 -Directory $rt`. Never publish the run directory. A fresh stack generates separate private keys for ephemeral signaling and test TURN issuance. The localhost URLs are for exercising issuance only. Only NEXA_LOCAL_TURN_PROBE=1 adds coturn. See turn.md and the engineering instructions in ../README.md.
 
 ## Client sequence
 

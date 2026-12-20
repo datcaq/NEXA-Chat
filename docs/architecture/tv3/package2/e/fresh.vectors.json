@@ -1,0 +1,18 @@
+[
+  {
+    "conversationId": "00000000-0000-4000-8000-000000000001",
+    "authorityId": "00000000-0000-4000-8000-000000000002",
+    "connectionGeneration": "00000000-0000-4000-8000-000000000003",
+    "subscriptionId": "00000000-0000-4000-8000-000000000004",
+    "type": "call.sync",
+    "freshNegotiationV1": true
+  },
+  {
+    "conversationId": "00000000-0000-4000-8000-000000000001",
+    "authorityId": "00000000-0000-4000-8000-000000000005",
+    "connectionGeneration": "00000000-0000-4000-8000-000000000006",
+    "subscriptionId": "00000000-0000-4000-8000-000000000007",
+    "type": "call.sync",
+    "freshNegotiationV1": true
+  }
+]

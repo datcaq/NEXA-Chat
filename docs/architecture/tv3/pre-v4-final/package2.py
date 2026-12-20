@@ -30,7 +30,7 @@ for base, patterns in [
 docs = here.parent/"package2"
 for base in (docs,Path("backend/src/main/resources/package2")):
     for p in base.rglob("*"):
-        if p.name != "portable.json" and p.is_file() and p.suffix in (".json",".md",".py",".tsv",".sha256",".sql"):
+        if p.name != "portable.json" and p.is_file() and p.suffix in (".json",".md",".py",".tsv",".sha256",".sql",".go",".mod",".sum"):
             files[p.as_posix()] = p.read_bytes().replace(b"\r\n",b"\n")
 for name in list(files):
     if name.startswith("TV3_") or name in ("SOURCE.sha256","EVIDENCE.sha256","suites.tsv"):

@@ -1,4 +1,44 @@
-# TV3 Package 2 isolated candidate · partial
+# Package 2 engineering lab · ee2c7e39
+
+For TV2 AVD media use e/AVD.md and for the test-only FIFO use b/PROOF-HANDOFF.md. Both require separate disposable fixtures.
+
+Only on a disposable host. Keep all generated volumes and keys private. Public Package 2 discovery remains OFF. No external SMS, data erasure, LAN exposure or production changes.
+Use PowerShell 7, Docker Compose v2, OpenSSL, Python 3.12 with bcrypt, PyYAML, cryptography, websocket-client, Pillow and jsonschema. Use an empty run path and free loopback ports 36443–36445, UDP 3478 and TCP 5349. Docker needs the isolated networks in runtime/stack.py.
+From the extracted root:
+
+```powershell
+$rt = Join-Path $env:TEMP ("p2-"+[guid]::NewGuid().ToString("N"))
+$p = "docs/architecture/tv3/package2"
+$r = "docs/architecture/tv3/final-runtime/runtime"
+$env:NEXA_LOCAL_CALL_PROBE="1"
+$env:NEXA_LOCAL_ACCOUNT_PROBE="1"
+$env:NEXA_LOCAL_SFU_PROBE="1"
+$env:NEXA_LOCAL_TURN_PROBE="1"
+$env:NEXA_LOCAL_RECONNECT_PROBE="1"
+./launch.ps1 -Package2 -Directory $rt
+$deps = "$rt-sdk"
+New-Item -Type Directory -Path "$deps/rtc","$deps/sfu"
+docker run --rm -v "$deps/rtc:/deps" python:3.12-slim python -m pip install --target /deps aiortc==1.14.0 aioice==0.10.1
+docker run --rm -v "$deps/sfu:/deps" python:3.12-slim python -m pip install --target /deps livekit==1.0.20
+python "$r/cross_node.py" $rt
+python "$p/e/recovery.py" $rt --restart
+python "$p/e/turn.py" $rt "$deps/rtc"
+python "$p/e/bridge.py" $rt "$deps/rtc"
+python "$p/e/fresh.py" $rt
+python "$p/e/clock.py" $rt
+python "$p/e/relay.py" $rt --vectors
+python "$p/e/automatic.py" $rt "$deps/sfu" --video
+python "$p/e/automatic.py" $rt "$deps/sfu" --logout
+python "$p/e/outage.py" $rt "$deps/sfu" ((Get-Content "$rt/compose.yaml" -First 1) -replace '^name: ','')
+python "$p/e/automatic.py" $rt "$deps/sfu" --three --video
+python "$p/b/lifecycle.py" $rt
+./launch.ps1 -Stop -Directory $rt
+```
+
+Run once per fresh instance. Three-party test opts C into discovery and creates a real friendship. Outage restarts the isolated SFU and both replicas. Stop JVM writers before comparing live database digests to a dump. Use upgrade515.py before/after for a populated 515 instance. 516 adds encrypted intake and 517 adds call binding state. For the optional Java transport compilation only, a/mutation.py also needs TV2 commit a6f5d6d4, JDK 21 and GSON_JAR pointing to Gson 2.10.1.
+See e/turn.md and isolated.openapi.json. For TV2 the existing 114 vectors are unchanged. Only with both clients opting in, add freshNegotiationV1=true to call.sync on both original and replacement sockets. See e/fresh.schema.json. Both peers must disconnect, register new generations in the same authorized sessions within 60s and verify ACCEPTED via history. Dispose both old peer connections. Caller must send a fresh offer with a new operation ID after both bindings are current. Do not replay cached ICE or SDP. No new socket, event or ACTIVE claim. Without bilateral support retain existing safe termination. Backend replay tests use an administrator-only short-lived age fixture on this isolated profile, never a request parameter.
+
+## Earlier isolated profiles and regression reference
 Use a separate machine or VM with free loopback ports 36443–36445. Never stop or replace the TV1/TV2 stack. Docker Compose, PowerShell 7, Python 3.11+ with bcrypt, PyYAML, websocket-client and Pillow are required. Keep the new private run directory outside the ZIP. It contains local keys and disposable credentials. Do not upload it. TLS probes trust only the generated CA.
 
 From the extracted root in PowerShell, with Python assertions enabled
@@ -30,7 +70,7 @@ For the optional isolated DIRECT relay see e/README.md before launch. Only the t
 
 TV1 should keep features hidden until discovery and policy approval. TV2 should retain the existing socket parser and coordinate request semantics and call transport before binding. No automatic consent or friendship. Test-only QR TTL is 300 seconds. The QR probe expires current disposable codes. Run only against this launcher.
 
-Migration inventory is under backend/src/main/resources/package2. The JAR applies 501–515 through package2_history in isolated mode. Version 506 replaces the owner assertion function for disbanded groups in this database only. Do not downgrade in place. Restore the original pre-upgrade backup into a fresh database if needed. upgrade.py compares populated tables before and after switching binaries and verifies a private dump clone. Its failure probe exercises transactional DDL, not a simulated failed Flyway deployment.
+Migration inventory is under backend/src/main/resources/package2. The JAR applies 501–517 through package2_history in isolated mode. Version 506 replaces the owner assertion function for disbanded groups in this database only. Do not downgrade in place. Restore the original pre-upgrade backup into a fresh database if needed. upgrade.py compares populated tables before and after switching binaries and verifies a private dump clone. Its failure probe exercises transactional DDL, not a simulated failed Flyway deployment.
 
 ## Approved C1 acknowledgment
 
@@ -44,15 +84,15 @@ Policy is approved. Final APK remains frozen. Use the authenticated isolated pro
 
 | ID | Implementation and scope | Remaining dependency |
 |---|---|---|
-| A1 | SEND, GET, LIST, ACCEPT and REJECT on isolated HTTP | TV2 Android transport and discovery |
+| A1 | Isolated request SEND GET LIST ACCEPT REJECT | APK parity |
 | A2 | Reverse conflict, cooldown, initiator-only OPEN, separate unread | Android reconnect |
-| B1 | Test mailbox, bounded dispatch, anti-replay and session retirement | SMS OTP provider, encrypted durable dispatch and recovery transport |
+| B1 | Durable encrypted local recovery intake and private dispatch | SMS provider and TV2 private FIFO reader |
 | B2 | Reauthentication, phone uniqueness and proof retirement | SMS delivery and APK |
-| B3 | Pending grace, owner guard, internal cancel and terminal batch | Re-enrollment, cancellation endpoint, erasure and history projection |
-| C1 | Four-field fresh ACK, disband and ledger termination trigger | Active signaling and media disconnection |
+| B3 | Owner guard, 720h grace, authenticated cancellation and limited historical projection | Retention, re-enrollment and erasure approval |
+| C1 | Fresh ACK, disband, terminated room, revoked admission | Android track retirement |
 | C2 | Current OWNER can cancel former OWNER invitations | Android refetch |
 | D1 | Session-bound QR, rotation, expiry, explicit revoke, discoverability | Camera and gallery integration |
-| E1/E2 | Opt-in DIRECT relay, local WebRTC and SFU experiments | Device media enforcement and GROUP SFU |
+| E1/E2 | DIRECT relay and local WebRTC plus isolated GROUP SFU | Android media, network and infrastructure |
 | E3 | 30-second ringing, 90-day terminal batch, disband retirement | Android reconnect and participant media |
 | E4 | TLS TURN and local SFU experiments | Android relay and infrastructure |
 
@@ -72,7 +112,7 @@ probes.tsv records the 1e5ff296 upgrade suite, including its initial QR failure.
 
 For the 6a39379a isolated artifact, see portable.json in Git for hashes and test outcomes. The first post-rotation verification returned 404. A second run of unchanged d/identity.py succeeded. The cause remains unresolved. GROUP lock timeout is also historically unresolved. No timeout assertion changed. For populated 510 to 512 use upgrade510.py before and after changing only the mounted artifact on a private copy. The script requires a disposable lab seeded with c/closure.py. Do not use against shared environments.
 
-## Unified lab 42e37893
+## Earlier unified lab 42e37893
 
 Fresh run only. Default public discovery for calls, SFU and private challenges stays OFF.
 Use the existing launcher below the extracted root, with additional Python cryptography and jsonschema dependencies.
