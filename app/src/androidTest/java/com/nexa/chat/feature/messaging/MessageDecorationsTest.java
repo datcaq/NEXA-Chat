@@ -1,14 +1,19 @@
 package com.nexa.chat.feature.messaging;
 
 import static androidx.test.espresso.Espresso.onView;
-import android.view.View;
-import androidx.test.espresso.ViewAction;
-import androidx.test.espresso.UiController;
+import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.longClick;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.*;
 
+import android.graphics.Rect;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
 import androidx.test.core.app.ActivityScenario;
@@ -17,6 +22,7 @@ import com.nexa.chat.MainActivity;
 import com.nexa.chat.R;
 import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
 import com.nexa.chat.feature.messaging.advanced.MessageActions;
+import com.nexa.chat.feature.messaging.advanced.ServingReactionWire;
 import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.*;
 import com.nexa.chat.ui.MessageColumn;
 import com.nexa.chat.ui.MessageDecorations;
@@ -25,26 +31,28 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
 public class MessageDecorationsTest {
-    // Dispatch to the actual popup row, independent of its animated screen coordinates.
-    private ViewAction chooseRow() {
-        return new ViewAction() {
-            public org.hamcrest.Matcher<View> getConstraints() {
-                return androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(TextView.class);
-            }
-            public String getDescription() { return "Choose the matching popup item"; }
-            public void perform(UiController controller, View label) {
-                long deadline = android.os.SystemClock.uptimeMillis() + 3000;
-                while (!isDisplayed().matches(label) && android.os.SystemClock.uptimeMillis() < deadline)
-                    controller.loopMainThreadForAtLeast(16);
-                assertTrue(isDisplayed().matches(label));
-                View row = label;
-                while (!(row.getParent() instanceof AdapterView)) row = (View) row.getParent();
-                var list = (AdapterView<?>) row.getParent();
-                int position = list.getPositionForView(row);
-                assertTrue(list.performItemClick(row, position, list.getItemIdAtPosition(position)));
-                controller.loopMainThreadUntilIdle();
-            }
-        };
+    private static final List<String> DISPLAY_ORDER = Arrays.asList("❤️", "😆", "😮", "😢", "😡", "👍");
+
+    private void assertCapsule(String selected) {
+        Rect previous = new Rect();
+        for (String emoji : DISPLAY_ORDER) {
+            onView(withText(emoji)).inRoot(isPlatformPopup()).check((button, missing) -> {
+                if (missing != null) throw missing;
+                assertTrue(emoji, button.isClickable());
+                assertEquals(emoji, emoji.equals(selected), button.isSelected());
+                assertTrue(emoji, isDisplayingAtLeast(99).matches(button));
+                int min = Math.round(48 * button.getResources().getDisplayMetrics().density);
+                assertTrue(emoji, button.getWidth() >= min && button.getHeight() >= min);
+                int[] xy = new int[2];
+                button.getLocationOnScreen(xy);
+                Rect current = new Rect(xy[0], xy[1], xy[0] + button.getWidth(), xy[1] + button.getHeight());
+                if (!previous.isEmpty()) {
+                    assertEquals("One horizontal row", previous.centerY(), current.centerY(), 1);
+                    assertTrue("No overlap or wrapping", previous.right <= current.left);
+                }
+                previous.set(current);
+            });
+        }
     }
 
     private void await(ActivityScenario<MainActivity> scenario, java.util.function.BooleanSupplier ready) {
@@ -56,6 +64,100 @@ public class MessageDecorationsTest {
             android.os.SystemClock.sleep(25);
         } while (android.os.SystemClock.uptimeMillis() < deadline);
         fail("Popup selection did not reach its current message");
+    }
+
+    @Test public void directReactionCapsulePreservesOrderSelectionAndRevisions() {
+        var scope = new ChatAdmission(new Scope(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()),
+                Type.DIRECT, UUID.randomUUID(), UUID.randomUUID(), 9);
+        UUID source = UUID.randomUUID();
+        var changes = new ArrayList<String>();
+        var operations = new HashSet<UUID>();
+        var actions = new MessageActions(scope, () -> scope, pending -> true,
+                (owner, operation, message, emoji, revision) -> {
+                    assertSame(scope, owner);
+                    assertEquals(source, message);
+                    assertTrue(operations.add(operation));
+                    assertEquals(changes.size(), revision);
+                    changes.add(emoji);
+                    return true;
+                }, ServingReactionWire.EMOJI);
+        var column = new AtomicReference<MessageColumn>();
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(host -> {
+                var timeline = new MessageColumn(host);
+                column.set(timeline);
+                timeline.setPadding(0, 220, 0, 0);
+                host.addContentView(timeline, new ViewGroup.LayoutParams(-1, -1));
+                var binding = new MessageDecorations(timeline, actions, null);
+                var text = timeline.message("Menu example", false, null, "Menu example", actions::current);
+                binding.bind(text, source, null, null);
+                binding.publish();
+                // A peer's reaction must not select the current user's button.
+                assertTrue(actions.reactions.merge(scope, null, actions.reactions.decode(
+                        source, "0", Collections.singletonMap("👍", "1"), null)));
+            });
+            String mine = null;
+            for (String choice : Arrays.asList("❤️", "😆", "😆")) {
+                onView(withText("Menu example")).perform(longClick());
+                assertCapsule(mine);
+                onView(withText(android.R.string.copy)).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
+                onView(withText(R.string.tr_translate)).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
+                onView(withText(choice)).inRoot(isPlatformPopup()).perform(click());
+                await(scenario, () -> column.get().hasWindowFocus());
+                String expected = choice.equals(mine) ? null : choice;
+                scenario.onActivity(host -> {
+                    assertEquals(expected, changes.get(changes.size() - 1));
+                    Map<String, String> counts = new LinkedHashMap<>();
+                    counts.put("👍", "1");
+                    if (expected != null) counts.put(expected, "1");
+                    assertTrue(actions.reactions.merge(scope, null, actions.reactions.decode(
+                            source, Integer.toString(changes.size()), counts, expected)));
+                });
+                mine = expected;
+            }
+            assertEquals(Arrays.asList("❤️", "😆", null), changes);
+            onView(withText("Menu example")).perform(longClick());
+            assertCapsule(null);
+            pressBack();
+            await(scenario, () -> column.get().hasWindowFocus());
+            onView(withText("Menu example")).check(matches(isDisplayed()));
+            assertEquals(3, changes.size());
+        }
+    }
+
+    @Test public void groupTypedMenuDropsTextActionsAndRetiresWithItsSource() {
+        var scope = new ChatAdmission(new Scope(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()),
+                Type.GROUP, UUID.randomUUID(), UUID.randomUUID(), 17);
+        var source = UUID.randomUUID();
+        var actions = new MessageActions(scope, () -> scope, pending -> true,
+                (owner, operation, message, emoji, revision) -> {
+                    throw new AssertionError("Dismissing the menu must not send a reaction");
+                }, ServingReactionWire.EMOJI);
+        var column = new AtomicReference<MessageColumn>();
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(host -> {
+                var timeline = new MessageColumn(host);
+                column.set(timeline);
+                timeline.setPadding(0, 220, 0, 0);
+                host.addContentView(timeline, new ViewGroup.LayoutParams(-1, -1));
+                var binding = new MessageDecorations(timeline, actions, null);
+                var anchor = timeline.message("Audio example", true, null, null, null);
+                timeline.actionMenu(anchor, actions::current);
+                binding.bind(anchor, source, null, null);
+                binding.publish();
+                assertTrue(actions.reactions.merge(scope, null, actions.reactions.decode(
+                        source, "4", Collections.singletonMap("😮", "1"), "😮")));
+            });
+            onView(withText("Audio example")).perform(longClick());
+            assertCapsule("😮");
+            onView(withText(android.R.string.copy)).inRoot(isPlatformPopup()).check(doesNotExist());
+            onView(withText(R.string.tr_translate)).inRoot(isPlatformPopup()).check(doesNotExist());
+            onView(withText(R.string.message_reply)).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
+            scenario.onActivity(host -> actions.hide(scope, source));
+            await(scenario, () -> column.get().hasWindowFocus());
+            onView(withText("Audio example")).check(doesNotExist());
+            onView(withText("😮")).check(doesNotExist());
+        }
     }
 
     @Test public void translationIsSeparateAndRevocationClearsIt() {
@@ -86,7 +188,7 @@ public class MessageDecorationsTest {
             onView(withText("hello")).check(matches(isDisplayed()));
             scenario.onActivity(host -> assertTrue(column.get().getChildAt(0).performLongClick()));
             onView(withText(R.string.v4_translate_vi))
-                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()).perform(chooseRow());
+                    .inRoot(isPlatformPopup()).perform(click());
             await(scenario, () -> column.get().getChildCount() == 2);
             scenario.onActivity(host -> {
                 var original = (TextView) column.get().getChildAt(0);
@@ -189,15 +291,16 @@ public class MessageDecorationsTest {
             });
             onView(withText("Private original")).check(matches(isDisplayed()));
             scenario.onActivity(host -> assertTrue(column.get().getChildAt(0).performLongClick()));
-            onView(withText(R.string.message_reply)).inRoot(androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()).perform(chooseRow());
-            await(scenario, () -> actions.selected() != null);
+            onView(withText(R.string.message_reply)).inRoot(isPlatformPopup()).perform(click());
+            await(scenario, () -> actions.selected() != null && column.get().hasWindowFocus());
             scenario.onActivity(host -> {
                 assertEquals(source, actions.selected());
                 assertTrue(draft.get().getText().toString().contains("Private original"));
             });
             onView(withText("Private original")).check(matches(isDisplayed()));
             scenario.onActivity(host -> assertTrue(column.get().getChildAt(0).performLongClick()));
-            onView(withText("👍")).inRoot(androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()).perform(chooseRow());
+            onView(withText("❤️")).inRoot(isPlatformPopup()).check(doesNotExist());
+            onView(withText("👍")).inRoot(isPlatformPopup()).perform(click());
             await(scenario, () -> selected.get() != null && column.get().hasWindowFocus());
             assertEquals(source, selected.get());
             scenario.onActivity(host -> scroll.get().scrollTo(0, 100000));

@@ -3,7 +3,6 @@ package com.nexa.chat.ui;
 import android.graphics.Rect;
 import com.nexa.chat.feature.translation.TranslationSession;
 import android.view.Gravity;
-import android.view.Menu;
 import android.widget.LinearLayout;
 import android.view.View;
 import android.widget.TextView;
@@ -104,23 +103,22 @@ public final class MessageDecorations implements AutoCloseable {
         return true;
     }
 
-    void menu(TextView bubble, Menu menu, Map<Integer, Runnable> handlers) {
+    void menu(TextView bubble, MessageContextMenu menu) {
         UUID id = ids.get(bubble);
         if (closed || id == null || !actions.contains(id)) return;
         if (actions.canReply(id)) {
-            menu.add(0, 1, 1, R.string.message_reply);
-            handlers.put(1, () -> actions.select(id));
+            menu.action(R.string.message_reply, R.drawable.nx_action_reply, () -> actions.select(id));
         }
         if (translations != null && !column.isTyped(bubble)) {
-            menu.add(0, 100, 100, R.string.v4_translate_vi);
-            menu.add(0, 101, 101, R.string.v4_translate_en);
-            handlers.put(100, () -> translate(id,bubble,TranslationSession.Direction.EN_TO_VI));
-            handlers.put(101, () -> translate(id,bubble,TranslationSession.Direction.VI_TO_EN));
+            menu.action(R.string.v4_translate_vi, R.drawable.nx_action_translate,
+                    () -> translate(id,bubble,TranslationSession.Direction.EN_TO_VI));
+            menu.action(R.string.v4_translate_en, R.drawable.nx_action_translate,
+                    () -> translate(id,bubble,TranslationSession.Direction.VI_TO_EN));
         }
-        int index = 2;
+        var aggregate = actions.reactions.get(id);
         for (String emoji : actions.reactions.choices(id)) {
-            menu.add(0, index, index, emoji);
-            handlers.put(index++, () -> actions.reactions.toggle(id, emoji));
+            menu.reaction(emoji, aggregate != null && emoji.equals(aggregate.mine),
+                    () -> actions.reactions.toggle(id, emoji));
         }
     }
 

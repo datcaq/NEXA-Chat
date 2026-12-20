@@ -1,0 +1,6 @@
+<resources>
+    <style name="NexaMessageMenuAnimation">
+        <item name="android:windowEnterAnimation">@anim/nx_menu_enter</item>
+        <item name="android:windowExitAnimation">@anim/nx_menu_exit</item>
+    </style>
+</resources>

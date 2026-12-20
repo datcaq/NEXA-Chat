@@ -17,7 +17,7 @@ public final class MessageColumn extends LinearLayout {
     final TranslationPanel translations = new TranslationPanel(this, new DeviceEngine());
     MessageDecorations decorations;
     private LocalDate lastDay;
-    private android.widget.PopupMenu menu;
+    private MessageContextMenu menu;
 
     private void dismissMenu() {
         if (menu != null) menu.dismiss();
@@ -66,6 +66,7 @@ public final class MessageColumn extends LinearLayout {
     }
 
     void retireTyped(TextView bubble) {
+        if (menu != null && menu.owns(bubble)) dismissMenu();
         observations.remove(bubble);
         var cards = typed.remove(bubble);
         if (cards != null) for (var card : cards) {
@@ -82,46 +83,40 @@ public final class MessageColumn extends LinearLayout {
         bubble.setOnLongClickListener(anchor -> {
             if (!permitted(anchor, allowed)) return false;
             dismissMenu();
-            var popup = new android.widget.PopupMenu(getContext(), anchor);
-            if (raw != null) popup.getMenu().add(android.R.string.copy);
-            var handlers = new java.util.HashMap<Integer, Runnable>();
-            if (raw != null && TranslationEngine.eligible(raw)) {
-                popup.getMenu().add(0, R.string.tr_translate, 0, R.string.tr_translate);
-                handlers.put(R.string.tr_translate, () -> translations.translate(bubble, raw, allowed));
+            var popup = new MessageContextMenu(bubble, typed.get(bubble));
+            if (decorations != null) decorations.menu(bubble, popup);
+            if (raw != null) {
+                popup.action(android.R.string.copy, R.drawable.nx_action_copy, () -> copy(raw));
+                if (TranslationEngine.eligible(raw)) {
+                    popup.action(R.string.tr_translate, R.drawable.nx_action_translate,
+                            () -> translations.translate(bubble, raw, allowed));
+                }
             }
-            if (decorations != null) decorations.menu(bubble, popup.getMenu(), handlers);
-            if (popup.getMenu().size() == 0) return false;
-            popup.setOnDismissListener(ignored -> {
-                anchor.setAlpha(1f);
+            if (popup.isEmpty()) return false;
+            menu = popup;
+            popup.show(() -> {
+                // The focusable window owns focus. Check the original projection again on selection.
+                return menu == popup && anchor.getParent() == this && anchor.isAttachedToWindow()
+                        && anchor.isShown() && allowed.getAsBoolean();
+            }, () -> {
                 if (menu == popup) menu = null;
             });
-            popup.setOnMenuItemClickListener(item -> {
-                // A focusable popup owns window focus. Recheck the original projection instead.
-                if (menu != popup || anchor.getParent() != this || !anchor.isAttachedToWindow()
-                        || !anchor.isShown() || !allowed.getAsBoolean()) return true;
-                Runnable handler = handlers.get(item.getItemId());
-                if (handler != null) {
-                    handler.run();
-                    return true;
-                }
-                if (raw == null) return true;
-                var clip = android.content.ClipData.newPlainText("", raw);
-                var extras = new android.os.PersistableBundle();
-                extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
-                clip.getDescription().setExtras(extras);
-                getContext().getSystemService(android.content.ClipboardManager.class).setPrimaryClip(clip);
-                if (android.os.Build.VERSION.SDK_INT < 33) {
-                    android.widget.Toast.makeText(getContext(), R.string.inbox_copied,
-                            android.widget.Toast.LENGTH_SHORT).show();
-                }
-                return true;
-            });
-            menu = popup;
-            bubble.setAlpha(.84f);
-            popup.show();
             return true;
         });
     }
+
+    private void copy(String raw) {
+        var clip = android.content.ClipData.newPlainText("", raw);
+        var extras = new android.os.PersistableBundle();
+        extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
+        clip.getDescription().setExtras(extras);
+        getContext().getSystemService(android.content.ClipboardManager.class).setPrimaryClip(clip);
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            android.widget.Toast.makeText(getContext(), R.string.inbox_copied,
+                    android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
     public MessageColumn(Context context) {
         super(context);
         setOrientation(VERTICAL);
