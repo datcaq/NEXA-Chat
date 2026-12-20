@@ -29,4 +29,12 @@ class PublicPremiumBoundaryTest {
       }
     }
   }
+  @Test void directGenerationStartsAtCommittedTailAndNeverRewinds() {
+    var cursor=new DirectWebSocketGateway.DirectCursor(8);
+    assertEquals(8,cursor.after());
+    cursor.advance(10);
+    assertThrows(IllegalStateException.class,()->cursor.advance(10));
+    assertThrows(IllegalStateException.class,()->cursor.advance(9));
+    assertEquals(10,cursor.after());
+  }
 }

@@ -114,6 +114,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     this.idleSeconds = limits.idleSeconds();
     this.sendTimeout = limits.sendTimeoutMs();
     durable = environment.getProperty("nexa.messaging.direct-epochs.enabled",Boolean.class,false);
+    relayDirect = durable && environment.matchesProfiles("serving-candidate & !prod & !production");
     heartbeat.scheduleWithFixedDelay(this::checkSessions, limits.heartbeatSeconds(),
         limits.heartbeatSeconds(), TimeUnit.SECONDS);
     groupRevalidation = groups == null ? null : Executors.newSingleThreadScheduledExecutor();
@@ -223,6 +224,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   }
 
   private final boolean durable;
+  private final boolean relayDirect;
   @org.springframework.beans.factory.annotation.Autowired
   private org.springframework.jdbc.core.JdbcTemplate epochs;
 
@@ -235,6 +237,15 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         try {
           connection.bindings.forEach((conversation,binding) -> {
             if (epoch(conversation)!=binding.epoch()) connection.invalidate(conversation,binding);
+            else if (relayDirect && !connection.trialSocket()) {
+              var store = new DirectMessageStore(epochs);
+              for (Message row : store.history(conversation, binding.cursor().after(), Long.MAX_VALUE, 16)) {
+                if (!connection.isCurrent() || connection.bindings.get(conversation)!=binding) break;
+                if (!row.senderId().equals(connection.actor.userId()))
+                  enqueueDirect(connection,binding.id(),row);
+                binding.cursor().advance(row.serverSequence());
+              }
+            }
           });
         } catch (RuntimeException unavailable) {
           connection.close(CAPACITY);
@@ -248,7 +259,17 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         Long.class,conversation);
   }
 
-  private record Binding(UUID id,long epoch,boolean observe) {}
+  // Seed under subscribeSocket's pair fence. Only the single scanner advances this cursor.
+  static final class DirectCursor {
+    private long after;
+    DirectCursor(long watermark) { after=watermark; }
+    long after() { return after; }
+    void advance(long committed) {
+      if (committed<=after) throw new IllegalStateException("Non-increasing DIRECT sequence");
+      after=committed;
+    }
+  }
+  private record Binding(UUID id,long epoch,boolean observe,DirectCursor cursor) {}
 
   record Subscription(UUID subscriptionId, UUID connectionGeneration) {}
   record GroupDelivery(GroupCandidateOperations.Message message, GroupCandidateOperations.Membership membership) {}
@@ -428,10 +449,16 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   public void committedMedia(MediaSettlement.Committed event) { fanout(event.message()); }
 
   private void fanout(Message message) {
+    if (relayDirect) return; // One committed stream for both local and remote sends.
     for (Connection target : connections.values()) {
       if (target.trialSocket() || target.actor.userId().equals(message.senderId())) continue;
       UUID subscription = target.subscription(message.conversationId());
       if (subscription == null) continue;
+      enqueueDirect(target,subscription,message);
+    }
+  }
+
+  private void enqueueDirect(Connection target, UUID subscription, Message message) {
       var projection = new DirectRestContracts.TextMessage(message.id(), message.clientMessageId(),
           message.conversationId(), message.senderId(), message.serverSequence(), message.createdAt(), message.text());
       var payload = new HashMap<String,Object>(Map.of("messageId", message.id(), "senderId",
@@ -458,7 +485,6 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         if (denied.error() == UNAVAILABLE) target.close(CAPACITY);
         else if (denied.error() != NOT_FOUND) target.report(denied.error(), false);
       }
-    }
   }
 
   private void sendGroup(Connection connection, JsonNode node) {
@@ -780,8 +806,9 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     private final Map<UUID,Binding> bindings = new java.util.concurrent.ConcurrentHashMap<>();
 
     synchronized UUID bindDirect(UUID conversation,long current,boolean observe) {
+      var cursor=new DirectCursor(relayDirect ? new DirectMessageStore(epochs).watermark(conversation) : 0);
       UUID id=subscribe(conversation);
-      bindings.put(conversation,new Binding(id,current,observe));
+      bindings.put(conversation,new Binding(id,current,observe,cursor));
       return id;
     }
 
