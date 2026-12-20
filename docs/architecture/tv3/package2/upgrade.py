@@ -16,7 +16,7 @@ if sys.argv[2]=="before":
     print("PASS populated Pre-V4",len(before),"digests")
 elif sys.argv[2]=="after":
     require(snapshot(DB)==json.loads(state.read_text()),"data changed")
-    require(sql("select count(*) from package2_history where type='SQL' and success")=="12","migration count")
+    require(sql("select count(*) from package2_history where type='SQL' and success")=="15","migration count")
     print("PASS twelve migrations, ten populated table digests unchanged")
 elif sys.argv[2]=="restore":
     clone="p2clone_"+secrets.token_hex(6)

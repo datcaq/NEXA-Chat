@@ -1115,6 +1115,10 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
 
     void close(CloseStatus status) {
       if (!closed.compareAndSet(false, true)) return;
+      if(!channels.isEmpty() && current.get(key())==this) {
+        try {callProvider.ifAvailable(w->w.disconnected(generation));}
+        catch(RuntimeException unavailable){ /* The lease sweeper fails closed. */ }
+      }
       connections.remove(generation, this);
       current.remove(key(), this);
       synchronized (this) {

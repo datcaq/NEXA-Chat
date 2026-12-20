@@ -152,7 +152,7 @@ class PackageCalls {
           """+eligibility+"))",Boolean.class,actor.session(),actor.user(),b.room(),b.lineage(),b.visibility()));
     }
 
-    private boolean participates(UUID id,Actor actor) {
+    boolean participates(UUID id,Actor actor) {
       var b=actor.binding();
       return Boolean.TRUE.equals(db.queryForObject("""
           select exists(select from p2_participant where call_id=? and actor=? and session_id=?

@@ -59,6 +59,12 @@ if serving:
         flags=svc["environment"]
         if key!="legacy" and "--premium" in sys.argv:
             if "--package2" in sys.argv:
+                if __import__("os").environ.get("NEXA_LOCAL_ACCOUNT_PROBE")=="1":
+                    if key=="app":
+                        (root/"dispatch-key").write_bytes(secrets.token_bytes(32))
+                    svc["volumes"].append("./dispatch-key:/run/secrets/dispatch-key:ro")
+                    flags.update(NEXA_PACKAGE2_ACCOUNTS_ENABLED="true",NEXA_PACKAGE2_ACCOUNTS_TTLSECONDS="180",
+                                 NEXA_PACKAGE2_ACCOUNTS_TTL_SECONDS="180",NEXA_PACKAGE2_ACCOUNTS_KEY="/run/secrets/dispatch-key")
                 if __import__("os").environ.get("NEXA_LOCAL_CALL_PROBE")=="1":
                     for name in ("channel-key","turn-key"):
                         if key=="app":
@@ -123,5 +129,16 @@ for key in ("app","replica"):
 for idx,name in enumerate(("database","ingress")):
     config["networks"][name]=config["networks"][name] or {}
     config["networks"][name]["ipam"]={"config":[{"subnet":f"10.239.{218 if serving else 219}.{idx*32}/27"}]}
+if serving and "--package2" in sys.argv and __import__("os").environ.get("NEXA_LOCAL_SFU_PROBE")=="1":
+    import secrets
+    issuer,key=secrets.token_hex(10),secrets.token_hex(30)
+    (root/"sfu-id").write_text(issuer)
+    (root/"sfu-key").write_text(key)
+    (root/"service.yaml").write_text(yaml.safe_dump({"keys":{issuer:key},"rtc":{"use_external_ip":False,"port_range_start":50100,"port_range_end":50200}}))
+    services["sfu"]={"image":"livekit/livekit-server:v1.8.4","command":["--config","/service.yaml"],"volumes":["./service.yaml:/service.yaml:ro"],"networks":["ingress"]}
+    caddy+="https://nexa-stage.test:446 {\n tls /run/tls/cert.pem /run/tls/key.pem\n reverse_proxy sfu:7880\n}\n"
+    for node in ("app","replica"):
+        services[node]["environment"]["NEXA_PACKAGE2_SFU_ENABLED"]="true"
+        services[node]["volumes"].extend(["./sfu-id:/run/secrets/sfu-id:ro","./sfu-key:/run/secrets/sfu-key:ro","./ca.pem:/run/secrets/sfu-ca:ro"])
 (root/"Caddyfile").write_text(caddy)
 (root/"compose.yaml").write_text(yaml.safe_dump(config))

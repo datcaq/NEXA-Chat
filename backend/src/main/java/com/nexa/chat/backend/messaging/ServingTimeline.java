@@ -31,6 +31,8 @@ final class ServingTimeline {
   private final GroupCandidateOperations groups;
   private final DirectMessagingController direct;
   private final ObjectReader reader;
+  @org.springframework.beans.factory.annotation.Value("${nexa.package2.accounts.enabled:false}")
+  private boolean accountProjection;
   ServingTimeline(ServingRuntime runtime, GroupCandidateOperations groups, DirectMessagingController direct,ObjectMapper mapper) {
     this.runtime=runtime;
     this.groups=groups;
@@ -107,6 +109,19 @@ final class ServingTimeline {
     var result=new LinkedHashMap<String,Object>();
     result.put("items",items.stream().limit(limit).toList());
     result.put("nextBeforeSequence",items.size()>limit?items.get((int)limit-1).get("serverSequence"):null);
+    if(accountProjection && "1".equals(req.getHeader("X-Deleted-Author-Projection"))){
+      var authors=items.stream().limit(limit).map(item->(UUID)item.get("senderId")).distinct().toList();
+      if(!authors.isEmpty()){
+        var retired=new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(runtime.host.storage())
+            .queryForList("select actor from p2_account_grace where state='FINALIZED' and actor in (:ids)",
+              Map.of("ids",authors),UUID.class);
+        // Only signal tombstones for already-authorized messages. Never return private attributes.
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+            .header("X-Deleted-Author-Messages",items.stream().limit(limit)
+              .filter(item->retired.contains(item.get("senderId"))).map(item->item.get("messageId").toString())
+              .collect(java.util.stream.Collectors.joining(","))).body(result);
+      }
+    }
     return ok(result);
   }
 

@@ -1,0 +1,31 @@
+"""Use only on the isolated stack with a Linux LiveKit SDK directory."""
+from pathlib import Path
+exec(Path(__file__).parents[1].joinpath("c/closure.py").read_text().split("pending=one.request")[0])
+join()
+def scope(node,user):
+    g=group(node,user)
+    return {"X-Membership-Period":g["membershipPeriod"],"X-Visibility-Revision":str(g["visibilityRevision"])}
+ha,hb=scope(one,a),scope(two,b)
+path=room+"/calls"
+invite=dict(operationId=str(uuid4()),callId=None,action="INVITE",mode="VOICE")
+call=one.request("POST",path,200,a,invite,ha)["callId"]
+assert two.request("POST",path,200,a,invite,ha)["callId"]==call
+two.request("POST",path,200,b,dict(operationId=str(uuid4()),callId=call,action="JOIN",mode="VOICE"),hb)
+path+="/"+call+"/admission"
+two.request("POST",path,404,c,headers=hb)
+leases=[node.request("POST",path,200,user,headers=h) for node,user,h in [(one,a,ha),(two,b,hb)]]
+peer_cmd=["docker","run","--rm","-i","--network",project+"_ingress","-v",str(Path(sys.argv[2]).resolve())+":/sdk:ro","-v",str(root/"ca.pem")+":/ca.pem:ro","-v",str(Path(__file__).with_name("peer.py").resolve())+":/peer.py:ro","-e","PYTHONPATH=/sdk","-e","SSL_CERT_FILE=/ca.pem","python:3.12-slim","python","-u","/peer.py"]
+with subprocess.Popen(peer_cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as proc:
+    proc.stdin.write(json.dumps(leases)+"\n")
+    proc.stdin.close()
+    assert proc.stdout.readline().strip()=="READY"
+    one.request("DELETE",room+"/members/"+ids[1]+"/periods/"+hb["X-Membership-Period"],204,a)
+    two.request("POST",path,404,b,headers=hb)
+    line=proc.stdout.readline().strip()
+    assert line.startswith("CUTOFF ")
+    print(line)
+    one.request("PUT",room+"/disband/"+str(uuid4()),204,a,headers=owner)
+    assert proc.stdout.readline().strip()=="ROOM_CLOSED"
+    assert proc.wait(timeout=10)==0
+assert sql(f"select count(*) from p2_sfu_admission where call_id='{call}' and last_ok")=="2"
+print("PASS SFU participant removal, no further frames and room shutdown")

@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @Profile("serving-candidate & !production & !prod")
-@ConditionalOnProperty(name="nexa.package2.accounts.enabled",havingValue="true")
+@ConditionalOnProperty(name={"nexa.package2.accounts.enabled","nexa.package2.isolated","nexa.premium.serving.enabled"},havingValue="true")
 @RequestMapping(value="/api/v1",consumes=MediaType.APPLICATION_JSON_VALUE)
 final class AccountChallengeController {
   private final AccountChallenges service;
@@ -76,6 +76,11 @@ final class AccountChallengeController {
     var actor=VerifiedCaller.fromAuthentication(auth);
     if(actor==null) return response(401);
     return response(service.consume(actor,input.token(),input.phone())?204:400);
+  }
+
+  @org.springframework.scheduling.annotation.Scheduled(fixedDelay=60000,initialDelay=60000)
+  void graceWorker(){
+    service.finalizeDue();
   }
 
   @PostMapping("/users/me/deletion-requests")
