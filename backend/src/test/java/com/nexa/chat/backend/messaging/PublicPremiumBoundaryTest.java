@@ -61,4 +61,10 @@ class PublicPremiumBoundaryTest {
     assertTrue(org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(ServingResources.class,controller));
     assertTrue(org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(ServingTimeline.class,controller));
   }
+  @Test void receiptSyncRequiresServingWhenNegotiatingOfficialProtocol() {
+    assertFalse(DirectWebSocketGateway.admitSyncEvent(true,false,"DELIVERY_CONFIRMED"));
+    assertFalse(DirectWebSocketGateway.admitSyncEvent(false,true,"DELIVERY_CONFIRMED"));
+    assertTrue(DirectWebSocketGateway.admitSyncEvent(true,true,"DELIVERY_CONFIRMED"));
+    assertTrue(DirectWebSocketGateway.admitSyncEvent(true,false,"SUMMARY_CHANGED"));
+  }
 }

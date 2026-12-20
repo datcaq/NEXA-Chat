@@ -223,6 +223,11 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     return failure.error().response();
   }
 
+  // ServingRuntime requires receipt support and a dedicated marker. The trial keeps its original filter.
+  static boolean admitSyncEvent(boolean official,boolean serving,String kind) {
+    return !"DELIVERY_CONFIRMED".equals(kind) || official == serving;
+  }
+
   private final boolean durable;
   private final boolean relayDirect;
   @org.springframework.beans.factory.annotation.Autowired
@@ -369,7 +374,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
             premium.getObject().enqueue((Authentication)socket.getPrincipal(),scope,sub,
                 PremiumLab.decimal(string(node,"afterRead")),PremiumLab.decimal(string(node,"afterDelivery")),
                 pending -> {
-                  if (!official || !"DELIVERY_CONFIRMED".equals(pending.kind()))
+                  if (admitSyncEvent(official, premium.getObject().serving, pending.kind()))
                     connection.offer(new Output(pending,null,sub,false));
                 });
           }
