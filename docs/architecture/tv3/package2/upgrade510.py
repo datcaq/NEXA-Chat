@@ -16,6 +16,6 @@ if sys.argv[2]=="before":
     state.write_text(json.dumps(counts))
     print("PASS 510 populated with users, accounts, membership, DIRECT and closures")
 else:
-    assert sys.argv[2]=="after" and version=="15" and counts==json.loads(state.read_text())
+    assert sys.argv[2]=="after" and version=="17" and counts==json.loads(state.read_text())
     assert sql("select count(*) from package2_history where version in ('20261222.511','20261222.512') and success")=="2"
-    print("PASS 510 to 515 migration on populated database, 5 table digests preserved")
+    print("PASS 510 to 517 migration on populated database, 5 table digests preserved")

@@ -87,16 +87,23 @@ final class IsolatedSfu {
       if(!a.group())throw NOT_FOUND.failure();
       calls.ledger().lock(room);
       if(!live(a,call))throw NOT_FOUND.failure();
+      // A signed, room-specific control request distinguishes a missing room
+      // from an unavailable upstream. Proxy failures must not mint new leases.
+      if(!control(call,null,false))throw UNAVAILABLE.failure();
+      if(!live(a,call))throw NOT_FOUND.failure();
       Instant until=db.queryForObject("""
           select least(absolute_expires_at,clock_timestamp()+interval '20 seconds',?::timestamptz)
           from nexa_auth_candidate.sessions where id=? and user_id=? and revoked_at is null
           """,java.sql.Timestamp.class,java.sql.Timestamp.from(jwt.expiresAt()),a.session(),a.user()).toInstant();
       if(!until.isAfter(Instant.now()))throw UNAUTHENTICATED.failure();
-      var id=db.queryForObject("""
+      var ids=db.queryForList("""
           insert into p2_sfu_admission(call_id,actor,identity_id,valid_until) values(?,?,?,?)
           on conflict(call_id,actor) do update set valid_until=greatest(p2_sfu_admission.valid_until,excluded.valid_until)
+          where p2_sfu_admission.attempts=0 and not p2_sfu_admission.done
           returning identity_id
           """,UUID.class,call,a.user(),UUID.randomUUID(),java.sql.Timestamp.from(until));
+      if(ids.size()!=1)throw NOT_FOUND.failure();
+      UUID id=ids.getFirst();
       String token=sign(id.toString(),Map.of("roomJoin",true,"room",call.toString(),
           "canPublish",true,"canSubscribe",true,"canPublishData",false),until);
       return ok(Map.of("room",call,"participant",id,"url","wss://"+HOST,"token",token,"expires",until.toEpochMilli()));
@@ -109,12 +116,12 @@ final class IsolatedSfu {
       """,(rs,i)->new Actor(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),new Binding(actor.binding().room(),rs.getObject(3,UUID.class),rs.getLong(4)),true),call,actor.binding().room());
     return hosts.size()==1 && calls.ledger().current(hosts.getFirst());
   }
-  private boolean remove(UUID call,UUID identity,boolean room){
-    String action=room?"DeleteRoom":"RemoveParticipant";
+  private boolean control(UUID call,UUID identity,boolean room){
+    String action=identity==null?"ListParticipants":room?"DeleteRoom":"RemoveParticipant";
     String jwt=sign("reconciler",room?Map.of("roomCreate",true):Map.of("roomAdmin",true,"room",call.toString()),
         Instant.now().plusSeconds(20));
     try{
-      String data=json.writeValueAsString(room?Map.of("room",call):Map.of("room",call,"identity",identity));
+      String data=json.writeValueAsString(room||identity==null?Map.of("room",call):Map.of("room",call,"identity",identity));
       var request=HttpRequest.newBuilder(URI.create("https://"+HOST+"/twirp/livekit.RoomService/"+action))
           .timeout(Duration.ofSeconds(3)).header("Authorization","Bearer "+jwt).header("Content-Type","application/json")
           .POST(HttpRequest.BodyPublishers.ofString(data)).build();
@@ -124,6 +131,7 @@ final class IsolatedSfu {
     }catch(InterruptedException interrupted){Thread.currentThread().interrupt();return false;}
     catch(java.io.IOException unavailable){return false;}
   }
+  private record Claim(int ticket,boolean close){}
   record Task(UUID call,UUID id,Actor actor,boolean owner){}
   @org.springframework.scheduling.annotation.Scheduled(fixedDelay=1000,initialDelay=3000)
   void reconcile(){
@@ -135,7 +143,7 @@ final class IsolatedSfu {
         new Actor(rs.getObject(4,UUID.class),rs.getObject(5,UUID.class),
         new Binding(rs.getObject(3,UUID.class),rs.getObject(6,UUID.class),rs.getLong(7)),true),rs.getBoolean(8)));
     for(var task:tasks){
-      Boolean close=tx.execute(status->{
+      Claim claim=tx.execute(status->{
         var a=task.actor();calls.ledger().lock(a.binding().room());
         if(db.update("""
           update p2_sfu_admission set retry_at=clock_timestamp()+interval '2 seconds'
@@ -147,14 +155,20 @@ final class IsolatedSfu {
           """,task.call());
         else db.update("update p2_participant set departed=clock_timestamp() where call_id=? and actor=? and departed is null",
             task.call(),a.user());
-        return db.queryForObject("select ended is not null from p2_call where id=?",Boolean.class,task.call());
+        int ticket=db.queryForObject("""
+          update p2_sfu_admission set attempts=attempts+1,retry_at=clock_timestamp()+interval '8 seconds'
+          where identity_id=? returning attempts
+          """,Integer.class,task.id());
+        return new Claim(ticket,db.queryForObject("select ended is not null from p2_call where id=?",Boolean.class,task.call()));
       });
-      if(close==null)continue;
-      boolean success=remove(task.call(),task.id(),close);
+      if(claim==null)continue;
+      boolean success=control(task.call(),task.id(),claim.close());
+      // Do not overwrite a newer claim if a stalled replica eventually returns.
+      int delay=success?2:Math.min(16,1<<Math.min(4,claim.ticket()));
       db.update("""
-        update p2_sfu_admission set attempts=attempts+1,done=(? and valid_until+interval '10 seconds'<clock_timestamp()),
-        last_ok=? where identity_id=?
-        """,success,success,task.id());
+        update p2_sfu_admission set retry_at=clock_timestamp()+make_interval(secs=>?),done=(? and valid_until+interval '10 seconds'<clock_timestamp()),
+        last_ok=? where identity_id=? and attempts=? and not done
+        """,delay,success,success,task.id(),claim.ticket());
     }
   }
   @ExceptionHandler(DirectRestErrors.Failure.class)

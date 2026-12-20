@@ -40,7 +40,7 @@ class AccountChallengesPostgresTest {
     new ResourceDatabasePopulator(new ClassPathResource("auth-schema/schema-candidate.sql"),
         new ClassPathResource("v4-candidate/V20261219_401__account_preferences.sql"),new ClassPathResource("v4-candidate/V20261221_402__password_reauth.sql"),
         new ClassPathResource("package2/V20261222_502__accounts.sql")).execute(ds);
-    for(String file:List.of("504__identity","508__account_grace","513__private_dispatch")){
+    for(String file:List.of("504__identity","508__account_grace","513__private_dispatch","516__recovery_intake")){
       var resource=new ClassPathResource("package2/V20261222_"+file+".sql");
       db.execute(resource.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     }
@@ -50,6 +50,7 @@ class AccountChallengesPostgresTest {
 
   @BeforeEach void seed(){
     db.execute("truncate users cascade");
+    db.update("delete from p2_recovery_intake");
     db.update("insert into users values(?)",id);
     db.update("insert into nexa_auth_candidate.accounts(user_id,enabled,password_hash,phone_e164) values(?,true,?,?)",
         id,PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(password),phone);
@@ -248,5 +249,47 @@ class AccountChallengesPostgresTest {
     assertFalse(service.cancelByPhone(phone,operation,password));
     assertFalse(db.queryForObject("select enabled from nexa_auth_candidate.accounts where user_id=?",Boolean.class,id));
     assertEquals(0,db.queryForObject("select count(*) from nexa_auth_candidate.sessions where revoked_at is null",Integer.class));
+  }
+
+  @Test void encryptedIntakeSurvivesRestartAndCompetingWorkers() throws Exception {
+    var ds=db.getDataSource();
+    var tm=new DataSourceTransactionManager(ds);
+    var tx=new TransactionTemplate(tm);
+    byte[] key=new byte[32];new java.security.SecureRandom().nextBytes(key);
+    var first=new PrivateDispatch(db,tx,key);
+    assertTrue(first.submit(phone));
+    assertTrue(first.submit(phone));
+    assertEquals(1,db.queryForObject("select count(*) from p2_recovery_intake",Integer.class));
+    assertFalse(db.queryForObject("select position(convert_to(?,'UTF8') in sealed)>0 from p2_recovery_intake",Boolean.class,phone));
+    assertThrows(IllegalStateException.class,()->new PrivateDispatch(db,tx,new byte[32]).admitOne(service));
+    var gate=new CyclicBarrier(2);
+    Callable<Boolean> worker=()->{
+      var outbox=new PrivateDispatch(db,tx,key);
+      var api=new AccountChallenges(db,tx,new PostgresAuthStore(ds,tm,Clock.systemUTC())::lockCurrentSession,outbox,120);
+      gate.await(5,TimeUnit.SECONDS);
+      return outbox.admitOne(api);
+    };
+    try(var pool=Executors.newFixedThreadPool(2)){
+      var left=pool.submit(worker);
+      var right=pool.submit(worker);
+      assertNotEquals(left.get(10,TimeUnit.SECONDS),right.get(10,TimeUnit.SECONDS));
+    }
+    assertEquals(0,db.queryForObject("select count(sealed) from p2_recovery_intake",Integer.class));
+    assertEquals(1,db.queryForObject("select count(*) from p2_private_dispatch",Integer.class));
+    assertTrue(first.dispatchOne((target,purpose,value)->secret=value));
+    assertTrue(service.consume(null,secret,UUID.randomUUID().toString()));
+  }
+
+  @Test void anonymousIntakeExpiresAndRejectsOverloadBeforeLookup(){
+    byte[] key=new byte[32];new java.security.SecureRandom().nextBytes(key);
+    var tx=new TransactionTemplate(new DataSourceTransactionManager(db.getDataSource()));
+    var queue=new PrivateDispatch(db,tx,key);
+    assertTrue(queue.submit(phone));
+    db.update("update p2_recovery_intake set received=clock_timestamp()-interval '181 seconds'");
+    assertFalse(queue.admitOne(service));
+    assertEquals(0,db.queryForObject("select count(*) from p2_account_challenge",Integer.class));
+    db.update("insert into p2_recovery_intake(target) select decode(repeat(md5(i::text),2),'hex') from generate_series(1,64) i");
+    assertFalse(queue.submit(phone));
+    assertFalse(queue.submit("+12025550159"));
   }
 }

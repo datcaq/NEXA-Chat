@@ -82,7 +82,7 @@ final class DirectCallWire {
     var other=list.getFirst().equals(me)?list.getLast():list.getFirst();
     if(!calls.ledger().current(actor(other)))throw NOT_FOUND.failure();
     if(call!=null && !Boolean.TRUE.equals(db.queryForObject("""
-        select exists(select from p2_call_route r join p2_call c on c.id=r.call_id where call_id=? and c.room=?
+        select exists(select from p2_call_route r join p2_call c on c.id=r.call_id where call_id=? and c.room=? and r.pending_actor is null
           and ((caller_gen=? and peer_gen=? and caller_sub=? and peer_sub=?)
            or (peer_gen=? and caller_gen=? and peer_sub=? and caller_sub=?)))
         """,Boolean.class,call,me.channel().binding().room(),me.channel().gen(),other.channel().gen(),
@@ -130,15 +130,59 @@ final class DirectCallWire {
     }
     return null;
   }
-  Object register(Authentication auth,Channel ch){
+  // A new negotiation needs two new socket bindings, even if only one network failed.
+  // Old events remain in the operation ledger, but below the immutable replay floor.
+  private UUID freshBinding(Actor a,Channel ch) {
+    var room=a.binding().room();
+    for(boolean caller:new boolean[]{true,false}){
+      String side=caller?"caller":"peer",peer=caller?"peer":"caller";
+      var both=db.query("""
+        select r.call_id,h.actor,h.sid,h.lineage,h.visibility,h.disconnected_at is null
+        from p2_call_route r join p2_call c on c.id=r.call_id
+        join p2_call_channel h on h.room=c.room and h.actor=r.%2$s
+        join p2_call_channel old on old.room=c.room and old.actor=r.%1$s
+        where c.room=? and c.state='ACCEPTED' and c.ended is null and r.phase>0
+          and old.fresh and h.fresh and old.actor=? and old.sid=? and old.lineage=? and old.visibility=?
+          and old.generation=r.%1$s_gen and old.subscription=r.%1$s_sub and old.generation<>?
+          and old.sid=r.%1$s_sid and old.lineage=r.%1$s_grant and old.visibility=r.%1$s_rev
+          and h.generation=r.%2$s_gen and h.subscription=r.%2$s_sub
+          and h.sid=r.%2$s_sid and h.lineage=r.%2$s_grant and h.visibility=r.%2$s_rev
+          and old.disconnected_at between clock_timestamp()-interval '60 seconds' and clock_timestamp()
+          and old.touched>clock_timestamp()-interval '60 seconds'
+          and ((r.pending_actor is null and h.disconnected_at between clock_timestamp()-interval '60 seconds' and clock_timestamp())
+            or (r.pending_actor=h.actor and h.disconnected_at is null and h.touched>clock_timestamp()-interval '10 seconds'))
+        for update of r,h,old
+        """.formatted(side,peer),(rs,i)->new Restart(rs.getObject(1,UUID.class),new Actor(rs.getObject(2,UUID.class),
+            rs.getObject(3,UUID.class),new Binding(room,rs.getObject(4,UUID.class),rs.getLong(5)),false),rs.getBoolean(6)),
+          room,a.user(),a.session(),a.binding().lineage(),a.binding().visibility(),ch.gen());
+      if(both.size()!=1)continue;
+      var restart=both.getFirst();
+      if(!calls.ledger().participates(restart.call(),a)||!calls.ledger().participates(restart.call(),restart.other()))return null;
+      db.update("""
+          update p2_call_route set %1$s_gen=?,%1$s_sub=?,replay_floor=seq,
+             pending_actor=?,phase=case when ? then 0 else phase end where call_id=?
+          """.formatted(side),ch.gen(),ch.sub(),restart.complete()?null:a.user(),restart.complete(),restart.call());
+      return restart.call();
+    }
+    return null;
+  }
+  private record Restart(UUID call,Actor other,boolean complete){}
+  @org.springframework.beans.factory.annotation.Value("${nexa.package2.calls.fresh:false}")
+  private boolean enableFresh;
+  @org.springframework.beans.factory.annotation.Value("${nexa.package2.calls.boundary:false}")
+  private boolean boundary;
+
+  Object register(Authentication auth,Channel ch,boolean fresh){
+    if(fresh&&!enableFresh)throw INVALID_REQUEST.failure();
     return calls.admitted(auth,ch.binding(),a->{
       var me=source(a,ch);var b=a.binding();calls.ledger().lock(b.room());
-      var resumed=resume(a,ch);
+      UUID resumed=fresh?freshBinding(a,ch):null;
+      if(resumed==null)resumed=resume(a,ch);
       db.update("""
-        insert into p2_call_channel(room,actor,sid,lineage,visibility,generation,subscription) values(?,?,?,?,?,?,?)
+        insert into p2_call_channel(room,actor,sid,lineage,visibility,generation,subscription,fresh) values(?,?,?,?,?,?,?,?)
         on conflict(room,actor) do update set sid=excluded.sid,lineage=excluded.lineage,visibility=excluded.visibility,
-        generation=excluded.generation,subscription=excluded.subscription,touched=clock_timestamp(),disconnected_at=null,resumed_call=?
-        """,b.room(),me.user(),me.session(),b.lineage(),b.visibility(),ch.gen(),ch.sub(),resumed);
+        generation=excluded.generation,subscription=excluded.subscription,touched=clock_timestamp(),disconnected_at=null,fresh=excluded.fresh,resumed_call=?
+        """,b.room(),me.user(),me.session(),b.lineage(),b.visibility(),ch.gen(),ch.sub(),fresh,resumed);
       expire(b.room());
       return Map.of("type","call.ready","connectionGeneration",ch.gen(),"subscriptionId",ch.sub());
     });
@@ -163,7 +207,9 @@ final class DirectCallWire {
       update p2_call c set state='FAILED',ended=greatest(clock_timestamp(),started,answered),revision=revision+1
       from p2_call_route r where c.id=r.call_id and c.room=? and c.ended is null and
         (select count(*) from p2_call_channel h where h.room=c.room and ((h.disconnected_at is null and h.touched>clock_timestamp()-interval '10 seconds')
-            or (c.state='ACCEPTED' and r.phase=0 and h.disconnected_at between clock_timestamp()-interval '60 seconds' and clock_timestamp()))
+            or (c.state='ACCEPTED' and (r.phase=0 or (h.fresh and
+                (select count(*) from p2_call_channel j where j.room=c.room and j.fresh)=2))
+                and h.disconnected_at between clock_timestamp()-interval '60 seconds' and clock_timestamp()))
           and ((h.generation=r.caller_gen and h.subscription=r.caller_sub)
             or (h.generation=r.peer_gen and h.subscription=r.peer_sub)))<2
       """,room);
@@ -220,6 +266,8 @@ final class DirectCallWire {
       var other=peer(me,invite?null:call);
       if(!prior.isEmpty()){
         var old=prior.getFirst();
+        if(Boolean.TRUE.equals(db.queryForObject("select replay_floor>=? from p2_call_route where call_id=?",Boolean.class,old.get("seq"),call)))
+          throw NOT_FOUND.failure();
         if(!Arrays.equals(hash,(byte[])old.get("fingerprint")))throw IDEMPOTENCY_CONFLICT.failure();
         return ack(ch,call,op,old.get("seq"));
       }
@@ -267,10 +315,16 @@ final class DirectCallWire {
         update p2_call_channel set touched=clock_timestamp() where room=? and actor=? and generation=? and subscription=?
         """,b.room(),a.user(),ch.gen(),ch.sub())!=1)throw NOT_FOUND.failure();
       expire(b.room());
+      // Only a disposable DB administrator can install this fixture. No client clock input.
+      String stamp=boundary && Boolean.TRUE.equals(db.queryForObject(
+          "select to_regclass('public.p2_probe_age') is not null",Boolean.class))
+          ? "coalesce((select e.created+age_us*interval '1 microsecond' from public.p2_probe_age where operation=e.operation),clock_timestamp())"
+          : "clock_timestamp()";
       for(var row:db.queryForList("""
         select e.*,c.state,c.mode,p.payload from p2_call_event e join p2_call_route r using(call_id)
         join p2_call c on c.id=e.call_id left join p2_signal_payload p using(event_id)
-        where c.room=? and e.sender<>? and e.created>clock_timestamp()-interval '60 seconds'
+        where c.room=? and e.sender<>? and e.seq>r.replay_floor and r.pending_actor is null
+        and e.created>%s-interval '60 seconds'
         and ((r.caller=? and r.caller_gen=?) or (r.peer=? and r.peer_gen=?))
         and not exists(select from p2_call_channel h where h.room=c.room and h.disconnected_at is not null)
         and not exists(select from p2_call_channel h where h.room=c.room and h.actor=? and h.resumed_call=c.id and e.kind='ACCEPT')
@@ -278,7 +332,7 @@ final class DirectCallWire {
              (c.state='ACCEPTED' and e.kind in ('ACCEPT','OFFER','ANSWER','ICE')) or
              (c.ended is not null and e.kind in ('HANGUP','REJECT','CANCEL')))
         order by r.invite_order,e.seq
-        """,b.room(),a.user(),a.user(),ch.gen(),a.user(),ch.gen(),a.user())){
+        """.formatted(stamp),b.room(),a.user(),a.user(),ch.gen(),a.user(),ch.gen(),a.user())){
         UUID event=(UUID)row.get("event_id"),call=(UUID)row.get("call_id");
         if(delivered.contains(event))continue;
         Listener other=peer(me,call);

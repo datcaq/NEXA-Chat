@@ -407,9 +407,10 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
             var auth=(Authentication)socket.getPrincipal();
             Object reply;
             if("call.sync".equals(node.path("type").asText())){
-              if(node.size()!=5)throw INVALID_REQUEST.failure();
+              boolean fresh=node.size()==6 && node.path("freshNegotiationV1").isBoolean() && node.path("freshNegotiationV1").booleanValue();
+              if(!fresh && node.size()!=5)throw INVALID_REQUEST.failure();
               if(connection.channels.containsKey(room))throw REVISION_CONFLICT.failure();
-              reply=wire.register(auth,ch);
+              reply=wire.register(auth,ch,fresh);
               connection.channels.put(room,ch);
             }else{
               if(!ch.equals(connection.channels.get(room)))throw NOT_FOUND.failure();

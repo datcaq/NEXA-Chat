@@ -15,4 +15,22 @@ Inventory before erasure includes Auth phone, password digest, refresh records, 
 ## Provider integration
 Production and default profiles remain disabled. In the isolated candidate set NEXA_PACKAGE2_ACCOUNTS_ENABLED=true only with an approved AccountVerificationProvider bean, NEXA_PACKAGE2_ACCOUNTS_TTL_SECONDS supplied by policy, candidate migrations and reviewed security matchers. The provider must submit to a private delivery channel using credentials supplied externally and must never log the phone number or secret. A missing provider fails startup when enabled. PrivateDispatch stores encrypted proofs in PostgreSQL. Only the external lab probe reads the disposable mailbox. No real SMS delivery is configured.
 
-Anonymous recovery acknowledgement does not wait for database or provider work. The isolated dispatcher is in-memory and bounded to 64 pending tasks per JVM. Saturation yields 503 regardless of account. Restart can lose pre-admission tasks. Committed encrypted dispatch rows survive restart. Production requires approved durable delivery, admission controls, abuse monitoring and a separate end-to-end timing review. The PostgreSQL test mailbox captures one random proof in test memory, with no public retrieval route.
+## Recovery admission and provider readiness
+
+In the opt-in isolated stack, POST recovery returns 202 after a committed encrypted intake write, without resolving whether a number exists. Invalid syntax returns 400. Overload returns 503 for known and unknown numbers. The current key must be available to every replica and survive restart. V516 uses a keyed target tag, AES-GCM with a domain-separated context, a maximum of 64 slots and duplicate coalescing. The pending intake lifetime is 180 seconds. Workers discard expired jobs. A consumed job clears ciphertext immediately and retains its tag for up to 10 seconds from arrival. Jobs use SKIP LOCKED and commit proof creation, private dispatch and intake completion together. The in-memory branch supports unit-test providers only.
+
+PrivateDispatch.dispatchOne accepts an AccountVerificationProvider. The approved adapter must accept a bounded, idempotent private enqueue, enforce timeouts, use an externally mounted credential and avoid logging addresses and proofs. Dispatch errors retry after 10 seconds up to five attempts within proof validity. An external provider may have accepted delivery before transaction failure, so downstream deduplication is required. No production provider, numeric OTP, public proof lookup or SMS acceptance. The synthetic mailbox remains local. Public enablement also needs ingress abuse controls and a timing review.
+
+## Retention inventory and dry run
+
+| Data | Current behavior | Review before erasure |
+|---|---|---|
+| Account user_id, phone_e164, password_hash | Disabled on grace entry | Identity retention and reassignment |
+| Sessions id, revoked_at and account eligibility | Revoke and fence immediately | Audit retention |
+| Intake tag, sealed, received | Short-lived, processed only against current enabled accounts | Key rotation and backup expiry |
+| Proof digest, binding, sealed dispatch | Invalidate on grace, expire on challenge deadline | Failed-delivery retention |
+| QR issuer, retired_at and invitations, message requests | Retire pending authority | Audit references |
+| Grace actor, operation, started_at, due_at, state | 720 hours then FINALIZED, no erasure | Legal hold, irreversible removal |
+| Messages, sender IDs, sequence, media links | Preserve authorized history, opt-in finalized marker | Shared-content and attachment retention |
+
+On an isolated backup clone only, open a read-only transaction. Aggregate counts by grace state and field presence. Check OWNER guards, retired sessions, pending invitations, requests and proof counts. Compare message identity, sequence and media linkage digests before and after the dry run. Roll back. Report aggregate counts only. TV1 must approve retention, anonymization, backup expiry and re-enrollment rules before a destructive worker can be considered. Cancellation with current password and operation before deadline never restores authority or a session.

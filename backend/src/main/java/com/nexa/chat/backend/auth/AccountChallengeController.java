@@ -20,7 +20,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping(value="/api/v1",consumes=MediaType.APPLICATION_JSON_VALUE)
 final class AccountChallengeController {
   private final AccountChallenges service;
-  // Resolve the account only after dispatch. Bounded and intentionally non-durable in this candidate.
+  private final PrivateDispatch durable;
+  // Only for in-process test providers. The isolated runtime uses PostgreSQL.
   private final ThreadPoolExecutor dispatch = new ThreadPoolExecutor(
       1,1,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64),
       Thread.ofPlatform().daemon().name("account-challenge").factory());
@@ -28,6 +29,7 @@ final class AccountChallengeController {
   @jakarta.annotation.PreDestroy void stop() { dispatch.shutdownNow(); }
   AccountChallengeController(JdbcTemplate db,PlatformTransactionManager manager,TransactionSessionFence fence,
       AccountVerificationProvider provider,@Value("${nexa.package2.accounts.ttl-seconds}") int lifetime) {
+    durable=provider instanceof PrivateDispatch outbox ? outbox : null;
     service=new AccountChallenges(db,new TransactionTemplate(manager),fence,provider,lifetime);
   }
 
@@ -43,6 +45,7 @@ final class AccountChallengeController {
   ResponseEntity<Void> recover(@RequestBody Input input) {
     if (!AccountChallenges.canonical(input.phone())) return response(400);
     String phone=input.phone();
+    if(durable!=null)return response(durable.submit(phone)?202:503);
     try {
       dispatch.execute(()->{
         try { service.request(null,phone,null); }
@@ -52,6 +55,16 @@ final class AccountChallengeController {
       return response(503);
     }
     return response(202);
+  }
+
+  @org.springframework.scheduling.annotation.Scheduled(fixedDelay=500,initialDelay=1000)
+  void admitRecovery(){
+    if(durable==null)return;
+    try{
+      for(int i=0;i<8 && durable.admitOne(service);i++){ /* bounded batch */ }
+    }catch(RuntimeException unavailable){
+      // Failed transaction retains the ciphertext. Do not expose provider or SQL details.
+    }
   }
 
   @PostMapping("/auth/deletion/cancel")

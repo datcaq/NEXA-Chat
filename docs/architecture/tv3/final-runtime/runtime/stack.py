@@ -66,6 +66,8 @@ if serving:
                     flags.update(NEXA_PACKAGE2_ACCOUNTS_ENABLED="true",NEXA_PACKAGE2_ACCOUNTS_TTLSECONDS="180",
                                  NEXA_PACKAGE2_ACCOUNTS_TTL_SECONDS="180",NEXA_PACKAGE2_ACCOUNTS_KEY="/run/secrets/dispatch-key")
                 if __import__("os").environ.get("NEXA_LOCAL_CALL_PROBE")=="1":
+                    if __import__("os").environ.get("NEXA_LOCAL_RECONNECT_PROBE")=="1":
+                        flags.update(NEXA_PACKAGE2_CALLS_FRESH="true",NEXA_PACKAGE2_CALLS_BOUNDARY="true")
                     for name in ("channel-key","turn-key"):
                         if key=="app":
                             (root/name).write_bytes(secrets.token_bytes(32) if name=="channel-key" else secrets.token_hex(32).encode())
@@ -140,5 +142,47 @@ if serving and "--package2" in sys.argv and __import__("os").environ.get("NEXA_L
     for node in ("app","replica"):
         services[node]["environment"]["NEXA_PACKAGE2_SFU_ENABLED"]="true"
         services[node]["volumes"].extend(["./sfu-id:/run/secrets/sfu-id:ro","./sfu-key:/run/secrets/sfu-key:ro","./ca.pem:/run/secrets/sfu-ca:ro"])
+if serving and "--package2" in sys.argv and __import__("os").environ.get("NEXA_LOCAL_TURN_PROBE")=="1":
+    if __import__("os").environ.get("NEXA_LOCAL_CALL_PROBE")!="1":
+        raise ValueError("TURN requires isolated calling")
+    # Dedicated bridge. No backend, database or admin containers on this network.
+    config["networks"]["relay"]={"ipam":{"config":[{"subnet":"10.239.218.64/28"}]}}
+    for node in ("app","replica"):
+        services[node]["environment"].update(NEXA_PACKAGE2_CALLS_STUN="stun:10.0.2.2:3478",
+                                              NEXA_PACKAGE2_CALLS_TURNS="turns:10.0.2.2:5349")
+    secret=(root/"turn-key").read_text()
+    (root/"turn.conf").write_text(f"""realm=nexa-stage.test
+use-auth-secret
+static-auth-secret={secret}
+listening-ip=10.239.218.66
+relay-ip=10.239.218.66
+listening-port=3478
+tls-listening-port=5349
+cert=/etc/nexa/cert.pem
+pkey=/etc/nexa/key.pem
+no-cli
+no-tcp
+no-dtls
+no-multicast-peers
+no-tcp-relay
+no-tlsv1
+no-tlsv1_1
+no-software-attribute
+min-port=49500
+max-port=49531
+user-quota=2
+total-quota=12
+max-bps=1500000
+bps-capacity=12000000
+max-allocate-lifetime=90
+denied-peer-ip=0.0.0.0-255.255.255.255
+allowed-peer-ip=10.239.218.66
+denied-peer-ip=::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+log-file=stdout
+""")
+    services["turn"]={"image":"coturn/coturn:4.6.3@sha256:71c3c990283385567f11794ee692e3a47b66fd9b0bb39e42afbe776e331dd888",
+        "command":["-c","/etc/nexa/turn.conf"],"ports":["127.0.0.1:3478:3478/udp","127.0.0.1:5349:5349/tcp"],
+        "volumes":["./turn.conf:/etc/nexa/turn.conf:ro","./tls/cert.pem:/etc/nexa/cert.pem:ro","./tls/key.pem:/etc/nexa/key.pem:ro"],
+        "networks":{"relay":{"aliases":["nexa-stage.test"],"ipv4_address":"10.239.218.66"}}}
 (root/"Caddyfile").write_text(caddy)
 (root/"compose.yaml").write_text(yaml.safe_dump(config))
