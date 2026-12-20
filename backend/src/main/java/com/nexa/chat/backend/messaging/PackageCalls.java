@@ -1,0 +1,151 @@
+package com.nexa.chat.backend.messaging;
+
+import com.nexa.chat.backend.security.TransactionSessionFence;
+import java.time.*;
+import java.util.*;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
+
+/** Internal only. No socket registration until bilateral calling negotiation is specified. */
+@Component
+@Profile("serving-candidate & !prod & !production")
+@ConditionalOnProperty(name="nexa.package2.calls.enabled",havingValue="true")
+final class PackageCalls {
+  enum Action { INVITE, ACCEPT, REJECT, CANCEL, JOIN, LEAVE, HANGUP }
+  enum Mode { VOICE, VIDEO }
+  enum State { RINGING, ACCEPTED, REJECTED, CANCELLED, ENDED, MISSED, FAILED }
+  record Binding(UUID room,UUID lineage,long visibility) {}
+  record Actor(UUID user,UUID session,Binding binding,boolean group) {}
+  record Snapshot(UUID id,Mode mode,State state,long revision,Instant started,Instant answered,Instant ended) {}
+  record Command(UUID operation,UUID call,Action action,Mode mode) {}
+  private final InboxHost host;
+  private final PersistentDirectRestPolicy policy;
+  private final Ledger ledger;
+  private final int ringSeconds;
+
+  PackageCalls(InboxCandidateController inbox, PlatformTransactionManager tx, TransactionSessionFence sessions,
+      @org.springframework.beans.factory.annotation.Value("${nexa.package2.calls.ring-seconds}") int seconds) {
+    if(seconds<=0) throw new IllegalArgumentException();
+    ringSeconds=seconds;
+    host=inbox.host();
+    policy=new PersistentDirectRestPolicy(host.storage(),tx,sessions);
+    ledger=new Ledger(host.storage());
+  }
+
+  private <T> T admitted(Authentication auth,Binding binding,java.util.function.Function<Actor,T> work) {
+    var principal=DirectVerifiedPrincipal.from(auth);
+    return host.withScope(auth,binding.room(),binding.lineage(),binding.visibility(),(user,row)->{
+      boolean group="GROUP".equals(row.type());
+      if(!group) {
+        var pair=new DirectMessageStore(host.storage()).findPair(binding.room()).orElseThrow(NOT_FOUND::failure);
+        policy.requireActiveGrant(principal,pair,binding.lineage());
+      }
+      return work.apply(new Actor(user,principal.sessionId(),binding,group));
+    });
+  }
+  Snapshot change(Authentication auth,Binding binding,Command command) {
+    return admitted(auth,binding,a->ledger.apply(a,command,ringSeconds));
+  }
+  List<Snapshot> history(Authentication auth,Binding binding,Instant before,UUID tie,int limit) {
+    return admitted(auth,binding,a->ledger.history(a,before,tie,limit));
+  }
+
+  static State transition(State state,Action action,boolean group,boolean owner,boolean member) {
+    if(state==State.RINGING) {
+      if(owner && member && action==Action.CANCEL) return State.CANCELLED;
+      if(!owner && !member && action==(group?Action.JOIN:Action.ACCEPT)) return State.ACCEPTED;
+      if(!group && !owner && !member && action==Action.REJECT) return State.REJECTED;
+    } else if(state==State.ACCEPTED) {
+      if(group && !member && !owner && action==Action.JOIN) return State.ACCEPTED;
+      if(member && action==Action.HANGUP && (!group || owner)) return State.ENDED;
+      if(group && member && !owner && action==Action.LEAVE) return State.ACCEPTED;
+    }
+    throw NOT_FOUND.failure();
+  }
+
+  /** Caller owns authenticated session, pair or membership locks, then transaction. */
+  static final class Ledger {
+    private final JdbcTemplate db;
+    Ledger(JdbcTemplate db) { this.db=db; }
+    private static final org.springframework.jdbc.core.RowMapper<Snapshot> READ=(rs,n)->new Snapshot(
+        rs.getObject("id",UUID.class),Mode.valueOf(rs.getString("mode")),State.valueOf(rs.getString("state")),
+        rs.getLong("revision"),rs.getTimestamp("started").toInstant(),
+        rs.getTimestamp("answered")==null?null:rs.getTimestamp("answered").toInstant(),
+        rs.getTimestamp("ended")==null?null:rs.getTimestamp("ended").toInstant());
+
+    private void lock(UUID room) {
+      if(!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+        throw new IllegalStateException();
+      db.query("select pg_advisory_xact_lock(hashtextextended(?::text,505))",rs->{},room);
+      db.update("""
+          update p2_call set state='MISSED',ended=deadline,revision=revision+1
+          where room=? and state='RINGING' and deadline<=clock_timestamp()
+          """,room);
+    }
+    List<Snapshot> history(Actor actor,Instant before,UUID tie,int limit) {
+      if(limit<1 || limit>100 || (before==null)!=(tie==null)) throw INVALID_REQUEST.failure();
+      var b=actor.binding();
+      lock(b.room());
+      return db.query("""
+          select c.* from p2_call c where room=? and exists(
+            select from p2_participant p where p.call_id=c.id and actor=? and lineage=? and visibility=?)
+          and (?::timestamp with time zone is null or (started,id)<(?,?))
+          order by started desc,id desc limit ?
+          """,READ,b.room(),actor.user(),b.lineage(),b.visibility(),before==null?null:java.sql.Timestamp.from(before),
+          before==null?null:java.sql.Timestamp.from(before),tie,limit);
+    }
+
+    Snapshot apply(Actor actor,Command cmd,int seconds) {
+      var b=actor.binding();
+      lock(b.room());
+      if(cmd.operation()==null || cmd.mode()==null || cmd.action()==null ||
+          (cmd.action()==Action.INVITE)!=(cmd.call()==null)) throw INVALID_REQUEST.failure();
+      var replay=db.query("""
+          select c.* from p2_call_op o join p2_call c on c.id=o.call_id
+          where o.actor=? and o.operation=? and o.binding=? and o.visibility=? and o.session_id=?
+          and c.room=? and c.mode=? and o.action=? and (?::uuid is null or o.call_id=?)
+          """,READ,actor.user(),cmd.operation(),b.lineage(),b.visibility(),actor.session(),b.room(),
+          cmd.mode().name(),cmd.action().name(),cmd.call(),cmd.call());
+      if(!replay.isEmpty()) return replay.getFirst();
+      if(Boolean.TRUE.equals(db.queryForObject("select exists(select from p2_call_op where actor=? and operation=?)",
+          Boolean.class,actor.user(),cmd.operation()))) throw IDEMPOTENCY_CONFLICT.failure();
+      UUID id=cmd.call();
+      if(id==null) {
+        id=UUID.randomUUID();
+        if(db.update("""
+            insert into p2_call(id,room,lane,mode,initiator,state,deadline)
+            values(?,?,?,?,?,'RINGING',clock_timestamp()+make_interval(secs=>?)) on conflict do nothing
+            """,id,b.room(),actor.group()?"GROUP":"DIRECT",cmd.mode().name(),actor.user(),seconds)!=1)
+          throw REVISION_CONFLICT.failure();
+      } else {
+        var old=db.query("select * from p2_call where id=? and room=? and mode=? for update",READ,
+            id,b.room(),cmd.mode().name()).stream().findFirst().orElseThrow(NOT_FOUND::failure);
+        boolean owner=actor.user().equals(db.queryForObject("select initiator from p2_call where id=?",UUID.class,id));
+        var matches=db.queryForList("""
+            select session_id=? and lineage=? and visibility=? and departed is null
+            from p2_participant where call_id=? and actor=?
+            """,Boolean.class,actor.session(),b.lineage(),b.visibility(),id,actor.user());
+        if(matches.contains(false)) throw NOT_FOUND.failure();
+        var next=transition(old.state(),cmd.action(),actor.group(),owner,!matches.isEmpty());
+        db.update("""
+            update p2_call set state=?,revision=revision+1,
+            answered=case when ? then coalesce(answered,clock_timestamp()) else answered end,
+            ended=case when ? then clock_timestamp() else null end where id=?
+            """,next.name(),next==State.ACCEPTED,next!=State.ACCEPTED,id);
+        if(cmd.action()==Action.LEAVE)
+          db.update("update p2_participant set departed=clock_timestamp() where call_id=? and actor=?",id,actor.user());
+      }
+      if(Set.of(Action.INVITE,Action.JOIN,Action.ACCEPT).contains(cmd.action()))
+        db.update("insert into p2_participant(call_id,actor,session_id,lineage,visibility) values(?,?,?,?,?)",
+            id,actor.user(),actor.session(),b.lineage(),b.visibility());
+      db.update("insert into p2_call_op(actor,operation,call_id,binding,session_id,visibility,action) values(?,?,?,?,?,?,?)",
+          actor.user(),cmd.operation(),id,b.lineage(),actor.session(),b.visibility(),cmd.action().name());
+      return db.queryForObject("select * from p2_call where id=?",READ,id);
+    }
+  }
+}

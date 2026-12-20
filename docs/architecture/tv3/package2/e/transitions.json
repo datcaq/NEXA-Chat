@@ -1,0 +1,1 @@
+{"internalOnly":true,"DIRECT":["INVITE","ACCEPT","HANGUP"],"GROUP":["INVITE","JOIN","LEAVE","HANGUP"],"terminal":["CANCELLED","REJECTED","MISSED","ENDED","FAILED"]}
