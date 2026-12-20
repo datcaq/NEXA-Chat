@@ -14,7 +14,7 @@ import static org.junit.Assert.*;
 import static java.util.UUID.randomUUID;
 
 public class GroupLifecycleTest {
-    static final String SHA="c618cbfee8350a0b0e76d1aa3f872f20c191aa93f259230a7898baa418c79edf";
+    static final String SHA="09a4f2c5483e18742ea3b17a23f6e62fcf44ac8ca1f7a107833b1aefceb8e3eb";
     final JsonObject vectors=JsonParser.parseReader(new InputStreamReader(
             getClass().getResourceAsStream("/tv3-group-lifecycle.json"),StandardCharsets.UTF_8)).getAsJsonObject();
     final JsonObject event=vectors.getAsJsonObject("retired");

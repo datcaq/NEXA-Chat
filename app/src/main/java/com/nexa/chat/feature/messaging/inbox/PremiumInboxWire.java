@@ -74,14 +74,19 @@ public final class PremiumInboxWire {
                 bool(field(p,"own")), sender, kind, excerpt);
     }
     public static final class Capabilities {
-        public final boolean inbox, cursor, receipt, archive, work, sessions, passwordChange, globalUnread, premiumWss, reaction;
+        public final boolean inbox, cursor, receipt, archive, work, sessions, passwordChange, globalUnread, premiumWss, reaction, reply, voice, location, timeline, groupMedia;
         private Capabilities(boolean inbox, boolean cursor, boolean receipt,
                              boolean archive, boolean work, boolean sessions,
-                             boolean passwordChange, boolean globalUnread, boolean premiumWss, boolean reaction) {
+                             boolean passwordChange, boolean globalUnread, boolean premiumWss, boolean reaction, JsonObject features) throws IOException {
             this.passwordChange = passwordChange;
             this.globalUnread = inbox && globalUnread;
             this.premiumWss = inbox && premiumWss;
             this.reaction = inbox && reaction;
+            this.timeline = inbox && features.has("canonical-timeline.v1") && bool(features.get("canonical-timeline.v1"));
+            this.reply = timeline && features.has("reply.v1") && bool(features.get("reply.v1"));
+            this.groupMedia = timeline && features.has("group-media.v1") && bool(features.get("group-media.v1"));
+            this.voice = timeline && features.has("voice.v1") && bool(features.get("voice.v1"));
+            this.location = timeline && features.has("location.v1") && bool(features.get("location.v1"));
             this.archive = inbox && archive;
             this.work = inbox && work;
             this.sessions = sessions;
@@ -98,7 +103,7 @@ public final class PremiumInboxWire {
     public static Capabilities capabilities(String json) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));
-            if (!root.has("capabilities")) return new Capabilities(false, false, false, false, false, false, false, false, false, false);
+            if (!root.has("capabilities")) return new Capabilities(false, false, false, false, false, false, false, false, false, false, new JsonObject());
             JsonObject caps = object(root.get("capabilities"));
             JsonElement enabled = caps.get("inbox.v1");
             return new Capabilities(enabled != null && bool(enabled),
@@ -110,7 +115,7 @@ public final class PremiumInboxWire {
                     caps.has("password-change.v1") && bool(caps.get("password-change.v1")),
                     caps.has("global-unread.v1") && bool(caps.get("global-unread.v1")),
                     caps.has("premium-wss.v1") && bool(caps.get("premium-wss.v1")),
-                    caps.has("reaction.v1") && bool(caps.get("reaction.v1")));
+                    caps.has("reaction.v1") && bool(caps.get("reaction.v1")), caps);
         } catch (RuntimeException invalid) { throw new IOException("Invalid capabilities", invalid); }
     }
     static long bigint(String value) {
