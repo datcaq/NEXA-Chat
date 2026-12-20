@@ -1,0 +1,61 @@
+{
+  "discovered": {
+    "127.0.0.1:36443": {
+      "read-cursor.v1": false,
+      "inbox.v1": true,
+      "read-receipt.v1": false
+    },
+    "127.0.0.1:36444": {
+      "session-management.v1": true,
+      "password-change.v1": true,
+      "read-cursor.v1": true,
+      "inbox.v1": true,
+      "voice.v1": true,
+      "canonical-timeline.v1": true,
+      "location.v1": true,
+      "reply.v1": true,
+      "work-classification.v1": true,
+      "premium-wss.v1": true,
+      "read-receipt.v1": true,
+      "reaction.v1": true,
+      "chat-archive.v1": true,
+      "global-unread.v1": true,
+      "group-media.v1": true
+    },
+    "127.0.0.1:36445": {
+      "location.v1": true,
+      "canonical-timeline.v1": true,
+      "voice.v1": true,
+      "inbox.v1": true,
+      "read-cursor.v1": true,
+      "password-change.v1": true,
+      "session-management.v1": true,
+      "group-media.v1": true,
+      "global-unread.v1": true,
+      "chat-archive.v1": true,
+      "reaction.v1": true,
+      "read-receipt.v1": true,
+      "premium-wss.v1": true,
+      "work-classification.v1": true,
+      "reply.v1": true
+    }
+  },
+  "newPublicCapabilities": [],
+  "newPublicWssEvents": [],
+  "isolatedDiagnostics": [
+    "C1",
+    "C2",
+    "D1"
+  ],
+  "disabled": [
+    "A1",
+    "A2",
+    "B1",
+    "B2",
+    "B3",
+    "E1",
+    "E2",
+    "E3",
+    "E4"
+  ]
+}

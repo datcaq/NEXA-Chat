@@ -1,0 +1,14 @@
+{
+  "baseline": "85f08db59bb24cae3a62186be7fa65e667b342d2",
+  "tested": "4a152c4f7d41c87ac86985422f9140a67d4ac78e",
+  "tree": "b33d7f96a9593736be302853dba6d7325c517cfe",
+  "backend": "923a19607c1ae4c952a2e1f9b645ba797e7bdbeb",
+  "sha256": "a77edb33a3318bedefc47bc0bbd11c9c85440499bca6bd6e484a0453a41a3368",
+  "tests": 403,
+  "baselineTests": 390,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "postgres": "16.16",
+  "command": "-o -B -f backend/pom.xml clean verify"
+}

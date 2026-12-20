@@ -1,0 +1,59 @@
+{
+  "status": "PARTIAL",
+  "jar": "a77edb33a3318bedefc47bc0bbd11c9c85440499bca6bd6e484a0453a41a3368",
+  "zip": "55ac68b8b9ba96e6b6e965e8512bddd81334418e86391560e2d810e15888bd3b",
+  "testedSource": "4a152c4f7d41c87ac86985422f9140a67d4ac78e",
+  "openIssue": "C1 disband/send race failed on populated upgrade. GroupSendCandidateController checks requireDelivery after send. Commit order unverified. Original assertion retained.",
+  "logs": {
+    "p2-zip-start.log": {
+      "sha256": "4c95702a8873554b7b218509bb688a8b6b794dff29efcbb9ab65f48ec7337551",
+      "exit": 0,
+      "checks": [
+        "PASS three independent logins without pre-authorized pairs"
+      ]
+    },
+    "p2-zip-cross.log": {
+      "sha256": "3340405c124f20e50e157a4a642952bc1ccb97fb99778a0f852edd8468ed923d",
+      "exit": 0,
+      "checks": [
+        "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
+        "PASS reconnect denied 2026-12-20T08:27:02.664318+00:00",
+        "PASS retired period LEFT duplicate 204, stale REST 404",
+        "PASS commit, node 2 history before LIVE 6",
+        "PASS G14 new period, gap hidden, first LIVE and single history row 6",
+        "PASS reconnect denied 2026-12-20T08:27:09.949598+00:00",
+        "PASS retired period REMOVED duplicate 204, stale REST 404",
+        "PASS transfer retry, conflict and reverse ownership",
+        "PASS cross-node burst B>A ['7', '8', '9', '10']",
+        "PASS cross-node burst A>B ['11', '12', '13', '14']",
+        "PASS concurrent two-publisher order ['15', '16']",
+        "PASS restart, history reconciliation, new generation LIVE"
+      ]
+    },
+    "p2-zip-identity.log": {
+      "sha256": "d70ddaf94f897571c6eb2ad71ba08c6546857d149e8b1ef8373cc6c389647a28",
+      "exit": 0,
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS QR current DISCOVER, cross-node, self, tamper, purpose, replace, expiry, legacy disabled"
+      ]
+    },
+    "p2-zip-closure.log": {
+      "sha256": "b495d3dc82f783077196d6fbf85fafe9cc559d24e04f0986a0bde499fafae167",
+      "exit": 0,
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial"
+      ]
+    },
+    "p2-zip-off.log": {
+      "sha256": "07eed0ac4825ea061477c8a281a864521fd8596d958292d979e1d1225f02114e",
+      "exit": 0,
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS gated modules absent 36444",
+        "PASS gated modules absent 36445"
+      ]
+    }
+  }
+}
