@@ -9,8 +9,11 @@ async def exercise():
     cutoff=asyncio.Event()
     async def read(track):
         nonlocal received
-        async for _ in rtc.AudioStream(track):
-            received+=1
+        stream=rtc.AudioStream(track)
+        try:
+            async for _ in stream:received+=1
+        finally:
+            await stream.aclose()
     @b.on("track_subscribed")
     def subscribe(track,publication,participant):
         tasks.append(asyncio.create_task(read(track)))
@@ -40,6 +43,7 @@ async def exercise():
     while a.isconnected():await asyncio.sleep(.05)
     await asyncio.gather(a.disconnect(),b.disconnect())
     await source.aclose()
+    for reader in tasks:reader.cancel()
     await asyncio.gather(task,*tasks,return_exceptions=True)
     print("ROOM_CLOSED",flush=True)
 

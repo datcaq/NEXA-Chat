@@ -19,13 +19,20 @@ with subprocess.Popen(peer_cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text
     proc.stdin.write(json.dumps(leases)+"\n")
     proc.stdin.close()
     assert proc.stdout.readline().strip()=="READY"
-    one.request("DELETE",room+"/members/"+ids[1]+"/periods/"+hb["X-Membership-Period"],204,a)
-    two.request("POST",path,404,b,headers=hb)
+    if "--logout" in sys.argv:
+        one.request("POST","/api/v1/auth/logout",204,body={"refreshToken":login[1]["refreshToken"]})
+        two.request("POST",path,401,b,headers=hb)
+    else:
+        one.request("DELETE",room+"/members/"+ids[1]+"/periods/"+hb["X-Membership-Period"],204,a)
+        two.request("POST",path,404,b,headers=hb)
     line=proc.stdout.readline().strip()
     assert line.startswith("CUTOFF ")
     print(line)
     one.request("PUT",room+"/disband/"+str(uuid4()),204,a,headers=owner)
     assert proc.stdout.readline().strip()=="ROOM_CLOSED"
     assert proc.wait(timeout=10)==0
-assert sql(f"select count(*) from p2_sfu_admission where call_id='{call}' and last_ok")=="2"
+deadline=time.monotonic()+12
+while sql(f"select count(*) from p2_sfu_admission where call_id='{call}' and last_ok")!="2":
+    assert time.monotonic()<deadline, "SFU control confirmation missing"
+    time.sleep(.2)
 print("PASS SFU participant removal, no further frames and room shutdown")

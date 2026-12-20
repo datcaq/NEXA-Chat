@@ -22,6 +22,10 @@ def check(side,key,state):
 call=start()
 old=A.scope
 leave(A)
+if "--restart" in sys.argv:
+    assert config["services"]["app"]["environment"]["NEXA_PACKAGE2_ISOLATED"]=="true"
+    assert not config["services"]["db"].get("ports")
+    docker("restart","app")
 A=Side(two,a,left["directAuthorityId"])
 A.ws.send(json.dumps(dict(old,type="call.history")))
 A.recv("sync.error")
@@ -29,6 +33,9 @@ check(A,call,"ACCEPTED")
 A.op("OFFER",call)
 B.receive("OFFER",call)
 leave(A)
+if "--restart" in sys.argv:
+    docker("up","-d","--wait","--wait-timeout","150","app")
+    print("PASS original replica restarted and healthy")
 A=Side(one,a,left["directAuthorityId"])
 check(A,call,"FAILED")
 A.lease(call,404)

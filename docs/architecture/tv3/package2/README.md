@@ -30,7 +30,7 @@ For the optional isolated DIRECT relay see e/README.md before launch. Only the t
 
 TV1 should keep features hidden until discovery and policy approval. TV2 should retain the existing socket parser and coordinate request semantics and call transport before binding. No automatic consent or friendship. Test-only QR TTL is 300 seconds. The QR probe expires current disposable codes. Run only against this launcher.
 
-Migration inventory is under backend/src/main/resources/package2. The JAR applies 501–512 through package2_history in isolated mode. Version 506 replaces the owner assertion function for disbanded groups in this database only. Do not downgrade in place. Restore the original pre-upgrade backup into a fresh database if needed. upgrade.py compares populated tables before and after switching binaries and verifies a private dump clone. Its failure probe exercises transactional DDL, not a simulated failed Flyway deployment.
+Migration inventory is under backend/src/main/resources/package2. The JAR applies 501–515 through package2_history in isolated mode. Version 506 replaces the owner assertion function for disbanded groups in this database only. Do not downgrade in place. Restore the original pre-upgrade backup into a fresh database if needed. upgrade.py compares populated tables before and after switching binaries and verifies a private dump clone. Its failure probe exercises transactional DDL, not a simulated failed Flyway deployment.
 
 ## Approved C1 acknowledgment
 
@@ -68,6 +68,28 @@ CallAdmission and RealtimeCalling.Contract require local scope, negotiated proto
 
 probes.tsv records the 1e5ff296 upgrade suite, including its initial QR failure. See the 08725f33 release for previous hashes. results.json, suites.tsv and EVIDENCE.sha256 cover the new source. The intermediate b224f36c full run timed out waiting for GROUP 503. One standalone run skipped 12 GROUP cases without the runner. Use the full XML totals. The first focused run returned ENDED instead of MISSED when ordering recent calls. The test now fixes chronological fixture times and checks both ID and state. The exact cause of the original clock/order discrepancy is unconfirmed. Portable rerun checks are in portable.json in Git, outside the ZIP.
 
-## Current evidence
+## Previous evidence
 
 For the 6a39379a isolated artifact, see portable.json in Git for hashes and test outcomes. The first post-rotation verification returned 404. A second run of unchanged d/identity.py succeeded. The cause remains unresolved. GROUP lock timeout is also historically unresolved. No timeout assertion changed. For populated 510 to 512 use upgrade510.py before and after changing only the mounted artifact on a private copy. The script requires a disposable lab seeded with c/closure.py. Do not use against shared environments.
+
+## Unified lab 42e37893
+
+Fresh run only. Default public discovery for calls, SFU and private challenges stays OFF.
+Use the existing launcher below the extracted root, with additional Python cryptography and jsonschema dependencies.
+Set NEXA_LOCAL_CALL_PROBE=1, NEXA_LOCAL_ACCOUNT_PROBE=1 and NEXA_LOCAL_SFU_PROBE=1 in a disposable shell before launch.
+The SFU requires CALL. LiveKit v1.8.4 listens only inside Docker, behind the local CA proxy for control and signaling.
+The private mailbox uses a per-run AES key and sends no SMS. Never distribute the run directory or provider secrets.
+No destructive erasure. Migration 513 adds encrypted dispatch, 514 disconnect metadata and 515 SFU reconciliation.
+The existing WSS schema and 114 example frames remain the TV2 reference. A replacement generation can reconcile
+an ACCEPTED pre-offer call only within 60 seconds of a recorded disconnect, with the same session and current grants.
+No prior SDP or ICE replay. Active media recovery, device TURN and cross-NAT are unverified.
+
+From the extracted root after fixture provisioning, run e/recovery.py before e/relay.py, each with the run directory.
+For e/automatic.py pass the run directory then a local Linux Python 3.12 SDK directory containing livekit==1.0.20
+and dependencies. Repeat with --logout for session retirement. The probe never controls the SFU directly.
+Only the backend issues room tokens and invokes RemoveParticipant and DeleteRoom.
+Use b/historical.py on a separate disposable instance as it advances B's synthetic grace clock.
+Run b/lifecycle.py last as it changes C's credentials. Both require isolated accounts.
+Authorized canonical HISTORY may opt into X-Deleted-Author-Projection: 1 to get X-Deleted-Author-Messages
+listing only finalized authors' message UUIDs on this page. No author profile data is returned by the header.
+QR rotation 404, historical GROUP timeout and DIRECT media 404 remain ROOT_CAUSE_UNRESOLVED.
