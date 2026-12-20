@@ -1,27 +1,27 @@
 {
   "status": "PACKAGE2_PARTIAL",
   "C1": "EXECUTABLE_VERIFIED isolated TEXT ACK",
-  "jar": "0d7c0ede1a5ab8535ccf7716f4c1c9cfbf370db359650d259d171f27c877a18d",
-  "zip": "d5a722f640f178bf887e00abd8054a653fab81c3f8f88d9a6b212493d69a175b",
-  "testedSource": "1e5ff2961eb3ce50943132adc9a438945527ad1f",
+  "jar": "71478c2d3ba91816d4e1255f7ac9f3e023ee7b5f49f83eab604fa5703a04540c",
+  "zip": "2e4edb04ef8d6e8b3e37509b44cfe0cb71d6b53539cddc0fd7b14772a582f211",
+  "testedSource": "834c6630aa58d075af7c5c6caf6779341a83b6db",
   "logs": {
-    "fz-start.log": {
-      "sha256": "27966fd506b984dafe754ef84cd917b0679224227fa2b7a3223f98a34cb222c9",
+    "f4z-start.log": {
+      "sha256": "a9c25c7588f1c3e6e7c1abb21a00f3116d713d64f3f3a8145027555598744817",
       "exit": 0,
       "checks": [
         "PASS three independent logins without pre-authorized pairs"
       ]
     },
-    "fz-cross.log": {
-      "sha256": "3099b29b1e51cd610be690e0dcdeb097520ec52f98846eb91444cf49bce82302",
+    "f4z-cross.log": {
+      "sha256": "7fc09ec6f4e7742e6260c5a2e005997272224fa0eb689ae773d429282d05f893",
       "exit": 0,
       "checks": [
         "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
-        "PASS reconnect denied 2026-12-20T11:09:05.360379+00:00",
+        "PASS reconnect denied 2026-12-20T11:32:22.419268+00:00",
         "PASS retired period LEFT duplicate 204, stale REST 404",
         "PASS commit, node 2 history before LIVE 6",
         "PASS G14 new period, gap hidden, first LIVE and single history row 6",
-        "PASS reconnect denied 2026-12-20T11:09:12.601739+00:00",
+        "PASS reconnect denied 2026-12-20T11:32:29.690667+00:00",
         "PASS retired period REMOVED duplicate 204, stale REST 404",
         "PASS transfer retry, conflict and reverse ownership",
         "PASS cross-node burst B>A ['7', '8', '9', '10']",
@@ -30,24 +30,24 @@
         "PASS restart, history reconciliation, new generation LIVE"
       ]
     },
-    "fz-identity.log": {
-      "sha256": "a888232a66ee288f00f67c19b02b1cb2d42a745578e00ce2428a9e6288c3965f",
+    "f4z-identity.log": {
+      "sha256": "6c946ee7ab06e565c120fe00fc2a67cbb187b258bcd9c11d67e411dcdfb79936",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
         "PASS QR current DISCOVER, cross-node, self, tamper, purpose, replace, expiry, legacy disabled"
       ]
     },
-    "fz-closure.log": {
-      "sha256": "dbc81b185174e53b2ed7c9837a299b1fd36af6c9594d05bc45152c7d74019323",
+    "f4z-closure.log": {
+      "sha256": "43a9039e5320b4622043852dfeb56a76c45c07e484f089fb6fb8f4315b74bb7a",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
         "PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial"
       ]
     },
-    "fz-off.log": {
-      "sha256": "b234875c8fda7f17176d07f56c820c680cea5cb03330789cafa5ef5d0b4ee770",
+    "f4z-off.log": {
+      "sha256": "42fbf64c492fd83fb56ff2c66b637b1e8cc9fc6d64bbebf204b8bd962368050c",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
@@ -55,8 +55,8 @@
         "PASS gated modules absent 36445"
       ]
     },
-    "fz-race.log": {
-      "sha256": "a2ef64fc4a24b1806a135816c1ad1e7feec58604777e6ef3c98e9f34b52fcd5b",
+    "f4z-race.log": {
+      "sha256": "ba48ab1b43fe70d368229c693fddd2a9b41513d0d35ee8ea34f9d96039d8b88b",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
@@ -65,66 +65,87 @@
         "PASS cancel/accept and disband/send database consistency"
       ]
     },
-    "fz-send.log": {
-      "sha256": "8e8e5169706ea0967aa86f131e7fd07caee91f2f9cc84982f2add60e37b4e0c5",
+    "f4z-send.log": {
+      "sha256": "ee20566425b1876ef0d205af6eb3cb66af1ff34997c75a139c3eef73866e1ca6",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "waiter 56 blocking chain root 610 any",
-        "waiter 63 blocking chain root 56 exact",
-        "waiter 63 blocking chain root 602 any",
-        "waiter 56 blocking chain root 63 exact",
+        "waiter 51 blocking chain root 594 any",
+        "waiter 55 blocking chain root 51 exact",
+        "waiter 55 blocking chain root 587 any",
+        "waiter 51 blocking chain root 55 exact",
         "independent committed snapshot before closure 1|1|0",
         "HTTP 204 201 durable state 1|1|1",
         "WITNESS send retry concealed, no duplicate, subscription retired"
       ]
     },
-    "fz-close.log": {
-      "sha256": "e24594af878d084bb0d5df57099f7e700d36c8a1e00e4c40367b04e37a88bd57",
+    "f4z-close.log": {
+      "sha256": "6afa83920a5158e2a2ee08f9e81d1e85e99601faaed1c1261c4fe12e7bf3e70e",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "waiter 63 blocking chain root 668 any",
-        "waiter 56 blocking chain root 63 any",
+        "waiter 55 blocking chain root 650 any",
+        "waiter 51 blocking chain root 55 any",
         "HTTP 204 404 durable state 0|0|1",
         "WITNESS close retry concealed, no duplicate, subscription retired"
       ]
     },
-    "fz-revoke.log": {
-      "sha256": "5561b8fe960d988fa171b293867204db2a7eda147b4d060ee2e1f034358101f7",
+    "f4z-revoke.log": {
+      "sha256": "caaeb9ea30cf430fa3e507399a9918b42a1d91ad2a18a749eed0df5dedf7d7b0",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "waiter 56 blocking chain root 746 any",
-        "waiter 64 blocking chain root 56 exact",
-        "waiter 64 blocking chain root 739 any",
-        "waiter 56 blocking chain root 64 exact",
+        "waiter 51 blocking chain root 720 any",
+        "waiter 55 blocking chain root 51 exact",
+        "waiter 55 blocking chain root 713 any",
+        "waiter 51 blocking chain root 55 exact",
         "independent committed snapshot before closure 1|1|0",
         "HTTP 204 401 durable state 1|1|1",
         "WITNESS revoke retry concealed, no duplicate, subscription retired"
       ]
     },
-    "fz-session.log": {
-      "sha256": "00ea1abf501c05ed397492d5d9742c26426957099228291c324197f514b7d2f2",
+    "f4z-session.log": {
+      "sha256": "95f820e56f98a0980bbd2bc637a6b3960fea2e114382156e043a77102327427c",
       "exit": 0,
       "checks": [
         "PASS 300 seconds, parallel rotation, repeated scan, explicit revoke and issuing-session logout"
       ]
     },
-    "fz-requests.log": {
-      "sha256": "cd69a375d233bdd4ce04a74af29ed6d8d7455f3d72ba36e26a8b35966d2035d6",
+    "f4z-requests.log": {
+      "sha256": "7d695627006899d95c70a26979b2bf5e125e93cea9e96962f1d794e05232f112",
       "exit": 0,
       "checks": [
         "PASS pending isolation, reverse conflict, rejection, TTL, cooldown, actor/direction cursor, unread",
         "PASS explicit initiator OPEN without reciprocal OPEN or SEND"
       ]
     },
-    "fz-former.log": {
-      "sha256": "26656258f118d46898425124824689891536faedffb760d1fec888c161c3c480",
+    "f4z-former.log": {
+      "sha256": "9dc975391ded4c91a28ce76c5b6ebf4fccd1d33c90047b890b98e81982f92acf",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
         "PASS current OWNER cancels former OWNER invitation, cross-node retry, stale and accepted denial"
+      ]
+    },
+    "f4z-timing.log": {
+      "sha256": "bfafbd3a480e02202fb8be4d9279e7bbbd9ea9c83d2d678e65f98819eced42aa",
+      "exit": 0,
+      "checks": [
+        "PASS two-node authoritative UTC timing, 7d TTL, 24h cooldown, unchanged JSON and unrelated denial"
+      ]
+    },
+    "f4z-tv2.log": {
+      "sha256": "11289fd7910c0ee1d0871e01eeac1330a7daa058e7c7d6396e74457e07d2d1ff",
+      "exit": 0,
+      "checks": [
+        "PASS TV2 pinned RequestTransport JVM live HTTPS list/detail/invalidate/refetch across replicas"
+      ]
+    },
+    "f4z-bridge.log": {
+      "sha256": "98bcdeb6251f309c0b3288f07312fb2159f4aa88bbcb28e43d8acb212f431fea",
+      "exit": 0,
+      "checks": [
+        "PASS TV2 dispatcher JVM mapping, ANSWER, ICE, generation and duplicate rejection. Synthetic peer only."
       ]
     }
   }

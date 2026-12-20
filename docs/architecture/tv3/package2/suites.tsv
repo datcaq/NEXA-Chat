@@ -37,7 +37,7 @@ com.nexa.chat.backend.messaging.ServingSignalTest	3
 com.nexa.chat.backend.messaging.TranslationProviderTest	1
 com.nexa.chat.backend.messaging.TurnLeaseTest	1
 com.nexa.chat.backend.privacy.IdentityCodeTest	1
-com.nexa.chat.backend.privacy.MessageRequestsTest	3
+com.nexa.chat.backend.privacy.MessageRequestsTest	4
 com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest	34
 com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest	1
 com.nexa.chat.backend.privacy.RelationshipAuthorityTest	2

@@ -20,6 +20,7 @@ python "$p/c/media_retire.py" $rt
 python "$p/c/unread.py" $rt
 python "$p/off.py" $rt
 python "$p/a/requests.py" $rt
+python "$p/a/timing.py" $rt
 python "$p/c/former.py" $rt
 python "$p/d/revoke.py" $rt
 ./launch.ps1 -Stop -Directory $rt
@@ -59,6 +60,10 @@ Migration inventory: 501 requests, 502 account challenges, 503 group closure, 50
 
 ## TV2 transport check
 
-From this checkout with Git object 1801c7275cc5e1192aa6e96ec5c47e9ae3fd8833, JDK 21 JAVA_HOME and GSON_JAR pointing at Gson 2.10.1, run `python "$p/a/tv2.py" $rt` after a/requests.py and before revoke. This compiles unchanged MessagingContract, PremiumInboxState and RequestTransport outside the checkout. A test exchange routes list/detail requests across two HTTPS nodes. It checks invalidation and subsequent refresh. Timing and mutations are deliberately unavailable in that bridge. Android expects exactly six request fields and a two-field page. Authoritative creation/rejection times still need separate transport for Timing. Do not infer times from receipt of the page.
+From this checkout with Git object 1801c7275cc5e1192aa6e96ec5c47e9ae3fd8833, JDK 21 JAVA_HOME and GSON_JAR pointing at Gson 2.10.1, run `python "$p/a/tv2.py" $rt` after a/requests.py and before revoke. This compiles unchanged MessagingContract, PremiumInboxState and RequestTransport outside the checkout. A test exchange routes list/detail requests across two HTTPS nodes. It checks invalidation and subsequent refresh. Timing and mutations are deliberately unavailable in that bridge. Android expects exactly six request fields and a two-field page. Use X-Request-Created-At and X-Request-Expires-At from detail GET. REJECTED also returns X-Request-Rejected-At and X-Request-Resend-At. Parse UTC Instants. Refresh after reconnect and discard on scope changes or denial. Never treat a local clock as authorization. No installed TV2 HTTP timing bridge yet. Do not infer times from receipt of the page.
 
 CallAdmission and RealtimeCalling.Contract require local scope, negotiated protocol and connection generation. No installed Android codec or active NEXA call relay in this artifact. No public TURN lease. Android lease requires epoch milliseconds and at most 90000 ms. Host media checks do not establish signaling acceptance.
+
+## Evidence scope
+
+probes.tsv records the 1e5ff296 upgrade suite, including its initial QR failure. See the 08725f33 release for previous hashes. results.json, suites.tsv and EVIDENCE.sha256 cover the new source. The intermediate b224f36c full run timed out waiting for GROUP 503. One standalone run skipped 12 GROUP cases without the runner. Use the full XML totals. The first focused run returned ENDED instead of MISSED when ordering recent calls. The test now fixes chronological fixture times and checks both ID and state. The exact cause of the original clock/order discrepancy is unconfirmed. Portable rerun checks are in portable.json in Git, outside the ZIP.
