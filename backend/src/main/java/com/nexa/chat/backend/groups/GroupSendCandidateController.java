@@ -26,9 +26,12 @@ class GroupSendCandidateController {
   private final GroupCandidateOperations groups;
   private final ObjectProvider<GroupCommittedDelivery> realtime;
   private final ObjectReader requests;
+  private final ObjectProvider<CommittedGroupAck> committedAck;
 
   GroupSendCandidateController(GroupCandidateOperations groups,
-      ObjectProvider<GroupCommittedDelivery> realtime, ObjectMapper json) {
+      ObjectProvider<GroupCommittedDelivery> realtime, ObjectMapper json,
+      ObjectProvider<CommittedGroupAck> committedAck) {
+    this.committedAck = committedAck;
     this.groups = groups;
     this.realtime = realtime;
     this.requests = json.readerFor(JsonNode.class)
@@ -49,7 +52,13 @@ class GroupSendCandidateController {
     var outcome = groups.send(caller, group, request.membershipPeriodId(), request.clientMessageId(), request.body());
     var message = outcome.message();
     try {
-      groups.requireDelivery(caller, outcome.membership(), message.messageId());
+      // Only this invocation's fresh commit has an operation-scoped receipt.
+      var receipt = outcome.created() ? committedAck.getIfAvailable() : null;
+      if (receipt == null) {
+        groups.requireDelivery(caller, outcome.membership(), message.messageId());
+      } else {
+        receipt.requireCurrentSession(caller, outcome, request.clientMessageId());
+      }
       return ResponseEntity.status(outcome.created() ? 201 : 200).cacheControl(CacheControl.noStore())
           .body(new Ack(message.messageId(), request.clientMessageId(), message.serverSequence(), true));
     } finally {
