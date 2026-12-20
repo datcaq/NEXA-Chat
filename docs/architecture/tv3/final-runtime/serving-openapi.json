@@ -6555,6 +6555,10 @@
               "group-media.v1": {
                 "type": "boolean",
                 "description": "Ordered attachment metadata in scoped GROUP SEND, ACK and HISTORY. Download requires current membership."
+              },
+              "canonical-timeline.v1": {
+                "type": "boolean",
+                "description": "Scoped canonical sequence, identity and time for history, replay and live. No historical reordering."
               }
             }
           }
@@ -8021,7 +8025,7 @@
     }
   },
   "x-premium-registry": {
-    "status": "Only read-receipt.v1, group-media.v1, reply.v1, reaction.v1 and premium-wss.v1 in the Premium profile. Legacy 36443 and default serving omit Premium WSS. Missing or false = unavailable. Diagnostic subresources below do not enable client features.",
+    "status": "Only read-receipt.v1, canonical-timeline.v1, group-media.v1, reply.v1, reaction.v1 and premium-wss.v1 in the Premium profile. Legacy 36443 and default serving omit Premium WSS. Missing or false = unavailable. Diagnostic subresources below do not enable client features.",
     "keys": {
       "read-receipt.v1": "DIRECT",
       "premium-wss.v1": "DIRECT/GROUP",
