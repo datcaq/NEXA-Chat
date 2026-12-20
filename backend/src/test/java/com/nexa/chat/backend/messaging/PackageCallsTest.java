@@ -149,6 +149,12 @@ class PackageCallsTest {
         var other=tx.execute(s->ledger.apply(a,new Command(UUID.randomUUID(),null,Action.INVITE,Mode.VOICE),30));
         db.update("update p2_call set deadline=clock_timestamp() where id=?",other.id());
         assertEquals(State.MISSED,tx.execute(s->ledger.history(a,null,null,1)).getFirst().state());
+        var cancelled=tx.execute(s->ledger.apply(a,new Command(UUID.randomUUID(),null,Action.INVITE,Mode.VOICE),30));
+        tx.execute(s->ledger.apply(a,new Command(UUID.randomUUID(),cancelled.id(),Action.CANCEL,Mode.VOICE),30));
+        var late=assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->ledger.apply(b,
+            new Command(UUID.randomUUID(),cancelled.id(),group?Action.JOIN:Action.ACCEPT,Mode.VOICE),30)));
+        assertEquals(DirectRestErrors.NOT_FOUND,late.error());
+        assertEquals(2L,db.queryForObject("select revision from p2_call where id=?",Long.class,cancelled.id()));
         var race=tx.execute(s->ledger.apply(a,new Command(UUID.randomUUID(),null,Action.INVITE,Mode.VOICE),30));
         var barrier=new java.util.concurrent.CyclicBarrier(2);
         try(var threads=java.util.concurrent.Executors.newFixedThreadPool(2)) {

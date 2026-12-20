@@ -198,12 +198,12 @@ class PackageCalls {
             id,b.room(),cmd.mode().name()).stream().findFirst().orElseThrow(NOT_FOUND::failure);
         boolean owner=actor.user().equals(db.queryForObject("select initiator from p2_call where id=?",UUID.class,id));
         if (!owner && (cmd.action()==Action.ACCEPT || cmd.action()==Action.JOIN)) {
-          var initiator=db.queryForObject("""
+          var initiator=db.query("""
               select p.actor,p.session_id,p.lineage,p.visibility from p2_participant p
               join p2_call c on c.id=p.call_id and c.initiator=p.actor
               where c.id=? and p.departed is null
               """,(rs,n)->new Actor(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),
-                  new Binding(b.room(),rs.getObject(3,UUID.class),rs.getLong(4)),actor.group()),id);
+                  new Binding(b.room(),rs.getObject(3,UUID.class),rs.getLong(4)),actor.group()),id).stream().findFirst().orElseThrow(NOT_FOUND::failure);
           if(!current(initiator)) throw NOT_FOUND.failure();
         }
         var matches=db.queryForList("""
