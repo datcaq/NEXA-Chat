@@ -59,6 +59,15 @@ if serving:
         flags=svc["environment"]
         if key!="legacy" and "--premium" in sys.argv:
             if "--package2" in sys.argv:
+                if __import__("os").environ.get("NEXA_LOCAL_CALL_PROBE")=="1":
+                    for name in ("channel-key","turn-key"):
+                        if key=="app":
+                            (root/name).write_bytes(secrets.token_bytes(32) if name=="channel-key" else secrets.token_hex(32).encode())
+                        svc["volumes"].append(f"./{name}:/run/secrets/{name}:ro")
+                    flags.update(NEXA_PACKAGE2_CALLS_ENABLED="true",NEXA_PACKAGE2_CALLS_RINGSECONDS="30",
+                        NEXA_PACKAGE2_CALLS_RING_SECONDS="30",NEXA_PACKAGE2_CALLS_KEY="/run/secrets/channel-key",
+                        NEXA_PACKAGE2_CALLS_TURN="/run/secrets/turn-key",NEXA_PACKAGE2_CALLS_STUN="stun:localhost:3478",
+                        NEXA_PACKAGE2_CALLS_TURNS="turns:localhost:5349")
                 flags.update(NEXA_PACKAGE2_ISOLATED="true",NEXA_PACKAGE2_REQUESTS_ENABLED="true",NEXA_PACKAGE2_GROUPS_ENABLED="true",
                              NEXA_PACKAGE2_QR_ENABLED="true",NEXA_PACKAGE2_QR_TTLSECONDS="300",
                              NEXA_PACKAGE2_QR_TTL_SECONDS="300")

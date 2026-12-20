@@ -1,0 +1,292 @@
+package com.nexa.chat.backend.messaging;
+
+import com.fasterxml.jackson.databind.*;
+import java.nio.file.*;
+import java.time.*;
+import java.util.*;
+import java.security.*;
+import javax.crypto.*;
+import javax.crypto.spec.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+import static com.nexa.chat.backend.messaging.PackageCalls.*;
+import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
+
+@Component
+@Profile("serving-candidate & !prod & !production")
+@ConditionalOnProperty(name={"nexa.package2.calls.enabled","nexa.package2.isolated","nexa.premium.serving.enabled"},havingValue="true")
+final class DirectCallWire {
+  private final PackageCalls calls;
+  private final JdbcTemplate db;
+  private final ObjectMapper json;
+  private final SecretKeySpec key;
+  private final SecureRandom random=new SecureRandom();
+  private final TurnLease turn;
+  private final org.springframework.transaction.support.TransactionTemplate tx;
+  record Channel(Binding binding,UUID gen,UUID sub){}
+  record Listener(Channel channel,UUID user,UUID session){}
+  record Poll(Channel channel){}
+  private static final Set<String> MEDIA=Set.of("OFFER","ANSWER","ICE");
+  DirectCallWire(org.springframework.transaction.PlatformTransactionManager manager,PackageCalls calls,InboxCandidateController inbox,ObjectMapper json,
+      @org.springframework.beans.factory.annotation.Value("${nexa.package2.calls.key}") String file,
+      @org.springframework.beans.factory.annotation.Value("${nexa.package2.calls.turn}") String turnFile,
+      @org.springframework.beans.factory.annotation.Value("${nexa.package2.calls.stun}") String stun,
+      @org.springframework.beans.factory.annotation.Value("${nexa.package2.calls.turns}") String turns) throws Exception {
+    tx=new org.springframework.transaction.support.TransactionTemplate(manager);
+    this.calls=calls;this.db=inbox.host().storage();this.json=json;
+    byte[] raw=Files.readAllBytes(Path.of(file));
+    if(raw.length!=32)throw new IllegalArgumentException();
+    key=new SecretKeySpec(raw,"AES");
+    turn=new TurnLease(List.of(java.net.URI.create(stun),java.net.URI.create(turns)),
+        Files.readAllBytes(Path.of(turnFile)),Clock.systemUTC(),Duration.ofSeconds(90),this::charge);
+  }
+  private boolean charge(UUID user,UUID session,UUID call){
+    return db.update("""
+        update p2_call_route set
+          caller_lease=case when caller=? then clock_timestamp() else caller_lease end,
+          peer_lease=case when peer=? then clock_timestamp() else peer_lease end
+        where call_id=? and ((caller=? and caller_sid=? and (caller_lease is null or caller_lease<clock_timestamp()-interval '5 seconds'))
+          or (peer=? and peer_sid=? and (peer_lease is null or peer_lease<clock_timestamp()-interval '5 seconds')))
+        """,user,user,call,user,session,user,session)==1;
+  }
+  private byte[] crypt(UUID event,byte[] body,boolean encrypt){
+    try{
+      Cipher aes=Cipher.getInstance("AES/GCM/NoPadding");
+      byte[] iv=encrypt?new byte[12]:Arrays.copyOf(body,12);
+      if(encrypt)random.nextBytes(iv);
+      aes.init(encrypt?Cipher.ENCRYPT_MODE:Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,iv));
+      aes.updateAAD(event.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+      if(!encrypt)return aes.doFinal(body,12,body.length-12);
+      var out=aes.doFinal(body);
+      return java.nio.ByteBuffer.allocate(12+out.length).put(iv).put(out).array();
+    }catch(Exception failure){throw UNAVAILABLE.failure();}
+  }
+  private static Actor actor(Listener l){return new Actor(l.user(),l.session(),l.channel().binding(),false);}
+  private static Listener source(Actor a,Channel ch){
+    if(a.group())throw NOT_FOUND.failure();
+    return new Listener(ch,a.user(),a.session());
+  }
+  private List<Listener> listeners(UUID room){
+    return db.query("""
+      select * from p2_call_channel where room=? and touched>clock_timestamp()-interval '10 seconds'
+      """,(rs,i)->new Listener(new Channel(new Binding(room,rs.getObject("lineage",UUID.class),rs.getLong("visibility")),
+      rs.getObject("generation",UUID.class),rs.getObject("subscription",UUID.class)),rs.getObject("actor",UUID.class),
+      rs.getObject("sid",UUID.class)),room);
+  }
+  private Listener peer(Listener me,UUID call){
+    var list=listeners(me.channel().binding().room());
+    if(list.size()!=2 || !list.contains(me))throw NOT_FOUND.failure();
+    var other=list.getFirst().equals(me)?list.getLast():list.getFirst();
+    if(!calls.ledger().current(actor(other)))throw NOT_FOUND.failure();
+    if(call!=null && !Boolean.TRUE.equals(db.queryForObject("""
+        select exists(select from p2_call_route r join p2_call c on c.id=r.call_id where call_id=? and c.room=?
+          and ((caller_gen=? and peer_gen=? and caller_sub=? and peer_sub=?)
+           or (peer_gen=? and caller_gen=? and peer_sub=? and caller_sub=?)))
+        """,Boolean.class,call,me.channel().binding().room(),me.channel().gen(),other.channel().gen(),
+        me.channel().sub(),other.channel().sub(),me.channel().gen(),other.channel().gen(),me.channel().sub(),other.channel().sub())))
+      throw NOT_FOUND.failure();
+    return other;
+  }
+  Object register(Authentication auth,Channel ch){
+    return calls.admitted(auth,ch.binding(),a->{
+      var me=source(a,ch);var b=a.binding();calls.ledger().lock(b.room());
+      db.update("""
+        insert into p2_call_channel(room,actor,sid,lineage,visibility,generation,subscription) values(?,?,?,?,?,?,?)
+        on conflict(room,actor) do update set sid=excluded.sid,lineage=excluded.lineage,visibility=excluded.visibility,
+        generation=excluded.generation,subscription=excluded.subscription,touched=clock_timestamp()
+        """,b.room(),me.user(),me.session(),b.lineage(),b.visibility(),ch.gen(),ch.sub());
+      expire(b.room());
+      return Map.of("type","call.ready","connectionGeneration",ch.gen(),"subscriptionId",ch.sub());
+    });
+  }
+  // Also release abandoned slots when neither client is connected.
+  void sweep(){
+    db.update("delete from p2_signal_payload where expires<=clock_timestamp()");
+    db.update("delete from p2_call_channel where touched<clock_timestamp()-interval '60 seconds'");
+    for(UUID room:db.queryForList("""
+      select c.room from p2_call c join p2_call_route r on c.id=r.call_id
+      where c.ended is null order by c.started limit 128
+      """,UUID.class)){
+      tx.executeWithoutResult(status->{
+        calls.ledger().lock(room);
+        expire(room);
+      });
+    }
+  }
+
+  private void expire(UUID room){
+    db.update("""
+      update p2_call c set state='FAILED',ended=greatest(clock_timestamp(),started,answered),revision=revision+1
+      from p2_call_route r where c.id=r.call_id and c.room=? and c.ended is null and
+        (select count(*) from p2_call_channel h where h.room=c.room and h.touched>clock_timestamp()-interval '10 seconds'
+          and ((h.generation=r.caller_gen and h.subscription=r.caller_sub)
+            or (h.generation=r.peer_gen and h.subscription=r.peer_sub)))<2
+      """,room);
+    for(var l:listeners(room)){
+      if(!calls.ledger().current(actor(l)))db.update("""
+          update p2_call set state='FAILED',ended=greatest(clock_timestamp(),started,answered),revision=revision+1
+          where room=? and lane='DIRECT' and ended is null and id in
+          (select call_id from p2_call_route where caller_gen=? or peer_gen=?)
+          """,room,l.channel().gen(),l.channel().gen());
+    }
+  }
+  private byte[] encode(JsonNode n){
+    try{return json.writeValueAsBytes(n);}catch(Exception e){throw INVALID_REQUEST.failure();}
+  }
+  private byte[] digest(byte[] bytes){
+    try{return MessageDigest.getInstance("SHA-256").digest(bytes);}catch(Exception e){throw UNAVAILABLE.failure();}
+  }
+  private static UUID id(JsonNode node,String key){
+    try{String v=node.path(key).textValue();var result=UUID.fromString(v);if(result.toString().equals(v))return result;}
+    catch(RuntimeException ignored){}
+    throw INVALID_REQUEST.failure();
+  }
+  static UUID room(JsonNode n){return id(n,"conversationId");}
+  static void check(Channel ch,JsonNode n){
+    if(!ch.gen().equals(id(n,"connectionGeneration"))||!ch.sub().equals(id(n,"subscriptionId"))
+        ||!ch.binding().lineage().equals(id(n,"authorityId")))throw NOT_FOUND.failure();
+  }
+  private static void payload(JsonNode n,String kind){
+    if(n.size()!=11 || !n.has("ice") || !n.has("sdp"))throw INVALID_REQUEST.failure();
+    var ice=n.get("ice");var sdp=n.get("sdp");
+    if(kind.equals("ICE")){
+      if(!ice.isObject()||ice.size()!=3||!ice.path("index").isInt()||!ice.has("mid")
+        ||!(ice.get("mid").isNull()||ice.get("mid").isTextual()))throw INVALID_REQUEST.failure();
+      new DirectCallSignals.Ice(ice.get("mid").textValue(),ice.get("index").intValue(),ice.path("sdp").textValue());
+    }else if(!ice.isNull())throw INVALID_REQUEST.failure();
+    if(kind.equals("OFFER")||kind.equals("ANSWER")){
+      if(!sdp.isTextual()||sdp.textValue().isBlank()||sdp.textValue().length()>262144)throw INVALID_REQUEST.failure();
+    }else if(!sdp.isNull())throw INVALID_REQUEST.failure();
+  }
+  Object submit(Authentication auth,Channel ch,JsonNode n){
+    UUID call=id(n,"callId"),op=id(n,"operationId");
+    String kind=n.path("kind").asText();
+    Mode mode;
+    try{mode=Mode.valueOf(n.path("mode").asText());}catch(Exception e){throw INVALID_REQUEST.failure();}
+    if(!MEDIA.contains(kind)&&!Set.of("INVITE","ACCEPT","REJECT","CANCEL","HANGUP").contains(kind))
+      throw INVALID_REQUEST.failure();
+    payload(n,kind);
+    var body=encode(json.createArrayNode().add(call.toString()).add(kind).add(mode.name()).add(n.get("sdp")).add(n.get("ice")));
+    byte[] hash=digest(body);
+    return calls.admitted(auth,ch.binding(),a->{
+      var me=source(a,ch);var b=a.binding();calls.ledger().lock(b.room());
+      var prior=db.queryForList("select * from p2_call_event where sender=? and operation=?",a.user(),op);
+      var invite=kind.equals("INVITE")&&prior.isEmpty();
+      var other=peer(me,invite?null:call);
+      if(!prior.isEmpty()){
+        var old=prior.getFirst();
+        if(!Arrays.equals(hash,(byte[])old.get("fingerprint")))throw IDEMPOTENCY_CONFLICT.failure();
+        return ack(ch,call,op,old.get("seq"));
+      }
+      if(invite){
+        if(Boolean.TRUE.equals(db.queryForObject("""
+          select exists(select from p2_participant where actor in (?,?) and departed is null)
+          """,Boolean.class,a.user(),other.user())))throw REVISION_CONFLICT.failure();
+      }
+      if(MEDIA.contains(kind)){
+        if(calls.ledger().signalScope(a,actor(other),call).mode()!=mode)throw NOT_FOUND.failure();
+        String guard=switch(kind){
+          case "OFFER" -> "phase=0 and caller=?";
+          case "ANSWER" -> "phase=1 and peer=?";
+          default -> "(phase=2 or (phase=1 and caller=?))";
+        };
+        if(db.update("update p2_call_route set phase=phase+? where call_id=? and seq<1020 and "+guard,
+            kind.equals("ICE")?0:1,call,a.user())!=1)throw NOT_FOUND.failure();
+      }else{
+        calls.ledger().apply(a,new Command(op,call,Action.valueOf(kind),mode),30);
+        if(invite){
+          var o=other.channel();
+          db.update("""
+            insert into p2_call_route(call_id,caller,peer,caller_sid,peer_sid,caller_grant,peer_grant,
+              caller_rev,peer_rev,caller_gen,peer_gen,caller_sub,peer_sub) values(?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """,call,a.user(),other.user(),a.session(),other.session(),b.lineage(),o.binding().lineage(),b.visibility(),
+            o.binding().visibility(),ch.gen(),o.gen(),ch.sub(),o.sub());
+        }
+      }
+      var seq=db.queryForObject("update p2_call_route set seq=seq+1 where call_id=? returning seq",Long.class,call);
+      UUID event=UUID.randomUUID();
+      db.update("insert into p2_call_event(event_id,call_id,sender,operation,kind,seq,fingerprint) values(?,?,?,?,?,?,?)",
+          event,call,a.user(),op,kind,seq,hash);
+      if(MEDIA.contains(kind))db.update("insert into p2_signal_payload(event_id,payload) values(?,?)",event,crypt(event,body,true));
+      return ack(ch,call,op,seq);
+    });
+  }
+  private Object ack(Channel ch,UUID call,UUID op,Object seq){
+    return Map.of("type","call.ack","operationId",op,"callId",call,"revision",seq,"connectionGeneration",ch.gen());
+  }
+  void poll(Authentication auth,Channel ch,Set<UUID> delivered,java.util.function.Consumer<Object> write){
+    calls.admitted(auth,ch.binding(),a->{
+      Listener me=source(a,ch);
+      Binding b=a.binding();calls.ledger().lock(b.room());
+      if(db.update("""
+        update p2_call_channel set touched=clock_timestamp() where room=? and actor=? and generation=? and subscription=?
+        """,b.room(),a.user(),ch.gen(),ch.sub())!=1)throw NOT_FOUND.failure();
+      expire(b.room());
+      for(var row:db.queryForList("""
+        select e.*,c.state,c.mode,p.payload from p2_call_event e join p2_call_route r using(call_id)
+        join p2_call c on c.id=e.call_id left join p2_signal_payload p using(event_id)
+        where c.room=? and e.sender<>? and e.created>clock_timestamp()-interval '60 seconds'
+        and ((r.caller=? and r.caller_gen=?) or (r.peer=? and r.peer_gen=?))
+        and ((c.state='RINGING' and e.kind='INVITE') or
+             (c.state='ACCEPTED' and e.kind in ('ACCEPT','OFFER','ANSWER','ICE')) or
+             (c.ended is not null and e.kind in ('HANGUP','REJECT','CANCEL')))
+        order by r.invite_order,e.seq
+        """,b.room(),a.user(),a.user(),ch.gen(),a.user(),ch.gen())){
+        UUID event=(UUID)row.get("event_id"),call=(UUID)row.get("call_id");
+        if(delivered.contains(event))continue;
+        Listener other=peer(me,call);
+        if(!other.user().equals(row.get("sender")))throw NOT_FOUND.failure();
+        var msg=new LinkedHashMap<String,Object>();
+        msg.put("type","call.signal");msg.put("kind",row.get("kind"));msg.put("mode",row.get("mode"));
+        msg.put("callId",call);msg.put("operationId",row.get("operation"));msg.put("eventId",event);
+        msg.put("revision",row.get("seq"));msg.put("sender",other.user());msg.put("conversationId",b.room());
+        msg.put("connectionGeneration",ch.gen());msg.put("subscriptionId",ch.sub());msg.put("authorityId",b.lineage());
+        msg.put("sdp",null);msg.put("ice",null);
+        if(MEDIA.contains(row.get("kind"))){
+          calls.ledger().signalScope(a,actor(other),call);
+          if(row.get("payload")==null)continue;
+          try{
+            var data=json.readTree(crypt(event,(byte[])row.get("payload"),false));
+            msg.put("sdp",data.get(3));msg.put("ice",data.get(4));
+          }catch(Exception failure){throw UNAVAILABLE.failure();}
+        }
+        write.accept(msg);
+        delivered.add(event);
+      }
+      return null;
+    });
+  }
+  void recheck(Authentication auth,Channel ch,Runnable emit){
+    calls.admitted(auth,ch.binding(),a->{
+      calls.ledger().lock(a.binding().room());
+      if(!listeners(a.binding().room()).contains(source(a,ch)))throw NOT_FOUND.failure();
+      emit.run();
+      return null;
+    });
+  }
+  Object history(Authentication auth,Channel ch){
+    return calls.admitted(auth,ch.binding(),a->{
+      source(a,ch);
+      Binding b=a.binding();calls.ledger().lock(b.room());expire(b.room());
+      var rows=db.queryForList("""
+        select c.id as "callId", c.state,c.mode,c.started,c.ended from p2_call c join p2_call_route r on c.id=r.call_id
+        where c.room=? and ((caller=? and caller_grant=? and caller_rev=?) or (peer=? and peer_grant=? and peer_rev=?))
+        and (ended is null or ended>clock_timestamp()-interval '2160 hours') order by r.invite_order desc nulls last,c.started desc,c.id desc limit 50
+        """,b.room(),a.user(),b.lineage(),b.visibility(),a.user(),b.lineage(),b.visibility());
+      return Map.of("type","call.history","items",rows,"connectionGeneration",ch.gen(),"conversationId",b.room());
+    });
+  }
+  Object lease(Authentication auth,Channel ch,UUID call){
+    var principal=DirectVerifiedPrincipal.from(auth);
+    return calls.admitted(auth,ch.binding(),a->{
+      var me=source(a,ch);calls.ledger().lock(a.binding().room());
+      var other=peer(me,call);
+      var l=calls.ledger().directLease(a,actor(other),call,principal.expiresAt(),turn);
+      return Map.of("issued",l.issuedAt().toEpochMilli(),"expires",l.expiresAt().toEpochMilli(),
+          "username",l.username(),"password",l.credential(),"stun",l.urls().get(0).toString(),"turns",l.urls().get(1).toString());
+    });
+  }
+}

@@ -1,0 +1,715 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Isolated DIRECT on /realtime nexa.premium.v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authorityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.signal"
+          ]
+        },
+        "callId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "mode": {
+          "enum": [
+            "VOICE",
+            "VIDEO"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "INVITE",
+            "ACCEPT",
+            "CANCEL",
+            "REJECT",
+            "HANGUP"
+          ]
+        },
+        "sdp": {
+          "enum": [
+            null
+          ]
+        },
+        "ice": {
+          "enum": [
+            null
+          ]
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "subscriptionId",
+        "authorityId",
+        "conversationId",
+        "type",
+        "callId",
+        "operationId",
+        "mode",
+        "kind",
+        "sdp",
+        "ice"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authorityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.signal"
+          ]
+        },
+        "callId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "mode": {
+          "enum": [
+            "VOICE",
+            "VIDEO"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "OFFER",
+            "ANSWER"
+          ]
+        },
+        "sdp": {
+          "type": "string",
+          "maxLength": 262144,
+          "minLength": 1
+        },
+        "ice": {
+          "enum": [
+            null
+          ]
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "subscriptionId",
+        "authorityId",
+        "conversationId",
+        "type",
+        "callId",
+        "operationId",
+        "mode",
+        "kind",
+        "sdp",
+        "ice"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authorityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.signal"
+          ]
+        },
+        "callId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "mode": {
+          "enum": [
+            "VOICE",
+            "VIDEO"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "ICE"
+          ]
+        },
+        "sdp": {
+          "enum": [
+            null
+          ]
+        },
+        "ice": {
+          "type": "object",
+          "properties": {
+            "mid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 256
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "sdp": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192
+            }
+          },
+          "required": [
+            "mid",
+            "index",
+            "sdp"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "subscriptionId",
+        "authorityId",
+        "conversationId",
+        "type",
+        "callId",
+        "operationId",
+        "mode",
+        "kind",
+        "sdp",
+        "ice"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authorityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.signal"
+          ]
+        },
+        "callId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "mode": {
+          "enum": [
+            "VOICE",
+            "VIDEO"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "INVITE",
+            "ACCEPT",
+            "CANCEL",
+            "REJECT",
+            "HANGUP"
+          ]
+        },
+        "sdp": {
+          "enum": [
+            null
+          ]
+        },
+        "ice": {
+          "enum": [
+            null
+          ]
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sender": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "subscriptionId",
+        "authorityId",
+        "conversationId",
+        "type",
+        "callId",
+        "operationId",
+        "mode",
+        "kind",
+        "sdp",
+        "ice",
+        "eventId",
+        "revision",
+        "sender"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authorityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.signal"
+          ]
+        },
+        "callId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "mode": {
+          "enum": [
+            "VOICE",
+            "VIDEO"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "OFFER",
+            "ANSWER"
+          ]
+        },
+        "sdp": {
+          "type": "string",
+          "maxLength": 262144,
+          "minLength": 1
+        },
+        "ice": {
+          "enum": [
+            null
+          ]
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sender": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "subscriptionId",
+        "authorityId",
+        "conversationId",
+        "type",
+        "callId",
+        "operationId",
+        "mode",
+        "kind",
+        "sdp",
+        "ice",
+        "eventId",
+        "revision",
+        "sender"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authorityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.signal"
+          ]
+        },
+        "callId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "mode": {
+          "enum": [
+            "VOICE",
+            "VIDEO"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "ICE"
+          ]
+        },
+        "sdp": {
+          "enum": [
+            null
+          ]
+        },
+        "ice": {
+          "type": "object",
+          "properties": {
+            "mid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 256
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "sdp": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192
+            }
+          },
+          "required": [
+            "mid",
+            "index",
+            "sdp"
+          ],
+          "additionalProperties": false
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sender": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "subscriptionId",
+        "authorityId",
+        "conversationId",
+        "type",
+        "callId",
+        "operationId",
+        "mode",
+        "kind",
+        "sdp",
+        "ice",
+        "eventId",
+        "revision",
+        "sender"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authorityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.sync",
+            "call.history"
+          ]
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "subscriptionId",
+        "authorityId",
+        "conversationId",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.ready"
+          ]
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "type",
+        "subscriptionId"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "callId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.busy"
+          ]
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "operationId",
+        "callId",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "callId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.ack"
+          ]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "operationId",
+        "callId",
+        "type",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "enum": [
+            "call.history"
+          ]
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "callId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "state": {
+                "enum": [
+                  "RINGING",
+                  "ACCEPTED",
+                  "CANCELLED",
+                  "REJECTED",
+                  "FAILED",
+                  "ENDED",
+                  "MISSED"
+                ]
+              },
+              "mode": {
+                "enum": [
+                  "VOICE",
+                  "VIDEO"
+                ]
+              },
+              "started": {
+                "type": "string"
+              },
+              "ended": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "callId",
+              "state",
+              "mode",
+              "started",
+              "ended"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "connectionGeneration",
+        "type",
+        "conversationId",
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

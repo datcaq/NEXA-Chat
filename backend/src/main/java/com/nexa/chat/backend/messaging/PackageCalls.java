@@ -26,6 +26,7 @@ class PackageCalls {
   private final InboxHost host;
   private final PersistentDirectRestPolicy policy;
   private final Ledger ledger;
+  Ledger ledger(){return ledger;}
   private final int ringSeconds;
 
   PackageCalls(InboxCandidateController inbox, PlatformTransactionManager tx, TransactionSessionFence sessions,
@@ -40,7 +41,7 @@ class PackageCalls {
   @org.springframework.transaction.annotation.Transactional
   public int pruneTerminalBatch() { return ledger.prune(Clock.systemUTC()); }
 
-  private <T> T admitted(Authentication auth,Binding binding,java.util.function.Function<Actor,T> work) {
+  <T> T admitted(Authentication auth,Binding binding,java.util.function.Function<Actor,T> work) {
     var principal=DirectVerifiedPrincipal.from(auth);
     return host.withScope(auth,binding.room(),binding.lineage(),binding.visibility(),(user,row)->{
       boolean group="GROUP".equals(row.type());
@@ -118,7 +119,7 @@ class PackageCalls {
       return ids.size();
     }
 
-    private void lock(UUID room) {
+    void lock(UUID room) {
       if(!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
         throw new IllegalStateException();
       db.query("select pg_advisory_xact_lock(hashtextextended(?::text,505))",rs->{},room);
@@ -127,7 +128,7 @@ class PackageCalls {
           where room=? and state='RINGING' and deadline<=clock_timestamp()
           """,room);
     }
-    private boolean current(Actor actor) {
+    boolean current(Actor actor) {
       var b=actor.binding();
       String eligibility=actor.group()?"""
           select from group_candidate_membership_periods g
@@ -247,8 +248,8 @@ class PackageCalls {
         var next=transition(old.state(),cmd.action(),actor.group(),owner,!matches.isEmpty());
         db.update("""
             update p2_call set state=?,revision=revision+1,
-            answered=case when ? then coalesce(answered,clock_timestamp()) else answered end,
-            ended=case when ? then clock_timestamp() else null end where id=?
+            answered=case when ? then coalesce(answered,greatest(started,clock_timestamp())) else answered end,
+            ended=case when ? then greatest(started,answered,clock_timestamp()) else null end where id=?
             """,next.name(),next==State.ACCEPTED,next!=State.ACCEPTED,id);
         if(cmd.action()==Action.LEAVE)
           db.update("update p2_participant set departed=clock_timestamp() where call_id=? and actor=?",id,actor.user());

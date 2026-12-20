@@ -871,6 +871,123 @@
           }
         }
       }
+    },
+    "/api/v1/calls/{call}/turn-lease": {
+      "post": {
+        "operationId": "issueDirectTurnLease",
+        "description": "Isolated opt-in only. Use the issuing connection node and authenticated session. TTL at most 90000 ms, renew after at least 5 seconds. No body required. Expiration does not stop media.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Realtime-Connection",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Conversation-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private lease, epoch milliseconds. Never cache or log.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "issued",
+                    "expires",
+                    "stun",
+                    "turns",
+                    "username",
+                    "password"
+                  ],
+                  "properties": {
+                    "issued": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "expires": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "stun": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "turns": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "username": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "password": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Unavailable, throttled or unauthorized"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -878,6 +995,11 @@
       "jwt": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   },

@@ -68,6 +68,24 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   private final boolean groupSendPeriodRequired;
   @org.springframework.beans.factory.annotation.Autowired
   private org.springframework.beans.factory.ObjectProvider<PremiumRuntime> premium;
+  @org.springframework.beans.factory.annotation.Autowired
+  private org.springframework.beans.factory.ObjectProvider<DirectCallWire> callProvider;
+
+  @PostMapping(path="/api/v1/calls/{call}/turn-lease")
+  ResponseEntity<?> turnLease(Authentication auth,@PathVariable UUID call,@RequestHeader("X-Realtime-Connection") String generation,
+      @RequestHeader("X-Direct-Authority") UUID authority,@RequestHeader("X-Conversation-Id") UUID room){
+    var wire=callProvider.getIfAvailable();
+    var c=connections.get(uuid(generation));
+    var principal=actor(auth);
+    if(wire==null || c==null || !c.isCurrent() || !c.actor.userId().equals(principal.userId())
+        || !c.actor.sessionId().equals(principal.sessionId()))throw NOT_FOUND.failure();
+    requireSocketSession(c.actor);
+    var ch=c.channels.get(room);
+    if(ch==null || !ch.binding().lineage().equals(authority)|| !ch.sub().equals(c.subscription(room)))throw NOT_FOUND.failure();
+    c.requireEpoch(room,ch.sub());
+    return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(wire.lease(auth,ch,call));
+  }
+
   private final ObjectMapper json;
   private final ObjectReader reader;
   private final Map<UUID, Connection> connections = new ConcurrentHashMap<>();
@@ -238,8 +256,16 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   @jakarta.annotation.PostConstruct
   void startScanner() {
     if (durable) scanner.scheduleWithFixedDelay(() -> {
+      try {
+        if(callProvider!=null)callProvider.ifAvailable(DirectCallWire::sweep);
+      } catch(RuntimeException unavailable){
+        for(var c:connections.values())if(!c.channels.isEmpty())c.close(CAPACITY);
+      }
       for (var connection : connections.values()) {
         try {
+          connection.channels.values().forEach(ch->{
+            if(connection.pending.add(ch))connection.offer(new Output(new DirectCallWire.Poll(ch),null,null,false));
+          });
           connection.bindings.forEach((conversation,binding) -> {
             if (epoch(conversation)!=binding.epoch()) connection.invalidate(conversation,binding);
             else if (relayDirect && !connection.trialSocket()) {
@@ -283,7 +309,14 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   @org.springframework.transaction.event.TransactionalEventListener(
       phase = org.springframework.transaction.event.TransactionPhase.BEFORE_COMMIT)
   public void blocked(com.nexa.chat.backend.privacy.PostgresRelationshipWriter.DirectBlocked event) {
-    for (Connection connection : connections.values()) connection.retireDirect(event.conversationId());
+    for (Connection connection : connections.values()) {
+      synchronized(connection) {
+        var room=event.conversationId();
+        var binding=connection.bindings.get(room);
+        if(binding!=null && connection.channels.containsKey(room))connection.invalidate(room,binding);
+        else connection.retireDirect(room);
+      }
+    }
   }
 
   record Output(Object frame, Message message, UUID subscription, boolean completesSend, GroupDelivery group) {
@@ -361,6 +394,39 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         requireSocketSession(connection.actor);
         JsonNode node = parse(frame.asBytes(), null);
         switch (string(node, "type")) {
+          case "call.sync","call.signal","call.history" -> {
+            var wire=callProvider.getIfAvailable();
+            var room=DirectCallWire.room(node);
+            var live=connection.timelines.get(room);
+            if(wire==null||!trial(socket)||live==null||!live.id.equals(connection.subscription(room))
+                ||connection.groupMembership(room,live.id)!=null)throw NOT_FOUND.failure();
+            connection.requireEpoch(room,live.id);
+            var ch=new DirectCallWire.Channel(new PackageCalls.Binding(room,live.scope.lineage(),live.scope.visibility()),
+                connection.generation,live.id);
+            DirectCallWire.check(ch,node);
+            var auth=(Authentication)socket.getPrincipal();
+            Object reply;
+            if("call.sync".equals(node.path("type").asText())){
+              if(node.size()!=5)throw INVALID_REQUEST.failure();
+              if(connection.channels.containsKey(room))throw REVISION_CONFLICT.failure();
+              reply=wire.register(auth,ch);
+              connection.channels.put(room,ch);
+            }else{
+              if(!ch.equals(connection.channels.get(room)))throw NOT_FOUND.failure();
+              if("call.history".equals(node.path("type").asText())){
+                if(node.size()!=5)throw INVALID_REQUEST.failure();
+                reply=wire.history(auth,ch);
+              }else {
+                try {reply=wire.submit(auth,ch,node);}
+                catch(DirectRestErrors.Failure denied){
+                  if(denied.error()!=REVISION_CONFLICT || !"INVITE".equals(node.path("kind").asText()))throw denied;
+                  reply=Map.of("type","call.busy","callId",id(node,"callId"),"operationId",id(node,"operationId"),
+                      "connectionGeneration",ch.gen());
+                }
+              }
+            }
+            connection.offer(new Output(new CallResult(ch,reply),null,null,false));
+          }
           case "premium.sync" -> {
             boolean official = trial(socket);
             if(!official && !PremiumLab.PROTOCOL.equals(socket.getAcceptedProtocol())) {
@@ -686,7 +752,11 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     connections.values().forEach(connection -> connection.close(CloseStatus.GOING_AWAY));
   }
 
+  record CallResult(DirectCallWire.Channel channel,Object value){}
   private final class Connection {
+    final Map<UUID,DirectCallWire.Channel> channels=new java.util.concurrent.ConcurrentHashMap<>();
+    final Set<DirectCallWire.Channel> pending=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    final java.util.LinkedHashSet<UUID> delivered=new java.util.LinkedHashSet<>();
     private final java.util.LinkedHashSet<UUID> seen=new java.util.LinkedHashSet<>();
     final WebSocketSession socket;
     final Map<UUID,LiveCursor> timelines=new java.util.concurrent.ConcurrentHashMap<>();
@@ -781,6 +851,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         throw UNAVAILABLE.failure();
       }
       UUID id = UUID.randomUUID();
+      channels.remove(conversation);
       bindings.remove(conversation);
       timelines.remove(conversation);
       UUID prior = subscriptions.put(conversation, id);
@@ -849,6 +920,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
 
     synchronized void retireDirect(UUID conversation) {
       if (groupMemberships.containsKey(conversation)) return;
+      channels.remove(conversation);
       bindings.remove(conversation);
       timelines.remove(conversation);
       UUID id = subscriptions.remove(conversation);
@@ -916,6 +988,37 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         Output item;
         while (isCurrent() && (item = queue.poll()) != null) {
           try {
+            if(item.frame() instanceof DirectCallWire.Poll || item.frame() instanceof CallResult){
+              var ch=item.frame() instanceof DirectCallWire.Poll tick?tick.channel():((CallResult)item.frame()).channel();
+              var room=ch.binding().room();
+              try{
+                requireSocketSession(actor);
+                requireEpoch(room,ch.sub());
+                if(!ch.sub().equals(subscription(room))||!ch.equals(channels.get(room))) {
+                  channels.remove(room,ch); continue;
+                }
+                var wire=callProvider.getObject();
+                if(item.frame() instanceof CallResult reply){
+                  wire.recheck((Authentication)socket.getPrincipal(),ch,()->{
+                    synchronized(this){
+                      if(isCurrent() && ch.sub().equals(subscription(room))){
+                        try {write(reply.value());}catch(IOException failure){throw new java.io.UncheckedIOException(failure);}
+                      }
+                    }
+                  });
+                }else{
+                  wire.poll((Authentication)socket.getPrincipal(),ch,delivered,frame->{
+                    synchronized(this){
+                      if(!isCurrent()||!ch.sub().equals(subscription(room)))throw NOT_FOUND.failure();
+                      try{write(frame);}catch(IOException failure){throw new java.io.UncheckedIOException(failure);}
+                    }
+                  });
+                  if(delivered.size()>8192)close(CAPACITY);
+                }
+              }catch(DirectRestErrors.Failure failure){channels.remove(room,ch);throw failure;}
+              finally{if(item.frame() instanceof DirectCallWire.Poll)pending.remove(ch);}
+              continue;
+            }
             if (item.frame() instanceof LiveCursor live) {
               deliverTimeline(live);
               continue;

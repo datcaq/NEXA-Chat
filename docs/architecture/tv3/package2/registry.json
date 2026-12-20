@@ -57,5 +57,18 @@
     "E2",
     "E3",
     "E4"
-  ]
+  ],
+  "isolatedOptIn": {
+    "environment": "NEXA_LOCAL_CALL_PROBE=1",
+    "scope": "disposable only",
+    "events": [
+      "call.sync",
+      "call.ready",
+      "call.signal",
+      "call.ack",
+      "call.busy",
+      "call.history"
+    ],
+    "turn": "/api/v1/calls/{call}/turn-lease"
+  }
 }
