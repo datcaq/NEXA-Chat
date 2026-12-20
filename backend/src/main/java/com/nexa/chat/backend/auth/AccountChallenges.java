@@ -15,9 +15,16 @@ final class AccountChallenges {
   private final PasswordRotation rotation;
   private final AccountVerificationProvider provider;
   private final int lifetime;
+  private final java.time.Clock clock;
 
   AccountChallenges(JdbcTemplate db, TransactionTemplate tx, TransactionSessionFence fence,
                     AccountVerificationProvider provider, int lifetime) {
+    this(db,tx,fence,provider,lifetime,java.time.Clock.systemUTC());
+  }
+
+  AccountChallenges(JdbcTemplate db, TransactionTemplate tx, TransactionSessionFence fence,
+                    AccountVerificationProvider provider, int lifetime, java.time.Clock clock) {
+    this.clock=clock;
     if (lifetime < 1 || lifetime > 300) throw new IllegalArgumentException();
     this.db=db;
     this.rotation=new PasswordRotation(db,tx,fence);
@@ -81,7 +88,14 @@ final class AccountChallenges {
         where c.expires_at<=clock_timestamp()
         """,digest(secret),actor,purpose,reset?null:user.sessionId(),account.bind(phone),lifetime)==1;
     }));
-    if(issued) provider.enqueue(phone,purpose,secret);
+    if(issued) {
+      try { provider.enqueue(phone,purpose,secret); }
+      catch(RuntimeException unavailable) {
+        // Invalidate only this dispatch, never a later challenge.
+        db.update("delete from p2_account_challenge where digest=?",digest(secret));
+        throw new IllegalStateException("Verification unavailable");
+      }
+    }
     return issued;
   }
 
@@ -109,6 +123,7 @@ final class AccountChallenges {
           "update nexa_auth_candidate.accounts set phone_e164=? where user_id=?",replacement,id);
       db.update("delete from p2_account_challenge where actor=?",id);
       db.update("delete from v4_reauth where actor=?",id);
+      db.update("update p2_identity_codes set retired_at=clock_timestamp() where issuer=? and retired_at is null",id);
       db.update("update nexa_auth_candidate.sessions set revoked_at=clock_timestamp() where user_id=? and revoked_at is null",id);
       return true;
     }));
@@ -124,5 +139,59 @@ final class AccountChallenges {
       return operation.equals(db.queryForObject("select operation from p2_deletion_intent where actor=?",
           UUID.class,user.userId()));
     }));
+  }
+
+  boolean beginGrace(VerifiedCaller user,String password,UUID operation,boolean confirmed) {
+    if(!confirmed || operation==null) return false;
+    UUID id=user.userId();
+    return Boolean.TRUE.equals(rotation.tx().execute(status->{
+      if(!authorized(locked(id),user,password)) return false;
+      if(Boolean.TRUE.equals(db.queryForObject("""
+          select exists(select from conversation_members where user_id=? and role='OWNER' and status='ACTIVE')
+          """,Boolean.class,id))) return false;
+      if(!current(user)) return false;
+      if(db.update("""
+          insert into p2_account_grace(actor,operation,state,started_at,due_at)
+          select ?,?,'PENDING',t,t+interval '720 hours' from (select ?::timestamptz t) q
+          on conflict(actor) do nothing
+          """,id,operation,java.sql.Timestamp.from(clock.instant()))!=1) return false;
+      db.update("update nexa_auth_candidate.accounts set enabled=false where user_id=?",id);
+      db.update("update nexa_auth_candidate.sessions set revoked_at=clock_timestamp() where user_id=? and revoked_at is null",id);
+      db.update("update nexa_relationship_candidate.account_eligibility set eligible=false, revision=revision+1 where user_id=?",id);
+      db.update("update p2_identity_codes set retired_at=clock_timestamp() where issuer=? and retired_at is null",id);
+      db.update("delete from p2_account_challenge where actor=?",id);
+      db.update("delete from v4_reauth where actor=?",id);
+      db.update("update p2_message_requests set retired=true where (sender=? or recipient=?) and not retired",id,id);
+      db.update("""
+          update group_invitations set status='CANCELLED',responded_at=clock_timestamp()
+          where status='PENDING' and (inviter_user_id=? or invitee_user_id=?)
+          """,id,id);
+      return true;
+    }));
+  }
+
+  // Private reauthentication only. Re-provisioning authority is a separate operation.
+  boolean cancelGrace(UUID actor,UUID operation,String password) {
+    if(!PasswordProof.valid(password)) return false;
+    return Boolean.TRUE.equals(rotation.tx().execute(status->{
+      var hash=db.queryForList("""
+          select password_hash from nexa_auth_candidate.accounts where user_id=? and not enabled for update
+          """,String.class,actor);
+      if(hash.isEmpty() || !rotation.allowed(actor) ||
+          !PasswordEncoderFactories.createDelegatingPasswordEncoder().matches(password,hash.getFirst())) return false;
+      return db.update("""
+          update p2_account_grace set state='CANCELLED' where actor=? and operation=? and state='PENDING'
+          and started_at<=? and due_at>?
+          """,actor,operation,java.sql.Timestamp.from(clock.instant()),java.sql.Timestamp.from(clock.instant()))==1;
+    }));
+  }
+
+  // One bounded worker batch. Only terminal status changes. No PII or history erasure.
+  int finalizeDue() {
+    return db.update("""
+        update p2_account_grace set state='FINALIZED' where state='PENDING' and actor in
+        (select actor from p2_account_grace where state='PENDING' and due_at<=?
+          order by due_at,actor limit 100 for update skip locked)
+        """,java.sql.Timestamp.from(clock.instant()));
   }
 }

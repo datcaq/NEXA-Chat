@@ -77,7 +77,7 @@ final class AccountChallengeController {
   ResponseEntity<Void> intent(Authentication auth,@RequestBody Input input) {
     var actor=VerifiedCaller.fromAuthentication(auth);
     if(actor==null) return response(401);
-    return response(service.recordIntent(actor,input.password(),input.operationId(),
+    return response(service.beginGrace(actor,input.password(),input.operationId(),
         Boolean.TRUE.equals(input.confirmed()))?202:400);
   }
 

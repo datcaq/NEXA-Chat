@@ -27,14 +27,23 @@ class AccountChallengesPostgresTest {
   String phone="+12025550151",password=UUID.randomUUID().toString();
   VerifiedCaller user;
 
-  @BeforeAll static void init(){
+  @BeforeAll static void init() throws Exception {
     var ds=new DriverManagerDataSource(pg.getJdbcUrl(),pg.getUsername(),pg.getPassword());
     var tm=new DataSourceTransactionManager(ds);
     db=new JdbcTemplate(ds);
     db.execute("create table users(id uuid primary key)");
+    db.execute("create table conversation_members(user_id uuid references users, role text, status text)");
+    db.execute("create table group_invitations(inviter_user_id uuid references users,invitee_user_id uuid,status text,responded_at timestamptz)");
+    db.execute("create table p2_message_requests(sender uuid references users,recipient uuid,retired boolean)");
+    db.execute("create schema nexa_relationship_candidate");
+    db.execute("create table nexa_relationship_candidate.account_eligibility(user_id uuid references users,eligible boolean,revision bigint)");
     new ResourceDatabasePopulator(new ClassPathResource("auth-schema/schema-candidate.sql"),
         new ClassPathResource("v4-candidate/V20261219_401__account_preferences.sql"),new ClassPathResource("v4-candidate/V20261221_402__password_reauth.sql"),
         new ClassPathResource("package2/V20261222_502__accounts.sql")).execute(ds);
+    for(String file:List.of("504__identity","508__account_grace")){
+      var resource=new ClassPathResource("package2/V20261222_"+file+".sql");
+      db.execute(resource.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+    }
     service=new AccountChallenges(db,new TransactionTemplate(tm),
         new PostgresAuthStore(ds,tm,Clock.systemUTC())::lockCurrentSession,(target,purpose,value)->secret=value,120);
   }
@@ -150,5 +159,61 @@ class AccountChallengesPostgresTest {
         ()->service.consume(user,secret,"+12025550152"));
     assertEquals(id,db.queryForObject("select user_id from nexa_auth_candidate.accounts where phone_e164=?",UUID.class,phone));
     assertTrue(db.queryForObject("select revoked_at is null from nexa_auth_candidate.sessions",Boolean.class));
+  }
+
+  private AccountChallenges at(Instant instant){
+    var ds=db.getDataSource();
+    var tm=new DataSourceTransactionManager(ds);
+    return new AccountChallenges(db,new TransactionTemplate(tm),
+        new PostgresAuthStore(ds,tm,Clock.systemUTC())::lockCurrentSession,(x,y,z)->{},120,Clock.fixed(instant,ZoneOffset.UTC));
+  }
+
+  @Test void graceFencesOwnershipAndFinalizesAtThirtyDays() {
+    var key=UUID.randomUUID();
+    var now=Instant.parse("2026-01-01T00:00:00Z");
+    db.update("insert into conversation_members values(?,'OWNER','ACTIVE')",id);
+    assertFalse(at(now).beginGrace(user,password,key,true));
+    db.update("update conversation_members set role='MEMBER'");
+    db.update("insert into nexa_relationship_candidate.account_eligibility values(?,true,1)",id);
+    db.update("insert into p2_identity_codes(digest,issuer,expires_at) values(?,?,now()+interval '5 minutes')",new byte[32],id);
+    assertTrue(service.request(null,phone,null));
+    assertTrue(at(now).beginGrace(user,password,key,true));
+    assertFalse(service.consume(null,secret,UUID.randomUUID().toString()));
+    assertTrue(db.queryForObject("select revoked_at is not null from nexa_auth_candidate.sessions",Boolean.class));
+    assertTrue(db.queryForObject("select retired_at is not null from p2_identity_codes",Boolean.class));
+    assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.update("update conversation_members set role='OWNER'"));
+    var due=now.plus(Duration.ofDays(30));
+    assertEquals(0,at(due.minusSeconds(1)).finalizeDue());
+    assertFalse(at(due).cancelGrace(id,key,password));
+    assertEquals(1,at(due).finalizeDue());
+    assertEquals(0,at(due).finalizeDue());
+    assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.update("update nexa_auth_candidate.accounts set enabled=true"));
+  }
+
+  @Test void cancellationWinsOnceWithoutRestoringSession() throws Exception {
+    var key=UUID.randomUUID();
+    var now=Instant.now();
+    assertTrue(at(now).beginGrace(user,password,key,true));
+    assertFalse(at(now.plusSeconds(1)).cancelGrace(id,key,"wrong"));
+    var start=new CyclicBarrier(2);
+    Callable<Boolean> cancel=()->{start.await();return at(now.plusSeconds(1)).cancelGrace(id,key,password);};
+    try(var pool=Executors.newFixedThreadPool(2)){
+      var results=pool.invokeAll(List.of(cancel,cancel));
+      assertNotEquals(results.get(0).get(),results.get(1).get());
+    }
+    assertEquals(0,at(now.plus(Duration.ofDays(31))).finalizeDue());
+    assertTrue(db.queryForObject("select revoked_at is not null from nexa_auth_candidate.sessions",Boolean.class));
+  }
+
+  @Test void failedDispatchInvalidatesProof() {
+    var ds=db.getDataSource();
+    var tm=new DataSourceTransactionManager(ds);
+    var outage=new AccountChallenges(db,new TransactionTemplate(tm),
+        new PostgresAuthStore(ds,tm,Clock.systemUTC())::lockCurrentSession,
+        (x,y,z)->{secret=z;throw new IllegalStateException(z);},120);
+    var failure=assertThrows(IllegalStateException.class,()->outage.request(null,phone,null));
+    assertEquals("Verification unavailable",failure.getMessage());
+    assertFalse(service.consume(null,secret,UUID.randomUUID().toString()));
+    assertTrue(service.request(null,phone,null));
   }
 }
