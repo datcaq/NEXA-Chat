@@ -31,6 +31,27 @@ class PackageCallsTest {
       UUID call=UUID.randomUUID(),negotiation=UUID.randomUUID();
       var gate=new CallNegotiation(call,negotiation,a,b,1);
       var active=new Snapshot(call,Mode.VOICE,State.ACCEPTED,2,java.time.Instant.EPOCH,java.time.Instant.EPOCH,null);
+      if(!group){
+        var relay=new DirectCallSignals(call,a,b,2,10);
+        var raw=new DirectCallSignals.Input(call,room,a.actor().binding().lineage(),a.generation(),
+            UUID.randomUUID(),Kind.OFFER,"v=0",null);
+        var event=relay.admit(active,a,b,raw).orElseThrow();
+        assertEquals(3,event.revision());
+        assertEquals(b.generation(),event.connectionGeneration());
+        assertEquals(b.actor().binding().lineage(),event.authorityId());
+        assertEquals(a.actor().user(),event.sender());
+        assertFalse(event.toString().contains("v=0"));
+        assertTrue(relay.admit(active,a,b,raw).isEmpty());
+        var response=new DirectCallSignals.Input(call,room,b.actor().binding().lineage(),b.generation(),
+            UUID.randomUUID(),Kind.ANSWER,"v=0",null);
+        assertThrows(DirectRestErrors.Failure.class,()->relay.admit(active,replaced,a,response));
+        assertEquals(4,relay.admit(active,b,a,response).orElseThrow().revision());
+        var trickle=new DirectCallSignals.Input(call,room,a.actor().binding().lineage(),a.generation(),
+            UUID.randomUUID(),Kind.ICE,null,new DirectCallSignals.Ice(null,0,"candidate:1"));
+        assertEquals(5,relay.admit(active,a,b,trickle).orElseThrow().revision());
+        relay.retire();
+        assertThrows(DirectRestErrors.Failure.class,()->relay.admit(active,a,b,trickle));
+      }
       var offer=new Step(negotiation,UUID.randomUUID(),Kind.OFFER,a,b,"1".repeat(64));
       var answer=new Step(negotiation,UUID.randomUUID(),Kind.ANSWER,b,a,"2".repeat(64));
       assertThrows(DirectRestErrors.Failure.class,()->gate.advance(active,answer));
@@ -95,6 +116,15 @@ class PackageCallsTest {
           }
         }
         if(!group) db.update("insert into nexa_relationship_candidate.relationship_pairs values(?,?,?)",room,a.user(),b.user());
+        if(!group)tx.executeWithoutResult(status->{
+          var requested=UUID.randomUUID();
+          var direct=new Command(UUID.randomUUID(),requested,Action.INVITE,Mode.VIDEO);
+          assertEquals(requested,ledger.apply(a,direct,30).id());
+          assertEquals(requested,ledger.apply(a,direct,30).id());
+          assertThrows(DirectRestErrors.Failure.class,()->ledger.apply(a,
+              new Command(direct.operation(),UUID.randomUUID(),Action.INVITE,Mode.VIDEO),30));
+          status.setRollbackOnly();
+        });
         var invite=new Command(UUID.randomUUID(),null,Action.INVITE,Mode.VIDEO);
         var call=tx.execute(s->ledger.apply(a,invite,30));
         assertEquals(call,tx.execute(s->ledger.apply(a,invite,30)));
@@ -107,6 +137,20 @@ class PackageCallsTest {
         assertEquals(active,tx.execute(s->ledger.signalScope(a,b,call.id())));
         var c=new Actor(UUID.randomUUID(),UUID.randomUUID(),b.binding(),group);
         assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->ledger.signalScope(a,c,call.id())));
+        if(!group){
+          var clock=java.time.Clock.systemUTC();
+          var issuer=new TurnLease(java.util.List.of(java.net.URI.create("stun:localhost:3478"),
+              java.net.URI.create("turns:localhost:5349")),new byte[32],clock,java.time.Duration.ofMinutes(2),
+              (u,s,id)->u.equals(a.user()) && s.equals(a.session()) && id.equals(call.id()));
+          var expiry=clock.instant().plusSeconds(45);
+          var lease=tx.execute(s->ledger.directLease(a,b,call.id(),expiry,issuer));
+          assertTrue(lease.issuedAt().isBefore(lease.expiresAt()));
+          assertFalse(lease.expiresAt().isAfter(expiry));
+          assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->ledger.directLease(a,c,call.id(),expiry,issuer)));
+          db.update("update nexa_auth_candidate.sessions set revoked_at=now() where id=?",b.session());
+          assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->ledger.directLease(a,b,call.id(),expiry,issuer)));
+          db.update("update nexa_auth_candidate.sessions set revoked_at=null where id=?",b.session());
+        }
         String retire=group?"update group_candidate_membership_periods set ended_at=now() where id=?":
             "update nexa_relationship_candidate.direct_authority_grants set lifecycle='RETIRED' where id=?";
         assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->{

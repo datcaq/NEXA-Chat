@@ -64,6 +64,22 @@ class PackageCalls {
     return admitted(auth,binding,actor->ledger.signalScope(actor,other,call));
   }
 
+  // Both endpoints are server-held. Revalidate again on the recipient before writing.
+  Optional<DirectCallSignals.Event> admitSignal(Authentication auth,CallNegotiation.Endpoint source,
+      CallNegotiation.Endpoint destination,DirectCallSignals stream,DirectCallSignals.Input input) {
+    return admitted(auth,source.actor().binding(),actor->{
+      if(actor.group() || !actor.equals(source.actor()))throw NOT_FOUND.failure();
+      var current=ledger.signalScope(actor,destination.actor(),input.callId());
+      return stream.admit(current,source,destination,input);
+    });
+  }
+
+  // The peer must come from the server subscription registry, never from a caller DTO.
+  TurnLease.Lease directLease(Authentication auth,Binding binding,UUID call,Actor peer,TurnLease issuer) {
+    var principal=DirectVerifiedPrincipal.from(auth);
+    return admitted(auth,binding,a->ledger.directLease(a,peer,call,principal.expiresAt(),issuer));
+  }
+
   static State transition(State state,Action action,boolean group,boolean owner,boolean member) {
     if(state==State.RINGING) {
       if(owner && member && action==Action.CANCEL) return State.CANCELLED;
@@ -154,6 +170,22 @@ class PackageCalls {
       return call;
     }
 
+    TurnLease.Lease directLease(Actor actor,Actor peer,UUID call,Instant tokenExpiry,TurnLease issuer) {
+      if(actor.group() || tokenExpiry==null)throw NOT_FOUND.failure();
+      signalScope(actor,peer,call);
+      var expiry=db.queryForObject("""
+          select absolute_expires_at from nexa_auth_candidate.sessions
+          where id=? and user_id=? and revoked_at is null
+          """,java.sql.Timestamp.class,actor.session(),actor.user()).toInstant();
+      try {
+        return issuer.issue(actor.user(),actor.session(),call,expiry.isBefore(tokenExpiry)?expiry:tokenExpiry);
+      } catch(SecurityException denied) {
+        throw NOT_FOUND.failure();
+      } catch(java.security.GeneralSecurityException unavailable) {
+        throw UNAVAILABLE.failure();
+      }
+    }
+
     List<Snapshot> history(Actor actor,Instant before,UUID tie,int limit) {
       if(limit<1 || limit>100 || (before==null)!=(tie==null)) throw INVALID_REQUEST.failure();
       var b=actor.binding();
@@ -172,7 +204,8 @@ class PackageCalls {
       var b=actor.binding();
       lock(b.room());
       if(cmd.operation()==null || cmd.mode()==null || cmd.action()==null ||
-          (cmd.action()==Action.INVITE)!=(cmd.call()==null)) throw INVALID_REQUEST.failure();
+          (cmd.action()!=Action.INVITE && cmd.call()==null) ||
+          (actor.group() && cmd.action()==Action.INVITE && cmd.call()!=null)) throw INVALID_REQUEST.failure();
       if(actor.group() && Boolean.TRUE.equals(db.queryForObject(
           "select exists(select from p2_group_closures where conversation_id=?)",Boolean.class,b.room())))
         throw NOT_FOUND.failure();
@@ -186,8 +219,8 @@ class PackageCalls {
       if(Boolean.TRUE.equals(db.queryForObject("select exists(select from p2_call_op where actor=? and operation=?)",
           Boolean.class,actor.user(),cmd.operation()))) throw IDEMPOTENCY_CONFLICT.failure();
       UUID id=cmd.call();
-      if(id==null) {
-        id=UUID.randomUUID();
+      if(cmd.action()==Action.INVITE) {
+        if(id==null) id=UUID.randomUUID();
         if(db.update("""
             insert into p2_call(id,room,lane,mode,initiator,state,deadline)
             values(?,?,?,?,?,'RINGING',clock_timestamp()+make_interval(secs=>?)) on conflict do nothing

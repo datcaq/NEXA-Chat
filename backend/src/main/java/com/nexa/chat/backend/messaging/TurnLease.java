@@ -8,7 +8,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 /** Internal only. Supply server configuration and enforce a current participant check on every issue. */
 final class TurnLease {
-  record Lease(List<URI> urls,String username,String credential,Instant expiresAt) {
+  record Lease(List<URI> urls,String username,String credential,Instant issuedAt,Instant expiresAt) {
     @Override public String toString() { return "Lease[redacted]"; }
   }
   interface Admission {
@@ -37,6 +37,6 @@ final class TurnLease {
     var mac=Mac.getInstance("HmacSHA1");
     mac.init(new SecretKeySpec(key,"HmacSHA1"));
     return new Lease(urls,username,Base64.getEncoder().encodeToString(mac.doFinal(username.getBytes(
-        java.nio.charset.StandardCharsets.US_ASCII))),expires);
+        java.nio.charset.StandardCharsets.US_ASCII))),now,expires);
   }
 }
