@@ -1,12 +1,12 @@
 {
-  "base": "752325c308ec1d7035ebb24bb98038986f6f407a",
-  "tested": "f392327813ed66b972b6f7124683699be32ab76b",
-  "tree": "2ac09b857f987ba67b78c6281a0549ba1d2dd3b7",
-  "backend": "730ba0c9cfda822ee9e44bd3415f4bbc794d245f",
-  "sha256": "e0d6e391b3feb9f47588c1a0c72c62271cb6d844e299367b4139e216a4e045b4",
-  "size": 61729731,
+  "base": "fde56317ff054e09a5b2524947c3c5842e2a2136",
+  "tested": "ea9ba8ee7db6e2ffdeff1030f09989273db33596",
+  "tree": "41afc69697f8d1fe9da615dbdf4c402cf0d97361",
+  "backend": "e020f4e7a08024485f5cb025ef68d4b8fa7c5634",
+  "sha256": "04043e106d0bb4d1c20398aee62a70f234497a0c2a5852112f8a5264444a5248",
+  "size": 61742996,
   "maven": {
-    "passed": 384,
+    "passed": 387,
     "failed": 0,
     "errors": 0,
     "skipped": 0,
@@ -17,33 +17,24 @@
   "mediaCause": "ROOT_CAUSE_UNRESOLVED",
   "tv2": "43692fb3ee3aa9bbb86daddbf18e46a8ad386c2f",
   "logs": {
-    "Verify.log": "0bb108807f32d3d0d8820e8e3b934243f3ae9b29f7539ba09adde84e5687a817",
-    "node8-start.log": "3a928219941ef38d6278fdc1b533f05a2a853d11b8919718cbff62ce5f88ceac",
-    "node8-control.log": "cecf07f5471d7ce1d620b67d7d12e4b0775fc556e0eb0f34e8edbca8527c9d38",
-    "node8-group.log": "af2056e8e7058c79955990ac4b18e143396470fece249fd246bee064e5a7d4e0",
-    "node8-relay.log": "5554cd7f17d720c1caff7df816257bf3be25aa372d852d11490d592f5ff6890f",
-    "node8-proof.log": "7118fd3198ebb0a0ff94c031898706219980cda1625af150d781836325ffee6d",
-    "node8-media.log": "1efb8640671163504903922072e8541f9eb5b4295f75151c6f045362154419b0",
-    "node8-retire.log": "d1c86930e7f2b2c50a51760932eb018028c6468459e059d12ab4c1ca2c838c31"
+    "Verify.log": "2792fe5b7e435b1e9b3b5e2031295f19060d615f3127f1a9ddb9cc48f3b2b9d2",
+    "n12-start.log": "f8aa799b96ff24a7d909f1f6eb0c3e0a0b3485d11a88bc1bb0f07848a692de76",
+    "n12-cross_node.log": "d137f2984afe11204e0ce86f41f6dca7b10778d19eb25b6b8370b804e17b3c7e",
+    "n12-serving_premium.log": "8911e7d44667d8a9195958fb852b76e40c8479315245335986d5c83c7f20f9a9",
+    "n12-serving_restore.log": "a4d5dccb8ca237bb97eb4583c5a7cc331f24d27f52f5176861221534d68b084a",
+    "n12-public_receipts.log": "6164d55a79a01e2d9b29715b9080929ae5a38e5db448eec55c9046c37f2801ef",
+    "n12-serving_sync.log": "7159a8200be5bf0553c418480a0cadeedff6b80fcec01b6f1bc6a9d53b5f4369",
+    "n12-serving_files.log": "ed31d14597eed09a00f034a7dcff551383e2e76deb66a07eef3ca28e7054eb67",
+    "n12-receipt_retire.log": "deed018304496d57a2d44c64e719d0273ca98a80cbd24d948862b1f7cf7ef603"
   },
   "results": {
-    "node8-control.log": [
-      "PASS fresh A/B derived disclosure and history without policy seed",
-      "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
-      "forced linkage witness 1|t unchanged True",
-      "PASS 36444 36445 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
-      "forced linkage witness 1|t unchanged True",
-      "PASS 36445 36444 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
-      "PASS 36444 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY",
-      "PASS 36445 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY"
-    ],
-    "node8-group.log": [
+    "n12-cross_node.log": [
       "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
-      "PASS reconnect denied 2026-12-20T03:29:37.564031+00:00",
+      "PASS reconnect denied 2026-12-20T04:38:58.059217+00:00",
       "PASS retired period LEFT duplicate 204, stale REST 404",
       "PASS commit, node 2 history before LIVE 6",
       "PASS G14 new period, gap hidden, first LIVE and single history row 6",
-      "PASS reconnect denied 2026-12-20T03:29:44.983307+00:00",
+      "PASS reconnect denied 2026-12-20T04:39:03.555128+00:00",
       "PASS retired period REMOVED duplicate 204, stale REST 404",
       "PASS transfer retry, conflict and reverse ownership",
       "PASS cross-node burst B>A ['7', '8', '9', '10']",
@@ -51,41 +42,38 @@
       "PASS concurrent two-publisher order ['15', '16']",
       "PASS restart, history reconciliation, new generation LIVE"
     ],
-    "node8-relay.log": [
+    "n12-serving_premium.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
-      "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
-      "PASS DIRECT 36444 36445 round 0 WSS TEXT LIVE ms 361",
-      "PASS DIRECT 36444 36445 round 0 REST MEDIA LIVE ms 788",
-      "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 862",
-      "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 874",
-      "PASS DIRECT 36444 36445 round 1 WSS TEXT LIVE ms 532",
-      "PASS DIRECT 36444 36445 round 1 REST MEDIA LIVE ms 788",
-      "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 829",
-      "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 840",
-      "PASS DIRECT 36445 36444 round 0 WSS TEXT LIVE ms 882",
-      "PASS DIRECT 36445 36444 round 0 REST MEDIA LIVE ms 751",
-      "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 852",
-      "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 864",
-      "PASS DIRECT 36445 36444 round 1 WSS TEXT LIVE ms 512",
-      "PASS DIRECT 36445 36444 round 1 REST MEDIA LIVE ms 732",
-      "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 869",
-      "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 887"
+      "PASS unsolicited DIRECT 36444 36445 [('TEXT', '2'), ('LOCATION', '3'), ('VOICE', '4'), ('MEDIA', '5'), ('TEXT', '6')]",
+      "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+      "PASS unsolicited DIRECT 36445 36444 [('TEXT', '7'), ('LOCATION', '8'), ('VOICE', '9'), ('MEDIA', '10'), ('TEXT', '11')]",
+      "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+      "PASS unsolicited GROUP 36444 36445 [('TEXT', '2'), ('LOCATION', '3'), ('VOICE', '4'), ('MEDIA', '5'), ('TEXT', '6')]",
+      "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+      "PASS unsolicited GROUP 36445 36444 [('TEXT', '7'), ('LOCATION', '8'), ('VOICE', '9'), ('MEDIA', '10'), ('TEXT', '11')]",
+      "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C"
     ],
-    "node8-proof.log": [
+    "n12-serving_restore.log": [
+      "PASS restored 13 table digests including Flyway lineage on isolated clone",
+      "PASS clone GROUP and VOICE byte checksums with linkage",
+      "PASS populated typed data rejected by migration precondition on restored clone"
+    ],
+    "n12-public_receipts.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
       "PASS UNKNOWN, explicit delivery, owner and C denial, cross-node replay",
       "PASS SEEN before delivery, scoped sender HISTORY",
       "PASS sender HISTORY after replica restart"
     ],
-    "node8-media.log": [
+    "n12-serving_sync.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
-      "PASS media 0 replay + recipient download + unrelated concealment",
-      "PASS restart after upload and current grant check",
-      "PASS media 1 replay + recipient download + unrelated concealment",
-      "PASS media 2 replay + recipient download + unrelated concealment",
-      "PASS media 3 replay + recipient download + unrelated concealment"
+      "PASS 36444 negotiated receipt, read and summary reconciliation, repeat deduplication",
+      "PASS 36445 negotiated receipt, read and summary reconciliation, repeat deduplication"
     ],
-    "node8-retire.log": [
+    "n12-serving_files.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS GROUP 8 ordered PNG JPEG PDF MP4, cross-node concurrent replay, conflict and authorized streaming"
+    ],
+    "n12-receipt_retire.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
       "PASS logout rejects ACK, block retires remote subscription and conceals evidence"
     ]

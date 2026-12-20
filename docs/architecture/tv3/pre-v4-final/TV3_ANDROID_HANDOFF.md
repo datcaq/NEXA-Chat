@@ -1,5 +1,4 @@
-# Serving on f3923278
-TV2 Android reference 43692fb3ee3aa9bbb86daddbf18e46a8ad386c2f. No APK result on this JAR.
-Launch with -Receipts as in TV3_RUNTIME_RUNBOOK.md. Use the generated CA with hostname verification and 10.0.2.2 from a local emulator. Two clients must share one isolated stack. Keep nexaPremiumWireTrial and nexaStageDisposableLab false.
-Use A on 36444 and B on 36445. Login independently, accept friendship, open DIRECT, subscribe on /realtime using each current generation. Verify message.live before HISTORY and compare ACK, sequence and messageId. Retry and reconnect, then reverse nodes. Verify GROUP retirement, rejoin and first LIVE.
-Discover read-receipt.v1. On DIRECT only, issue empty PUT delivery after actual receipt. Use viewer-specific X-Direct-Authority and X-Visibility-Revision. Sender GET receipt and scoped GET messages must agree. Missing recipient evidence is UNKNOWN. A read cursor can establish SEEN before delivery. Refetch after restart. No Premium WSS, typed transport, quotes or reactions on serving.
+# TV1 and TV2 serving verification
+Tested backend ea9ba8ee7db6e2ffdeff1030f09989273db33596. TV2 reference 43692fb3. Android acceptance pending.
+Use -Premium on a fresh private stack. Two emulators on one host may use https://10.0.2.2:36444 and https://10.0.2.2:36445. Trust the generated CA in the debug client only. Connect one foreground socket per client to /realtime with exactly nexa.premium.v1 and check 101 plus echo. Legacy 36443 is the control. No client trial or lab switch.
+Discover before binding. Only read-receipt.v1 and premium-wss.v1 among new Premium keys are advertised. The scoped verification adapters are not UI gates. Do not enable unavailable features. Reconcile after invalidation or reconnect. Verify scope, subscription, generation and canonical IDs against authorized messages. Treat timeline.live as metadata only. Test A/B both directions and C denial. Verify retirement and fresh periods.

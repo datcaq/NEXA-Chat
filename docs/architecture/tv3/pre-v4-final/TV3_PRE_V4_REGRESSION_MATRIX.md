@@ -1,2 +1,2 @@
-# Serving verification
-See results.json and suites.tsv. DIRECT and GROUP committed delivery verified on two JVMs. DIRECT receipt reconciliation requires -Receipts. The earlier lab trials for Reply, Reaction, GROUP MEDIA, Voice, Location, Premium WSS and typed timeline are excluded from public acceptance. These keys remain unavailable. Existing migrations unchanged. No new restore or historical conversion claim.
+# Scope
+Read results.json for exact serving probes. Public client activation and test-route availability are independent. Reactions reconcile by GET only. No claim of unsolicited reaction invalidation or production readiness. The source checkout also contains portable-ea9ba8ee.json for ZIP-specific checks.

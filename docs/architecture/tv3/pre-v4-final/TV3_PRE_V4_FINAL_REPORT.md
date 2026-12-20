@@ -1,6 +1,3 @@
-# PRE_V4_PARTIAL
-Tested f392327813ed66b972b6f7124683699be32ab76b. Backend 730ba0c9cfda822ee9e44bd3415f4bbc794d245f. JAR e0d6e391b3feb9f47588c1a0c72c62271cb6d844e299367b4139e216a4e045b4.
-Before: TV2-752325C3-ACCEPTANCE.md at 43692fb3ee3aa9bbb86daddbf18e46a8ad386c2f recorded two missed remote events in eight seconds. Local socket iteration missed remote subscribers.
-After: a single serving scanner per JVM reads committed rows after the subscription watermark. Delivery still uses the viewer's policy and session at enqueue and dispatch. The two-node tests received 16/16 DIRECT frames before HISTORY, 361–887 ms from request including ACK. No production latency promise.
-Opt-in DIRECT receipts verified with explicit ACK, read-before-delivery, restart, block and logout. A previous test hit 429. The test now uses the next database rate window. An intermediate expiry fixture encountered clock rollback. An explicit past expiry restored the test precondition. Historical Media 404 remains unresolved.
-Public typed timeline and advanced Premium transports remain disabled. No APK or backup restore acceptance.
+# Partial serving candidate
+See results.json and suites.tsv for exact evidence. Existing lab controller remains excluded from serving. The shared service uses a dedicated local marker, profile and database. A fresh PostgreSQL clone rehearses restore and rejects ambiguous typed history. No Android acceptance.
+The scoped HTTP adapters and socket verification are executable in isolated Premium mode. Reaction invalidation, complete media race coverage and all optional feature activation remain incomplete. Legacy DIRECT media 404 remains ROOT_CAUSE_UNRESOLVED.
