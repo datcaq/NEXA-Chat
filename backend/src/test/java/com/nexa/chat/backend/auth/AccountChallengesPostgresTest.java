@@ -107,4 +107,48 @@ class AccountChallengesPostgresTest {
     assertFalse(service.recordIntent(user,password,UUID.randomUUID(),true));
     assertTrue(db.queryForObject("select enabled from nexa_auth_candidate.accounts",Boolean.class));
   }
+
+  @Test void recoveryAcknowledgementIndependentOfAccountAndDelivery() throws Exception {
+    var ds=db.getDataSource();
+    var tm=new DataSourceTransactionManager(ds);
+    var mailbox=new ArrayBlockingQueue<String>(1);
+    AccountVerificationProvider local=(target,purpose,value)->mailbox.add(value);
+    var controller=new AccountChallengeController(db,tm,
+        new PostgresAuthStore(ds,tm,Clock.systemUTC())::lockCurrentSession,local,120);
+    try {
+      var missing=controller.recover(new AccountChallengeController.Input("+12025550159",null,null,null,null));
+      var present=controller.recover(new AccountChallengeController.Input(phone,null,null,null,null));
+      assertEquals(202,present.getStatusCode().value());
+      assertEquals(missing,present);
+      assertEquals("no-store",present.getHeaders().getCacheControl());
+      assertNull(present.getBody());
+      String proof=mailbox.poll(5,TimeUnit.SECONDS);
+      assertNotNull(proof);
+      assertTrue(proof.matches("[A-Za-z0-9_-]{43}"));
+      assertEquals(32,db.queryForObject("select octet_length(digest) from p2_account_challenge",Integer.class));
+      assertTrue(service.consume(null,proof,UUID.randomUUID().toString()));
+    } finally { controller.stop(); }
+  }
+
+  @Test void persistentPasswordBudgetAndRetiredSessionDenyPhone() {
+    for(int n=0;n<5;n++) assertFalse(service.request(user,"+12025550152","wrong"));
+    assertFalse(service.request(user,"+12025550152",password));
+    assertEquals(5,db.queryForObject("select attempts from v4_password_attempts",Integer.class));
+    db.update("update v4_password_attempts set until_at=clock_timestamp()-interval '1 minute'");
+    assertTrue(service.request(user,"+12025550152",password));
+    db.update("update nexa_auth_candidate.sessions set revoked_at=clock_timestamp()");
+    assertFalse(service.consume(user,secret,"+12025550152"));
+    assertEquals(phone,db.queryForObject("select phone_e164 from nexa_auth_candidate.accounts",String.class));
+  }
+
+  @Test void takenPhoneRollsBackWithoutRetiringOriginalCredential() {
+    UUID other=UUID.randomUUID();
+    db.update("insert into users values(?)",other);
+    db.update("insert into nexa_auth_candidate.accounts(user_id,enabled,password_hash,phone_e164) select ?,true,password_hash,? from nexa_auth_candidate.accounts where user_id=?",other,"+12025550152",id);
+    assertTrue(service.request(user,"+12025550152",password));
+    assertThrows(org.springframework.dao.DuplicateKeyException.class,
+        ()->service.consume(user,secret,"+12025550152"));
+    assertEquals(id,db.queryForObject("select user_id from nexa_auth_candidate.accounts where phone_e164=?",UUID.class,phone));
+    assertTrue(db.queryForObject("select revoked_at is null from nexa_auth_candidate.sessions",Boolean.class));
+  }
 }

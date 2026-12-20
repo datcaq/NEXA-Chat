@@ -3,6 +3,7 @@ package com.nexa.chat.backend.auth;
 import com.nexa.chat.backend.messaging.CombinedDirectBackend.VerifiedCaller;
 import com.nexa.chat.backend.security.TransactionSessionFence;
 import java.util.UUID;
+import java.util.concurrent.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
@@ -19,6 +20,12 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping(value="/api/v1",consumes=MediaType.APPLICATION_JSON_VALUE)
 final class AccountChallengeController {
   private final AccountChallenges service;
+  // Resolve the account only after dispatch. Bounded and intentionally non-durable in this candidate.
+  private final ThreadPoolExecutor dispatch = new ThreadPoolExecutor(
+      1,1,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64),
+      Thread.ofPlatform().daemon().name("account-challenge").factory());
+
+  @jakarta.annotation.PreDestroy void stop() { dispatch.shutdownNow(); }
   AccountChallengeController(JdbcTemplate db,PlatformTransactionManager manager,TransactionSessionFence fence,
       AccountVerificationProvider provider,@Value("${nexa.package2.accounts.ttl-seconds}") int lifetime) {
     service=new AccountChallenges(db,new TransactionTemplate(manager),fence,provider,lifetime);
@@ -35,8 +42,15 @@ final class AccountChallengeController {
   @PostMapping("/auth/recovery/request")
   ResponseEntity<Void> recover(@RequestBody Input input) {
     if (!AccountChallenges.canonical(input.phone())) return response(400);
-    try { service.request(null,input.phone(),null); }
-    catch (RuntimeException unavailable) { /* Never expose provider outcome to anonymous callers. */ }
+    String phone=input.phone();
+    try {
+      dispatch.execute(()->{
+        try { service.request(null,phone,null); }
+        catch(RuntimeException unavailable) { /* Never log verification data or exception content. */ }
+      });
+    } catch (RejectedExecutionException saturated) {
+      return response(503);
+    }
     return response(202);
   }
 
@@ -69,6 +83,9 @@ final class AccountChallengeController {
 
   @ExceptionHandler(org.springframework.dao.DuplicateKeyException.class)
   ResponseEntity<Void> conflict(){return response(400);}
+
+  @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+  ResponseEntity<Void> malformed(){return response(400);}
 
   @ExceptionHandler({RuntimeException.class})
   ResponseEntity<Void> unavailable(){return response(503);}
