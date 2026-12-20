@@ -20,7 +20,7 @@ public final class GroupSfuDevice {
         catch(GroupSfuHttp.Denied expected){assertEquals(404,expected.status);}
     }
     public interface Retirement {void run() throws Exception;}
-    public static void retire(Scope a,HttpUrl one,OkHttpClient first,JsonObject left,
+    public static void retire(OkHttpClient bare,Scope a,HttpUrl one,OkHttpClient first,JsonObject left,
                               Scope b,HttpUrl two,OkHttpClient second,JsonObject right,
                               Retirement cut,Retirement disband,boolean logout)throws Exception{
         try(var x=client(a,one,first,left);var y=client(b,two,second,right)){
@@ -28,7 +28,14 @@ public final class GroupSfuDevice {
             assertEquals("ACCEPTED",y.mutate(JOIN,VOICE,UUID.randomUUID(),call).state);
             try(var host=x.admission(call);var member=y.admission(call)){
                 assertNotEquals(host.participant,member.participant);
-                cut.run();
+                if(bare==null)cut.run();
+                else try{Class.forName("com.nexa.chat.feature.calling.NativeGroup").getMethod("run",OkHttpClient.class,
+                        GroupSfuHttp.Lease.class,GroupSfuHttp.Lease.class,Runnable.class).invoke(null,bare,host,member,
+                        (Runnable)()->{try{cut.run();}catch(Exception e){throw new IllegalStateException("retirement failed");}});}
+                catch(ReflectiveOperationException failure){
+                    disband.run();
+                    throw failure;
+                }
                 try{y.admission(call);fail("retired participant");}
                 catch(GroupSfuHttp.Denied e){assertEquals(logout?401:404,e.status);}
                 disband.run();

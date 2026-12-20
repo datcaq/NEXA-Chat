@@ -38,6 +38,9 @@ android {
     // Only tests may compile in-memory conversation fixtures.
     sourceSets.getByName("test").java.srcDir("src/sharedTest/java")
     sourceSets.getByName("androidTest").java.srcDir("src/sharedTest/java")
+    if (gradle.startParameter.projectProperties["tv2LiveKitTest"] == "true") {
+        sourceSets.getByName("androidTest").kotlin.srcDir("src/sfuTest/kotlin")
+    }
     namespace = "com.nexa.chat"
     compileSdk {
         version = release(37)
@@ -102,6 +105,9 @@ android {
 
 dependencies {
     debugImplementation("io.github.webrtc-sdk:android:150.7871.10")
+    if (gradle.startParameter.projectProperties["tv2LiveKitTest"] == "true") {
+        androidTestImplementation("io.livekit:livekit-android:2.32.0")
+    }
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.mlkit:language-id:17.0.6")

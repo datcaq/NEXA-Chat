@@ -18,6 +18,11 @@ public final class LocalMediaPair {
     public interface Cut {void run(UUID call,Runnable local,Runnable remote)throws Exception;}
     public static final class Link {
         public Cut cut;
+        public boolean fresh;
+        public javax.net.ssl.X509TrustManager trust;
+        public UUID resume;
+        public UUID previous;
+        public UUID oldSub;
         final UUID gen,sub;
         final okhttp3.WebSocket socket;
         final java.util.concurrent.BlockingQueue<String> queue;
@@ -36,6 +41,24 @@ public final class LocalMediaPair {
             Log.i(TAG,"retired "+side.shade+" ms="+(SystemClock.elapsedRealtime()-cut));
         });
     }
+    private static void assertRelay(Side side)throws Exception{
+        var result=new java.util.concurrent.CompletableFuture<Boolean>();
+        side.peer.connectionForTest().getStats(report->{
+            var all=report.getStatsMap();
+            for(var stat:all.values())if("transport".equals(stat.getType())){
+                var selected=all.get(stat.getMembers().get("selectedCandidatePairId"));
+                if(selected==null)continue;
+                var local=all.get(selected.getMembers().get("localCandidateId"));
+                var remote=all.get(selected.getMembers().get("remoteCandidateId"));
+                result.complete(local!=null&&remote!=null&&"relay".equals(local.getMembers().get("candidateType"))
+                    &&"relay".equals(remote.getMembers().get("candidateType")));
+                return;
+            }
+            result.complete(false);
+        });
+        assertTrue(result.get(5,java.util.concurrent.TimeUnit.SECONDS));
+        Log.i(TAG,"selected relay to relay");
+    }
     static void pump(Side side){
         String raw;
         while((raw=side.link.queue.poll())!=null){
@@ -45,7 +68,8 @@ public final class LocalMediaPair {
             if(type.startsWith("call.")){
                 InstrumentationRegistry.getInstrumentation().runOnMainSync(()->assertTrue(side.wire.route(frame)));
                 if(type.equals("call.ready"))side.synced=true;
-                if(type.equals("call.signal"))Log.i(TAG,"received "+obj.get("kind").getAsString());
+                if(type.equals("call.history"))side.history=true;
+                if(type.equals("call.signal"))Log.i(TAG,"received "+obj.get("kind").getAsString()+" rev="+obj.get("revision").getAsLong()+" t="+SystemClock.elapsedRealtime());
             }else if(type.equals("sync.error")||type.contains("retired"))fail(type);
         }
     }
@@ -53,7 +77,7 @@ public final class LocalMediaPair {
         Link link;
         CandidateCalls codec;
         RealtimeCalling wire;
-        boolean synced;
+        boolean synced,history;
         final CallAdmission admission;
         final RtcEngine engine;
         final RtcPeer peer;
@@ -88,7 +112,7 @@ public final class LocalMediaPair {
                 codec=new CandidateCalls(admission,generation,link.sub);
                 wire=new RealtimeCalling(admission,generation,"nexa.premium.v1",codec,admission::valid,link.socket::send);
                 dispatch=wire.dispatcher();
-                assertTrue(link.socket.send(codec.sync()));
+                assertTrue(link.socket.send(link.fresh?codec.freshSync():codec.sync()));
             }else dispatch=new CallSignalingDispatcher((owner,op,kind,sdp,ice)->{
                 if(kind==CallSignalingPort.Kind.ICE) candidates++;
                 var dst=other;
@@ -175,7 +199,8 @@ public final class LocalMediaPair {
         boolean video=links.length==0||!"p2Voice".equals(InstrumentationRegistry.getArguments().getString("tv2Mode"));
         var live=new AtomicBoolean(true);
         var participants=new HashSet<>(Arrays.asList(a.session.account(),b.session.account()));
-        var id=UUID.randomUUID();
+        boolean resume=links.length>0&&links[0].resume!=null;
+        var id=resume?links[0].resume:UUID.randomUUID();
         Side[] sides=new Side[2];
         var test=InstrumentationRegistry.getInstrumentation();
         var ready=new AtomicBoolean();
@@ -189,6 +214,31 @@ public final class LocalMediaPair {
                 for(int i=0;i<100&&!side.synced;i++){pump(side);Thread.sleep(50);}
                 assertTrue(side.synced);
             }
+            if(resume){
+                for(var side:sides){
+                    assertNotEquals(side.link.previous,side.link.gen);
+                    assertNotEquals(side.link.oldSub,side.link.sub);
+                    var stale=com.google.gson.JsonParser.parseString(side.codec.history()).getAsJsonObject();
+                    stale.addProperty("connectionGeneration",side.link.previous.toString());
+                    stale.addProperty("subscriptionId",side.link.oldSub.toString());
+                    assertTrue(side.link.socket.send(stale.toString()));
+                    String denied=side.link.queue.poll(5,java.util.concurrent.TimeUnit.SECONDS);
+                    assertNotNull(denied);
+                    assertEquals("sync.error",com.google.gson.JsonParser.parseString(denied).getAsJsonObject().get("type").getAsString());
+                    assertTrue(side.link.socket.send(side.codec.history()));
+                    for(int i=0;i<100&&!side.history;i++){pump(side);Thread.sleep(50);}
+                    assertTrue(side.history);
+                    if(side.link.trust!=null){
+                        var lease=side.codec.lease(side.link.client,side.link.origin,()->side.admission.valid());
+                        test.runOnMainSync(()->side.peer.relayForTest(lease,side.link.trust));
+                        Log.i(TAG,"relay only configured");
+                    }
+                }
+                test.runOnMainSync(()->{
+                    assertTrue(sides[1].codec.beginReconciled(sides[1].call));
+                    assertTrue(sides[0].codec.beginReconciled(sides[0].call));
+                });
+            }else{
             test.runOnMainSync(()->assertTrue(sides[0].call.start()));
             if(links.length>0)for(int i=0;i<100;i++){
                 pump(sides[0]);pump(sides[1]);
@@ -196,21 +246,42 @@ public final class LocalMediaPair {
                 Thread.sleep(50);
             }
             test.runOnMainSync(()->assertTrue(sides[1].call.accept()));
+            }
             for(int i=0;i<200 && !ready.get();i++){
                 Thread.sleep(100);
                 if(links.length>0)for(var side:sides)pump(side);
                 test.runOnMainSync(()->ready.set(sides[0].connected() && sides[1].connected()));
             }
             test.runOnMainSync(()->{for(var side:sides) side.report();});
-            assertTrue("ICE did not connect",ready.get());
+            if(!ready.get()){
+                test.runOnMainSync(()->sides[0].call.hangup());
+                fail("ICE did not connect");
+            }
             if(links.length>0)for(var side:sides){
+                if(side.link.trust!=null){assertRelay(side);continue;}
                 assertNotNull(side.codec.lease(side.link.client,side.link.origin,()->side.generation.equals(side.link.gen)&&side.connected()));
                 Log.i(TAG,"Lease PASS");
+                if(side.link.fresh&&side.link.cut!=null){
+                    try{side.codec.lease(side.link.client,side.link.origin,()->side.connected());fail("unthrottled");}
+                    catch(IllegalArgumentException expected){assertTrue(side.connected());}
+                }
             }
+            long renewAt=SystemClock.elapsedRealtime()+5100;
             test.runOnMainSync(()->{for(var side:sides){side.sinks();Log.i(TAG,"ICE="+side.peer.connectionForTest().iceConnectionState()+" ms="+(SystemClock.elapsedRealtime()-started));}});
             for(int i=0;i<120 && !(sides[0].received()&&sides[1].received());i++){
                 test.runOnMainSync(()->{if(video)for(var side:sides) side.frame();});
                 Thread.sleep(100);
+            }
+            if(links.length>0&&links[0].fresh&&!resume){
+                while(SystemClock.elapsedRealtime()<renewAt){
+                    for(var side:sides)pump(side);
+                    test.runOnMainSync(()->{for(var side:sides)side.frame();});
+                    Thread.sleep(80);
+                }
+                for(var side:sides){
+                    assertNotNull(side.codec.lease(side.link.client,side.link.origin,side::connected));
+                    Log.i(TAG,"Renewed lease");
+                }
             }
             test.runOnMainSync(()->{
                 for(var side:sides) side.report();

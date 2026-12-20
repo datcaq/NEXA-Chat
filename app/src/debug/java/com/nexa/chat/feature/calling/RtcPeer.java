@@ -38,6 +38,30 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
     void bindOwner(CallAdmission owner,TurnLease lease,Runnable release) {
         expected=owner; this.lease=lease; releaseOwner=release;
     }
+    private SSLCertificateVerifier turnTrust;
+    void relayForTest(TurnLease fresh,javax.net.ssl.X509TrustManager trust){
+        if(pc!=null||closed||trust==null||!"turns:10.0.2.2:5349".equals(fresh.turns)
+                ||!"stun:10.0.2.2:3478".equals(fresh.stun))throw new IllegalStateException();
+        fresh.requireCurrent(expected,SystemClock.elapsedRealtime());
+        config.iceServers=Collections.singletonList(IceServer.builder(fresh.turns+"?transport=tcp")
+                .setUsername(fresh.username).setPassword(fresh.password).createIceServer());
+        config.iceTransportsType=IceTransportsType.RELAY;
+        lease=fresh;
+        turnTrust=der->{
+            android.util.Log.i("P2Relay","checking issued certificate");
+            try{
+                var leaf=(java.security.cert.X509Certificate)java.security.cert.CertificateFactory.getInstance("X.509")
+                    .generateCertificate(new java.io.ByteArrayInputStream(der));
+                leaf.checkValidity();
+                trust.checkServerTrusted(new java.security.cert.X509Certificate[]{leaf},leaf.getPublicKey().getAlgorithm());
+                for(var san:leaf.getSubjectAlternativeNames())
+                    if(Integer.valueOf(7).equals(san.get(0))&&"10.0.2.2".equals(san.get(1))){
+                        android.util.Log.i("P2Relay","CA and IP SAN verified");return true;
+                    }
+            }catch(Exception denied){android.util.Log.i("P2Relay","denied "+denied.getClass().getSimpleName());return false;}
+            return false;
+        };
+    }
     boolean released() { return closed; }
     PeerConnection connectionForTest() { return pc; }
     void injectForTest(VideoFrame frame) {
@@ -61,7 +85,9 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
         if(lease!=null) lease.requireCurrent(scope,SystemClock.elapsedRealtime());
         this.listener = listener;
         admission = scope;
-        pc = Objects.requireNonNull(factory.createPeerConnection(config, this));
+        pc = Objects.requireNonNull(turnTrust==null?factory.createPeerConnection(config, this):
+                factory.createPeerConnection(config,PeerConnectionDependencies.builder(this)
+                    .setSSLCertificateVerifier(turnTrust).createPeerConnectionDependencies()));
         pc.setAudioRecording(false);
         audioSource = factory.createAudioSource(new MediaConstraints());
         audio = factory.createAudioTrack("audio", audioSource);
@@ -127,6 +153,14 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
 
     @Override public void onIceCandidate(IceCandidate c) {
         post(() -> listener.candidate(new IceCandidateQueue.Candidate(c.sdpMid, c.sdpMLineIndex, c.sdp)));
+    }
+    @Override public void onIceCandidateError(IceCandidateErrorEvent error){
+        if(turnTrust!=null){
+            String category="other";
+            for(String key:new String[]{"TLS","certificate","authentication","timed out","unreachable","socket","allocate","connection"})
+                if(error.errorText!=null&&error.errorText.toLowerCase(java.util.Locale.ROOT).contains(key.toLowerCase(java.util.Locale.ROOT)))category=key;
+            android.util.Log.i("P2Relay","candidate error "+error.errorCode+" category="+category);
+        }
     }
     @Override public void onIceGatheringChange(IceGatheringState state) {
         if (state == IceGatheringState.COMPLETE) post(this::publish);

@@ -59,6 +59,11 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
         return o;
     }
     public String sync(){require(!ready);return base("call.sync").toString();}
+    public String freshSync(){
+        require(!ready);
+        freshRequested=true;
+        var o=base("call.sync");o.addProperty("freshNegotiationV1",true);return o.toString();
+    }
     public String history(){require(ready);return base("call.history").toString();}
     static String text(JsonObject o,String name){
         require(o.getAsJsonPrimitive(name).isString());
@@ -91,6 +96,13 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
         if(k==Kind.HANGUP||k==Kind.REJECT||k==Kind.CANCEL)terminal=true;
         return raw;
     }
+    private boolean accepted,freshRequested,reconciled;
+    public boolean beginReconciled(DirectCall call){
+        if(!freshRequested||reconciled||!ready||!accepted||terminal||retired||!owner.valid()||call.scope!=owner)return false;
+        accepted=false;
+        reconciled=true;
+        return call.beginReconciled(owner);
+    }
     public boolean route(String raw,UUID g,CallAdmission a,CallSignalingDispatcher sink){
         require(!retired&&a==owner&&owner.valid()&&generation.equals(g)&&raw.getBytes(StandardCharsets.UTF_8).length<=16384);
         JsonObject o=JsonParser.parseString(raw).getAsJsonObject();
@@ -104,12 +116,21 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
         if(type.equals("call.history")){
             require(o.size()==4&&a.chat.conversation.equals(uuid(o,"conversationId")));
             var rows=o.getAsJsonArray("items");require(rows.size()<=50);
+            accepted=false;
+            boolean active=false;
+            int matches=0;
             for(var item:rows){
                 var row=item.getAsJsonObject();uuid(row,"callId");
                 require(row.size()==5&&text(row,"mode").matches("VOICE|VIDEO")&&
                     text(row,"state").matches("RINGING|ACCEPTED|CANCELLED|REJECTED|FAILED|ENDED|MISSED"));
+                if(owner.id.equals(uuid(row,"callId"))){
+                    require(++matches==1);
+                    active=text(row,"state").equals("ACCEPTED")&&row.get("ended").isJsonNull()
+                        &&text(row,"mode").equals(owner.video?"VIDEO":"VOICE");
+                }
                 text(row,"started");if(!row.get("ended").isJsonNull())text(row,"ended");
             }
+            accepted=active;
             return true;
         }
         require(a.id.equals(uuid(o,"callId")));

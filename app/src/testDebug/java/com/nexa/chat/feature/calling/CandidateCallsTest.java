@@ -19,6 +19,15 @@ public class CandidateCallsTest {
         var o=JsonParser.parseString(wire.sync()).getAsJsonObject();
         o.remove("conversationId");o.remove("authorityId");o.addProperty("type","call.ready");return o;
     }
+    @Test public void optInIsExplicitAndBound(){
+        var legacy=JsonParser.parseString(wire.sync()).getAsJsonObject();
+        assertFalse(legacy.has("freshNegotiationV1"));
+        var fresh=JsonParser.parseString(wire.freshSync()).getAsJsonObject();
+        assertTrue(fresh.remove("freshNegotiationV1").getAsBoolean());
+        assertEquals(legacy,fresh);
+        wire.retire();
+        assertThrows(IllegalArgumentException.class,wire::freshSync);
+    }
     @Test public void handshake(){
         assertFalse(wire.authorized(a,gen,"nexa.premium.lab.v1"));
         assertFalse(wire.authorized(a,randomUUID(),"nexa.premium.v1"));

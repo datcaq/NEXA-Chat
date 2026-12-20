@@ -110,6 +110,12 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
                 && send(ACCEPT, null, null);
     }
 
+    /** Package-private for a new peer after authenticated ACCEPTED reconciliation. */
+    boolean beginReconciled(CallAdmission verified) {
+        return verified==scope && foreground && scope.valid() && state()==IDLE
+                && move(scope.outgoing()?OUTGOING:INCOMING) && begin();
+    }
+
     private boolean begin() {
         if (!move(CONNECTING) || !active()) return false;
         started = true;

@@ -1,5 +1,47 @@
 # Package 2 Android handoff
 
+## Unified AVD acceptance — a941e818 (current)
+
+This section supersedes older runtime results below. Android parent cfd9e1bd5fb094ee6fef749caa53d4e637527b82. TV3 publication a941e818e2109dc9f58903fbc597802f77f52bb1, tested source ee2c7e39707a6a5af81aa8de0c1831f2391e0d97. [Portable release](https://github.com/datcaq/NEXA-Chat/releases/tag/tv3-p2-avd-a941e818e2).
+
+Verified SHA-256 before testing
+
+- ZIP 284c7beb215d49f7d8e4be4d3787f4a946f9e8ba0d862e0a976d9923c6272327
+- JAR 7665a78d358f85970e52aa0223a73d1f889f6126434960bf71b840113204f9cb
+
+Local Docker and local ADB. Separate disposable Package2 stacks for Android proof, media and host proof. Generated ingress and database networks moved from .218 to .226 for local address collisions. Relay and SFU networks retained. Dedicated x86_64 API 37 -no-audio emulator, local DNS stub, generated CA, hostname checks enabled. Two principals on one AVD. No physical device, cross-NAT, carrier SMS or production acceptance. No Linux SFU probe counted. Production OFF.
+
+### Module matrix
+
+IDs follow TV3 package2/README.md with E1 and E2 split. SKIP means no new executable verdict on this artifact. Earlier results remain scoped to their own builds.
+
+| ID and surface | Android implementation | Current executable evidence and limits |
+| --- | --- | --- |
+| A1 Requests SEND GET LIST ACCEPT REJECT | Existing transport retained | SKIP live. JVM and panel regression passed |
+| A2 Reverse conflict, cooldown, initiator OPEN and separate unread | Existing policy retained | SKIP live reconnect |
+| B1 Recovery intake and dispatch | Instrumentation FIFO and mutable RESET request | PASS Android reset, replay denial, changed password, UUID and retirement. Host expiry passed. Wrong account and purpose unverified |
+| B2 Phone reauth, uniqueness and proof retirement | Session-bound PHONE FIFO and confirmation | PASS Android change, wrong session and replay denial, old login rejected, new login same UUID, retirement. Host QR retirement passed. Expiry and uniqueness unverified on Android |
+| B3 Owner guard, grace and cancellation | Existing account adapter retained | Host PASS 720h grace and reauthenticated cancellation. SKIP Android deletion and final erasure |
+| C1 Disband and revoked admission | Existing lifecycle and SFU cleanup | BLOCKED native cutoff. Cleanup disband alone cannot establish cutoff |
+| C2 Owner invitation cancellation | Existing owner operations retained | SKIP new executable run |
+| D1 Session QR, rotation, expiry and discoverability | Existing QR retained | Host account retirement check only. SKIP new Android QR run |
+| E1 DIRECT WebRTC | Debug fresh negotiation with single-use reconciliation | PASS ACTIVE_MEDIA_RECOVERY on host ICE twice. PRE_OFFER_RECOVERY_VERIFIED on prior build only. Block, logout, timeout during active recovery and terminal resurrection remain unverified here |
+| E2 GROUP SFU | GroupSfuHttp and opt-in native LiveKit instrumentation | PASS INVITE/JOIN, independent leases, C denial, LEAVE and HANGUP. FAIL decoded media gate. BLOCKED active removal, logout, leave, disband cutoff, rendering and stale SFU token tests |
+| E3 Ring timeout, terminal batch and disband retirement | Existing signaling and history retained | SKIP new 30s and 90-day boundary runs. Native retirement BLOCKED |
+| E4 TURN and SFU networking | Debug lease and strict TLS relay-only path | PASS lease issuance and renewal, local throttle and certificate validation. BLOCKED relay media, two-AVD routing, server rate, invalid/expired lease and block/logout cases |
+
+### Evidence and handoff
+
+- Run finalProof only on a trusted disposable local host with TV3 proof_runner.py android for each purpose. Private files/tv3-RESET and files/tv3-PHONE FIFOs mode 0600. Session binding for PHONE. ARMED signal contains no proof. Bounded 43-byte ASCII read requires EOF. Mutable buffers wiped and FIFO and metadata removed in finally. Both runner handshakes exited 0. Both replays returned 400. Old sessions returned 401 and WSS retired. Host proof_runner.py accept ran independently on a fresh database.
+- finalFresh used native synthetic PCM and I420 in both directions. Stopped the disposable proxy after decoded media, replaced both generations across replicas, revalidated session, subscription, authority and accepted history, denied stale generation, then used call.sync freshNegotiationV1 with new SDP and ICE. First successful run detected 169/172 tone buffers and 6/5 frames before interruption, 135/142 and 5/5 after. Repeat OFFER revision 11, ANSWER 16, ICE completed/connected at 2487/2545 ms from peer setup, 148/148 tone buffers and 5/5 frames, HANGUP revision 19 and both released by 4642 ms. No intermittent after-ICE failure observed on those host ICE runs.
+- Build instrumentation with -Ptv2LiveKitTest=true for finalRemove. LiveKit Android 2.32.0 uses prefixed WebRTC alongside DIRECT 150.7871.10. WSS nexa-stage.test port 446 upgraded twice, two participants and remote track subscriptions observed. ICE TCP 37881 connection errors and closures observed. No verified remote tone or expected video within 20 s despite audio callbacks. SDK teardown in finally. Root cause unresolved.
+- finalRelay used a backend lease of at most 90 s from the issuing replica. CA and 10.0.2.2 IP SAN checked. OFFER 11, ANSWER 12. Native ICE 701 on both sides, CONNECTING with no selected relay pair after 20 s and zero decoded media. No host fallback counted. Allocation expiry cannot be inferred.
+- Regression PASS counts, each with zero failures and skips: 84 focused JVM, 888 full JVM, 23 focused Android instrumentation. Host schema validation passed 114 legacy WSS vectors and 2 fresh vectors separately. Debug app and test APK builds and release Java compilation passed. These totals exclude the separate executable probes above.
+- RECORD_AUDIO and ACCESS_LOCAL_NETWORK both confirmed revoked. AVD stopped, reverse ports removed, DNS stop marker cleared and disposable stack stopped. Keep test dependencies opt-in and candidate flags off for submission.
+
+## Historical evidence
+
+
 Parent 6767724cca850ef8b13fe637f0f88810e8994d20. TV1 6856ef63152d68c8bbcfcedfa0391a82e8eb8d0d already contains the parent. Keep this work on development branches. It adds no release WebRTC dependency, public call codec, socket, activity, Room migration or feature switch.
 
 ## Measured results

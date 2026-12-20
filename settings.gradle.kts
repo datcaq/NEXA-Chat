@@ -18,6 +18,9 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        if (gradle.startParameter.projectProperties["tv2LiveKitTest"] == "true") {
+            maven("https://jitpack.io") { content { includeModule("com.github.davidliu","audioswitch") } }
+        }
         mavenCentral()
     }
 }

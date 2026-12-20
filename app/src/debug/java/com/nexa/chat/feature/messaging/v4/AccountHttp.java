@@ -31,12 +31,25 @@ public final class AccountHttp implements Package2Ports.Account {
             if(authenticated && (retired||!owner.equals(scope)||!owner.equals(current.get())))
                 throw new IllegalStateException("Retired session");
             JsonObject json=new JsonObject();
+            char[] proof=null;
             for(int i=0;i<args.length;i+=2){
                 String key=(String)args[i];Object value=Objects.requireNonNull(args[i+1]);
+                if(key.equals("token")){proof=(char[])value;continue;}
                 if(value instanceof Boolean)json.addProperty(key,(Boolean)value);
                 else json.addProperty(key,value instanceof char[]?new String((char[])value):value.toString());
             }
             byte[] data=json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if(proof!=null){
+                for(char ch:proof)if(ch>127||!(Character.isLetterOrDigit(ch)||ch==45||ch==95))
+                    throw new IllegalArgumentException("Invalid proof");
+                byte[] prefix=",\"token\":\"".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+                int pos=data.length-1;
+                byte[] full=Arrays.copyOf(data,pos+prefix.length+proof.length+2);
+                Arrays.fill(data,(byte)0);data=full;
+                System.arraycopy(prefix,0,data,pos,prefix.length);pos+=prefix.length;
+                for(char ch:proof)data[pos++]=(byte)ch;
+                data[pos++]=34;data[pos]=125;
+            }
             var request=new Request.Builder().url(origin.resolve("/api/v1/"+path))
                 .post(RequestBody.create(data,MediaType.get("application/json"))).build();
             try(Response response=(authenticated?session:anonymous).newCall(request).execute()){
