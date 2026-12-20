@@ -1,6 +1,7 @@
 package com.nexa.chat.feature.messaging.inbox;
 
 import com.google.gson.JsonArray;
+import com.nexa.chat.feature.messaging.advanced.MessageActions;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope;
@@ -126,6 +127,49 @@ public final class ReadCursorClient implements AutoCloseable {
                 () -> echoed && active() && authorized.getAsBoolean(),group,() -> typedCommit.run());
     }
 
+    // The classic GROUP page omits replyToMessageId. Coalesce one authorized
+    // typed history lookup per rendering and apply only to the original rows.
+    private final class GroupQuotes implements MessageActions.Replies {
+        private final Map<UUID,MessageActions.Row> queued = new java.util.LinkedHashMap<>();
+        private boolean fetching;
+
+        @Override public boolean submit(MessageActions.Pending operation) { return reply(operation); }
+        @Override public boolean requiresLookup() { return true; }
+        @Override public void published(MessageActions.Row row) {
+            queued.put(row.messageId,row);
+            if (!fetching && queued.size()==1) main.execute(this::lookup);
+        }
+        private void lookup() {
+            if (!echoed || fetching || queued.isEmpty() || !active() || messages==null) return;
+            var session=messages;
+            var batch=new java.util.LinkedHashMap<>(queued);
+            queued.clear();
+            fetching=true;
+            typedWorker.execute(()->{
+                Map<UUID,UUID> quotes=new java.util.HashMap<>();
+                try {
+                    for (var item:session.history()) {
+                        var row=item.getAsJsonObject();
+                        var target=row.get("replyToMessageId");
+                        if (target==null || target.isJsonNull()) continue;
+                        var id=UUID.fromString(row.get("messageId").getAsString());
+                        if (batch.containsKey(id)) quotes.put(id,UUID.fromString(target.getAsString()));
+                    }
+                } catch (Exception unavailable) { quotes.clear(); }
+                main.execute(()->{
+                    fetching=false;
+                    if (!active() || !echoed || session!=messages || serving==null) return;
+                    var actions=serving.actions;
+                    quotes.forEach((id,target)->{
+                        if (actions.contains(target)) actions.authorizeQuote(batch.get(id),target);
+                    });
+                    lookup();
+                });
+            });
+        }
+    }
+    private final GroupQuotes groupQuotes = new GroupQuotes();
+
     private boolean reply(com.nexa.chat.feature.messaging.advanced.MessageActions.Pending op) {
         if (!active() || !echoed || messages == null || !capabilities.reply || !serving.actions.contains(op.replyToMessageId)) return false;
         var session = messages;
@@ -158,13 +202,14 @@ public final class ReadCursorClient implements AutoCloseable {
                     original,capabilities,() -> echoed && original == admission && expected.equals(current.get()));
         }
         if (serving == null) serving = new ServingReactions(http, origin, main, admission,
-                () -> active() ? admission : null, () -> retireAndRefresh(Failure.DENIED), messages != null && capabilities.reply ? this::reply : null);
+                () -> active() ? admission : null, () -> retireAndRefresh(Failure.DENIED), messages != null && capabilities.reply ? (group ? groupQuotes : this::reply) : null);
         return serving.actions;
     }
 
     public void negotiatedServing() {
         echoed = premiumSocket();
         if (serving != null && echoed) serving.connected();
+        if (group && echoed) groupQuotes.lookup();
     }
 
     public void reactionsFor(UUID id) {
@@ -394,6 +439,7 @@ public final class ReadCursorClient implements AutoCloseable {
         receipts.clear();
         closed = true;
         typedCommit = () -> {};
+        groupQuotes.queued.clear();
         echoed = false;
         if (messages != null) messages.close();
         messages = null;
