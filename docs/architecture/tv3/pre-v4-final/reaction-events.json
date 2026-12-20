@@ -1,20 +1,20 @@
 [
   {
-    "conversationId": "d5419a0f-9324-4570-8190-490329bec4d4",
+    "conversationId": "49e07500-1114-451c-8e7c-a51fe947d90b",
     "conversationType": "DIRECT",
-    "eventId": "e2a3d9b7-a2c7-4e7b-8579-178db1aa066f",
+    "eventId": "97f1c26b-9c4e-495b-9471-8f5920d6f5dc",
     "kind": "SUMMARY_CHANGED",
-    "lineage": "20b62476-b7d3-481b-a727-b43e362472d1",
+    "lineage": "25a657f5-ae52-45ce-b5fd-34005bd5d76e",
     "payload": {},
     "revision": "1",
     "visibilityRevision": "1"
   },
   {
-    "conversationId": "d5419a0f-9324-4570-8190-490329bec4d4",
+    "conversationId": "49e07500-1114-451c-8e7c-a51fe947d90b",
     "conversationType": "DIRECT",
-    "eventId": "f54c4ba7-0d65-40d4-8334-690d2d17e1e6",
+    "eventId": "45441ed9-4cb2-47a5-a6fa-45722b861f8a",
     "kind": "SUMMARY_CHANGED",
-    "lineage": "aeed89bb-0c9e-447a-9184-fe6c0eca33ef",
+    "lineage": "fce6c784-1e05-470c-87eb-bd78886ca332",
     "payload": {},
     "revision": "1",
     "visibilityRevision": "1"
