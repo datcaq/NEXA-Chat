@@ -55,6 +55,12 @@ final class PackageCalls {
     return admitted(auth,binding,a->ledger.history(a,before,tie,limit));
   }
 
+  // Both endpoints must come from server-held subscriptions. Run this at enqueue and
+  // again at delivery. Never treat this snapshot as a reusable grant.
+  Snapshot signalScope(Authentication auth,Binding binding,UUID call,Actor other) {
+    return admitted(auth,binding,actor->ledger.signalScope(actor,other,call));
+  }
+
   static State transition(State state,Action action,boolean group,boolean owner,boolean member) {
     if(state==State.RINGING) {
       if(owner && member && action==Action.CANCEL) return State.CANCELLED;
@@ -87,6 +93,49 @@ final class PackageCalls {
           where room=? and state='RINGING' and deadline<=clock_timestamp()
           """,room);
     }
+    private boolean current(Actor actor) {
+      var b=actor.binding();
+      String eligibility=actor.group()?"""
+          select from group_candidate_membership_periods g
+          join conversation_members c using(conversation_id,user_id)
+          where g.conversation_id=? and g.id=? and g.user_id=s.user_id
+            and c.status='ACTIVE' and g.ended_at is null and g.visibility_revision=?
+          """:"""
+          select from nexa_relationship_candidate.direct_authority_grants g
+          join nexa_relationship_candidate.relationship_pairs p on p.id=g.pair_id
+          join nexa_relationship_candidate.direct_disclosure_policies d on d.pair_id=g.pair_id
+            and d.actor_is_low=g.actor_is_low
+          where g.conversation_id=? and g.id=? and g.lifecycle='ACTIVE'
+            and s.user_id=case when g.actor_is_low then p.account_low else p.account_high end
+            and d.history_revision=? and d.history_visible and d.metadata_visible
+          """;
+      return Boolean.TRUE.equals(db.queryForObject("""
+          select exists(select from nexa_auth_candidate.sessions s
+          join nexa_auth_candidate.accounts a using(user_id)
+          where s.id=? and s.user_id=? and a.enabled and s.revoked_at is null
+            and s.absolute_expires_at>clock_timestamp() and exists(
+          """+eligibility+"))",Boolean.class,actor.session(),actor.user(),b.room(),b.lineage(),b.visibility()));
+    }
+
+    private boolean participates(UUID id,Actor actor) {
+      var b=actor.binding();
+      return Boolean.TRUE.equals(db.queryForObject("""
+          select exists(select from p2_participant where call_id=? and actor=? and session_id=?
+              and lineage=? and visibility=? and departed is null)
+          """,Boolean.class,id,actor.user(),actor.session(),b.lineage(),b.visibility())) && current(actor);
+    }
+
+    Snapshot signalScope(Actor actor,Actor other,UUID id) {
+      var room=actor.binding().room();
+      if(actor.user().equals(other.user()) || !room.equals(other.binding().room()) ||
+          actor.group()!=other.group()) throw NOT_FOUND.failure();
+      lock(room);
+      var call=db.query("select * from p2_call where room=? and id=? and lane=? and state='ACCEPTED'",
+          READ,room,id,actor.group()?"GROUP":"DIRECT").stream().findFirst().orElseThrow(NOT_FOUND::failure);
+      if(!participates(id,actor) || !participates(id,other)) throw NOT_FOUND.failure();
+      return call;
+    }
+
     List<Snapshot> history(Actor actor,Instant before,UUID tie,int limit) {
       if(limit<1 || limit>100 || (before==null)!=(tie==null)) throw INVALID_REQUEST.failure();
       var b=actor.binding();
@@ -126,6 +175,15 @@ final class PackageCalls {
         var old=db.query("select * from p2_call where id=? and room=? and mode=? for update",READ,
             id,b.room(),cmd.mode().name()).stream().findFirst().orElseThrow(NOT_FOUND::failure);
         boolean owner=actor.user().equals(db.queryForObject("select initiator from p2_call where id=?",UUID.class,id));
+        if (!owner && (cmd.action()==Action.ACCEPT || cmd.action()==Action.JOIN)) {
+          var initiator=db.queryForObject("""
+              select p.actor,p.session_id,p.lineage,p.visibility from p2_participant p
+              join p2_call c on c.id=p.call_id and c.initiator=p.actor
+              where c.id=? and p.departed is null
+              """,(rs,n)->new Actor(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),
+                  new Binding(b.room(),rs.getObject(3,UUID.class),rs.getLong(4)),actor.group()),id);
+          if(!current(initiator)) throw NOT_FOUND.failure();
+        }
         var matches=db.queryForList("""
             select session_id=? and lineage=? and visibility=? and departed is null
             from p2_participant where call_id=? and actor=?

@@ -58,6 +58,20 @@ class PackageCallsTest {
       db.execute("create table users(id uuid primary key); create table conversations(id uuid primary key)");
       new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
           new org.springframework.core.io.ClassPathResource("package2/V20261222_505__calls.sql")).execute(ds);
+      db.execute("""
+          create schema nexa_auth_candidate;
+          create table nexa_auth_candidate.sessions(id uuid,user_id uuid,revoked_at timestamptz,absolute_expires_at timestamptz);
+          create table nexa_auth_candidate.accounts(user_id uuid,enabled boolean);
+          create schema nexa_relationship_candidate;
+          create table nexa_relationship_candidate.direct_authority_grants(id uuid,conversation_id uuid,
+              pair_id uuid,actor_is_low boolean,lifecycle text);
+          create table nexa_relationship_candidate.relationship_pairs(id uuid,account_low uuid,account_high uuid);
+          create table nexa_relationship_candidate.direct_disclosure_policies(pair_id uuid,actor_is_low boolean,
+              history_revision bigint,history_visible boolean,metadata_visible boolean);
+          create table group_candidate_membership_periods(id uuid,conversation_id uuid,user_id uuid,
+              ended_at timestamptz,visibility_revision bigint);
+          create table conversation_members(user_id uuid,conversation_id uuid,status text);
+          """);
       var ledger=new Ledger(db);
       for(boolean group:new boolean[]{false,true}) {
         var room=UUID.randomUUID();
@@ -65,12 +79,41 @@ class PackageCallsTest {
         var a=new Actor(UUID.randomUUID(),UUID.randomUUID(),new Binding(room,UUID.randomUUID(),1),group);
         var b=new Actor(UUID.randomUUID(),UUID.randomUUID(),new Binding(room,UUID.randomUUID(),1),group);
         db.update("insert into users values(?),(?)",a.user(),b.user());
+        for(var actor:java.util.List.of(a,b)) {
+          db.update("insert into nexa_auth_candidate.accounts values(?,true)",actor.user());
+          db.update("insert into nexa_auth_candidate.sessions values(?,?,null,now()+interval '1 hour')",actor.session(),actor.user());
+          if(group) {
+            db.update("insert into group_candidate_membership_periods values(?,?,?,null,1)",actor.binding().lineage(),room,actor.user());
+            db.update("insert into conversation_members values(?,?,'ACTIVE')",actor.user(),room);
+          } else {
+            db.update("insert into nexa_relationship_candidate.direct_authority_grants values(?,?,?,?,'ACTIVE')",
+                actor.binding().lineage(),room,room,actor.equals(a));
+            db.update("insert into nexa_relationship_candidate.direct_disclosure_policies values(?,?,1,true,true)",room,actor.equals(a));
+          }
+        }
+        if(!group) db.update("insert into nexa_relationship_candidate.relationship_pairs values(?,?,?)",room,a.user(),b.user());
         var invite=new Command(UUID.randomUUID(),null,Action.INVITE,Mode.VIDEO);
         var call=tx.execute(s->ledger.apply(a,invite,30));
         assertEquals(call,tx.execute(s->ledger.apply(a,invite,30)));
         assertTrue(tx.execute(s->ledger.history(b,null,null,10)).isEmpty());
         var accept=new Command(UUID.randomUUID(),call.id(),group?Action.JOIN:Action.ACCEPT,Mode.VIDEO);
+        db.update("update nexa_auth_candidate.sessions set revoked_at=now() where id=?",a.session());
+        assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->ledger.apply(b,accept,30)));
+        db.update("update nexa_auth_candidate.sessions set revoked_at=null where id=?",a.session());
         var active=tx.execute(s->ledger.apply(b,accept,30));
+        assertEquals(active,tx.execute(s->ledger.signalScope(a,b,call.id())));
+        var c=new Actor(UUID.randomUUID(),UUID.randomUUID(),b.binding(),group);
+        assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->ledger.signalScope(a,c,call.id())));
+        String retire=group?"update group_candidate_membership_periods set ended_at=now() where id=?":
+            "update nexa_relationship_candidate.direct_authority_grants set lifecycle='RETIRED' where id=?";
+        assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->{
+          db.update(retire,b.binding().lineage());
+          return ledger.signalScope(a,b,call.id());
+        }));
+        assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->{
+          db.update("update nexa_auth_candidate.sessions set revoked_at=now() where id=?",b.session());
+          return ledger.signalScope(a,b,call.id());
+        }));
         assertNotNull(active.answered());
         assertEquals(State.ACCEPTED,active.state());
         var stale=new Actor(b.user(),b.session(),new Binding(room,UUID.randomUUID(),2),group);
@@ -79,6 +122,7 @@ class PackageCallsTest {
             new Command(UUID.randomUUID(),call.id(),Action.HANGUP,Mode.VIDEO),30)));
         var end=tx.execute(s->ledger.apply(a,new Command(UUID.randomUUID(),call.id(),Action.HANGUP,Mode.VIDEO),30));
         assertEquals(State.ENDED,end.state());
+        assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->ledger.signalScope(a,b,call.id())));
         assertEquals(end,tx.execute(s->ledger.apply(b,accept,30)));
         assertTrue(tx.execute(s->ledger.history(a,end.started(),end.id(),10)).isEmpty());
         var other=tx.execute(s->ledger.apply(a,new Command(UUID.randomUUID(),null,Action.INVITE,Mode.VOICE),30));
