@@ -385,7 +385,7 @@ final class DirectCallWire {
   static boolean renewalWindow(long elapsed){
     return elapsed>=5_000_000_000L && elapsed<90_000_000_000L;
   }
-  Object lease(Authentication auth,Channel ch,UUID call){
+  Object lease(Authentication auth,Channel ch,UUID call,Runnable verifySocket){
     var key=new Issuance(call,ch);
     Long stamp=hints.get(key);
     if(stamp!=null && renewalWindow(System.nanoTime()-stamp) && hints.remove(key,stamp)){
@@ -407,6 +407,7 @@ final class DirectCallWire {
       }
     }
     // Re-enter the entire authorization path, including charge(), after any clock catch-up.
+    verifySocket.run();
     Object response=issue(auth,ch,call);
     hints.put(key,System.nanoTime());
     return response;

@@ -83,7 +83,12 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     var ch=c.channels.get(room);
     if(ch==null || !ch.binding().lineage().equals(authority)|| !ch.sub().equals(c.subscription(room)))throw NOT_FOUND.failure();
     c.requireEpoch(room,ch.sub());
-    return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(wire.lease(auth,ch,call));
+    return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(wire.lease(auth,ch,call,()->{
+      if(!c.isCurrent() || !ch.equals(c.channels.get(room)) || !ch.sub().equals(c.subscription(room)))
+        throw NOT_FOUND.failure();
+      requireSocketSession(c.actor);
+      c.requireEpoch(room,ch.sub());
+    }));
   }
 
   private final ObjectMapper json;
