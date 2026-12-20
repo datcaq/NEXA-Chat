@@ -6563,6 +6563,10 @@
               "location.v1": {
                 "type": "boolean",
                 "description": "Static point with explicit consent per send. Only scoped typed detail discloses coordinates."
+              },
+              "voice.v1": {
+                "type": "boolean",
+                "description": "Verified WAV PCM_S16LE mono 16000 Hz. Scoped playback. Maximum 60000 ms and 2000000 bytes."
               }
             }
           }
@@ -8029,7 +8033,7 @@
     }
   },
   "x-premium-registry": {
-    "status": "Only read-receipt.v1, location.v1, canonical-timeline.v1, group-media.v1, reply.v1, reaction.v1 and premium-wss.v1 in the Premium profile. Legacy 36443 and default serving omit Premium WSS. Missing or false = unavailable. Diagnostic subresources below do not enable client features.",
+    "status": "Only read-receipt.v1, voice.v1, location.v1, canonical-timeline.v1, group-media.v1, reply.v1, reaction.v1 and premium-wss.v1 in the Premium profile. Legacy 36443 and default serving omit Premium WSS. Missing or false = unavailable. Diagnostic subresources below do not enable client features.",
     "keys": {
       "read-receipt.v1": "DIRECT",
       "premium-wss.v1": "DIRECT/GROUP",
