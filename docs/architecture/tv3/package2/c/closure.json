@@ -1,0 +1,14 @@
+{
+  "status": "ISOLATED_ONLY",
+  "capability": null,
+  "auth": "Bearer current OWNER and X-Membership-Period UUID",
+  "cancel": "DELETE /api/v1/groups/{group}/invitations/{id}",
+  "disband": "PUT /api/v1/groups/{group}/disband/{operation}",
+  "response": [
+    204,
+    401,
+    404,
+    409
+  ],
+  "policy": "Candidate only. Pending to CANCELLED, active members to REMOVED. Same period operation retry 204. No destructive cleanup. No call integration."
+}
