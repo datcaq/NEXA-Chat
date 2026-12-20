@@ -463,6 +463,36 @@
                   }
                 }
               }
+            },
+            "headers": {
+              "X-Request-Created-At": {
+                "description": "Server creation UTC",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "X-Request-Expires-At": {
+                "description": "Pending deadline UTC, seven days from creation",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "X-Request-Rejected-At": {
+                "description": "Only REJECTED, decision UTC",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "X-Request-Resend-At": {
+                "description": "Only REJECTED, earliest retry UTC under current policy. Recheck authorization on POST",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
             }
           },
           "default": {

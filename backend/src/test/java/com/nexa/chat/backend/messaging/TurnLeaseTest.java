@@ -10,6 +10,7 @@ class TurnLeaseTest {
     var clock=Clock.fixed(Instant.EPOCH,ZoneOffset.UTC);
     var user=UUID.randomUUID();
     var gate=new TurnLease(servers,new byte[32],clock,Duration.ofMinutes(2),(u,s,c)->u.equals(user));
+    assertEquals(Instant.ofEpochSecond(90),gate.issue(user,user,user,Instant.ofEpochSecond(600)).expiresAt());
     var end=Instant.ofEpochSecond(50);
     assertThrows(SecurityException.class,()->gate.issue(UUID.randomUUID(),user,user,end));
     assertThrows(SecurityException.class,()->gate.issue(user,user,user,Instant.EPOCH));

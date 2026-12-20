@@ -147,7 +147,17 @@ class PackageCallsTest {
         });
         assertTrue(tx.execute(s->ledger.history(a,end.started(),end.id(),10)).isEmpty());
         var other=tx.execute(s->ledger.apply(a,new Command(UUID.randomUUID(),null,Action.INVITE,Mode.VOICE),30));
-        db.update("update p2_call set deadline=clock_timestamp() where id=?",other.id());
+        // Model two consecutive calls without relying on host clock resolution or UUID tie order.
+        db.update("""
+            update p2_call set started=statement_timestamp()-interval '2 minutes',
+                answered=statement_timestamp()-interval '110 seconds',ended=statement_timestamp()-interval '90 seconds',
+                deadline=statement_timestamp()-interval '90 seconds' where id=?
+            """,end.id());
+        db.update("""
+            update p2_call set started=statement_timestamp()-interval '60 seconds',
+                deadline=statement_timestamp()-interval '30 seconds' where id=?
+            """,other.id());
+        assertEquals(other.id(),tx.execute(s->ledger.history(a,null,null,1)).getFirst().id());
         assertEquals(State.MISSED,tx.execute(s->ledger.history(a,null,null,1)).getFirst().state());
         var cancelled=tx.execute(s->ledger.apply(a,new Command(UUID.randomUUID(),null,Action.INVITE,Mode.VOICE),30));
         tx.execute(s->ledger.apply(a,new Command(UUID.randomUUID(),cancelled.id(),Action.CANCEL,Mode.VOICE),30));

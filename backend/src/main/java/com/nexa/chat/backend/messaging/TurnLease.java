@@ -26,7 +26,7 @@ final class TurnLease {
         || urls.stream().anyMatch(u->!u.toASCIIString().matches("(stun|turns):[A-Za-z0-9.-]+:[1-9][0-9]{0,4}")
            || Integer.parseInt(u.toString().substring(u.toString().lastIndexOf(':')+1))>65535))
       throw new IllegalArgumentException();
-    this.clock=clock; this.ttl=ttl; this.gate=Objects.requireNonNull(gate); key=secret.clone();
+    this.clock=clock; this.ttl=ttl.compareTo(Duration.ofSeconds(90))>0 ? Duration.ofSeconds(90) : ttl; this.gate=Objects.requireNonNull(gate); key=secret.clone();
   }
   Lease issue(UUID participant,UUID session,UUID call,Instant sessionExpiry) throws java.security.GeneralSecurityException {
     if(!clock.instant().isBefore(sessionExpiry) || !gate.authorizeAndCharge(participant,session,call)) throw new SecurityException();

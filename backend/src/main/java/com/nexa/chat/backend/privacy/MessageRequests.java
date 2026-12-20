@@ -186,14 +186,24 @@ final class MessageRequests {
   }
   @GetMapping("/{id}")
   ResponseEntity<View> get(Authentication auth,@PathVariable UUID id){
-    var actor=verified(auth);
-    return ok(tx.execute(t->{
+    return detail(verified(auth),id);
+  }
+  ResponseEntity<View> detail(VerifiedCaller actor,UUID id){
+    return tx.execute(t->{
       var row=find(id);
       pairs.lock(List.of(row.pair()));
       session(actor);
       if(!row.member(actor.userId()) || !allowed(actor,row.pair()))throw NOT_FOUND.error();
-      return project(actor.userId(),find(id));
-    }));
+      var current=find(id);
+      var response=ResponseEntity.ok().cacheControl(CacheControl.noStore())
+          .header("X-Request-Created-At",current.created().toString())
+          .header("X-Request-Expires-At",current.expires().toString());
+      if ("REJECTED".equals(current.status())) {
+        response.header("X-Request-Rejected-At",current.decided().toString());
+        response.header("X-Request-Resend-At",current.decided().plus(policy.cooldown(current,current.sender())).toString());
+      }
+      return response.body(project(actor.userId(),current));
+    });
   }
   enum Direction{INCOMING,OUTGOING}
   @GetMapping
@@ -201,7 +211,7 @@ final class MessageRequests {
       @RequestParam(defaultValue="20") int limit,@RequestParam(required=false) UUID cursor){
     if(limit<1||limit>50)throw INVALID_REQUEST.error();
     var actor=verified(auth);
-    return ok(tx.execute(t->{
+    return ok(scan(limit,window->tx.execute(t->{
       String side=direction==Direction.INCOMING?"recipient":"sender";
       String q="select * from "+TABLE+" where not retired and "+side+"=?";
       List<Object> params=new ArrayList<>();
@@ -213,7 +223,7 @@ final class MessageRequests {
         q+=" and (created_at,request_id)<(select created_at,request_id from "+TABLE+" where request_id=?)";
         params.add(cursor);
       }
-      params.add(limit+1);
+      params.add(window);
       var rows=db.query(q+" order by created_at desc,request_id desc limit ?",MAP,params.toArray());
       var scope=new ArrayList<>(rows);
       if(anchor!=null)scope.add(anchor);
@@ -229,8 +239,17 @@ final class MessageRequests {
         if(out.size()==limit){next=out.getLast().id();break;}
         out.add(project(actor.userId(),find(row.id())));
       }
-      return new Page(out,next);
-    }));
+      return next==null && rows.size()==window ? null : new Page(out,next);
+    })));
+  }
+  // Retry with a larger prefix in a fresh transaction so hidden rows never become
+  // cursors and pair locks are always acquired together before the session fence.
+  static Page scan(int limit, java.util.function.IntFunction<Page> query){
+    for(int window=limit+1;;window=Math.min(1024,window*2)){
+      Page page=query.apply(window);
+      if(page!=null)return page;
+      if(window>=1024)throw UNAVAILABLE.error();
+    }
   }
   private static <T> ResponseEntity<T> ok(T value){
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);

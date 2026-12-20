@@ -14,6 +14,13 @@ import org.springframework.core.io.ClassPathResource;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 class MessageRequestsTest {
+  @Test void hiddenPrefixIsNotAnEndOfListOrACursor(){
+    var windows=new ArrayList<Integer>();
+    var expected=new MessageRequests.Page(List.of(),null);
+    assertSame(expected,MessageRequests.scan(1,n->{windows.add(n);return n<8?null:expected;}));
+    assertEquals(List.of(2,4,8),windows);
+    assertThrows(ContactsFailure.Problem.class,()->MessageRequests.scan(50,n->null));
+  }
   @Test void canonical() {
     UUID a=UUID.randomUUID(), b=UUID.randomUUID();
     assertEquals(MessageRequests.ordered(a,b),MessageRequests.ordered(b,a));
@@ -101,6 +108,15 @@ class MessageRequestsTest {
       var retry=service.command(owner,UUID.randomUUID(),c,"SEND",0);
       assertNotEquals(fresh.id(),retry.id());
       assertEquals("REJECTED",service.command(other,UUID.randomUUID(),retry.id(),"REJECTED",1).status());
+      when(policy.cooldown(any(),eq(a))).thenReturn(Duration.ofHours(24));
+      var detail=service.detail(owner,retry.id());
+      var h=detail.getHeaders();
+      assertEquals(Duration.ofHours(24),Duration.between(Instant.parse(h.getFirst("X-Request-Rejected-At")),
+          Instant.parse(h.getFirst("X-Request-Resend-At"))));
+      assertEquals(policy.ttl(),Duration.between(Instant.parse(h.getFirst("X-Request-Created-At")),
+          Instant.parse(h.getFirst("X-Request-Expires-At"))));
+      assertEquals("no-store",h.getCacheControl());
+      assertThrows(ContactsFailure.Problem.class,()->service.detail(recipient,retry.id()));
     }
   }
 }
