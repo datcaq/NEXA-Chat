@@ -281,6 +281,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                                 return;
                             }
                         }
+                        reader.reconcile(conversation, authority, persisted);
                         reader.history(conversation, authority, null, ordered);
                     } catch (JSONException | IllegalArgumentException invalid) { retireReader(); }
                 }
@@ -296,6 +297,9 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                 }
             }, conversation, accepted, pending.operation());
             accepted.own(transport::close);
+            transport.scopeHistory = request -> {
+                if (reader != null && accepted.accepts()) reader.scopedHistory(request, conversation, authority);
+            };
             transport.tools = tools();
             transport.connect();
         } catch (IllegalArgumentException malformed) {
@@ -348,10 +352,15 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             if (media && !MessagingFeatures.MEDIA) return;
             var files = media ? DirectMediaRest.projection(GroupChatWire.uuid(message, "conversationId"), message)
                     : java.util.Collections.<AttachmentMetadata>emptyList();
-            rows.put(sequence, new Row(id, user.equals(GroupChatWire.uuid(message, "senderId")),
+            UUID sender = GroupChatWire.uuid(message, "senderId");
+            rows.put(sequence, new Row(id, user.equals(sender),
                     GroupChatWire.string(message, "body"), files, displayTime(message),
                     GroupChatWire.optionalId(message, "replyToMessageId"),
                     GroupChatWire.optionalId(message, "clientMessageId")));
+            if (reader != null && admission != null && admission.accepts() && expectedGrant != null) {
+                reader.directMessage(expectedConversation, expectedGrant, sequence, id);
+                reader.received(expectedConversation, expectedGrant, id, sender);
+            }
             publish();
         } catch (RuntimeException invalid) { close(); }
     }

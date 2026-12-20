@@ -169,6 +169,12 @@ public final class DirectChatDialog {
                                     row.own,row.displayedAt,next.own,next.displayedAt),null);
                     if (reader != null && reader.active()) timeline.observeBubble(bubble, visible);
                 }
+                if (row.own && reader != null && reader.active()) {
+                    var evidence = reader.receipt(row.id);
+                    if (evidence != null) timeline.note(host.getString(
+                            evidence == com.nexa.chat.feature.messaging.inbox.DirectReceiptClient.State.SEEN
+                                    ? R.string.messaging_receipt_read : R.string.messaging_receipt_delivered));
+                }
             }
             if (extras != null && snapshot.state == DirectRealtimeClient.State.READY) extras.publish();
             if (snapshot.pending != null) timeline.note(snapshot.pending);

@@ -110,6 +110,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
                         && currentScope() && admission.permitsCall(call.chat), source::send);
         return calling.dispatcher();
     }
+    java.util.function.Consumer<Request.Builder> scopeHistory = ignored -> {};
     private Call request;
     private UUID generation;
     private UUID subscription;
@@ -339,7 +340,9 @@ public final class DirectRealtimeClient implements AutoCloseable {
         var link = url("api", "v1", "conversations", conversation.toString(), "messages").newBuilder()
                 .addQueryParameter("limit", "100");
         if (cursor != null) link.addQueryParameter("cursor", cursor);
-        execute(current, request(link.build()).build(), response -> {
+        var pageRequest = request(link.build());
+        scopeHistory.accept(pageRequest);
+        execute(current, pageRequest.build(), response -> {
             var items = response.getJSONArray("items");
             for (int index = 0; index < items.length(); index++) {
                 var message = items.getJSONObject(index);

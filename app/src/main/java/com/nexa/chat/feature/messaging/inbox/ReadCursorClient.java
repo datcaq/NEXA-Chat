@@ -123,6 +123,65 @@ public final class ReadCursorClient implements AutoCloseable {
         callback.accept(failure);
     }
 
+    private final Map<UUID, Call> deliveries = new java.util.HashMap<>();
+    private final Set<UUID> delivered = new HashSet<>();
+    private final Map<UUID, DirectReceiptClient.State> receipts = new java.util.HashMap<>();
+
+    public boolean scopedHistory(Request.Builder request, UUID room, UUID authority) {
+        if (group || !capabilities.receipt || !conversation.equals(room)
+                || !lineage.equals(authority) || !active()) return false;
+        request.header("X-Direct-Authority", lineage.toString())
+                .header("X-Visibility-Revision", visibility);
+        return true;
+    }
+
+    public void received(UUID room, UUID authority, UUID id, UUID sender) {
+        if (expected.account().equals(sender) || deliveries.containsKey(id)
+                || delivered.contains(id) || deliveries.size() >= 32) return;
+        var request = new Request.Builder().url(origin.newBuilder().encodedPath(
+                "/api/v1/conversations/" + conversation + "/messages/" + id + "/delivery").build());
+        if (!scopedHistory(request, room, authority)) return;
+        try {
+            Call call = http.newCall(request.put(RequestBody.create(new byte[0], null)).build());
+            deliveries.put(id, call);
+            call.enqueue(new Callback() {
+                private void finish(boolean ok) {
+                    main.execute(() -> {
+                        if (deliveries.remove(id, call) && active() && ok) delivered.add(id);
+                    });
+                }
+                @Override public void onFailure(Call c, IOException error) { finish(false); }
+                @Override public void onResponse(Call c, Response response) {
+                    try (Response result = response) { finish(result.code() == 204); }
+                }
+            });
+        } catch (RuntimeException unavailable) { deliveries.remove(id); }
+    }
+
+    public void reconcile(UUID room, UUID authority, java.util.List<org.json.JSONObject> rows) {
+        receipts.clear();
+        if (!active() || !capabilities.receipt || group || !conversation.equals(room)
+                || !lineage.equals(authority)) return;
+        for (var row : rows) {
+            try {
+                if (!expected.account().toString().equals(row.getString("senderId"))) continue;
+                UUID id = UUID.fromString(row.getString("messageId"));
+                var evidence = row.optJSONObject("receipt");
+                if (evidence == null || !id.toString().equals(evidence.getString("messageId"))) continue;
+                boolean read = !evidence.isNull("readAt");
+                if (!read && evidence.isNull("deliveredAt")) continue;
+                java.time.Instant.parse(evidence.getString(read ? "readAt" : "deliveredAt"));
+                receipts.put(id, read ? DirectReceiptClient.State.SEEN : DirectReceiptClient.State.DELIVERED);
+            } catch (org.json.JSONException | RuntimeException invalid) {
+                // Incomplete or unrelated evidence leaves this message unknown.
+            }
+        }
+    }
+
+    public DirectReceiptClient.State receipt(UUID id) {
+        return active() ? receipts.get(id) : null;
+    }
+
     public boolean active() {
         if (!closed && !expected.equals(current.get())) close();
         return !closed;
@@ -137,6 +196,7 @@ public final class ReadCursorClient implements AutoCloseable {
             return;
         }
         if (loaded) return;
+        if (!group) directTip = persisted.isEmpty() ? through : java.util.Collections.max(persisted.keySet());
         append(persisted);
         loaded = active();
     }
@@ -166,6 +226,16 @@ public final class ReadCursorClient implements AutoCloseable {
             if (group) groupPrefix.put(entry.getKey(), entry.getValue());
             if (entry.getKey() > through) history.put(entry.getKey(), entry.getValue());
         }
+    }
+
+    private long directTip;
+
+    // Extend only an authenticated, gap-free prefix. Rendering still has to call visible().
+    public void directMessage(UUID room, UUID authority, long sequence, UUID id) {
+        if (group || !loaded || !active() || !conversation.equals(room) || !lineage.equals(authority)
+                || sequence <= directTip || sequence - directTip != 1 || ids.contains(id)) return;
+        append(java.util.Collections.singletonMap(sequence, id));
+        directTip = sequence;
     }
 
     public void visible(UUID message) {
@@ -253,6 +323,10 @@ public final class ReadCursorClient implements AutoCloseable {
     }
 
     @Override public void close() {
+        for (Call call : new java.util.ArrayList<>(deliveries.values())) call.cancel();
+        deliveries.clear();
+        delivered.clear();
+        receipts.clear();
         closed = true;
         admission = null;
         var bound = tools;

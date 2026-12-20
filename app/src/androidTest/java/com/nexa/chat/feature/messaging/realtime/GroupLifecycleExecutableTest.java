@@ -191,6 +191,38 @@ public class GroupLifecycleExecutableTest {
         return id(response,"subscriptionId");
     }
 
+    private static void receipts(Client a, Client b, UUID room, UUID mid, UUID grantA, UUID grantB) throws Exception {
+        var owner = new LinkedBlockingQueue<Runnable>();
+        try (var sender = com.nexa.chat.feature.messaging.inbox.ReceiptFixture.open(a.http,a.origin,a.scope,
+                     a.get("/api/v1/inbox").toString(),a.get("/api/v1/capabilities").toString(),room,owner::add);
+             var recipient = com.nexa.chat.feature.messaging.inbox.ReceiptFixture.open(b.http,b.origin,b.scope,
+                     b.get("/api/v1/inbox").toString(),b.get("/api/v1/capabilities").toString(),room,owner::add)) {
+            for (int pass=0;pass<2;pass++) {
+                var request = new Request.Builder().url(a.origin.resolve("/api/v1/conversations/"+room+"/messages?limit=100"));
+                assertFalse(sender.scopedHistory(request,room,randomUUID()));
+                assertTrue(sender.scopedHistory(request,room,grantA));
+                var rows = Client.execute(a.http,request.build(),200).getAsJsonObject().getAsJsonArray("items");
+                var entries = new ArrayList<org.json.JSONObject>();
+                for (var row : rows) if (mid.equals(id(row.getAsJsonObject(),"messageId")))
+                    entries.add(new org.json.JSONObject(row.toString()));
+                assertEquals(1,entries.size());
+                sender.reconcile(room,grantA,entries);
+                if (pass==0) {
+                    assertNull(sender.receipt(mid));
+                    recipient.received(room,grantB,mid,a.scope.account());
+                    var completion = owner.poll(10,TimeUnit.SECONDS);
+                    assertNotNull(completion);
+                    completion.run();
+                } else {
+                    assertEquals(com.nexa.chat.feature.messaging.inbox.DirectReceiptClient.State.DELIVERED,
+                            sender.receipt(mid));
+                    sender.close();
+                    assertNull(sender.receipt(mid));
+                }
+            }
+        }
+    }
+
     private static void direct(Client a, Client b) throws Exception {
         String open="/api/v1/conversations/direct";
         var left=Client.execute(a.http,new Request.Builder().url(a.origin.resolve(open))
@@ -250,6 +282,8 @@ public class GroupLifecycleExecutableTest {
             assertEquals(ack.get("serverSequence"),payload.get("serverSequence"));
             assertNull("duplicate LIVE",b.events.poll(2200,TimeUnit.MILLISECONDS));
             Log.i(TAG,trace+" LIVE="+liveMs+"ms");
+            if ("true".equals(InstrumentationRegistry.getArguments().getString("tv1Receipts")))
+                receipts(a,b,room,mid,id(left,"directAuthorityId"),id(right,"directAuthorityId"));
         }
         assertEquals("missing DIRECT LIVE rounds",0,missing);
     }
