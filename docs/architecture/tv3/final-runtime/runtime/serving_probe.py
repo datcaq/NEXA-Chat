@@ -74,6 +74,7 @@ def discovery(p,read):
     if read and config["services"]["app"]["environment"].get("NEXA_PREMIUM_SERVING_ENABLED")=="true":
         expected["premium-wss.v1"]=True
         expected["reaction.v1"]=True
+        expected["location.v1"]=True
         expected["canonical-timeline.v1"]=True
         expected["group-media.v1"]=True
         expected["reply.v1"]=True

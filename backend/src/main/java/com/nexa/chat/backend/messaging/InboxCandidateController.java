@@ -88,6 +88,7 @@ final class InboxCandidateController {
       if (env.acceptsProfiles(org.springframework.core.env.Profiles.of(
           "serving-candidate & !direct-disposable-test & !prod & !production"))) {
         flags.put("reaction.v1",true);
+        flags.put("location.v1",true);
         flags.put("canonical-timeline.v1",true);
         flags.put("group-media.v1",true);
         flags.put("reply.v1",true);
