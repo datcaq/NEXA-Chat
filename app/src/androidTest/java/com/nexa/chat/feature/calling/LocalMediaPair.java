@@ -10,12 +10,40 @@ import java.util.concurrent.atomic.*;
 import org.webrtc.*;
 import static org.junit.Assert.*;
 
-/** TEST ONLY. Two authenticated disposable principals. Local signaling, no call endpoints. */
+/** TEST ONLY. Two authenticated disposable principals. Local loopback or isolated authenticated signaling. */
 public final class LocalMediaPair {
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final String TAG="P2LocalMedia";
 
+    public static final class Link {
+        final UUID gen,sub;
+        final okhttp3.WebSocket socket;
+        final java.util.concurrent.BlockingQueue<String> queue;
+        final okhttp3.OkHttpClient client;
+        final okhttp3.HttpUrl origin;
+        public Link(UUID gen,UUID sub,okhttp3.WebSocket socket,java.util.concurrent.BlockingQueue<String> queue,
+                    okhttp3.OkHttpClient client,okhttp3.HttpUrl origin){
+            this.gen=gen;this.sub=sub;this.socket=socket;this.queue=queue;this.client=client;this.origin=origin;
+        }
+    }
+    static void pump(Side side){
+        String raw;
+        while((raw=side.link.queue.poll())!=null){
+            String frame=raw;
+            var obj=com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
+            String type=obj.get("type").getAsString();
+            if(type.startsWith("call.")){
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(()->assertTrue(side.wire.route(frame)));
+                if(type.equals("call.ready"))side.synced=true;
+                if(type.equals("call.signal"))Log.i(TAG,"received "+obj.get("kind").getAsString());
+            }else if(type.equals("sync.error")||type.contains("retired"))fail(type);
+        }
+    }
     private static class Side {
+        Link link;
+        CandidateCalls codec;
+        RealtimeCalling wire;
+        boolean synced;
         final CallAdmission admission;
         final RtcEngine engine;
         final RtcPeer peer;
@@ -29,7 +57,8 @@ public final class LocalMediaPair {
         long revision;
         Side other;
 
-        Side(CallAdmission admission,int shade) {
+        Side(CallAdmission admission,int shade,Link link) {
+            this.link=link;
             this.admission=admission;
             this.shade=shade;
             var context=InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -44,7 +73,13 @@ public final class LocalMediaPair {
                 return time;
             });
 
-            dispatch=new CallSignalingDispatcher((owner,op,kind,sdp,ice)->{
+            if(link!=null){
+                generation=link.gen;
+                codec=new CandidateCalls(admission,generation,link.sub);
+                wire=new RealtimeCalling(admission,generation,"nexa.premium.v1",codec,admission::valid,link.socket::send);
+                dispatch=wire.dispatcher();
+                assertTrue(link.socket.send(codec.sync()));
+            }else dispatch=new CallSignalingDispatcher((owner,op,kind,sdp,ice)->{
                 if(kind==CallSignalingPort.Kind.ICE) candidates++;
                 var dst=other;
                 var signal=new CallSignalingDispatcher.Signal(owner.id,owner.chat.conversation,
@@ -112,7 +147,7 @@ public final class LocalMediaPair {
         }
 
         boolean connected(){return call.state()==CallStateMachine.State.CONNECTED;}
-        boolean received(){return audio.get()>=5 && video.get()>=5;}
+        boolean received(){return audio.get()>=5 && (!admission.video||video.get()>=5);}
         void report(){ Log.i(TAG,"state="+call.state()+" input="+sent+" remoteTone="+audio+" remoteFrames="+video); }
     }
 
@@ -125,7 +160,9 @@ public final class LocalMediaPair {
         exercise(a,b,true);
     }
 
-    private static void exercise(ChatAdmission a,ChatAdmission b,boolean retire) throws Exception {
+    public static void exercise(ChatAdmission a,ChatAdmission b,boolean retire,Link... links) throws Exception {
+        long started=SystemClock.elapsedRealtime();
+        boolean video=links.length==0||!"p2Voice".equals(InstrumentationRegistry.getArguments().getString("tv2Mode"));
         var live=new AtomicBoolean(true);
         var participants=new HashSet<>(Arrays.asList(a.session.account(),b.session.account()));
         var id=UUID.randomUUID();
@@ -134,21 +171,35 @@ public final class LocalMediaPair {
         var ready=new AtomicBoolean();
         try {
             test.runOnMainSync(()->{
-                sides[0]=new Side(new CallAdmission(a,()->live.get()?a:null,id,a.session.account(),participants,true,true),50);
-                sides[1]=new Side(new CallAdmission(b,()->live.get()?b:null,id,a.session.account(),participants,true,true),190);
+                sides[0]=new Side(new CallAdmission(a,()->live.get()?a:null,id,a.session.account(),participants,video,true),50,links.length==0?null:links[0]);
+                sides[1]=new Side(new CallAdmission(b,()->live.get()?b:null,id,a.session.account(),participants,video,true),190,links.length==0?null:links[1]);
                 sides[0].other=sides[1];sides[1].other=sides[0];
-                assertTrue(sides[0].call.start());
             });
+            if(links.length>0)for(var side:sides){
+                for(int i=0;i<100&&!side.synced;i++){pump(side);Thread.sleep(50);}
+                assertTrue(side.synced);
+            }
+            test.runOnMainSync(()->assertTrue(sides[0].call.start()));
+            if(links.length>0)for(int i=0;i<100;i++){
+                pump(sides[0]);pump(sides[1]);
+                if(sides[1].call.state()==CallStateMachine.State.INCOMING)break;
+                Thread.sleep(50);
+            }
             test.runOnMainSync(()->assertTrue(sides[1].call.accept()));
             for(int i=0;i<200 && !ready.get();i++){
                 Thread.sleep(100);
+                if(links.length>0)for(var side:sides)pump(side);
                 test.runOnMainSync(()->ready.set(sides[0].connected() && sides[1].connected()));
             }
             test.runOnMainSync(()->{for(var side:sides) side.report();});
             assertTrue("ICE did not connect",ready.get());
-            test.runOnMainSync(()->{for(var side:sides) side.sinks();});
+            if(links.length>0)for(var side:sides){
+                assertNotNull(side.codec.lease(side.link.client,side.link.origin,()->side.generation.equals(side.link.gen)&&side.connected()));
+                Log.i(TAG,"Lease PASS");
+            }
+            test.runOnMainSync(()->{for(var side:sides){side.sinks();Log.i(TAG,"ICE="+side.peer.connectionForTest().iceConnectionState()+" ms="+(SystemClock.elapsedRealtime()-started));}});
             for(int i=0;i<120 && !(sides[0].received()&&sides[1].received());i++){
-                test.runOnMainSync(()->{for(var side:sides) side.frame();});
+                test.runOnMainSync(()->{if(video)for(var side:sides) side.frame();});
                 Thread.sleep(100);
             }
             test.runOnMainSync(()->{
@@ -159,12 +210,34 @@ public final class LocalMediaPair {
                     side.call.foreground(true);
                     assertTrue(side.call.muted());
                 }
+                if(retire&&links.length>0)return;
                 if(retire){
                     for(var side:sides) side.renewLocalSignaling();
                     live.set(false);
                     for(var side:sides) assertEquals(CallStateMachine.State.ENDED,side.call.state());
                 } else sides[0].call.hangup();
             });
+            if(retire&&links.length>0){
+                var request=new okhttp3.Request.Builder().url(links[0].origin.resolve("/api/v1/users/me/blocks/"+b.session.account()))
+                    .put(okhttp3.RequestBody.create(new byte[0],null)).build();
+                try(var response=links[0].client.newCall(request).execute()){assertEquals(204,response.code());}
+                for(var side:sides){
+                    boolean retired=false;
+                    for(int i=0;i<30&&!retired;i++){
+                        var raw=side.link.queue.poll(1,java.util.concurrent.TimeUnit.SECONDS);
+                        if(raw==null)continue;
+                        var frame=com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
+                        if(!"subscription.retired".equals(frame.get("type").getAsString()))continue;
+                        assertEquals(side.link.sub.toString(),frame.get("subscriptionId").getAsString());
+                        assertEquals(side.link.gen.toString(),frame.get("connectionGeneration").getAsString());
+                        assertEquals(a.conversation.toString(),frame.get("conversationId").getAsString());
+                        test.runOnMainSync(()->{side.codec.retire();side.wire.close();});
+                        retired=true;
+                    }
+                    assertTrue(retired);
+                }
+            }
+            if(links.length>0)for(int i=0;i<100&&!sides[1].peer.released();i++){pump(sides[1]);Thread.sleep(50);}
             test.runOnMainSync(()->{
                 for(var side:sides){
                     assertTrue(side.peer.released());
@@ -172,6 +245,7 @@ public final class LocalMediaPair {
                 }
                 Log.i(TAG,"Both ended and released, local generation renewal + revoke="+retire);
             });
+            if(links.length>0)Log.i(TAG,"released ms="+(SystemClock.elapsedRealtime()-started));
             for(var side:sides) assertTrue("Decoded peer tone and video required",side.received());
         } finally {
             test.runOnMainSync(()->{for(var side:sides) if(side!=null){side.channel.close();side.engine.close();}});

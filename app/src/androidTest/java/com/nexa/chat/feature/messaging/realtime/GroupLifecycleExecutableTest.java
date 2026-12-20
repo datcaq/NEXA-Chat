@@ -245,7 +245,10 @@ public class GroupLifecycleExecutableTest {
                 b.request("POST",path+"/"+op+"/accept",null,200);
                 return;
             }
-            if("p2LocalMedia".equals(mode)){
+            if("p2LocalMedia".equals(mode)||mode.matches("p2(Calls|Voice|Block|Negative)")){
+                boolean calls=!"p2LocalMedia".equals(mode);
+                if(calls)assertEquals("693533ea380d135b8ee2a411c40df205b04392c0974a4e0efd887c972ba7c225",release);
+                else
                 assertEquals("36d1d3f4eb466256b53cdccc1dec5f47999440cb7053168fa0a20e5f448dd019",release);
                 String path="/api/v1/conversations/direct";
                 var left=Client.execute(a.http,new Request.Builder().url(a.origin.resolve(path))
@@ -257,6 +260,22 @@ public class GroupLifecycleExecutableTest {
                 var second=inboxItem(b,room);
                 assertEquals(id(left,"directAuthorityId"),id(first,"directAuthorityId"));
                 assertEquals(id(right,"directAuthorityId"),id(second,"directAuthorityId"));
+                if(calls){
+                    a.connect(true);b.connect(true);
+                    for(Client user:new Client[]{a,b})assertEquals("nexa.premium.v1",user.handshake.header("Sec-WebSocket-Protocol"));
+                    if("p2Negative".equals(mode)){
+                        try(Client c=new Client(36444,client,cfg.getAsJsonObject("c"),release)){
+                            negatives(a,b,c,room,id(left,"directAuthorityId"),id(right,"directAuthorityId"));
+                        }
+                        return;
+                    }
+                    com.nexa.chat.feature.calling.LocalMediaPair.exercise(
+                        new ChatAdmission(a.scope,Type.DIRECT,room,id(left,"directAuthorityId"),first.get("visibilityRevision").getAsLong()),
+                        new ChatAdmission(b.scope,Type.DIRECT,room,id(right,"directAuthorityId"),second.get("visibilityRevision").getAsLong()),"p2Block".equals(mode),
+                        new com.nexa.chat.feature.calling.LocalMediaPair.Link(a.generation,directSubscribe(a,room),a.socket,a.events,a.http,a.origin),
+                        new com.nexa.chat.feature.calling.LocalMediaPair.Link(b.generation,directSubscribe(b,room),b.socket,b.events,b.http,b.origin));
+                    return;
+                }
                 com.nexa.chat.feature.calling.LocalMediaPair.run(
                     new ChatAdmission(a.scope,Type.DIRECT,room,id(left,"directAuthorityId"),
                             first.get("visibilityRevision").getAsLong()),
@@ -572,6 +591,75 @@ public class GroupLifecycleExecutableTest {
         Log.i(TAG,"Premium reconnect and peer privacy PASS group="+group);
     }
 
+    private static JsonObject register(Client c,UUID room,UUID grant)throws Exception{
+        var sub=directSubscribe(c,room);
+        var scope=json("connectionGeneration",c.generation,"conversationId",room,"authorityId",grant,
+                "subscriptionId",sub,"type","call.sync");
+        assertTrue(c.socket.send(scope.toString()));
+        var ready=c.frame("call.ready");
+        assertEquals(sub,id(ready,"subscriptionId"));
+        assertEquals(c.generation,id(ready,"connectionGeneration"));
+        return scope;
+    }
+    private static JsonObject signal(JsonObject scope,UUID call,String kind){
+        var o=scope.deepCopy();
+        o.addProperty("type","call.signal");
+        o.addProperty("mode","VOICE");
+        o.addProperty("callId",call.toString());
+        o.addProperty("operationId",randomUUID().toString());
+        o.addProperty("kind",kind);
+        o.add("sdp",com.google.gson.JsonNull.INSTANCE);
+        o.add("ice",com.google.gson.JsonNull.INSTANCE);
+        return o;
+    }
+    private static JsonObject sendCall(Client c,JsonObject o,String type)throws Exception{
+        assertTrue(c.socket.send(o.toString()));
+        return c.frame(type);
+    }
+    private static void negatives(Client a,Client b,Client c,UUID room,UUID left,UUID right)throws Exception{
+        var x=register(a,room,left);
+        var y=register(b,room,right);
+        c.connect(true);
+        Client.execute(c.http,new Request.Builder().url(c.origin.resolve("/realtime/subscriptions"))
+                .header("X-Realtime-Connection",c.generation.toString()).header("X-Nexa-Retirement","1")
+                .post(body(json("conversationId",room))).build(),404);
+        UUID key=randomUUID();
+        var invite=signal(x,key,"INVITE");
+        var ack=sendCall(a,invite,"call.ack");
+        assertEquals(ack,sendCall(a,invite,"call.ack"));
+        assertEquals(key,id(b.frame("call.signal"),"callId"));
+        sendCall(a,signal(x,randomUUID(),"INVITE"),"call.busy");
+        Thread.sleep(31000);
+        var history=y.deepCopy();
+        history.addProperty("type","call.history");
+        var missed=sendCall(b,history,"call.history").getAsJsonArray("items").get(0).getAsJsonObject();
+        assertEquals(key,id(missed,"callId"));
+        assertEquals("MISSED",missed.get("state").getAsString());
+        b.connect(true);
+        assertNotEquals(id(y,"connectionGeneration"),b.generation);
+        var fresh=register(b,room,right);
+        sendCall(b,history,"sync.error");
+        var ice=signal(y,key,"ICE");
+        ice.add("ice",json("mid","audio","index",0,"sdp","candidate:1"));
+        sendCall(b,ice,"sync.error");
+        var offer=signal(y,key,"OFFER");
+        offer.addProperty("sdp","v=0");
+        sendCall(b,offer,"sync.error");
+        var current=fresh.deepCopy();current.addProperty("type","call.history");
+        assertEquals("MISSED",sendCall(b,current,"call.history").getAsJsonArray("items").get(0)
+                .getAsJsonObject().get("state").getAsString());
+        UUID active=randomUUID();
+        sendCall(a,signal(x,active,"INVITE"),"call.ack");b.frame("call.signal");
+        sendCall(b,signal(fresh,active,"ACCEPT"),"call.ack");a.frame("call.signal");
+        var end=signal(x,active,"HANGUP");
+        var ended=sendCall(a,end,"call.ack");b.frame("call.signal");
+        assertEquals(ended,sendCall(a,end,"call.ack"));
+        sendCall(a,signal(x,active,"HANGUP"),"sync.error");
+        assertEquals("ENDED",sendCall(b,current,"call.history").getAsJsonArray("items").get(0)
+                .getAsJsonObject().get("state").getAsString());
+        b.request("POST","/api/v1/auth/logout",json("refreshToken",b.refresh),204);
+        b.request("GET","/api/v1/inbox",null,401);
+    }
     private static UUID directSubscribe(Client client, UUID room) throws Exception {
         var response=Client.execute(client.http,new Request.Builder()
                 .url(client.origin.resolve("/realtime/subscriptions"))

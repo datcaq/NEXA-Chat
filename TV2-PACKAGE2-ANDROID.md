@@ -39,3 +39,22 @@ Reproduce on a fresh Package2 stack provisioned with serving_probe.py --provisio
 * p2Expiry PASS. EXPIRED, local refusal, HTTP decision and resend 409, session retirement.
 
 JVM focused 32 and full 874 passed. Six regression instrumentation classes passed 23 tests. Debug and androidTest APK builds and release Java compilation passed. Tests use a single AVD and independent authenticated clients. Cursor continuation on a different replica, actual network loss, QR expiry after 300 seconds and cancel after acceptance remain unverified on device. Group refetch is exercised by the harness. Production discovery and UI are unchanged. Calling still requires a negotiated authenticated relay and trusted TURN lease. Keep CallChannel, generation checks and TurnLease inactive on public transport.
+
+## Isolated DIRECT calls on b45d2a98
+
+TV3 b45d2a98d69874390d608f88c41c448a0a618e54 tested 6a39379a3a5a30b4cf283242c1157de1378a191d. Release tv3-p2-calls-b45d2a98d6. SHA-256 ZIP 3674245497ada440cde1643143cfa7c21f65c5a03e2a2516d29f4d5dcf078901, runtime JAR 693533ea380d135b8ee2a411c40df205b04392c0974a4e0efd887c972ba7c225. The ZIP schema equals the Git schema. Host Python Draft202012Validator with format checking accepted all 114 published vectors. This is schema validation, not 114 Android calls.
+
+Use the TV3 e/README disposable launcher with NEXA_LOCAL_CALL_PROBE=1 in the disposable shell only. Docker subnet 10.239.231.x used to avoid overlap. Use a fresh provisioned A/B/C fixture, generated CA, AVD -no-audio and the private group-input harness above. Run setup, p2Negative, p2Calls, p2Voice, then p2Block last. Temporarily grant RECORD_AUDIO to the isolated deviceb APK only for media runs and revoke it afterwards. Never upload fixture secrets, candidate frames or raw SDP.
+
+CandidateCalls is debug-only. Supply each actor's current DIRECT admission and the existing authenticated socket generation, subscription and negotiated protocol. Send sync and wait for matching ready. Forward only call frames for this binding to RealtimeCalling on the serialized owner. Close and retire when authority, session or generation changes. Use a new binding and fetch authorized history on reconnect. Never replay SDP or ICE on another generation. The adapter retains no replay queue. The harness preallocates the same call ID and participants for the pair and waits for the real recipient INVITE before accepting. No incoming UI or public discovery changes.
+
+AVD single process, two native peers on 36444 and 36445. WSS INVITE, ACCEPT, OFFER, ANSWER, trickle ICE and HANGUP. Measured from exercise entry. Synthetic 500/1000 Hz PCM and I420, remote tone buffers and decoded frames per peer.
+
+| Mode | ICE observed ms | PCM | Video | Both released ms |
+| --- | --- | --- | --- | --- |
+| VIDEO | 3286 / 3337 | 168 / 175 | 5 / 6 | 5442 |
+| VOICE | 2474 / 2515 | 11 / 18 | 0 / 0 | 3642 |
+| VIDEO then block | 2558 / 2602 | 165 / 162 | 6 / 5 | 4623 |
+
+Block triggered two matching subscription.retired frames and local teardown. The negative device test verified C subscription denial, duplicate INVITE ACK, busy, MISSED after 31 s, new generation and history, stale history/ICE/SDP denial, HANGUP replay and conflicting second termination, ENDED and logout HTTP 401. Logout during active media and the exact 60 s replay boundary remain unverified. Lease issuance passed for both peers in all three media runs. Convert server epoch TTL conservatively to elapsed time using HTTPS Date. No TURN daemon, no relay or cross-NAT evidence. ICE used host candidates. Production OFF.
+Regression passed 35 focused JVM, 877 full JVM, 23 instrumentation, 4 isolated executable scenarios, debug and AndroidTest APK builds and release Java compilation.
