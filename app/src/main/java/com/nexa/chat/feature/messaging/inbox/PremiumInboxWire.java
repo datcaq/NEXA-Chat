@@ -74,12 +74,14 @@ public final class PremiumInboxWire {
                 bool(field(p,"own")), sender, kind, excerpt);
     }
     public static final class Capabilities {
-        public final boolean inbox, cursor, receipt, archive, work, sessions, passwordChange, globalUnread;
+        public final boolean inbox, cursor, receipt, archive, work, sessions, passwordChange, globalUnread, premiumWss, reaction;
         private Capabilities(boolean inbox, boolean cursor, boolean receipt,
                              boolean archive, boolean work, boolean sessions,
-                             boolean passwordChange, boolean globalUnread) {
+                             boolean passwordChange, boolean globalUnread, boolean premiumWss, boolean reaction) {
             this.passwordChange = passwordChange;
             this.globalUnread = inbox && globalUnread;
+            this.premiumWss = inbox && premiumWss;
+            this.reaction = inbox && reaction;
             this.archive = inbox && archive;
             this.work = inbox && work;
             this.sessions = sessions;
@@ -96,7 +98,7 @@ public final class PremiumInboxWire {
     public static Capabilities capabilities(String json) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));
-            if (!root.has("capabilities")) return new Capabilities(false, false, false, false, false, false, false, false);
+            if (!root.has("capabilities")) return new Capabilities(false, false, false, false, false, false, false, false, false, false);
             JsonObject caps = object(root.get("capabilities"));
             JsonElement enabled = caps.get("inbox.v1");
             return new Capabilities(enabled != null && bool(enabled),
@@ -106,7 +108,9 @@ public final class PremiumInboxWire {
                     caps.has("work-classification.v1") && bool(caps.get("work-classification.v1")),
                     caps.has("session-management.v1") && bool(caps.get("session-management.v1")),
                     caps.has("password-change.v1") && bool(caps.get("password-change.v1")),
-                    caps.has("global-unread.v1") && bool(caps.get("global-unread.v1")));
+                    caps.has("global-unread.v1") && bool(caps.get("global-unread.v1")),
+                    caps.has("premium-wss.v1") && bool(caps.get("premium-wss.v1")),
+                    caps.has("reaction.v1") && bool(caps.get("reaction.v1")));
         } catch (RuntimeException invalid) { throw new IOException("Invalid capabilities", invalid); }
     }
     static long bigint(String value) {

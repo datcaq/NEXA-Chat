@@ -1,6 +1,9 @@
 package com.nexa.chat.feature.messaging.realtime;
 
 import android.util.Log;
+import com.nexa.chat.feature.messaging.advanced.ServingPremium;
+import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Type;
 import com.nexa.chat.feature.messaging.inbox.PremiumInboxWire;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.google.gson.*;
@@ -40,7 +43,9 @@ public class GroupLifecycleExecutableTest {
         final OkHttpClient publisher;
         final String release, refresh;
         final BlockingQueue<String> events=new LinkedBlockingQueue<>();
-        WebSocket socket;
+        volatile WebSocket socket;
+        volatile Response handshake;
+        PremiumInboxWire.Capabilities caps;
         UUID generation;
         Client(int port,OkHttpClient template,JsonObject login,String release) throws Exception {
             this.release=release;
@@ -77,11 +82,20 @@ public class GroupLifecycleExecutableTest {
         GroupCandidateWire authority(UUID room) throws Exception {
             return new GroupCandidateWire(room,scope.account(),scope.sessionId(),get(GROUPS+"/"+room+"/membership-authority"));
         }
-        void connect() throws Exception {
+        void connect() throws Exception { connect(false); }
+        void connect(boolean premium) throws Exception {
             UUID old=generation;
             if(socket!=null) socket.cancel();
             events.clear();
-            socket=http.newWebSocket(new Request.Builder().url(origin.resolve("/realtime")).build(),new WebSocketListener(){
+            var upgrade=new Request.Builder().url(origin.resolve("/realtime"));
+            handshake=null;
+            if(premium){
+                caps=PremiumInboxWire.capabilities(get("/api/v1/capabilities").toString());
+                assertTrue(caps.premiumWss && caps.reaction && caps.receipt);
+                ServingPremium.offer(upgrade,caps);
+            }
+            socket=http.newWebSocket(upgrade.build(),new WebSocketListener(){
+                public void onOpen(WebSocket ws,Response response){if(ws==socket) handshake=response;}
                 public void onMessage(WebSocket ws,String text){if(ws==socket) events.add(text);}
             });
             var ready=frame("connection.ready");
@@ -189,9 +203,121 @@ public class GroupLifecycleExecutableTest {
                 b.request("POST",path+"/"+op+"/accept",null,200);
                 return;
             }
+            if("premium".equals(mode)){
+                try(Client legacy=new Client(36443,client,cfg.getAsJsonObject("c"),release)){
+                    var disabled=PremiumInboxWire.capabilities(legacy.get("/api/v1/capabilities").toString());
+                    assertFalse(disabled.premiumWss || disabled.reaction || disabled.receipt);
+                }
+                try(Client outsider=new Client(36444,client,cfg.getAsJsonObject("c"),release)){
+                    premium(a,b,outsider,false);
+                    premium(a,b,outsider,true);
+                }
+                return;
+            }
             if("receipts".equals(mode)){ receipts(a,b); return; }
             if(checkDirect) direct(a,b); else exercise(a,b);
         }
+    }
+
+    private static ServingPremium bind(Client c,UUID room,boolean group) throws Exception {
+        var item=inboxItem(c,room);
+        var admission=new ChatAdmission(c.scope,group?Type.GROUP:Type.DIRECT,room,
+                id(item,group?"membershipPeriod":"directAuthorityId"),item.get("visibilityRevision").getAsLong());
+        c.connect(true);
+        UUID gen=c.generation;
+        UUID subscription=directSubscribe(c,room);
+        return new ServingPremium(admission,c.caps,c.handshake,gen,subscription,
+                ()->gen.equals(c.generation) && c.socket!=null);
+    }
+
+    private static JsonObject readReaction(Client client,ServingPremium port,UUID mid) throws Exception {
+        var result=port.refresh(client.http,client.origin,mid);
+        assertNotNull(port.get(mid));
+        return result;
+    }
+
+    private static void changed(Client c,ServingPremium port,UUID mid) throws Exception {
+        var input=c.events.poll(12,TimeUnit.SECONDS);
+        assertNotNull("summary timeout",input);
+        var event=JsonParser.parseString(input).getAsJsonObject();
+        assertFalse(port.invalidate(randomUUID(),event));
+        assertTrue("invalid summary",port.invalidate(c.generation,event));
+        assertFalse(port.invalidate(c.generation,event));
+        assertNull(port.get(mid));
+    }
+
+    private static UUID premiumText(Client a,Client b,ServingPremium port,UUID room,boolean group) throws Exception {
+        String path=(group?GROUPS:"/api/v1/conversations")+"/"+room+"/messages";
+        UUID mid=group?id(Client.execute(a.http,a.authority(room).rest(a.origin,randomUUID(),"Premium control"),201)
+                .getAsJsonObject(),"messageId"):sendText(a,inboxItem(a,room),path);
+        var live=b.frame("timeline.live");
+        int matches=0;
+        for(var entry:b.get(path).getAsJsonArray("items")){
+            var row=entry.getAsJsonObject();
+            if(mid.equals(id(row,"messageId"))){
+                assertTrue(port.metadata(live,mid,row.get("serverSequence").getAsString()));
+                matches++;
+            }
+        }
+        assertEquals(1,matches);
+        return mid;
+    }
+
+    private static void premium(Client a,Client b,Client outsider,boolean group) throws Exception {
+        UUID room;
+        if(group){
+            room=create(a);
+            join(a,b,room);
+            Client.execute(a.http,a.authority(room).rest(a.origin,randomUUID(),"Inbox control"),201);
+        } else {
+            room=id(a.request("POST","/api/v1/conversations/direct",json("peerUserId",b.scope.account()),200)
+                    .getAsJsonObject(),"id");
+        }
+        UUID mid;
+        try(var viewer=bind(b,room,group);var author=bind(a,room,group)){
+            mid=premiumText(a,b,viewer,room,group);
+            Log.i(TAG,"Premium metadata matched group="+group);
+            var initial=readReaction(b,viewer,mid);
+            assertEquals("0",initial.get("revision").getAsString());
+            Client.execute(outsider.http,viewer.request(outsider.origin,mid,null,null,null),404);
+            String revision="0";
+            for(String emoji:new String[]{"👍","❤️","😆","😮","😢","😡",null}){
+                var request=viewer.request(b.origin,mid,randomUUID(),revision,emoji);
+                var dto=Client.execute(b.http,request,200).getAsJsonObject();
+                changed(b,viewer,mid);
+                assertEquals(dto,readReaction(b,viewer,mid));
+                assertEquals(emoji,viewer.get(mid).mine);
+                if("0".equals(revision)){
+                    assertEquals(dto,Client.execute(b.http,request,200));
+                    Client.execute(b.http,viewer.request(b.origin,mid,randomUUID(),revision,emoji),409);
+                }
+                revision=dto.get("revision").getAsString();
+                var peer=readReaction(a,author,mid).getAsJsonObject("counts");
+                assertEquals(group||emoji==null?json():json(emoji,"1"),peer);
+            }
+            Log.i(TAG,"Six emojis, removal, replay, conflict, outsider denied group="+group);
+            var mutate=author.request(a.origin,mid,randomUUID(),"0","👍");
+            Client.execute(a.http,mutate,200);
+            if(!group) changed(b,viewer,mid);
+            var updated=readReaction(b,viewer,mid);
+            assertEquals(revision,updated.get("revision").getAsString());
+            assertEquals(group?json():json("👍","1"),updated.getAsJsonObject("counts"));
+            if(group) premiumText(a,b,viewer,room,true);
+        }
+        try(var again=bind(b,room,group)){
+            readReaction(b,again,mid);
+            assertEquals(group?0:1,again.get(mid).counts.size());
+            premiumText(a,b,again,room,group);
+            if(group){
+                var period=b.authority(room).period;
+                a.request("DELETE",GROUPS+"/"+room+"/members/"+b.scope.account()+"/periods/"+period,null,204);
+                var retired=b.frame("subscription.retired");
+                assertEquals(room,id(retired,"conversationId"));
+                assertTrue(again.retire(retired));
+                assertNull(again.get(mid));
+            }
+        }
+        Log.i(TAG,"Premium reconnect and peer privacy PASS group="+group);
     }
 
     private static UUID directSubscribe(Client client, UUID room) throws Exception {
