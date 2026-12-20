@@ -26,11 +26,11 @@ python "$p/d/revoke.py" $rt
 ./launch.ps1 -Stop -Directory $rt
 ```
 
-Only the two progress nodes enable message requests, group closure and session-bound QR. Port 36443 remains the control. No new Package 2 capability or socket event is advertised. The original serving OpenAPI and event schema are under docs/architecture/tv3/final-runtime. See docs/architecture/tv3/package2 for the isolated OpenAPI supplement, vectors and registry. These routes are for isolated integration only. Capabilities remain unadvertised until client transport and discovery keys are aligned.
+For the optional isolated DIRECT relay see e/README.md before launch. Only the two progress nodes enable message requests, group closure and session-bound QR. Port 36443 remains the control. No new Package 2 capability or socket event is advertised. The original serving OpenAPI and event schema are under docs/architecture/tv3/final-runtime. See docs/architecture/tv3/package2 for the isolated OpenAPI supplement, vectors and registry. These routes are for isolated integration only. Capabilities remain unadvertised until client transport and discovery keys are aligned.
 
 TV1 should keep features hidden until discovery and policy approval. TV2 should retain the existing socket parser and coordinate request semantics and call transport before binding. No automatic consent or friendship. Test-only QR TTL is 300 seconds. The QR probe expires current disposable codes. Run only against this launcher.
 
-Migration inventory is under backend/src/main/resources/package2. The JAR applies 501–510 through package2_history in isolated mode. Version 506 replaces the owner assertion function for disbanded groups in this database only. Do not downgrade in place. Restore the original pre-upgrade backup into a fresh database if needed. upgrade.py compares populated tables before and after switching binaries and verifies a private dump clone. Its failure probe exercises transactional DDL, not a simulated failed Flyway deployment.
+Migration inventory is under backend/src/main/resources/package2. The JAR applies 501–512 through package2_history in isolated mode. Version 506 replaces the owner assertion function for disbanded groups in this database only. Do not downgrade in place. Restore the original pre-upgrade backup into a fresh database if needed. upgrade.py compares populated tables before and after switching binaries and verifies a private dump clone. Its failure probe exercises transactional DDL, not a simulated failed Flyway deployment.
 
 ## Approved C1 acknowledgment
 
@@ -52,18 +52,22 @@ Policy is approved. Final APK remains frozen. Use the authenticated isolated pro
 | C1 | Four-field fresh ACK, disband and ledger termination trigger | Active signaling and media disconnection |
 | C2 | Current OWNER can cancel former OWNER invitations | Android refetch |
 | D1 | Session-bound QR, rotation, expiry, explicit revoke, discoverability | Camera and gallery integration |
-| E1/E2 | Internal ledger and busy constraint, local WebRTC and SFU experiments | Authenticated NEXA signaling and media enforcement |
-| E3 | 30-second ringing, 90-day terminal batch, disband retirement | Scheduler, reconnect and participant signaling |
-| E4 | TLS TURN and local SFU experiments | Device testing, NEXA-issued credentials and infrastructure |
+| E1/E2 | Opt-in DIRECT relay, local WebRTC and SFU experiments | Device media enforcement and GROUP SFU |
+| E3 | 30-second ringing, 90-day terminal batch, disband retirement | Android reconnect and participant media |
+| E4 | TLS TURN and local SFU experiments | Android relay and infrastructure |
 
-Migration inventory: 501 requests, 502 account challenges, 503 group closure, 504 QR, 505 calls, 506 closed owner invariant, 507 request consent origin, 508 account grace, 509 QR issuing session, 510 call retirement. Migration 509 retires earlier unbound QR tokens. Use disposable local data only. See b/README.md and e/ICE.md before integration.
+Migration inventory: 501 requests, 502 account challenges, 503 group closure, 504 QR, 505 calls, 506 closed owner invariant, 507 request consent origin, 508 account grace, 509 QR issuing session, 510 call retirement, 511 isolated signaling, 512 admission order for new calls. Migration 509 retires earlier unbound QR tokens. Use disposable local data only. See b/README.md and e/ICE.md before integration.
 
 ## TV2 transport check
 
 From this checkout with Git object 1801c7275cc5e1192aa6e96ec5c47e9ae3fd8833, JDK 21 JAVA_HOME and GSON_JAR pointing at Gson 2.10.1, run `python "$p/a/tv2.py" $rt` after a/requests.py and before revoke. This compiles unchanged MessagingContract, PremiumInboxState and RequestTransport outside the checkout. A test exchange routes list/detail requests across two HTTPS nodes. It checks invalidation and subsequent refresh. Timing and mutations are deliberately unavailable in that bridge. Android expects exactly six request fields and a two-field page. Use X-Request-Created-At and X-Request-Expires-At from detail GET. REJECTED also returns X-Request-Rejected-At and X-Request-Resend-At. Parse UTC Instants. Refresh after reconnect and discard on scope changes or denial. Never treat a local clock as authorization. No installed TV2 HTTP timing bridge yet. Do not infer times from receipt of the page.
 
-CallAdmission and RealtimeCalling.Contract require local scope, negotiated protocol and connection generation. No installed Android codec or active NEXA call relay in this artifact. No public TURN lease. Android lease requires epoch milliseconds and at most 90000 ms. Host media checks do not establish signaling acceptance.
+CallAdmission and RealtimeCalling.Contract require local scope, negotiated protocol and connection generation. The opt-in relay and lease issuer are isolated probes. See e/README.md. No public calling capability. Android lease requires epoch milliseconds and at most 90000 ms. Host media checks do not establish signaling acceptance.
 
 ## Evidence scope
 
 probes.tsv records the 1e5ff296 upgrade suite, including its initial QR failure. See the 08725f33 release for previous hashes. results.json, suites.tsv and EVIDENCE.sha256 cover the new source. The intermediate b224f36c full run timed out waiting for GROUP 503. One standalone run skipped 12 GROUP cases without the runner. Use the full XML totals. The first focused run returned ENDED instead of MISSED when ordering recent calls. The test now fixes chronological fixture times and checks both ID and state. The exact cause of the original clock/order discrepancy is unconfirmed. Portable rerun checks are in portable.json in Git, outside the ZIP.
+
+## Current evidence
+
+For the 6a39379a isolated artifact, see portable.json in Git for hashes and test outcomes. The first post-rotation verification returned 404. A second run of unchanged d/identity.py succeeded. The cause remains unresolved. GROUP lock timeout is also historically unresolved. No timeout assertion changed. For populated 510 to 512 use upgrade510.py before and after changing only the mounted artifact on a private copy. The script requires a disposable lab seeded with c/closure.py. Do not use against shared environments.

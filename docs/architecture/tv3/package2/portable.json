@@ -1,27 +1,24 @@
 {
-  "status": "PACKAGE2_PARTIAL",
-  "C1": "EXECUTABLE_VERIFIED isolated TEXT ACK",
-  "jar": "71478c2d3ba91816d4e1255f7ac9f3e023ee7b5f49f83eab604fa5703a04540c",
-  "zip": "2e4edb04ef8d6e8b3e37509b44cfe0cb71d6b53539cddc0fd7b14772a582f211",
-  "testedSource": "834c6630aa58d075af7c5c6caf6779341a83b6db",
+  "testedSource": "6a39379a3a5a30b4cf283242c1157de1378a191d",
+  "jar": "693533ea380d135b8ee2a411c40df205b04392c0974a4e0efd887c972ba7c225",
+  "zip": "3674245497ada440cde1643143cfa7c21f65c5a03e2a2516d29f4d5dcf078901",
+  "status": "PARTIAL",
   "logs": {
-    "f4z-start.log": {
-      "sha256": "a9c25c7588f1c3e6e7c1abb21a00f3116d713d64f3f3a8145027555598744817",
-      "exit": 0,
+    "start": {
+      "hash": "3e8d8913600a0ad6b1ce2e5a13577e9139cedf0ce882f889bcf19b07d7155f72",
       "checks": [
         "PASS three independent logins without pre-authorized pairs"
       ]
     },
-    "f4z-cross.log": {
-      "sha256": "7fc09ec6f4e7742e6260c5a2e005997272224fa0eb689ae773d429282d05f893",
-      "exit": 0,
+    "cross": {
+      "hash": "f07b9a302d8295d7adc95a2947a4e5933fe6126df323f264b27eb45882e791b1",
       "checks": [
         "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
-        "PASS reconnect denied 2026-12-20T11:32:22.419268+00:00",
+        "PASS reconnect denied 2026-12-20T12:25:17.113299+00:00",
         "PASS retired period LEFT duplicate 204, stale REST 404",
         "PASS commit, node 2 history before LIVE 6",
         "PASS G14 new period, gap hidden, first LIVE and single history row 6",
-        "PASS reconnect denied 2026-12-20T11:32:29.690667+00:00",
+        "PASS reconnect denied 2026-12-20T12:25:22.709598+00:00",
         "PASS retired period REMOVED duplicate 204, stale REST 404",
         "PASS transfer retry, conflict and reverse ownership",
         "PASS cross-node burst B>A ['7', '8', '9', '10']",
@@ -30,34 +27,26 @@
         "PASS restart, history reconciliation, new generation LIVE"
       ]
     },
-    "f4z-identity.log": {
-      "sha256": "6c946ee7ab06e565c120fe00fc2a67cbb187b258bcd9c11d67e411dcdfb79936",
-      "exit": 0,
+    "relay": {
+      "hash": "7cc2319f6d218cfa943fc7b44ed4f94d295343ce26c35cf2bd01f538643d89dd",
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "PASS QR current DISCOVER, cross-node, self, tamper, purpose, replace, expiry, legacy disabled"
+        "PASS cross-node 36444 INVITE retry busy ACCEPT OFFER ANSWER ICE and both leases",
+        "PASS hangup, terminal ICE and lease denial, current history",
+        "PASS cross-node 36445 INVITE retry busy ACCEPT OFFER ANSWER ICE and both leases",
+        "PASS hangup, terminal ICE and lease denial, current history",
+        "PASS REJECT",
+        "PASS CANCEL",
+        "PASS 30s ring timeout and recipient missed history",
+        "PASS concurrent HANGUP HANGUP ENDED",
+        "PASS concurrent CANCEL ACCEPT ACCEPTED",
+        "PASS renewal, lease throttle, reconnect, stale generation and retired session binding",
+        "PASS revoked peer denies both leases and fresh signaling",
+        "PASS verified signaling vectors 114"
       ]
     },
-    "f4z-closure.log": {
-      "sha256": "43a9039e5320b4622043852dfeb56a76c45c07e484f089fb6fb8f4315b74bb7a",
-      "exit": 0,
-      "checks": [
-        "PASS fresh A/B derived disclosure and history without policy seed",
-        "PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial"
-      ]
-    },
-    "f4z-off.log": {
-      "sha256": "42fbf64c492fd83fb56ff2c66b637b1e8cc9fc6d64bbebf204b8bd962368050c",
-      "exit": 0,
-      "checks": [
-        "PASS fresh A/B derived disclosure and history without policy seed",
-        "PASS gated modules absent 36444",
-        "PASS gated modules absent 36445"
-      ]
-    },
-    "f4z-race.log": {
-      "sha256": "ba48ab1b43fe70d368229c693fddd2a9b41513d0d35ee8ea34f9d96039d8b88b",
-      "exit": 0,
+    "race": {
+      "hash": "0ef5e3d07ddb53e8432613888c186c3322d0e098fe6201e79f0fcb6d4ea1da71",
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
         "cancel/accept (204, 409) CANCELLED",
@@ -65,88 +54,153 @@
         "PASS cancel/accept and disband/send database consistency"
       ]
     },
-    "f4z-send.log": {
-      "sha256": "ee20566425b1876ef0d205af6eb3cb66af1ff34997c75a139c3eef73866e1ca6",
-      "exit": 0,
+    "session": {
+      "hash": "54ac294b34ac3f5e3fb857662d37ea1f56ef9194a3845a0e787110df7ee56270",
+      "checks": [
+        "PASS 300 seconds, parallel rotation, repeated scan, explicit revoke and issuing-session logout"
+      ]
+    },
+    "identity": {
+      "hash": "4a9f958a6a66ebdcc03d492a05b4bd1a369741843291fc4cdb628d580d41a7fa",
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "waiter 51 blocking chain root 594 any",
-        "waiter 55 blocking chain root 51 exact",
-        "waiter 55 blocking chain root 587 any",
-        "waiter 51 blocking chain root 55 exact",
+        "PASS QR current DISCOVER, cross-node, self, tamper, purpose, replace, expiry, legacy disabled"
+      ]
+    },
+    "closure": {
+      "hash": "f4f74256f24c415a7ddcf271fcf68367067f0fc511cb4cc935fd21becdb64d55",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial"
+      ]
+    },
+    "send": {
+      "hash": "b04ce6ba8bb64b42db13b1782780406587d5e9d9b33fd54210f8e51afb6015d5",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "waiter 62 blocking chain root 636 any",
+        "waiter 58 blocking chain root 62 exact",
+        "waiter 58 blocking chain root 622 any",
+        "waiter 62 blocking chain root 58 exact",
         "independent committed snapshot before closure 1|1|0",
         "HTTP 204 201 durable state 1|1|1",
         "WITNESS send retry concealed, no duplicate, subscription retired"
       ]
     },
-    "f4z-close.log": {
-      "sha256": "6afa83920a5158e2a2ee08f9e81d1e85e99601faaed1c1261c4fe12e7bf3e70e",
-      "exit": 0,
+    "close": {
+      "hash": "d25756607e2cd5d06f0b0ef195286d2b602921f604046cd3cd19f896949734b7",
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "waiter 55 blocking chain root 650 any",
-        "waiter 51 blocking chain root 55 any",
+        "waiter 57 blocking chain root 692 any",
+        "waiter 62 blocking chain root 57 any",
         "HTTP 204 404 durable state 0|0|1",
         "WITNESS close retry concealed, no duplicate, subscription retired"
       ]
     },
-    "f4z-revoke.log": {
-      "sha256": "caaeb9ea30cf430fa3e507399a9918b42a1d91ad2a18a749eed0df5dedf7d7b0",
-      "exit": 0,
+    "revoke": {
+      "hash": "821df1d684f3245a6492ca89027957aad9b71081323f20c3f572652ee9ef8895",
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "waiter 51 blocking chain root 720 any",
-        "waiter 55 blocking chain root 51 exact",
-        "waiter 55 blocking chain root 713 any",
-        "waiter 51 blocking chain root 55 exact",
+        "waiter 62 blocking chain root 762 any",
+        "waiter 58 blocking chain root 62 exact",
+        "waiter 58 blocking chain root 755 any",
+        "waiter 62 blocking chain root 58 exact",
         "independent committed snapshot before closure 1|1|0",
         "HTTP 204 401 durable state 1|1|1",
         "WITNESS revoke retry concealed, no duplicate, subscription retired"
       ]
     },
-    "f4z-session.log": {
-      "sha256": "95f820e56f98a0980bbd2bc637a6b3960fea2e114382156e043a77102327427c",
-      "exit": 0,
-      "checks": [
-        "PASS 300 seconds, parallel rotation, repeated scan, explicit revoke and issuing-session logout"
-      ]
-    },
-    "f4z-requests.log": {
-      "sha256": "7d695627006899d95c70a26979b2bf5e125e93cea9e96962f1d794e05232f112",
-      "exit": 0,
-      "checks": [
-        "PASS pending isolation, reverse conflict, rejection, TTL, cooldown, actor/direction cursor, unread",
-        "PASS explicit initiator OPEN without reciprocal OPEN or SEND"
-      ]
-    },
-    "f4z-former.log": {
-      "sha256": "9dc975391ded4c91a28ce76c5b6ebf4fccd1d33c90047b890b98e81982f92acf",
-      "exit": 0,
+    "media": {
+      "hash": "99515e33191c1e679ee56de836627410e5af867200064c718ce8c18b12af6548",
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "PASS current OWNER cancels former OWNER invitation, cross-node retry, stale and accepted denial"
+        "waiter 57 blocking chain root 818 any",
+        "waiter 62 blocking chain root 57 any",
+        "HTTP 204 NOT_FOUND durable state 0|0|1",
+        "WITNESS media retry concealed, no duplicate, subscription retired"
       ]
     },
-    "f4z-timing.log": {
-      "sha256": "bfafbd3a480e02202fb8be4d9279e7bbbd9ea9c83d2d678e65f98819eced42aa",
-      "exit": 0,
+    "mutation": {
+      "hash": "5b080cad3a7091efbd8312722321df494ce4249a1685f02c4f121054c96c9f39",
       "checks": [
-        "PASS two-node authoritative UTC timing, 7d TTL, 24h cooldown, unchanged JSON and unrelated denial"
+        "PASS pinned TV2 SEND REJECT cooldown SEND ACCEPT revision timing paging refetch and scope retirement"
       ]
     },
-    "f4z-tv2.log": {
-      "sha256": "11289fd7910c0ee1d0871e01eeac1330a7daa058e7c7d6396e74457e07d2d1ff",
-      "exit": 0,
+    "premium": {
+      "hash": "3478637ecc360b7e6f743eda25911cf04b859f7e7b251eb2d49a7e95eea9c329",
       "checks": [
-        "PASS TV2 pinned RequestTransport JVM live HTTPS list/detail/invalidate/refetch across replicas"
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 9 False",
+        "PASS unsolicited DIRECT 36444 36445 [('TEXT', '4'), ('LOCATION', '5'), ('VOICE', '6'), ('MEDIA', '7'), ('TEXT', '8')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 9 False",
+        "PASS unsolicited DIRECT 36445 36444 [('TEXT', '9'), ('LOCATION', '10'), ('VOICE', '11'), ('MEDIA', '12'), ('TEXT', '13')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 7 True",
+        "PASS unsolicited GROUP 36444 36445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 7 True",
+        "PASS unsolicited GROUP 36445 36444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C"
       ]
     },
-    "f4z-bridge.log": {
-      "sha256": "98bcdeb6251f309c0b3288f07312fb2159f4aa88bbcb28e43d8acb212f431fea",
-      "exit": 0,
+    "block": {
+      "hash": "5125bf6afec14996c273047d735ef08e99fe96a23554b4188a3f2487bb0e3b51",
       "checks": [
-        "PASS TV2 dispatcher JVM mapping, ANSWER, ICE, generation and duplicate rejection. Synthetic peer only."
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS unauthorized C, block retires both subscriptions, denies both leases and releases call"
+      ]
+    },
+    "restore": {
+      "hash": "a31234a6d2ad3beb93cf44f8eecb9817fdccc227542436461dd7036b223252ae",
+      "checks": [
+        "PASS pg_dump and pg_restore 25 tables",
+        "PASS clone DDL rollback"
+      ]
+    },
+    "files": {
+      "hash": "7d2c98d39f25d974249ab82b45cf39b8cb370b132454c3d2494ec20123059bcd",
+      "checks": [
+        "PASS restored 13 table digests including Flyway lineage on isolated clone",
+        "PASS clone GROUP and VOICE byte checksums with linkage",
+        "PASS populated typed data rejected by migration precondition on restored clone"
+      ]
+    },
+    "upclosure": {
+      "hash": "75454e36f714fe550d38705dcf64c034c24155c474ff61f5630616472c8128d8",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial"
+      ]
+    },
+    "before": {
+      "hash": "c4ed6197aaa9dd3ec41ae5a8ca26d58371aaddf97a3a80f9e88902121e91bc73",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS 510 populated with users, accounts, membership, DIRECT and closures"
+      ]
+    },
+    "after": {
+      "hash": "8a786cde170899614181ef0fa5c138fa31fc1e92d478962831d0074de4dfa6b0",
+      "checks": [
+        "PASS 510 to 512 migration on populated database, 5 table digests preserved"
+      ]
+    },
+    "sfu": {
+      "hash": "4fa45de62e7e5ba1a4a601a05cc85a1641eaaa1dc873aaae3e13fbab68ac4f03",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS SFU local server eviction for leave/remove, period rotation and room deletion after disband"
       ]
     }
+  },
+  "priorFailures": {
+    "initial QR verify HTTP 404, unmodified retry passed, unresolved": "b4805a07b37b6653b0f43b9a83cf8070bd68bba684eb53870d2f0ca2f3485bce",
+    "clock order before V512": "fda9343074b150746c3223ec9bcdf2ecc78e23f3366295eac780572da133b44a",
+    "local subscription retirement before notification fix": "0399ab9321e0688d284359bf79cb6f1ec3cbc83d6885733f76d4b4bb1fe55440"
   }
 }
