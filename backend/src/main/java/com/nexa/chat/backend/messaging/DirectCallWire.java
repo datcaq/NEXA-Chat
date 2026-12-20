@@ -377,7 +377,41 @@ final class DirectCallWire {
       return Map.of("type","call.history","items",rows,"connectionGeneration",ch.gen(),"conversationId",b.room());
     });
   }
+  // Timing hints only. Never substitute a local timer for the shared PostgreSQL gate.
+  record Issuance(UUID call,Channel channel){}
+  private final Map<Issuance,Long> hints=Collections.synchronizedMap(new LinkedHashMap<>(){
+    @Override protected boolean removeEldestEntry(Map.Entry<Issuance,Long> e){return size()>1024;}
+  });
+  static boolean renewalWindow(long elapsed){
+    return elapsed>=5_000_000_000L && elapsed<90_000_000_000L;
+  }
   Object lease(Authentication auth,Channel ch,UUID call){
+    var key=new Issuance(call,ch);
+    Long stamp=hints.get(key);
+    if(stamp!=null && renewalWindow(System.nanoTime()-stamp) && hints.remove(key,stamp)){
+      long wait=calls.admitted(auth,ch.binding(),a->{
+        var me=source(a,ch);calls.ledger().lock(a.binding().room());
+        var other=peer(me,call);
+        calls.ledger().signalScope(a,actor(other),call);
+        return db.queryForObject("""
+          select coalesce(ceil(extract(epoch from
+            ((case when caller=? then caller_lease else peer_lease end)+interval '5 seconds'-clock_timestamp()))*1000),0)::bigint
+          from p2_call_route where call_id=?
+          """,Long.class,a.user(),call);
+      });
+      if(wait>0 && wait<=5000){
+        if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+          throw UNAVAILABLE.failure();
+        try{Thread.sleep(wait+1);}
+        catch(InterruptedException stopped){Thread.currentThread().interrupt();throw UNAVAILABLE.failure();}
+      }
+    }
+    // Re-enter the entire authorization path, including charge(), after any clock catch-up.
+    Object response=issue(auth,ch,call);
+    hints.put(key,System.nanoTime());
+    return response;
+  }
+  private Object issue(Authentication auth,Channel ch,UUID call){
     var principal=DirectVerifiedPrincipal.from(auth);
     return calls.admitted(auth,ch.binding(),a->{
       var me=source(a,ch);calls.ledger().lock(a.binding().room());
