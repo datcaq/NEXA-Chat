@@ -184,6 +184,13 @@ final class ContactsService {
     reader.lockAccounts(pairs);
   }
 
+  void verifyQrViewer(VerifiedCaller actor, UUID peer) {
+    if (actor.userId().equals(peer)) throw ContactsFailure.NOT_FOUND.error();
+    var pair = pair(actor.userId(), peer);
+    lock(actor, List.of(pair));
+    discover(actor, pair);
+  }
+
   private void lockSession(VerifiedCaller actor) {
     if (!actor.withinTokenLifetime() || !sessions.lockCurrentSession(actor.userId(), actor.sessionId()) || !actor.withinTokenLifetime()) {
       throw ContactsFailure.UNAUTHENTICATED.error();

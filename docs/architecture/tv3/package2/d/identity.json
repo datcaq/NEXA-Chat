@@ -1,0 +1,19 @@
+{
+  "status": "ISOLATED_ONLY",
+  "reference": "0c95bd3a QrInvitationAdapter",
+  "capability": null,
+  "auth": "Bearer session",
+  "issue": "POST /api/v1/identity-codes -> 200 {opaque:string,expiresAt:epochMillis}",
+  "verify": "POST /api/v1/identity-codes/verify -> 200 {peer:UUID,expiresAt:epochMillis}",
+  "invalid": {
+    "opaque": "nexa.invite.v1.invalid"
+  },
+  "errors": [
+    400,
+    401,
+    404,
+    503
+  ],
+  "replay": "Until replaced, account disabled or expired. Recheck DISCOVER each scan. No grants. New issue rotates.",
+  "ttl": "Explicit per disposable deployment"
+}
