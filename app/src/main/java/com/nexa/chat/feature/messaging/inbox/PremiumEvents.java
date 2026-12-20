@@ -75,7 +75,10 @@ public final class PremiumEvents {
             String actual = string(frame, "visibilityRevision");
             PremiumInboxWire.bigint(actual);
             if (!visibility.equals(actual)) return true;
-            if (!events.add(event) || revision <= revisions.getOrDefault(kind, -1L)) return false;
+            if (!events.add(event)) return false;
+            // Distinct reaction changes can share the actor revision. Only invalidate, never apply a delta.
+            if ("SUMMARY_CHANGED".equals(kind) && caps.premiumWss && caps.reaction) return true;
+            if (revision <= revisions.getOrDefault(kind, -1L)) return false;
             revisions.put(kind, revision);
             return true;
         } catch (RuntimeException malformed) { return false; }

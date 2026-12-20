@@ -26,7 +26,7 @@ public final class DirectChatDialog {
 
     public static void show(AppCompatActivity host, DirectChatViewModel model, String title, Runnable onDismiss) {
         var tools = model.tools();
-        showScoped(host,model,onDismiss,tools == null ? null : tools.actions(),null,title);
+        showScoped(host,model,onDismiss,tools == null ? model.servingActions() : tools.actions(),null,title);
     }
 
     /** Ports are supplied only after contract negotiation. Legacy callers never advertise support. */
@@ -167,7 +167,9 @@ public final class DirectChatDialog {
                                     previous.own,previous.displayedAt,row.own,row.displayedAt),
                             next == null || !com.nexa.chat.ui.MessageRun.adjacent(
                                     row.own,row.displayedAt,next.own,next.displayedAt),null);
-                    if (reader != null && reader.active()) timeline.observeBubble(bubble, visible);
+                    if (reader != null && reader.active()) {
+                        timeline.observeBubble(bubble, () -> { visible.run(); reader.reactionsFor(row.id); });
+                    }
                 }
                 if (row.own && reader != null && reader.active()) {
                     var evidence = reader.receipt(row.id);

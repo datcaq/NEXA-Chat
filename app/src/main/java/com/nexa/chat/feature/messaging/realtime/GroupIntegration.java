@@ -272,8 +272,10 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                     reader.close();
                     tools = null;
                 }
-                Socket opened = tools != null && dial instanceof ScopedDial
-                        ? ((ScopedDial) dial).open(inbound, tools.protocol()) : dial.open(inbound);
+                String protocol = tools != null ? tools.protocol()
+                        : reader != null && reader.premiumSocket() ? "nexa.premium.v1" : null;
+                Socket opened = protocol != null && dial instanceof ScopedDial
+                        ? ((ScopedDial) dial).open(inbound, protocol) : dial.open(inbound);
                 if (opened == null) end();
                 else if (!active()) opened.close();
                 else socket = opened;
@@ -478,6 +480,10 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (ticket == null) { end(); return; }
             loading = false;
             if (reader != null && admitted()) {
+                if (reader.premiumSocket()) {
+                    if (socket == null || !socket.premium()) { end(); return; }
+                    reader.negotiatedServing();
+                }
                 reader.unreadInvalidation().run();
                 reader.history(group, authority.period, Long.toString(authority.revision), persisted);
                 if (reader.tools() != null) {

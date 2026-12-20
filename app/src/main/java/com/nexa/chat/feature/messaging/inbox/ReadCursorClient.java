@@ -112,9 +112,33 @@ public final class ReadCursorClient implements AutoCloseable {
 
     public void onInvalidated(java.util.function.Consumer<Failure> callback) { invalidate = callback; }
 
+    private ServingReactions serving;
+    public boolean premiumSocket() { return active() && tools == null && capabilities.inbox && capabilities.cursor && capabilities.premiumWss; }
+
+    public com.nexa.chat.feature.messaging.advanced.MessageActions servingActions() {
+        if (!premiumSocket() || !capabilities.reaction || admission() == null) return null;
+        if (serving == null) serving = new ServingReactions(http, origin, main, admission,
+                () -> active() ? admission : null, () -> retireAndRefresh(Failure.DENIED));
+        return serving.actions;
+    }
+
+    public void negotiatedServing() {
+        if (serving != null && premiumSocket()) serving.connected();
+    }
+
+    public void reactionsFor(UUID id) {
+        if (serving != null && active()) serving.visible(id);
+    }
+
     public void event(String text, boolean negotiated) {
-        if (active() && events.invalidates(text, negotiated, capabilities, conversation, group, lineage, visibility))
+        if (!active() || !events.invalidates(text, negotiated, capabilities, conversation, group, lineage, visibility)) return;
+        var frame = JsonParser.parseString(text).getAsJsonObject();
+        if (!premiumSocket() || !visibility.equals(frame.get("visibilityRevision").getAsString())) {
             retireAndRefresh(Failure.CHANGED);
+            return;
+        }
+        if (serving != null && "SUMMARY_CHANGED".equals(frame.get("kind").getAsString())) serving.refresh();
+        badge.run();
     }
 
     private void retireAndRefresh(Failure failure) {
@@ -328,6 +352,8 @@ public final class ReadCursorClient implements AutoCloseable {
         delivered.clear();
         receipts.clear();
         closed = true;
+        if (serving != null) serving.close();
+        serving = null;
         admission = null;
         var bound = tools;
         tools = null;

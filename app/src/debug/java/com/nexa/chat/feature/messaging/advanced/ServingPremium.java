@@ -87,20 +87,7 @@ public final class ServingPremium implements AutoCloseable {
         if(!active() || repository==null || !origin.isHttps()
                 || !(origin.host().equals("127.0.0.1") || origin.host().equals("10.0.2.2"))
                 || (origin.port()!=36444 && origin.port()!=36445)) throw new IllegalStateException();
-        String path="/api/v1/"+(group?"groups/":"conversations/")+scope.conversation+"/messages/"+message+"/reactions";
-        var builder=new Request.Builder().url(origin.resolve(path))
-                .header(group?"X-Membership-Period":"X-Direct-Authority",scope.lineage.toString())
-                .header("X-Visibility-Revision",Long.toString(scope.visibility));
-        if(operation!=null){
-            if(!revision.matches("0|[1-9][0-9]{0,18}") || (emoji!=null && !EMOJI.contains(emoji)))
-                throw new IllegalArgumentException();
-            var body=new JsonObject();
-            body.addProperty("operationId",operation.toString());
-            body.addProperty("expectedRevision",revision);
-            body.addProperty("emoji",emoji);
-            builder.put(RequestBody.create(body.toString(),MediaType.get("application/json")));
-        }
-        return builder.build();
+        return ServingReactionWire.request(origin,scope,message,operation,revision,emoji);
     }
 
     public synchronized boolean retire(JsonObject event){
@@ -150,16 +137,7 @@ public final class ServingPremium implements AutoCloseable {
 
     synchronized ReactionRepository.Aggregate reconcile(UUID message,JsonObject dto){
         if(!active() || repository==null) throw new IllegalStateException();
-        if(dto.size()!=5 || !message.toString().equals(string(dto,"messageId"))
-                || !(group?"SELF_ONLY":"DIRECT_VISIBLE").equals(string(dto,"scope")))
-            throw new IllegalArgumentException();
-        String mine=dto.get("mine").isJsonNull()?null:string(dto,"mine");
-        var counts=new HashMap<String,String>();
-        var raw=dto.getAsJsonObject("counts");
-        for(String key:raw.keySet()) counts.put(key,string(raw,key));
-        if(group && !(mine==null?counts.isEmpty():counts.equals(Map.of(mine,"1"))))
-            throw new IllegalArgumentException();
-        var row=repository.decode(message,string(dto,"revision"),counts,mine);
+        var row = ServingReactionWire.decode(repository,group,message,dto);
         repository.refresh(scope,row);
         return repository.get(message);
     }

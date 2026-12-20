@@ -93,6 +93,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private final java.util.Map<UUID, UUID> acknowledged = new java.util.HashMap<>();
     private WebSocket socket;
     com.nexa.chat.feature.messaging.advanced.ChatTools tools;
+    boolean servingPremium;
     private boolean labEcho;
     private String echoedProtocol;
     private RealtimeCalling calling;
@@ -169,6 +170,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         var upgrade = request(url("realtime"));
         labEcho = false;
         if (tools != null) upgrade.header("Sec-WebSocket-Protocol", tools.protocol());
+        else if (servingPremium) upgrade.header("Sec-WebSocket-Protocol", "nexa.premium.v1");
         socket = http.newWebSocket(upgrade.build(), new Frames(current));
     }
 
@@ -207,6 +209,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
             String protocol = echo || negotiated ? response.header("Sec-WebSocket-Protocol") : null;
             serial.execute(() -> {
                 if (active(current) && source == socket) {
+                    if (servingPremium && !negotiated) { source.cancel(); recover(); return; }
                     labEcho = echo;
                     echoedProtocol = protocol;
                 }

@@ -112,6 +112,10 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
 
     private Runnable refreshBadge = () -> {};
 
+    com.nexa.chat.feature.messaging.advanced.MessageActions servingActions() {
+        return reader == null || expectedGrant == null || expectedConversation == null ? null : reader.servingActions();
+    }
+
     public void bindReader(com.nexa.chat.feature.messaging.inbox.ReadCursorClient reader) {
         this.reader = reader;
         refreshBadge = reader==null ? () -> {} : reader.unreadInvalidation();
@@ -252,6 +256,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                     state = updated;
                     if (updated == DirectRealtimeClient.State.CONNECTING) rows.clear();
                     if (updated == DirectRealtimeClient.State.READY) {
+                        if (reader != null) reader.negotiatedServing();
                         attempts = 0;
                         refreshBadge.run();
                     }
@@ -301,6 +306,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                 if (reader != null && accepted.accepts()) reader.scopedHistory(request, conversation, authority);
             };
             transport.tools = tools();
+            transport.servingPremium = reader != null && reader.premiumSocket();
             transport.connect();
         } catch (IllegalArgumentException malformed) {
             state = DirectRealtimeClient.State.RECOVERY_REQUIRED;

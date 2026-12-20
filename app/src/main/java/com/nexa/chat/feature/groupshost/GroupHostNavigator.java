@@ -114,7 +114,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                           Runnable onDismiss, ReadCursorClient reader, String title) {
         var tools = reader == null ? null : reader.tools();
         openScoped(host,conversationId,expectedPeriod,onDismiss,reader,
-                tools == null ? null : tools.actions(),null,title);
+                tools != null ? tools.actions() : reader == null ? null : reader.servingActions(),null,title);
     }
 
     /** No advanced ports are installed by the legacy or V3.2 capability set. */
@@ -503,7 +503,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 if (reader != null && reader.active()) {
                     Runnable observed = () -> {
                         if (current() && period != null && period.equals(session.period().orElse(null)))
-                            reader.visible(row.messageId);
+                            { reader.visible(row.messageId); reader.reactionsFor(row.messageId); }
                     };
                     if (reader.tools() != null && period != null && period.equals(expectedPeriod))
                         reader.tools().groupBubble(row.messageId, bubble, observed);
