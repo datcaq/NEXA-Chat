@@ -49,6 +49,11 @@ public class GroupLifecycleExecutableTest {
         volatile Response handshake;
         PremiumInboxWire.Capabilities caps;
         UUID generation;
+        Client(Client previous,int port){
+            release=previous.release;refresh=previous.refresh;scope=previous.scope;
+            app=previous.app;replica=previous.replica;writer=previous.writer;publisher=previous.publisher;
+            origin=port==36444?app:replica;http=port==36444?writer:publisher;
+        }
         Client(int port,OkHttpClient template,JsonObject login,String release) throws Exception {
             this.release=release;
             boolean reverse="true".equals(InstrumentationRegistry.getArguments().getString("tv2AdbReverse"));
@@ -202,6 +207,110 @@ public class GroupLifecycleExecutableTest {
         try(Client a=new Client(same || reverse ? 36445 : 36444,client,cfg.getAsJsonObject("a"),release);
             Client b=new Client(reverse ? 36444 : 36445,client,cfg.getAsJsonObject("b"),release)){
             assertNotEquals(a.scope.account(),b.scope.account());
+            if(mode.equals("unifiedRemove")||mode.equals("unifiedGroupLogout")){
+                assertEquals("b4aa8207d57a443a8a20d6ce9e591d20f24977993db3c9287a3c593f3862e51b",release);
+                UUID room=create(a);
+                join(a,b,room);
+                var first=inboxItem(a,room);
+                var second=inboxItem(b,room);
+                boolean logout=mode.equals("unifiedGroupLogout");
+                try(var owner=new com.nexa.chat.feature.messaging.v4.Package2Http(a.scope,()->a.scope,a.origin,a.http)){
+                    com.nexa.chat.feature.calling.GroupSfuDevice.retire(a.scope,a.origin,a.http,first,b.scope,b.origin,b.http,second,
+                        ()->{
+                            if(logout)b.request("POST","/api/v1/auth/logout",json("refreshToken",b.refresh),204);
+                            else a.request("DELETE",GROUPS+"/"+room+"/members/"+b.scope.account()+"/periods/"+id(second,"membershipPeriod"),null,204);
+                        },()->owner.disband(room,id(first,"membershipPeriod"),randomUUID()),logout);
+                }
+                return;
+            }
+            if(mode.matches("unified(Direct|Timeout|Logout|Block|Account|Group)")){
+                assertEquals("b4aa8207d57a443a8a20d6ce9e591d20f24977993db3c9287a3c593f3862e51b",release);
+                if(mode.equals("unifiedGroup")||mode.equals("unifiedAccount")){
+                    try(Client c=new Client(36444,client,cfg.getAsJsonObject("c"),release)){
+                        if(mode.equals("unifiedGroup")){
+                            UUID room=create(a);
+                            join(a,b,room);
+                            var account=new com.nexa.chat.feature.messaging.v4.AccountHttp(a.origin,client,a.http,a.scope,()->a.scope,()->fail());
+                            com.nexa.chat.feature.messaging.v4.Package2Device.denied(400,()->account.deletionIntent(a.scope,randomUUID(),
+                                cfg.getAsJsonObject("a").get("password").getAsString().toCharArray(),true));
+                            com.nexa.chat.feature.calling.GroupSfuDevice.run(a.scope,a.origin,a.http,inboxItem(a,room),
+                                b.scope,b.origin,b.http,inboxItem(b,room),c.scope,c.origin,c.http);
+                        }else{
+                            c.connect(true);
+                            com.nexa.chat.feature.messaging.v4.AccountDevice.run(client,c.origin,c.http,c.scope,
+                                cfg.getAsJsonObject("c"),cfg.getAsJsonObject("b"),c.refresh);
+                            for(int i=0;i<200&&!c.lost;i++)Thread.sleep(50);
+                            assertTrue(c.lost);
+                        }
+                    }
+                    return;
+                }
+                String path="/api/v1/conversations/direct";
+                UUID room=id(Client.execute(a.http,new Request.Builder().url(a.origin.resolve(path))
+                    .post(body(json("peerUserId",b.scope.account()))).build(),200,201).getAsJsonObject(),"id");
+                b.request("POST",path,json("peerUserId",a.scope.account()),200);
+                a.connect(true);b.connect(true);
+                var row=inboxItem(a,room);
+                var original=new ChatAdmission(a.scope,Type.DIRECT,room,id(row,"directAuthorityId"),row.get("visibilityRevision").getAsLong());
+                var left=register(a,room,original.lineage);
+                var right=register(b,room,id(inboxItem(b,room),"directAuthorityId"));
+                UUID call=randomUUID();
+                sendCall(a,signal(left,call,"INVITE"),"call.ack");b.frame("call.signal");
+                sendCall(b,signal(right,call,"ACCEPT"),"call.ack");
+                assertEquals("ACCEPT",a.frame("call.signal").get("kind").getAsString());
+                var ticket=new com.nexa.chat.feature.calling.PreOfferRecovery(original,call,a.generation,
+                    id(left,"subscriptionId"),android.os.SystemClock.elapsedRealtime(),false,false);
+                assertTrue(a.socket.close(1000,null));
+                for(int i=0;i<100&&!a.lost;i++)Thread.sleep(50);
+                assertTrue(a.lost);
+                Thread.sleep(mode.equals("unifiedTimeout")?62000:800);
+                if(mode.equals("unifiedLogout")){
+                    a.request("POST","/api/v1/auth/logout",json("refreshToken",a.refresh),204);
+                    a.request("GET","/api/v1/inbox",null,401);
+                    try(Client fresh=new Client(36444,client,cfg.getAsJsonObject("a"),release)){
+                        recovery(fresh,room,call,a.generation,id(left,"subscriptionId"));
+                    }
+                    return;
+                }
+                if(mode.equals("unifiedBlock")){
+                    Client.execute(b.http,new Request.Builder().url(b.origin.resolve("/api/v1/users/me/blocks/"+a.scope.account()))
+                        .put(RequestBody.create(new byte[0],null)).build(),204);
+                    try(Client next=new Client(a,36445)){
+                        next.connect(true);
+                        Client.execute(next.http,new Request.Builder().url(next.origin.resolve("/realtime/subscriptions"))
+                            .header("X-Realtime-Connection",next.generation.toString()).header("X-Nexa-Retirement","1")
+                            .post(body(json("conversationId",room))).build(),404);
+                    }
+                    return;
+                }
+                try(Client next=new Client(a,36445)){
+                    next.connect(true);
+                    var now=inboxItem(next,room);
+                    var current=new ChatAdmission(next.scope,Type.DIRECT,room,id(now,"directAuthorityId"),now.get("visibilityRevision").getAsLong());
+                    var binding=register(next,room,current.lineage);
+                    left.addProperty("type","call.history");
+                    sendCall(next,left,"sync.error");
+                    var request=binding.deepCopy();request.addProperty("type","call.history");
+                    var history=sendCall(next,request,"call.history");
+                    boolean ok=ticket.reconcile(current,next.generation,id(binding,"subscriptionId"),
+                        android.os.SystemClock.elapsedRealtime(),history);
+                    var offer=signal(binding,call,"OFFER");offer.addProperty("sdp","v=0");
+                    if(mode.equals("unifiedTimeout")){
+                        assertFalse(ok);
+                        assertEquals("FAILED",history.getAsJsonArray("items").get(0).getAsJsonObject().get("state").getAsString());
+                        sendCall(next,offer,"sync.error");return;
+                    }
+                    assertTrue(ok);
+                    assertFalse(ticket.reconcile(current,next.generation,id(binding,"subscriptionId"),android.os.SystemClock.elapsedRealtime(),history));
+                    sendCall(next,offer,"call.ack");
+                    assertEquals("OFFER",b.frame("call.signal").get("kind").getAsString());
+                    assertTrue(next.socket.close(1000,null));
+                    for(int i=0;i<100&&!next.lost;i++)Thread.sleep(50);
+                    assertTrue(next.lost);Thread.sleep(800);
+                    recovery(a,room,call,next.generation,id(binding,"subscriptionId"));
+                }
+                return;
+            }
             if("p2Pages".equals(mode)||"p2Accepted".equals(mode)){
                 assertEquals("693533ea380d135b8ee2a411c40df205b04392c0974a4e0efd887c972ba7c225",release);
                 if("p2Pages".equals(mode)){

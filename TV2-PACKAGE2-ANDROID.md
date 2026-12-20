@@ -89,3 +89,28 @@ GroupCallPort.MediaBinding is a local interface only. A new admission and genera
 
 Tests ran on one AVD with synthetic PCM and I420. Background permission RECORD_AUDIO was not retained. The five targeted scenarios above include p2Network and exclude setup. JVM 39 focused and 881 full passed, debug and androidTest APK plus release Java compilation succeeded. The existing WebRTC engine, Premium transport and UI were not replaced.
 Six Android regression classes passed 23/23 separately from the five isolated scenarios.
+
+## Unified isolated acceptance on 289c78cc
+
+Parent a6f5d6d4d15a68074d2ff6cc3a2ce744acca7a09. TV3 published 289c78ccdde900c345bef2855b069653881e6096, release tested 42e37893ae66b8e7b6b13e7c0fdb834fb7e3fedc. Tag tv3-p2-unified-289c78ccdd, revision r3. Verified SHA-256 ZIP 0987afd23e41685be3126e41763ba2b3f8a4cdf305232a21940e91036af32424 and staged backend.jar b4aa8207d57a443a8a20d6ce9e591d20f24977993db3c9287a3c593f3862e51b.
+
+Fresh Package2 disposable run with NEXA_LOCAL_CALL_PROBE, NEXA_LOCAL_ACCOUNT_PROBE and NEXA_LOCAL_SFU_PROBE set to 1 only for launch. Generated compose subnet changed to 10.239.227.x to avoid an existing Docker network. Three independently authenticated principals on one AVD using the generated CA and adb reverse 36444/36445. Follow the private group-input harness above. Run setup once, then these tv2Mode scenarios. Use a fresh fixture before repeating account or block tests.
+
+| Device mode | Observed result |
+| --- | --- |
+| unifiedDirect | PRE_OFFER_RECOVERY_VERIFIED. INVITE/ACCEPT, caller WSS closed, same session on replica 36445, fresh binding, stale generation denied, one ACCEPTED row, single-use gate, new synthetic OFFER ACK and peer receipt. Disconnect after OFFER led to terminal history only. |
+| unifiedTimeout | PASS after real 62 s wait. FAILED history and OFFER denied. |
+| unifiedGroup | PASS owner deletion precondition, INVITE and replay, JOIN, two distinct admissions, C denied, LEAVE and HANGUP retired admission. |
+| unifiedLogout | PASS logout before OFFER, old JWT denied, new login reconciled terminal history. |
+| unifiedAccount | PASS recovery 202 for known and unused numbers, invalid reset, bad reauth, phone request, invalid confirm, explicit deletion intent, access/refresh rejection and WSS loss, wrong-password cancellation denial, valid cancellation, replay denial, no session restoration. Read-only database check confirmed CANCELLED and exactly 720 h grace. |
+| unifiedRemove | PASS admission denied after member removal and disband. |
+| unifiedGroupLogout | PASS admission 401 after logout and owner denied after disband. |
+| unifiedBlock | PASS peer blocked after disconnect, same-session resubscription denied on other node. Run last. |
+
+The Android scenarios used real HTTP/WSS. No new native DIRECT media claim. The caller creates a PreOfferRecovery ticket only for a previously accepted call before local OFFER. Feed current metadata, fresh ready subscription and scoped history on the serialized owner. Discard old negotiation. Never replay old SDP/ICE. The production UI is unchanged. ACTIVE_MEDIA_RECOVERY_BLOCKED. HISTORY_RECONCILIATION_ONLY after OFFER.
+
+Use AccountHttp only with the bare disposable client for anonymous operations and a session-bound authenticated client for self-service. Cancellation now requires operation ID, phone and password without the retired session. Supply a retirement callback. DeletedAuthors.optIn is for canonical HISTORY only. Construct the projection with a unique page ticket and authorized message ID set, discard at replacement. Malformed, foreign and stale pages were tested on JVM. No finalized deletion, live deleted profile projection, real SMS, mailbox proof redemption, proof expiry/uniqueness or post-reset/phone retirement acceptance. Approval review denied passing mailbox proof through a named pipe. No proof was retrieved.
+
+GroupSfuHttp is debug only. Discard leases on scope change. The AVD DNS lookup for nexa-stage.test failed. The isolated proxy publishes 36443–36445 only, with wss://nexa-stage.test:446 and LiveKit media internal to Docker. No Android SDK or native library change. TV3 needs to expose a trusted device-reachable signaling host and authorized media routes. No native GROUP publication, decoding, expired-token rejection at the SFU, cutoff or renderer cleanup verified. HTTP admission denial alone does not prove media cutoff.
+
+Regression passed 83 focused JVM, 887 full JVM, 23 Android regression tests and eight distinct isolated scenarios above excluding setup. Each reported zero failed and zero skipped. All 114 prior WSS frames validated against the Unified ZIP schema on the host. Debug and androidTest APK builds and release Java compilation passed. Production OFF.

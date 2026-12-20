@@ -13,7 +13,7 @@ public final class Package2Ports {
         void requestPhone(Scope owner,char[] phone,char[] password);
         void confirmPhone(Scope owner,char[] phone,char[] proof);
         void deletionIntent(Scope owner,UUID operation,char[] currentPassword,boolean confirmed);
-        void cancelDeletion(Scope owner,UUID intent);
+        void cancelDeletion(UUID intent,char[] phone,char[] password);
     }
     public interface Group {
         void cancelInvitation(ChatAdmission owner,UUID invitation);

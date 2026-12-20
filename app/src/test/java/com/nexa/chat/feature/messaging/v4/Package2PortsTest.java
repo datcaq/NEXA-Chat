@@ -36,7 +36,7 @@ public class Package2PortsTest implements Package2Ports.Account,Package2Ports.Gr
         if(!confirmed || intent!=null && !intent.equals(operation)) throw new IllegalArgumentException();
         intent=operation;
     }
-    public void cancelDeletion(Scope owner,UUID operation){throw new UnsupportedOperationException();}
+    public void cancelDeletion(UUID operation,char[] phone,char[] password){throw new UnsupportedOperationException();}
     public void issue(Scope owner,Display display){requireOwner(owner);throw new UnsupportedOperationException();}
     public QrInvitationAdapter.Identity verify(Scope owner,char[] code){
         requireOwner(owner);Arrays.fill(code,'\0');return null;
@@ -71,7 +71,7 @@ public class Package2PortsTest implements Package2Ports.Account,Package2Ports.Gr
         deletionIntent(live,op,new char[1],true);
         deletionIntent(live,op,new char[1],true);
         assertNotNull(live);
-        assertThrows(UnsupportedOperationException.class,()->cancelDeletion(live,op));
+        assertThrows(UnsupportedOperationException.class,()->cancelDeletion(op,new char[0],new char[0]));
     }
     @Test public void noLocallyVerifiedQrOrRevoke(){
         assertThrows(UnsupportedOperationException.class,()->issue(live,(opaque,expiry)->fail()));
