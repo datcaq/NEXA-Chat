@@ -20,4 +20,12 @@ class ServingSignalTest {
     var trace = new MediaSettlement.Trace(UUID.randomUUID(), send, 1, UUID.randomUUID());
     assertEquals("MediaSettlement.Trace[redacted]", trace.toString());
   }
+
+  @Test void canonicalTypesMatchAcrossTransportsAndRejectUnknownValues() {
+    for(String kind:List.of("MEDIA","IMAGE","FILE","VIDEO","AUDIO"))
+      assertEquals("MEDIA",ServingTimeline.canonicalKind(kind));
+    for(String kind:List.of("VOICE","LOCATION","TEXT"))
+      assertEquals(kind,ServingTimeline.canonicalKind(kind));
+    assertThrows(DirectRestErrors.Failure.class,()->ServingTimeline.canonicalKind("UNKNOWN"));
+  }
 }

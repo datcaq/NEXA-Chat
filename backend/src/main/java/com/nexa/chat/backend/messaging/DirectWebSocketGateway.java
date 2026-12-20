@@ -598,11 +598,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       payload.put("createdAt",row.get("created_at"));
       payload.put("replyToMessageId",row.get("quote"));
       String kind=row.get("kind").toString();
-      payload.put("kind",switch(kind) {
-        case "TEXT","LOCATION","VOICE","MEDIA" -> kind;
-        case "FILE","IMAGE","VIDEO","AUDIO" -> "MEDIA";
-        default -> throw NOT_FOUND.failure();
-      });
+      payload.put("kind",ServingTimeline.canonicalKind(kind));
       return Map.of("type","timeline.live","connectionGeneration",generation,"subscriptionId",id,
           "conversationId",scope.conversation(),"lineage",scope.lineage(),
           "visibilityRevision",Long.toString(scope.visibility()),"payload",payload);

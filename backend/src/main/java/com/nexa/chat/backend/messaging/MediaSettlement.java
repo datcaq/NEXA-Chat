@@ -52,7 +52,7 @@ final class MediaSettlement {
     @Override public String toString() { return "MediaSettlement.Trace[redacted]"; }
 
     // Failure-only snapshot in the rejecting transaction. No filenames, content, tokens or raw IDs.
-    Rejected denied(JdbcTemplate db, UUID id, String phase) {
+    Rejected denied(JdbcTemplate db, UUID id, String phase, Decision decision) {
       var log = org.slf4j.LoggerFactory.getLogger(MediaSettlement.class);
       try {
         var facts = db.queryForMap("""
@@ -63,13 +63,13 @@ final class MediaSettlement {
               owner_id=? as same_owner, conversation_id=? as same_room,
               grant_id=? as same_grant, grant_generation=? as same_generation,
               message_id is not null as linked, storage_purged_at is not null as purged,
-              created_at, upload_expires_at, created_at>observed as future_creation,
+              created_at, upload_expires_at, created_at>observed as future_at_diagnostic,
               upload_expires_at<=greatest(transaction_timestamp(),statement_timestamp(),observed) as expired
             from sample left join media_candidate_uploads u on u.id=?
             """,sender,op.conversationId(),op.originalBinding(),generation,id);
-        log.warn("MEDIA_DENIED phase={} request={} session={} authority={} generation={} file={} jvm={} facts={}",
+        log.warn("MEDIA_DENIED phase={} request={} session={} authority={} generation={} file={} jvm={} decision={} facts={}",
             phase,tag(op.clientMessageId()),tag(session),tag(op.originalBinding()),generation,tag(id),
-            java.time.Instant.now(),facts);
+            java.time.Instant.now(),decision,facts);
       } catch (RuntimeException failure) {
         log.warn("MEDIA_DENIED phase={} snapshot unavailable {}", phase, failure.getClass().getSimpleName());
       }
@@ -85,6 +85,15 @@ final class MediaSettlement {
     }
   }
 
+  // One sample after the row lock. Never infer eligibility from a later diagnostic query.
+  record Decision(java.time.Instant observed, boolean future_creation, boolean expired) {
+    static Decision read(java.sql.ResultSet rs) throws java.sql.SQLException {
+      return new Decision(rs.getTimestamp("observed").toInstant(),
+          rs.getBoolean("future_creation"),rs.getBoolean("expired"));
+    }
+  }
+  private record Locked(Item item, Decision decision) {}
+
   static List<Item> lock(JdbcTemplate db, Trace trace) {
     UUID sender = trace.sender();
     Send op = trace.op();
@@ -95,26 +104,45 @@ final class MediaSettlement {
     Map<UUID,Item> rows = new HashMap<>();
     for (UUID id : ids.stream().sorted().toList()) {
       var row = db.query("""
-          SELECT id,original_file_name,mime_type,size_bytes,checksum,media_type
-          FROM media_candidate_uploads WHERE id=? AND owner_id=? AND conversation_id=?
-            AND grant_id=? AND grant_generation=? AND message_id IS NULL
-            AND storage_purged_at IS NULL AND created_at<=clock_timestamp()
-            AND upload_expires_at>greatest(transaction_timestamp(),statement_timestamp(),clock_timestamp()) FOR UPDATE
-          """, (rs,n) -> new Item(id,rs.getString(2),rs.getString(3),rs.getLong(4),
-              rs.getString(5),rs.getString(6)), id,sender,op.conversationId(),op.originalBinding(),generation);
-      if (row.size()!=1) throw trace.denied(db,id,"LOCK");
-      rows.put(id,row.getFirst());
+          WITH locked AS MATERIALIZED (
+            SELECT id,original_file_name,mime_type,size_bytes,checksum,media_type,created_at,upload_expires_at
+            FROM media_candidate_uploads WHERE id=? AND owner_id=? AND conversation_id=?
+              AND grant_id=? AND grant_generation=? AND message_id IS NULL AND storage_purged_at IS NULL FOR UPDATE
+          ), timed AS MATERIALIZED (SELECT *,clock_timestamp() AS observed FROM locked)
+          SELECT *,created_at>observed AS future_creation,
+                 upload_expires_at<=greatest(transaction_timestamp(),statement_timestamp(),observed) AS expired
+          FROM timed
+          """, (rs,n) -> new Locked(new Item(id,rs.getString(2),rs.getString(3),rs.getLong(4),
+              rs.getString(5),rs.getString(6)),Decision.read(rs)), id,sender,op.conversationId(),op.originalBinding(),generation);
+      if (row.size()!=1) throw trace.denied(db,id,"LOCK",null);
+      var locked=row.getFirst();
+      if (locked.decision().future_creation() || locked.decision().expired())
+        throw trace.denied(db,id,"LOCK",locked.decision());
+      rows.put(id,locked.item());
     }
     return ids.stream().map(rows::get).toList();
   }
 
   static void link(JdbcTemplate db, UUID message, List<Item> items, Trace trace) {
     for (Item item : items) {
-      if (db.update("""
-          UPDATE media_candidate_uploads SET message_id=? WHERE id=? AND message_id IS NULL
-            AND storage_purged_at IS NULL AND created_at<=clock_timestamp()
-            AND upload_expires_at>greatest(transaction_timestamp(),statement_timestamp(),clock_timestamp())
-          """,message,item.attachmentId()) != 1) throw trace.denied(db,item.attachmentId(),"LINK");
+      // Rows have already been locked in UUID order by lock() in this transaction.
+      var decisions=db.query("""
+          WITH timed AS MATERIALIZED (
+            SELECT id,created_at,upload_expires_at,clock_timestamp() AS observed
+            FROM media_candidate_uploads WHERE id=? AND message_id IS NULL AND storage_purged_at IS NULL
+          ), verdict AS MATERIALIZED (
+            SELECT id,observed,created_at>observed AS future_creation,
+                   upload_expires_at<=greatest(transaction_timestamp(),statement_timestamp(),observed) AS expired
+            FROM timed
+          ), linked AS (
+            UPDATE media_candidate_uploads u SET message_id=? FROM verdict v
+            WHERE u.id=v.id AND u.message_id IS NULL AND u.storage_purged_at IS NULL
+              AND NOT v.future_creation AND NOT v.expired RETURNING u.id
+          )
+          SELECT v.*, l.id IS NOT NULL AS applied FROM verdict v LEFT JOIN linked l ON v.id=l.id
+          """,(rs,n)->Map.entry(Decision.read(rs),rs.getBoolean("applied")),item.attachmentId(),message);
+      if (decisions.size()!=1 || !decisions.getFirst().getValue())
+        throw trace.denied(db,item.attachmentId(),"LINK",decisions.isEmpty()?null:decisions.getFirst().getKey());
     }
   }
 }

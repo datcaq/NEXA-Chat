@@ -74,6 +74,8 @@ def discovery(p,read):
     if read and config["services"]["app"]["environment"].get("NEXA_PREMIUM_SERVING_ENABLED")=="true":
         expected["premium-wss.v1"]=True
         expected["reaction.v1"]=True
+        expected["group-media.v1"]=True
+        expected["reply.v1"]=True
     require(result=={"capabilities":expected},"caps")
 discovery(legacy,False)
 legacy.request("GET",inbox+"?filter=UNREAD",400,b)
@@ -94,6 +96,21 @@ require(sql("select count(*) from nexa_relationship_candidate.direct_history_int
 print("PASS fresh A/B derived disclosure and history without policy seed")
 messages=DIRECT+"/"+cid+"/messages"
 legacy.request("GET",messages,404,c)
+def history_capacity(required):
+    """Reserve time for one serial probe burst without modifying rate buckets."""
+    import time
+    env=config["services"]["app"]["environment"]
+    window=int(env["NEXA_SERVING_WINDOW"])
+    limit=int(env["NEXA_SERVING_LIMIT_HISTORY"])
+    require(0<required<=limit,"history burst exceeds configured budget")
+    for _ in range(3):
+        used,remaining=sql(f"""select coalesce(max(hits),0),{window}-mod(extract(epoch from statement_timestamp()),{window})
+            from serving_rate where action='history' and bucket=floor(extract(epoch from statement_timestamp())/{window})""").split("|")
+        if int(used)+required<=limit:return
+        print("history budget",used,"of",limit,"waiting for next window")
+        time.sleep(float(remaining)+0.1)
+    raise RuntimeError("history capacity unavailable")
+
 def transmit():
     with contextlib.closing(legacy.connect(a)) as ws:
         ready=legacy.frame(ws,"connection.ready")

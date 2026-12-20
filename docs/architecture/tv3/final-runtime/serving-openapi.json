@@ -3672,6 +3672,15 @@
           "status": "200 for scoped sends and idempotent replays. Existing DIRECT MEDIA returns 201/200. VOICE uses the upload operation UUID as clientMessageId.",
           "response": "message and acknowledgement share messageId, serverSequence, createdAt, replyToMessageId and discriminator. Persisted is not Delivered."
         }
+      },
+      "x-scoped-media": {
+        "kind": "MEDIA",
+        "field": "messageType",
+        "ordered": true,
+        "minItems": 1,
+        "maxItems": 8,
+        "caption": "Optional body. Omitted for attachment-only history. No placeholder in response.",
+        "attachments": "Same ordered metadata array as GET messages/{messageId}/attachments in message, acknowledgement and history."
       }
     },
     "/api/v1/conversations/direct": {
@@ -4780,6 +4789,30 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "mime": {
+                      "const": "audio/wav"
+                    },
+                    "codec": {
+                      "const": "PCM_S16LE"
+                    },
+                    "rate": {
+                      "const": 16000
+                    },
+                    "samples": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 960000
+                    },
+                    "millis": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 60000
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 46,
+                      "maximum": 2000000
                     }
                   },
                   "required": [
@@ -4792,7 +4825,28 @@
                     "accuracyMeters",
                     "sha256"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "VOICE"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "mime",
+                          "codec",
+                          "rate",
+                          "samples",
+                          "millis",
+                          "bytes"
+                        ]
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -5863,6 +5917,30 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "mime": {
+                      "const": "audio/wav"
+                    },
+                    "codec": {
+                      "const": "PCM_S16LE"
+                    },
+                    "rate": {
+                      "const": 16000
+                    },
+                    "samples": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 960000
+                    },
+                    "millis": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 60000
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 46,
+                      "maximum": 2000000
                     }
                   },
                   "required": [
@@ -5875,7 +5953,28 @@
                     "accuracyMeters",
                     "sha256"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "VOICE"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "mime",
+                          "codec",
+                          "rate",
+                          "samples",
+                          "millis",
+                          "bytes"
+                        ]
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -6448,6 +6547,14 @@
               },
               "premium-wss.v1": {
                 "type": "boolean"
+              },
+              "reply.v1": {
+                "type": "boolean",
+                "description": "Scoped TEXT SEND with a visible earlier target. A changed visible target conflicts. Hidden targets are concealed."
+              },
+              "group-media.v1": {
+                "type": "boolean",
+                "description": "Ordered attachment metadata in scoped GROUP SEND, ACK and HISTORY. Download requires current membership."
               }
             }
           }
@@ -7914,7 +8021,7 @@
     }
   },
   "x-premium-registry": {
-    "status": "Only read-receipt.v1, reaction.v1 and premium-wss.v1 in the Premium profile. Legacy 36443 and default serving omit Premium WSS. Missing or false = unavailable. Diagnostic subresources below do not enable client features.",
+    "status": "Only read-receipt.v1, group-media.v1, reply.v1, reaction.v1 and premium-wss.v1 in the Premium profile. Legacy 36443 and default serving omit Premium WSS. Missing or false = unavailable. Diagnostic subresources below do not enable client features.",
     "keys": {
       "read-receipt.v1": "DIRECT",
       "premium-wss.v1": "DIRECT/GROUP",

@@ -62,6 +62,8 @@ def run(grouped,tx,rx,author,viewer):
             require(len(matches)==1 and matches[0]["serverSequence"]==payload["serverSequence"],"history identity")
             require(matches[0]["replyToMessageId"]==parent,"history reply target")
             require(not observed or int(payload["serverSequence"])>int(observed[-1]["payload"]["serverSequence"]),"order")
+            require(matches[0]["messageType" if grouped else "type"]==kind,"canonical type in history")
+            require(matches[0]["createdAt"]==payload["createdAt"],"canonical HISTORY/LIVE timestamp")
             observed.append(event)
         def post(path,body):
             kind={"reply":"TEXT","media":"MEDIA"}.get(path.split("/")[1],path.split("/")[-1])
@@ -125,18 +127,33 @@ def run(grouped,tx,rx,author,viewer):
             invalidated()
             peer=rx.request("GET",base+"/reactions",200,author,headers=sh)
             require(state["mine"]==emoji and peer["counts"]==({} if grouped or emoji is None else {emoji:"1"}),"reaction audience")
+        history_capacity(4)
         point=post("/typed/"+str(uuid4())+"/LOCATION",{"consent":True,"point":{"latitude":0,"longitude":0}})
         verify(point["messageId"],"LOCATION")
         detail=rx.request("GET",root_url+"/messages/"+point["messageId"]+"/typed",200,viewer,headers=rh)
         require(detail["messageId"]==point["messageId"] and detail["serverSequence"]==point["serverSequence"] and "id" not in detail,"typed DTO")
+        require(detail["createdAt"]==point["createdAt"]==observed[-1]["payload"]["createdAt"],"location instant")
+        require(detail["latitude"]==0 and detail["longitude"]==0 and detail["sha256"] is None,"location projection")
+        rx.request("GET",root_url+"/messages/"+point["messageId"]+"/typed",404,c,headers=rh)
         cancelled=root_url+"/voice-uploads/"+str(uuid4())
         blob(tx,cancelled,author,sh,wav,"audio/wav")
         rx.request("DELETE",cancelled,204,author,headers=sh)
         opid=str(uuid4())
         blob(tx,root_url+"/voice-uploads/"+opid,author,sh,wav,"audio/wav")
+        history_capacity(7)
         voice=post("/typed/"+opid+"/VOICE",None)
         verify(voice["messageId"],"VOICE")
+        voicepath=root_url+"/messages/"+voice["messageId"]
+        info=rx.request("GET",voicepath+"/typed",200,viewer,headers=rh)
+        require([info[k] for k in ("mime","codec","rate","samples","millis","bytes","sha256")]==
+            ["audio/wav","PCM_S16LE",16000,16000,1000,len(wav),hashlib.sha256(wav).hexdigest()],"voice metadata")
+        require(info["createdAt"]==voice["createdAt"]==observed[-1]["payload"]["createdAt"],"voice instant")
+        require(info["serverSequence"]==voice["serverSequence"] and info["messageId"]==voice["messageId"],"voice identity")
+        rx.request("GET",voicepath+"/audio",404,c,headers=rh)
+        rx.request("GET",voicepath+"/typed",404,c,headers=rh)
+        vector("voice-"+("group" if grouped else "direct"),info)
         require(blob(rx,root_url+"/messages/"+voice["messageId"]+"/audio",viewer,rh)==wav,"audio bytes")
+        history_capacity(4)
         if not grouped:
             upload={"Content-Type":"application/pdf","X-Content-SHA256":hashlib.sha256(pdf).hexdigest(),
                     "Idempotency-Key":str(uuid4()),"X-File-Name":"sample.pdf",
@@ -187,6 +204,7 @@ def run(grouped,tx,rx,author,viewer):
                 [x["id"] for x in replay["items"]]==[end["messageId"]],"canonical replay")
         print("PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C")
         vector("push-"+("group" if grouped else "direct")+"-"+str(tx.origin.port),observed)
+vector("typed-room",gid)
 for grouped in (False,True):
     run(grouped,one,two,a,b)
     run(grouped,two,one,b,a)

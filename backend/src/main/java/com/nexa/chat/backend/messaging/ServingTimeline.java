@@ -126,7 +126,7 @@ final class ServingTimeline {
             Map<String,Object> item=new LinkedHashMap<>();
             UUID id=rs.getObject(1,UUID.class);
             UUID sender=rs.getObject(4,UUID.class);
-            String type=rs.getString(7);
+            String type=canonicalKind(rs.getString(7));
             item.put("messageId",id);
             item.put("conversationId",scope.conversation());
             item.put("serverSequence",Long.toString(rs.getLong(2)));
@@ -136,11 +136,32 @@ final class ServingTimeline {
             item.put(group?"messageType":"type",type);
             item.put("replyToMessageId",rs.getObject(8,UUID.class));
             if("TEXT".equals(type)) item.put("body",rs.getString(6));
+            if(group && "MEDIA".equals(type)) {
+              var files=runtime.host.storage().query("""
+                  select id,media_type,octet_length(content),checksum,caption_present,ordinal
+                  from candidate_group_upload where conversation_id=? and message_id=? order by ordinal
+                  """,(file,index)->{
+                    if(file.getInt(6)!=index) throw NOT_FOUND.failure();
+                    if(index==0 && file.getBoolean(5)) item.put("body",rs.getString(6));
+                    return new GroupMediaCandidate.FileInfo(file.getObject(1,UUID.class),
+                        file.getString(2),file.getLong(3),file.getString(4));
+                  },scope.conversation(),id);
+              if(files.isEmpty() || files.size()>8) throw NOT_FOUND.failure();
+              item.put("attachments",files.stream().map(GroupMediaCandidate.FileInfo::projection).toList());
+            }
             if(!group && mid==null && sender.equals(actor))
               item.put("receipt",new PremiumEvents(runtime.host).current(actor,row,id));
             return item;
           });
     });
+  }
+
+  static String canonicalKind(String kind) {
+    return switch(kind) {
+      case "MEDIA","FILE","IMAGE","VIDEO","AUDIO" -> "MEDIA";
+      case "VOICE","LOCATION","TEXT" -> kind;
+      default -> throw NOT_FOUND.failure();
+    };
   }
 
   @ExceptionHandler(Failure.class)

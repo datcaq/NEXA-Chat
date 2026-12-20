@@ -101,6 +101,15 @@ abstract class PremiumRoutes {
     result.put("serverSequence",row.get("seq"));
     result.put("createdAt",row.get("created_at"));
     result.put("accuracyMeters",row.get("accuracy"));
+    if(runtime.serving && "VOICE".equals(row.get("kind"))) {
+      var meta=runtime.voiceMetadata(a,s.room(),s.lineage(),s.revision(),path.get("id"),(String)row.get("sha256"));
+      result.put("mime",meta.mime());
+      result.put("codec",meta.codec());
+      result.put("rate",meta.rate());
+      result.put("samples",meta.samples());
+      result.put("millis",meta.millis());
+      result.put("bytes",meta.bytes());
+    }
     return PremiumLab.ok(result);
   }
 
@@ -110,7 +119,7 @@ abstract class PremiumRoutes {
     if (!s.group()) throw NOT_FOUND.failure();
     var files=(List<?>)runtime.files(a,s.room(),s.lineage(),s.revision(),path.get("id")).getBody();
     return PremiumLab.ok(files.stream().map(GroupMediaCandidate.FileInfo.class::cast)
-        .map(f->Map.of("attachmentId",f.id(),"mimeType",f.mime(),"sizeBytes",f.length(),"checksum",f.sha())).toList());
+        .map(GroupMediaCandidate.FileInfo::projection).toList());
   }
 
   @GetMapping("/messages/{id}/attachments/{file}")

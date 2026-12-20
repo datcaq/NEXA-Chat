@@ -104,7 +104,11 @@ final class GroupMediaCandidate {
     }).message().messageId();
   }
 
-  record FileInfo(UUID id,String mime,long length,String sha) {}
+  record FileInfo(UUID id,String mime,long length,String sha) {
+    Map<String,Object> projection() {
+      return Map.of("attachmentId",id,"mimeType",mime,"sizeBytes",length,"checksum",sha);
+    }
+  }
 
   List<FileInfo> projection(Authentication auth,Target target,UUID message) {
     return authorized(auth,target,(actor,row)->new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(host.storage())

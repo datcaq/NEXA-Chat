@@ -32,6 +32,11 @@ two.request("POST",target,409,a,dict(body,body="changed"),sh)
 mid=x["message"]["messageId"]
 link=target+"/"+mid+"/attachments"
 meta=two.request("GET",link,200,b,headers=rh)
+history=two.request("GET",target,200,b,headers=rh)["items"]
+row=next(i for i in history if i["messageId"]==mid)
+for item in (x["message"],x["acknowledgement"],row):
+    require(item["messageType"]=="MEDIA" and item["attachments"]==meta and "body" not in item,"ordered canonical attachment metadata")
+vector("ordered-media",row)
 require([f["attachmentId"] for f in meta]==files,"order")
 two.request("GET",link,404,c,headers=rh)
 for file,(content,mime) in zip(meta,data):

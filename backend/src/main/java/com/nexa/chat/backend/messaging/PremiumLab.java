@@ -544,9 +544,18 @@ abstract class PremiumRuntime {
       if(audio) return (Object)db.queryForList("select o.content "+from+
           " and o.kind='VOICE' and encode(sha256(o.content),'hex')=o.fingerprint",byte[].class,bind)
           .stream().findFirst().orElseThrow(NOT_FOUND::failure);
-      return db.queryForList("select x.id,x.seq::text,x.created_at,o.kind,o.latitude,o.longitude,o.accuracy,"+
+      String identity="x.seq::text,x.created_at";
+      if (serving) {
+        String table="GROUP".equals(row.type())?"group_candidate_text_messages":"direct_text_messages";
+        from=from.replace("where a.viewer", "join "+table+
+            " canonical on canonical.id=x.id and canonical.conversation_id=x.conversation_id where a.viewer");
+        identity="canonical.server_sequence::text as seq,canonical.created_at";
+      }
+      var detail=db.queryForList("select x.id,"+identity+",o.kind,o.latitude,o.longitude,o.accuracy,"+
           "case when o.kind='VOICE' then o.fingerprint end as sha256 "+from,bind)
           .stream().findFirst().orElseThrow(NOT_FOUND::failure);
+      if(serving) detail.put("created_at",((java.sql.Timestamp)detail.get("created_at")).toInstant());
+      return detail;
     });
   }
 
@@ -570,6 +579,12 @@ abstract class PremiumRuntime {
   ResponseEntity<?> detail(Authentication auth,@PathVariable String room,@PathVariable String lineage,
       @PathVariable String revision,@PathVariable String message) {
     return ok(read(auth,target(room,lineage,revision),id(message),false));
+  }
+
+  VoiceCandidate.Metadata voiceMetadata(Authentication auth,String room,String lineage,String revision,String message,String digest) {
+    var scope=target(room,lineage,revision);
+    var audio=(byte[])read(auth,scope,id(message),true);
+    return VoiceCandidate.verify("audio/wav",audio,digest,codec);
   }
 
   @GetMapping("/typed/{message}/audio")
@@ -637,7 +652,7 @@ abstract class PremiumRuntime {
       String links=group?"candidate_group_reply":"candidate_direct_reply";
       String kind=group?"'TEXT'":"coalesce(to_jsonb(m)->'media_items'->0->>'mediaType','TEXT')";
       var sql=new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(host.storage());
-      return sql.queryForList("with visible as ("+RecipientProgress.visible(row)+") "+
+      var rows=sql.queryForList("with visible as ("+RecipientProgress.visible(row)+") "+
           "select m.id,m.server_sequence::text as sequence,m.created_at,m.sender_id=:actor own,"+
           "coalesce(k.kind,"+kind+") kind,parent.id quote,'canonical' lane from visible v join "+table+
           " m on m.id=v.id left join premium_kinds k on k.mid=m.id left join "+links+
@@ -646,6 +661,11 @@ abstract class PremiumRuntime {
           (after==null ? "order by m.server_sequence desc limit 50"
               : "and m.server_sequence>:after order by m.server_sequence asc limit 16"),
           RecipientProgress.params(actor,row).addValue("before",before).addValue("after",after));
+      if(serving) for(var item:rows) {
+        item.put("created_at",((java.sql.Timestamp)item.get("created_at")).toInstant());
+        item.put("kind",ServingTimeline.canonicalKind(item.get("kind").toString()));
+      }
+      return rows;
     });
   }
 }
