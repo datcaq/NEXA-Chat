@@ -28,7 +28,8 @@ final class MessageRequests {
     Duration ttl();
     void authorizeSend(UUID actor, UUID recipient, List<Row> previous);
     boolean unread(Row row);
-    void consent(VerifiedCaller recipient, AccountPair pair, PostgresRelationshipWriter writer);
+    Duration cooldown(Row previous, UUID sender);
+    Set<UUID> consentActors(UUID sender, UUID recipient);
   }
   record Row(UUID id,UUID sender,UUID recipient,long revision,String status,Instant created,Instant expires,Instant decided) {
     AccountPair pair(){return ordered(sender,recipient);}
@@ -134,7 +135,16 @@ final class MessageRequests {
               and not retired order by created_at desc,request_id desc limit 1
             """,MAP,pair.low(),pair.high());
         policy.authorizeSend(user,target,previous);
-        if(!previous.isEmpty() && previous.getFirst().status().equals("PENDING"))throw CONFLICT.error();
+        if(!previous.isEmpty()){
+          Row last=previous.getFirst();
+          if(last.status().equals("PENDING") || last.status().equals("ACCEPTED")) throw CONFLICT.error();
+          Duration delay=policy.cooldown(last,user);
+          if(delay==null || delay.isNegative())throw UNAVAILABLE.error();
+          if(db.queryForObject("""
+              select clock_timestamp()<decided_at+?*interval '1 millisecond'
+              from p2_message_requests where request_id=?
+              """,Boolean.class,delay.toMillis(),last.id()))throw CONFLICT.error();
+        }
         id=UUID.randomUUID();
         db.update("""
             insert into p2_message_requests(request_id,sender,recipient,state,expires_at)
@@ -146,7 +156,25 @@ final class MessageRequests {
             where request_id=? and recipient=? and revision=? and state='PENDING' and not retired
               and expires_at>clock_timestamp()
             """,action,id,user,revision)!=1)throw CONFLICT.error();
-        if(action.equals("ACCEPTED"))policy.consent(actor,pair,writer);
+        if(action.equals("ACCEPTED")){
+          Row request=find(id);
+          var actors=policy.consentActors(request.sender(),request.recipient());
+          if(actors==null || actors.isEmpty() || !Set.of(pair.low(),pair.high()).containsAll(actors))
+            throw UNAVAILABLE.error();
+          // Use the existing writer, including grant retirement. Never infer a friendship or OPEN.
+          for(UUID direction:List.of(pair.low(),pair.high())) {
+            if(!actors.contains(direction))continue;
+            writer.grantConsent(pair,direction);
+            if(!db.queryForObject("""
+                select exists(select from nexa_relationship_candidate.direct_consents c
+                  join nexa_relationship_candidate.relationship_pairs p on p.id=c.pair_id
+                  where p.account_low=? and p.account_high=? and c.actor_is_low=?
+                  and not exists(select from nexa_relationship_candidate.user_blocks b where b.pair_id=p.id))
+                """,Boolean.class,pair.low(),pair.high(),direction.equals(pair.low())))throw UNAVAILABLE.error();
+          }
+          session(actor);
+          if(!allowed(actor,pair))throw NOT_FOUND.error();
+        }
       }
       db.update("insert into p2_request_operations(actor,operation,fingerprint,request_id) values(?,?,?,?)",user,op,fp,id);
       return project(user,find(id));
@@ -184,6 +212,8 @@ final class MessageRequests {
       var rows=db.query(q+" order by created_at desc,request_id desc limit ?",MAP,params.toArray());
       pairs.lock(rows.stream().map(Row::pair).toList());
       session(actor);
+      RelationshipAccountFence.lockForRead(db,rows.stream().flatMap(r->
+          java.util.stream.Stream.of(r.sender(),r.recipient())).toList());
       var out=new ArrayList<View>();
       UUID next=null;
       for(var row:rows){
