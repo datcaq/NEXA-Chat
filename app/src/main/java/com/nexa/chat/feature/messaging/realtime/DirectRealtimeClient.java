@@ -94,6 +94,26 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private WebSocket socket;
     com.nexa.chat.feature.messaging.advanced.ChatTools tools;
     boolean servingPremium;
+    private long timelineHint;
+    private boolean syncingTimeline, syncAgain;
+    java.util.function.BiPredicate<UUID,String> currentTimeline = (lineage, visibility) -> false;
+
+    private void reconcileTimeline(long current, JSONObject frame) throws JSONException {
+        if (!Objects.equals(generation, id(frame,"connectionGeneration"))
+                || !Objects.equals(subscription, id(frame,"subscriptionId"))
+                || !conversation.equals(id(frame,"conversationId"))
+                || !currentTimeline.test(id(frame,"lineage"),frame.getString("visibilityRevision"))) return;
+        JSONObject payload = frame.getJSONObject("payload");
+        long sequence = Long.parseLong(payload.getString("serverSequence"));
+        if (sequence <= timelineHint || seen.contains(id(payload,"messageId"))) return;
+        timelineHint = sequence;
+        if (state == State.RECOVERING || syncingTimeline) {
+            syncAgain = true;
+        } else if (state == State.READY) {
+            syncingTimeline = true;
+            page(current, null, 0);
+        }
+    }
     private boolean labEcho;
     private String echoedProtocol;
     private RealtimeCalling calling;
@@ -239,7 +259,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
                                 else trialFrames.addLast(text);
                             }
                         } else if (servingPremium && negotiated && "timeline.live".equals(frame.optString("type"))) {
-                            // Metadata has no classic schemaVersion. Only the authorized message stream supplies rows.
+                            // Metadata is not message content. Fetch only through the authorized history path.
+                            reconcileTimeline(current, frame);
                             return;
                         } else if (!frame.has("type") && frame.has("kind")) {
                             if (labEcho && state == State.READY) tools.event(text);
@@ -333,6 +354,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
         execute(current, subscribe.post(body).build(), response -> {
             if (!generation.equals(id(response, "connectionGeneration"))) throw new JSONException("Stale subscribe");
             subscription = id(response, "subscriptionId");
+            timelineHint = 0;
+            syncingTimeline = syncAgain = false;
             if (retirement != null && !retirement.bind(subscription)) return;
             page(current, null, 0);
         });
@@ -374,6 +397,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
                 }
                 if (active(current)) observer.onHistoryComplete(java.util.Collections.unmodifiableList(messages));
                 history.clear();
+                syncingTimeline = false;
                 while (!buffered.isEmpty() && active(current) && state == State.RECOVERING) {
                     deliverLive(buffered.removeFirst());
                 }
@@ -390,6 +414,11 @@ public final class DirectRealtimeClient implements AutoCloseable {
                                 tools.event(trialFrames.removeFirst());
                         }
                     }
+                }
+                if (syncAgain && active(current) && state == State.READY) {
+                    syncAgain = false;
+                    syncingTimeline = true;
+                    page(current, null, 0);
                 }
             } else {
                 page(current, response.getString("nextCursor"), pages + 1);

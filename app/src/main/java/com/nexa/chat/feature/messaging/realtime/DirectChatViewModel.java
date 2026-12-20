@@ -293,7 +293,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
 
                 @Override public void onMessage(JSONObject message) {
                     if (state == DirectRealtimeClient.State.READY && accepted.accepts()) refreshBadge.run();
-                    accepted.deliver(() -> project(com.google.gson.JsonParser.parseString(
+                    accepted.deliver(() -> project(conversation, com.google.gson.JsonParser.parseString(
                             message.toString()).getAsJsonObject()));
                 }
 
@@ -306,6 +306,10 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                 if (reader != null && accepted.accepts()) reader.scopedHistory(request, conversation, authority);
             };
             transport.tools = tools();
+            transport.currentTimeline = (lineage, visibility) -> accepted.accepts()
+                    && reader != null && reader.premiumSocket() && authority.equals(lineage)
+                    && reader.admission() != null
+                    && Long.toString(reader.admission().visibility).equals(visibility);
             transport.servingPremium = reader != null && reader.premiumSocket();
             transport.connect();
         } catch (IllegalArgumentException malformed) {
@@ -348,7 +352,15 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         catch (java.time.DateTimeException malformed) { return null; }
     }
 
-    private void project(com.google.gson.JsonObject message) {
+    // Scoped HISTORY may disclose only the typed envelope. A missing TEXT body
+    // or malformed attachment list is still a protocol error.
+    static boolean metadataOnly(com.google.gson.JsonObject message) {
+        if (!message.has("type") || message.has("body") || message.has("attachments")) return false;
+        String type = GroupChatWire.string(message, "type");
+        return "VOICE".equals(type) || "LOCATION".equals(type) || "MEDIA".equals(type);
+    }
+
+    private void project(UUID room, com.google.gson.JsonObject message) {
         try {
             long sequence = Long.parseLong(GroupChatWire.string(message, "serverSequence"));
             UUID id = GroupChatWire.uuid(message, "messageId");
@@ -356,16 +368,21 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             if (previous != null && !previous.id.equals(id)) { close(); return; }
             boolean media = "MEDIA".equals(message.has("type") ? GroupChatWire.string(message, "type") : "");
             if (media && !MessagingFeatures.MEDIA) return;
-            var files = media ? DirectMediaRest.projection(GroupChatWire.uuid(message, "conversationId"), message)
+            boolean envelope = metadataOnly(message);
+            if (envelope && (room == null || !room.equals(GroupChatWire.uuid(message, "conversationId")))) {
+                close();
+                return;
+            }
+            var files = media && !envelope ? DirectMediaRest.projection(GroupChatWire.uuid(message, "conversationId"), message)
                     : java.util.Collections.<AttachmentMetadata>emptyList();
             UUID sender = GroupChatWire.uuid(message, "senderId");
             rows.put(sequence, new Row(id, user.equals(sender),
-                    GroupChatWire.string(message, "body"), files, displayTime(message),
+                    envelope ? null : GroupChatWire.string(message, "body"), files, displayTime(message),
                     GroupChatWire.optionalId(message, "replyToMessageId"),
                     GroupChatWire.optionalId(message, "clientMessageId")));
             if (reader != null && admission != null && admission.accepts() && expectedGrant != null) {
                 reader.directMessage(expectedConversation, expectedGrant, sequence, id);
-                reader.received(expectedConversation, expectedGrant, id, sender);
+                if (!envelope) reader.received(expectedConversation, expectedGrant, id, sender);
             }
             publish();
         } catch (RuntimeException invalid) { close(); }
@@ -402,7 +419,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     boolean submitMedia(DirectMediaRest operation, MediaTransferClient client, java.util.concurrent.Executor worker,
                         java.util.function.Consumer<DirectMediaRest.Outcome> result) {
         return MessagingFeatures.MEDIA && state == DirectRealtimeClient.State.READY && admission != null
-                && operation.submit(admission, client, worker, owner::post, result, this::project);
+                && operation.submit(admission, client, worker, owner::post, result, message -> project(expectedConversation, message));
     }
 
     /** Dedicated client for this admission only. */

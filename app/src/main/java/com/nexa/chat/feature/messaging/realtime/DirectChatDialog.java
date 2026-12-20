@@ -127,6 +127,11 @@ public final class DirectChatDialog {
                 // A persisted row can be attachment-only. Observe every rendered part
                 // before handing one message ID to the owner's contiguous-prefix reader.
                 var reader = model.reader();
+                if (row.text == null && row.attachments.isEmpty()) {
+                    // No typed content was disclosed. No copy, read observation or media action.
+                    timeline.message(host.getString(R.string.home_unavailable), row.own, row.displayedAt, null, null);
+                    continue;
+                }
                 boolean text = row.text != null && !row.text.isEmpty();
                 int[] remaining = { row.attachments.size() + (text ? 1 : 0) };
                 Runnable visible = () -> {
