@@ -67,7 +67,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   private final GroupCandidateOperations groups;
   private final boolean groupSendPeriodRequired;
   @org.springframework.beans.factory.annotation.Autowired
-  private org.springframework.beans.factory.ObjectProvider<PremiumLab> premium;
+  private org.springframework.beans.factory.ObjectProvider<PremiumRuntime> premium;
   private final ObjectMapper json;
   private final ObjectReader reader;
   private final Map<UUID, Connection> connections = new ConcurrentHashMap<>();
@@ -297,6 +297,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     @Override public java.util.List<String> getSubProtocols() {
       var lab = premium == null ? null : premium.getIfAvailable();
       if (lab == null) return java.util.List.of();
+      if (lab.serving) return java.util.List.of(PremiumLab.TRIAL);
       return lab.wireTrial ? java.util.List.of(PremiumLab.PROTOCOL,PremiumLab.TRIAL)
           : java.util.List.of(PremiumLab.PROTOCOL);
     }

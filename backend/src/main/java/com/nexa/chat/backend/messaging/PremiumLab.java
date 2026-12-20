@@ -22,7 +22,30 @@ import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
 @Profile("direct-disposable-test & !serving-candidate & !production & !prod")
 @ConditionalOnProperty(name="nexa.premium.lab.enabled",havingValue="true")
 @RequestMapping("/api/lab/v3/{room}/{lineage}/{revision}")
-final class PremiumLab {
+final class PremiumLab extends PremiumRuntime {
+  PremiumLab(InboxCandidateController inbox,GroupCandidateOperations groups,
+      PlatformTransactionManager manager,TransactionSessionFence sessions,
+      org.springframework.core.env.Environment env) throws IOException {
+    super(inbox,groups,manager,sessions,env,false);
+  }
+}
+
+@org.springframework.stereotype.Service
+@Profile("serving-candidate & !direct-disposable-test & !prod & !production")
+@ConditionalOnProperty(name="nexa.premium.serving.enabled",havingValue="true")
+@org.springframework.scheduling.annotation.EnableScheduling
+final class ServingRuntime extends PremiumRuntime {
+  ServingRuntime(InboxCandidateController inbox,GroupCandidateOperations groups,
+      PlatformTransactionManager manager,TransactionSessionFence sessions,
+      org.springframework.core.env.Environment env) throws IOException {
+    super(inbox,groups,manager,sessions,env,true);
+  }
+}
+
+// No controller annotation. Only the profile-specific HTTP adapters are routable.
+abstract class PremiumRuntime {
+  final boolean serving;
+
 
   private final boolean unified;
   final boolean wireTrial;
@@ -57,7 +80,7 @@ final class PremiumLab {
   private final TypedDrafts drafts;
   private final VoiceCandidate.Policy codec;
   private final TransferBudget budget;
-  private final InboxHost host;
+  final InboxHost host;
   private final RecipientProgress progress;
   private final PremiumEvents events;
   private final NamedLookup lookup;
@@ -66,23 +89,30 @@ final class PremiumLab {
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
       .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
 
-  PremiumLab(InboxCandidateController inbox,GroupCandidateOperations groups,
+  PremiumRuntime(InboxCandidateController inbox,GroupCandidateOperations groups,
       PlatformTransactionManager manager,TransactionSessionFence sessions,
-      org.springframework.core.env.Environment env) throws IOException {
+      org.springframework.core.env.Environment env,boolean serving) throws IOException {
+    this.serving=serving;
     if (!env.getProperty("nexa.premium.read-cursor.enabled",Boolean.class,false))
       throw new IllegalStateException("Lab requires read progress");
-    unified=env.getProperty("nexa.premium.lab.canonical",Boolean.class,false);
+    unified=serving || env.getProperty("nexa.premium.lab.canonical",Boolean.class,false);
     host=Objects.requireNonNull(inbox.host());
-    wireTrial = env.getProperty("nexa.premium.lab.wire-trial",Boolean.class,false);
-    if (wireTrial && (!unified || env.matchesProfiles("serving-candidate", "production", "prod")
+    wireTrial = serving || env.getProperty("nexa.premium.lab.wire-trial",Boolean.class,false);
+    if (!serving && wireTrial && (!unified || env.matchesProfiles("serving-candidate", "production", "prod")
         || !"nexa_day7_android_disposable".equals(host.storage().queryForObject("select current_database()",String.class))
         || !Boolean.TRUE.equals(host.storage().queryForObject(
             "select to_regclass('public.premium_lab_opt_in') is not null",Boolean.class))))
       throw new IllegalStateException("Wire trial requires an isolated canonical lab");
+    if (serving && (!env.getProperty("nexa.premium.read-receipt.enabled",Boolean.class,false)
+        || !"nexa_day7_android_disposable".equals(host.storage().queryForObject("select current_database()",String.class))
+        || !Boolean.TRUE.equals(host.storage().queryForObject(
+            "select to_regclass('public.premium_serving_opt_in') is not null and to_regclass('public.premium_lab_opt_in') is null",Boolean.class))))
+      throw new IllegalStateException("Dedicated serving database required");
     var migrations=org.flywaydb.core.Flyway.configure().dataSource(host.storage().getDataSource())
         .locations(unified?new String[]{"classpath:premium-lab","classpath:premium-unified"}:new String[]{"classpath:premium-lab"}).table("premium_lab_history")
         .baselineVersion("0").baselineOnMigrate(true).load();
-    if (Boolean.TRUE.equals(env.getProperty("nexa.premium.lab.migrate",Boolean.class,false))) {
+    if (serving) migrations.migrate();
+    else if (Boolean.TRUE.equals(env.getProperty("nexa.premium.lab.migrate",Boolean.class,false))) {
       String db=host.storage().queryForObject("select current_database()",String.class);
       if (!"nexa_day7_android_disposable".equals(db) || !Boolean.TRUE.equals(host.storage().queryForObject("select to_regclass('public.premium_lab_opt_in') is not null",Boolean.class))) throw new IllegalStateException("Dedicated database required");
       migrations.migrate();
@@ -91,15 +121,15 @@ final class PremiumLab {
     if (migrations.info().pending().length!=0) throw new IllegalStateException("Uninstalled lab schema");
     host.storage().queryForList("select * from premium_read_cursor where false");
     budget=new TransferBudget(host,new org.springframework.transaction.support.TransactionTemplate(manager),
-        env.getRequiredProperty("nexa.premium.lab.budget"));
+        env.getRequiredProperty((serving?"nexa.premium.serving.":"nexa.premium.lab.")+"budget"));
     progress=new RecipientProgress(host);
     events=new PremiumEvents(host);
     lookup=new NamedLookup(host);
     policy=new PersistentDirectRestPolicy(host.storage(),manager,sessions);
     drafts=new TypedDrafts(host);
-    codec=new VoiceCandidate.Policy(env.getRequiredProperty("nexa.premium.lab.maxBytes",Integer.class),
-        env.getRequiredProperty("nexa.premium.lab.maxMillis",Long.class),Set.of(16000));
-    ttl=Duration.ofSeconds(env.getRequiredProperty("nexa.premium.lab.ttl",Long.class));
+    codec=new VoiceCandidate.Policy(env.getRequiredProperty((serving?"nexa.premium.serving.":"nexa.premium.lab.")+"maxBytes",Integer.class),
+        env.getRequiredProperty((serving?"nexa.premium.serving.":"nexa.premium.lab.")+"maxMillis",Long.class),Set.of(16000));
+    ttl=Duration.ofSeconds(env.getRequiredProperty((serving?"nexa.premium.serving.":"nexa.premium.lab.")+"ttl",Long.class));
     var stage=new com.nexa.chat.backend.media.LocalMediaStaging(java.nio.file.Files.createTempDirectory("lab-"),
         com.nexa.chat.backend.media.LocalMediaStaging.Limits.defaults());
     media=new GroupMediaCandidate(host,stage,groups);
@@ -262,7 +292,9 @@ final class PremiumLab {
   ResponseEntity<?> reply(Authentication auth,@PathVariable String room,@PathVariable String lineage,
       @PathVariable String revision,HttpServletRequest request) {
     var scope=target(room,lineage,revision);
-    var input=body(request,"clientMessageId","body","replyToMessageId");
+    return sendReply(auth,scope,body(request,"clientMessageId","body","replyToMessageId"));
+  }
+  ResponseEntity<?> sendReply(Authentication auth,Target scope,JsonNode input) {
     UUID op=id(input.path("clientMessageId").textValue()),parent=id(input.path("replyToMessageId").textValue());
     String text=input.path("body").textValue();
     if(text==null || text.isBlank()) throw INVALID_REQUEST.failure();
@@ -325,12 +357,13 @@ final class PremiumLab {
   @PostMapping("/media")
   ResponseEntity<?> settle(Authentication auth,@PathVariable String room,@PathVariable String lineage,
       @PathVariable String revision,HttpServletRequest req) {
-    var input=body(req,"clientMessageId","body","attachmentIds");
+    return sendMedia(auth,target(room,lineage,revision),body(req,"clientMessageId","body","attachmentIds"));
+  }
+  ResponseEntity<?> sendMedia(Authentication auth,Target scope,JsonNode input) {
     var ids=input.path("attachmentIds");
     if (!ids.isArray() || ids.size()>8 || (!input.path("body").isTextual() && !input.path("body").isNull())) throw INVALID_REQUEST.failure();
     var list=new ArrayList<UUID>();
     ids.forEach(x->list.add(id(x.textValue())));
-    var scope=target(room,lineage,revision);
     var message=media.settle(auth,scope,id(input.path("clientMessageId").textValue()),input.path("body").textValue(),list);
     lookup.visible(auth,scope,message,true);
     return ok(Map.of("messageId",message));
@@ -392,6 +425,9 @@ final class PremiumLab {
       if (!input.path("consent").isBoolean() || !input.path("consent").booleanValue()) throw INVALID_REQUEST.failure();
       point=input.path("point").toString();
     } else if (!"VOICE".equals(kind) || request.getInputStream().read()!=-1) throw INVALID_REQUEST.failure();
+    return sendTyped(auth,scope,op,kind,point);
+  }
+  ResponseEntity<?> sendTyped(Authentication auth,Target scope,UUID op,String kind,String point) throws IOException {
     final String source=point;
     var db=host.storage();
     if(unified){
@@ -579,7 +615,7 @@ final class PremiumLab {
         scope.lineage(),Long.toString(scope.visibility()),canonicalRows(auth,scope,0,false,request.after()));
   }
 
-  private List<Map<String,Object>> canonicalRows(Authentication auth,Target scope,long before,
+  List<Map<String,Object>> canonicalRows(Authentication auth,Target scope,long before,
       boolean typedOnly,Long after) {
     return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
       boolean group="GROUP".equals(row.type());

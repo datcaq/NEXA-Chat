@@ -47,4 +47,18 @@ class PublicPremiumBoundaryTest {
     assertNull(PremiumEvents.summarize(id,List.of(read)).deliveredAt());
     assertEquals(PremiumEvents.Status.SEEN,PremiumEvents.summarize(id,List.of(read,delivered)).status());
   }
+  @Test void servingRequiresProgressReceiptsAndDedicatedProfile() {
+    for (String profile : List.of("prod","production","direct-disposable-test","serving-candidate")) {
+      var env = new MockEnvironment().withProperty("nexa.premium.serving.enabled","true");
+      env.setActiveProfiles(profile);
+      assertThrows(IllegalStateException.class,()->InboxCandidateController.capabilities(env));
+    }
+  }
+
+  @Test void premiumServiceIsNotAnHttpController() {
+    var controller=org.springframework.stereotype.Controller.class;
+    assertFalse(org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(ServingRuntime.class,controller));
+    assertTrue(org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(ServingResources.class,controller));
+    assertTrue(org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(ServingTimeline.class,controller));
+  }
 }

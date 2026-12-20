@@ -48,7 +48,7 @@ final class InboxCandidateController {
       byte[] key = Base64.getDecoder().decode(env.getRequiredProperty("nexa.premium.inbox.cursor-key"));
       if (key.length != 32) throw new IllegalStateException("Invalid Inbox key length");
       host = new InboxHost(jdbc, manager, sessions, groups, Clock.systemUTC(),
-          new SecretKeySpec(key, "HmacSHA256"), Duration.ofSeconds(300),env.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test")) && enabled(env,"premium.lab") && env.getProperty("nexa.premium.lab.canonical",Boolean.class,false));
+          new SecretKeySpec(key, "HmacSHA256"), Duration.ofSeconds(300),env.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test")) && enabled(env,"premium.lab") && env.getProperty("nexa.premium.lab.canonical",Boolean.class,false) || capabilities.containsKey("premium-wss.v1"));
     } else {
       host = null;
     }
@@ -82,6 +82,10 @@ final class InboxCandidateController {
       flags.put("global-unread.v1", true);
     if (flags.containsKey("session-management.v1") && enabled(env,"v4.password"))
       flags.put("password-change.v1", true);
+    if (enabled(env,"premium.serving")) {
+      if (!receipts) throw new IllegalStateException("Serving scope required");
+      flags.put("premium-wss.v1",true);
+    }
     return Map.copyOf(flags);
   }
 

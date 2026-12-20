@@ -44,7 +44,10 @@ if "--wire-trial" in sys.argv:
         services[name]["environment"]["NEXA_PREMIUM_LAB_WIRE_TRIAL"]="true"
 if serving:
     config["name"]=config["name"].replace("p0lab","p0serv")
-    db["volumes"].pop()
+    if "--premium" in sys.argv:
+        (root/"marker.sql").write_text("create table premium_serving_opt_in(id integer primary key);")
+    else:
+        db["volumes"].pop()
     (root/"metrics-token").write_text(secrets.token_hex(32))
     consent=Path("backend/src/main/resources/serving/friend-consent.sql").resolve()
     db["volumes"].append(consent.as_posix()+":/bootstrap/09zzz-consent.sql:ro")
@@ -54,6 +57,8 @@ if serving:
         svc=services[key]
         svc["volumes"].append("./metrics-token:/run/secrets/tv3_metrics:ro")
         flags=svc["environment"]
+        if key!="legacy" and "--premium" in sys.argv:
+            flags.update(NEXA_PREMIUM_SERVING_ENABLED="true",NEXA_PREMIUM_SERVING_BUDGET="40000000,80000000,33554432,3,12,200000000,20000000",NEXA_PREMIUM_SERVING_TTL="900",NEXA_PREMIUM_SERVING_MAXBYTES="2000000",NEXA_PREMIUM_SERVING_MAXMILLIS="60000")
         if key!="legacy" and "--receipts" in sys.argv:
             flags["NEXA_PREMIUM_READ_RECEIPT_ENABLED"]="true"
         for k in list(flags):

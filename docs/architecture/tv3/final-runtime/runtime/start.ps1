@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string] $Artifact,[Parameter(Mandatory)][string] $Directory,[Parameter(Mandatory)][string] $ExpectedSha256,[switch] $Receipts,[switch] $Serving,[switch] $WireTrial)
+param([Parameter(Mandatory)][string] $Artifact,[Parameter(Mandatory)][string] $Directory,[Parameter(Mandatory)][string] $ExpectedSha256,[switch] $Premium,[switch] $Receipts,[switch] $Serving,[switch] $WireTrial)
 if ($Serving -and $WireTrial) {throw "Wire trial is lab only"}
 $ErrorActionPreference='Stop'
 $expected=$ExpectedSha256
@@ -60,7 +60,7 @@ $groupKey=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator
 "NEXA_MESSAGING_GROUP_CANDIDATE_MAX_BODY_BYTES=16000",
 "NEXA_MESSAGING_GROUP_CANDIDATE_IDLE_REVALIDATION_SECONDS=2",
 "NEXA_MESSAGING_GROUP_CANDIDATE_LOCK_TIMEOUT_MS=3000") | Add-Content "$runtime/app.env"
-if($Serving -and $Receipts){python "$PSScriptRoot/stack.py" $runtime --serving --receipts}elseif($Serving){python "$PSScriptRoot/stack.py" $runtime --serving}elseif($WireTrial){python "$PSScriptRoot/stack.py" $runtime --wire-trial}else{python "$PSScriptRoot/stack.py" $runtime}
+if($Serving -and $Premium){python "$PSScriptRoot/stack.py" $runtime --serving --receipts --premium}elseif($Serving -and $Receipts){python "$PSScriptRoot/stack.py" $runtime --serving --receipts}elseif($Serving){python "$PSScriptRoot/stack.py" $runtime --serving}elseif($WireTrial){python "$PSScriptRoot/stack.py" $runtime --wire-trial}else{python "$PSScriptRoot/stack.py" $runtime}
 Check-Native 'Compose generation'
 docker compose -f "$runtime/compose.yaml" up -d --wait --wait-timeout 240
 Check-Native 'Private stack startup'

@@ -71,6 +71,8 @@ def discovery(p,read):
     if read:
         expected.update({"session-management.v1":True,"chat-archive.v1":True,"work-classification.v1":True})
         expected.update({"password-change.v1":True,"global-unread.v1":True})
+    if read and config["services"]["app"]["environment"].get("NEXA_PREMIUM_SERVING_ENABLED")=="true":
+        expected["premium-wss.v1"]=True
     require(result=={"capabilities":expected},"caps")
 discovery(legacy,False)
 legacy.request("GET",inbox+"?filter=UNREAD",400,b)

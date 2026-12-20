@@ -104,6 +104,10 @@ final class PremiumEvents {
     });
   }
 
+  Evidence current(UUID actor,InboxProjection.Row row,UUID message) {
+    return summarize(message,facts(actor,row,message));
+  }
+
   private List<Fact> facts(UUID actor,InboxProjection.Row row,UUID message) {
       if (!row.type().equals("DIRECT")) throw NOT_FOUND.failure();
       // Never collapse a concealed message into an authorized UNKNOWN response.
