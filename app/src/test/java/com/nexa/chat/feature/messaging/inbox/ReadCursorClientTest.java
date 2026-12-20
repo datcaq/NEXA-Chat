@@ -69,6 +69,36 @@ public class ReadCursorClientTest {
         }
     }
 
+    @Test public void pausedPickerRequiresFreshGroupHistoryAndOriginalMembership() throws Exception {
+        var group = row(true);
+        try (var cursor = client(group,true)) {
+            cursor.visible(last);
+            cursor.pauseWindow(cursor::releaseGroupTransport);
+            assertTrue(cursor.matchesGroup(group.conversationId(), group.membershipPeriod(),"2"));
+            assertFalse(cursor.matchesGroup(group.conversationId(), UUID.randomUUID(),"2"));
+            assertFalse(cursor.matchesGroup(group.conversationId(), group.membershipPeriod(),"3"));
+            cursor.visible(first);
+            assertTrue(requests.isEmpty());
+            cursor.history(group.conversationId(),group.membershipPeriod(),"2",Map.of(2L,first,9L,last));
+            replies.add(reply(first,2));
+            cursor.visible(first);
+            finish();
+            assertEquals(1,requests.size());
+            cursor.releaseGroupTransport();
+            assertFalse(cursor.active());
+        }
+    }
+
+    @Test public void pausedPickerDoesNotSurviveSessionReplacement() throws Exception {
+        var group = row(true);
+        try (var cursor = client(group,true)) {
+            cursor.pauseWindow(cursor::releaseGroupTransport);
+            active = new Scope(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID());
+            assertFalse(cursor.matchesGroup(group.conversationId(),group.membershipPeriod(),"2"));
+            assertFalse(cursor.active());
+        }
+    }
+
     @Test public void refreshedGroupRejectsMissingRewrittenOrForeignPrefix() throws Exception {
         var group = row(true);
         for (var snapshot : List.of(Map.of(9L,last), Map.of(2L,last,9L,first),

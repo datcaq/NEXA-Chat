@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="messaging_media_add">Thêm tệp đính kèm cục bộ</string>
+    <string name="messaging_media_add">Thêm tệp đính kèm</string>
     <string name="messaging_media_remove">Xóa tệp đính kèm</string>
     <string name="messaging_media_image">Chọn ảnh</string>
     <string name="messaging_media_file">Chọn tệp</string>

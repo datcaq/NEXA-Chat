@@ -18,9 +18,14 @@ public final class ConversationImages implements AutoCloseable {
         final String mimeType, originalFileName;
         final Consumer<Consumer<byte[]>> fetch;
         final Runnable save;
+        final long size;
         public String label() { return originalFileName; }
 
         public Entry(UUID id, String mime, String name, Consumer<Consumer<byte[]>> fetch, Runnable save) {
+            this(id,mime,name,0,fetch,save);
+        }
+        public Entry(UUID id, String mime, String name, long size, Consumer<Consumer<byte[]>> fetch, Runnable save) {
+            this.size = size;
             this.attachmentId = id;
             this.mimeType = mime;
             this.originalFileName = name;
@@ -49,6 +54,7 @@ public final class ConversationImages implements AutoCloseable {
     private final android.util.LruCache<UUID,Bitmap> cache = new android.util.LruCache<UUID,Bitmap>(12 << 20) {
         @Override protected int sizeOf(UUID id, Bitmap image) { return image.getAllocationByteCount(); }
     };
+    private final Map<UUID,Long> durations = new HashMap<>();
     private final Map<UUID,List<Tile>> pending = new HashMap<>();
     private final Map<UUID,Integer> failures = new HashMap<>();
     private final Set<Tile> tiles = Collections.newSetFromMap(new WeakHashMap<>());
@@ -77,6 +83,7 @@ public final class ConversationImages implements AutoCloseable {
         tiles.clear();
         pending.clear();
         failures.clear();
+        durations.clear();
         cache.evictAll();
         SharedPhoto.retire(this);
     }
@@ -93,8 +100,8 @@ public final class ConversationImages implements AutoCloseable {
         return BitmapFactory.decodeByteArray(data,0,data.length,opts);
     }
 
-    private Entry entry(AttachmentMetadata file) {
-        return new Entry(file.attachmentId, file.mimeType, file.originalFileName,
+    Entry entry(AttachmentMetadata file) {
+        return new Entry(file.attachmentId, file.mimeType, file.originalFileName, file.sizeBytes,
                 callback -> fetch(file, callback), () -> { if (valid()) save.accept(file); });
     }
 
@@ -115,7 +122,7 @@ public final class ConversationImages implements AutoCloseable {
     }
 
     private void load(Tile tile) {
-        if (!valid() || !tile.isShown()) return;
+        if (!valid() || !tile.isShown()) { tile.started=false;return; }
         UUID id=tile.file.attachmentId;
         Bitmap image=cache.get(id);
         if (image!=null) { tile.render(image); return; }
@@ -127,14 +134,44 @@ public final class ConversationImages implements AutoCloseable {
         if (inFlight) return;
         tile.file.fetch.accept(data -> {
             Bitmap decoded=null;
-            try { if (data!=null) decoded=decode(data); }
-            catch (RuntimeException ignored) { }
-            finally { if (data != null) Arrays.fill(data, (byte) 0); }
+            long duration = 0;
+            try {
+                if (data!=null && tile.video) {
+                    var retriever = new android.media.MediaMetadataRetriever();
+                    try (var source = ScopedMediaData.take("video/mp4",data)) {
+                        if (source != null) {
+                            retriever.setDataSource(new android.media.MediaDataSource() {
+                                @Override public int readAt(long pos, byte[] dst, int off, int len) { return source.read(pos,dst,off,len); }
+                                @Override public long getSize() { return source.size(); }
+                                @Override public void close() { source.close(); }
+                            });
+                            duration=Long.parseLong(retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));
+                            if(duration>0) {
+                                if (android.os.Build.VERSION.SDK_INT>=27)
+                                    decoded=retriever.getScaledFrameAtTime(0,
+                                            android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,720,720);
+                                else {
+                                    int w=Integer.parseInt(retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
+                                    int h=Integer.parseInt(retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
+                                    if(w>0 && h>0 && (long)w*h<=4_194_304)
+                                        decoded=retriever.getFrameAtTime(0,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                                }
+                            }
+                        }
+                    } finally {retriever.release();}
+                } else if (data!=null) decoded=decode(data);
+            } catch (Exception ignored) { }
+            finally { ScopedMediaData.erase(data); }
+            long millis=duration;
             Bitmap bitmap=decoded;
             host.runOnUiThread(() -> {
-                if (!valid()) return;
                 var listeners=pending.remove(id);
+                if (!valid()) {
+                    if(listeners!=null)for(Tile t:listeners){t.started=false;t.invalidate();}
+                    return;
+                }
                 if (bitmap!=null) {
+                    if(millis>0) durations.put(id,millis);
                     cache.put(id,bitmap);
                     failures.remove(id);
                 } else failures.merge(id,1,Integer::sum);
@@ -146,7 +183,9 @@ public final class ConversationImages implements AutoCloseable {
 
     final class Tile extends FrameLayout {
         final Entry file;
-        final boolean square;
+        final boolean square, video;
+        TextView duration;
+        ImageView play;
         final ImageView photo;
         final TextView message;
         boolean started,retry;
@@ -155,6 +194,7 @@ public final class ConversationImages implements AutoCloseable {
             super(host);
             this.file=file;
             this.square=square;
+            video="video/mp4".equals(file.mimeType);
             tiles.add(this);
             setBackgroundResource(R.drawable.nx_entry);
             setOutlineProvider(new ViewOutlineProvider(){
@@ -169,7 +209,25 @@ public final class ConversationImages implements AutoCloseable {
             message.setTextColor(host.getColor(R.color.home_accent));
             message.setText(R.string.chat_loading);
             addView(message,-1,-1);
-            setContentDescription(host.getString(R.string.chat_image));
+            setContentDescription(host.getString(video ? R.string.v4_play : R.string.chat_image));
+            if(video){
+                play=new ImageView(host);
+                play.setImageResource(android.R.drawable.ic_media_play);
+                play.setColorFilter(Color.WHITE);
+                play.setPadding(dp(9),dp(9),dp(9),dp(9));
+                play.setBackground(pill());
+                play.setVisibility(GONE);
+                addView(play,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.CENTER));
+                duration=new TextView(host);
+                duration.setTextColor(Color.WHITE);
+                duration.setBackground(pill());
+                duration.setTextSize(12);
+                duration.setPadding(dp(7),dp(2),dp(7),dp(2));
+                duration.setVisibility(GONE);
+                var badge=new FrameLayout.LayoutParams(-2,-2,Gravity.END|Gravity.BOTTOM);
+                badge.setMarginEnd(dp(8));badge.bottomMargin=dp(8);
+                addView(duration,badge);
+            }
             setWillNotDraw(false);
         }
         private final ViewTreeObserver.OnScrollChangedListener scroll = this::onScroll;
@@ -188,7 +246,7 @@ public final class ConversationImages implements AutoCloseable {
 
         @Override protected void onDetachedFromWindow() {
             getViewTreeObserver().removeOnScrollChangedListener(scroll);
-            clearImage();
+            clearImage();started=false;
             var waiting = pending.get(file.attachmentId);
             if (waiting != null) waiting.remove(this);
             super.onDetachedFromWindow();
@@ -205,14 +263,23 @@ public final class ConversationImages implements AutoCloseable {
             super.onVisibilityChanged(v,visibility);
             if (visibility==VISIBLE) invalidate();
         }
-        void clearImage() { photo.setImageDrawable(null); setOnClickListener(null); }
+        private android.graphics.drawable.GradientDrawable pill(){
+            var shape=new android.graphics.drawable.GradientDrawable();
+            shape.setColor(0xb0000000); shape.setCornerRadius(dp(32)); return shape;
+        }
+        void clearImage() {
+            photo.setImageDrawable(null); setOnClickListener(null);
+            if(video){play.setVisibility(GONE);duration.setVisibility(GONE);}
+            message.setVisibility(VISIBLE);message.setText(R.string.chat_loading);
+        }
         void render(Bitmap image) {
             if (image==null) {
-                boolean again=failures.getOrDefault(file.attachmentId,0)<2;
+                message.setVisibility(VISIBLE);
+                boolean again=valid();
                 message.setText(again ? R.string.messaging_realtime_retry : R.string.chat_error);
                 setContentDescription(message.getText());
                 setOnClickListener(again ? v -> {
-                    if (!valid() || failures.getOrDefault(file.attachmentId,0)>=2) return;
+                    if (!valid()) return;
                     setOnClickListener(null);
                     message.setText(R.string.chat_loading);
                     retry=true;
@@ -220,7 +287,13 @@ public final class ConversationImages implements AutoCloseable {
                 } : null);
                 return;
             }
-            setContentDescription(host.getString(R.string.chat_image));
+            if(video){
+                long ms=durations.getOrDefault(file.attachmentId,0L);
+                if(ms<=0){render(null);return;}
+                duration.setText(android.text.format.DateUtils.formatElapsedTime((ms+999)/1000));
+                duration.setVisibility(VISIBLE);play.setVisibility(VISIBLE);
+                setContentDescription(host.getString(R.string.v4_play)+" · "+duration.getText());
+            } else setContentDescription(host.getString(R.string.chat_image));
             message.setVisibility(GONE);
             photo.setImageBitmap(image);
             if (!square) {
@@ -233,8 +306,12 @@ public final class ConversationImages implements AutoCloseable {
                 setLayoutParams(params);
                 if (following) screen.bottom();
             }
-            setOnClickListener(v -> { if (valid() && isShown()) viewer(file,image); });
-            if (observed!=null) observed.run();
+            setOnClickListener(v -> {
+                if(!foreground(this)) return;
+                if(video) new ScopedVideo(host,screen,ConversationImages.this::valid).open(file);
+                else viewer(file,image);
+            });
+            if (observed!=null) { Runnable done=observed; observed=null; done.run(); }
         }
     }
 
@@ -255,6 +332,96 @@ public final class ConversationImages implements AutoCloseable {
             column.observeBubble(tile,observed);
             column.invalidate();
         };
+    }
+
+    /** Runs of images become rows of two tiles. A document or video ends that run. */
+    public void parts(com.nexa.chat.ui.MessageColumn column, TextView anchor, List<Entry> files, Runnable observed) {
+        int pos=column.indexOfChild(anchor)+1;
+        if(pos<1 || files.isEmpty()) return;
+        var style=(LinearLayout.LayoutParams)anchor.getLayoutParams();
+        int width=Math.min(dp(280),Math.round(host.getResources().getConfiguration().screenWidthDp*
+                host.getResources().getDisplayMetrics().density*.65f));
+        Runnable[] pending={observed};
+        int[] left={files.size()};
+        Runnable part=()->{ if(--left[0]==0 && pending[0]!=null){pending[0].run();pending[0]=null;} };
+        for(int index=0; index<files.size();){
+            Entry f=files.get(index++);
+            boolean image=f.mimeType.startsWith("image/");
+            boolean pair=image && index<files.size() && files.get(index).mimeType.startsWith("image/");
+            var layout=new LinearLayout.LayoutParams(width,-2);
+            layout.gravity=style.gravity;
+            layout.setMarginStart(style.getMarginStart());layout.setMarginEnd(style.getMarginEnd());
+            layout.topMargin=dp(3);layout.bottomMargin=dp(2);
+            if(pair){
+                var grid=new LinearLayout(host);
+                layout.height=Math.max(dp(48),width/2-dp(2));
+                column.addView(grid,pos++,layout);
+                column.typedCard(anchor,grid);
+                int[] ready={2};
+                for (var entry:Arrays.asList(f,files.get(index++))){
+                    var tile=new Tile(entry,true);
+                    var cell=new LinearLayout.LayoutParams(0,-1,1f);
+                    cell.setMarginEnd(dp(2));grid.addView(tile,cell);
+                    tile.setOnLongClickListener(v->anchor.performLongClick());
+                    tile.observed=()->{
+                        if(--ready[0]==0){
+                            column.observeBubble(grid,()->{part.run();part.run();});column.invalidate();
+                        }
+                    };
+                }
+                continue;
+            }
+            if(image || "video/mp4".equals(f.mimeType)){
+                var tile=new Tile(f,false);
+                layout.height=dp(148);
+                column.addView(tile,pos++,layout);
+                column.typedCard(anchor,tile);
+                tile.setOnLongClickListener(v->anchor.performLongClick());
+                tile.observed=()->{column.observeBubble(tile,part);column.invalidate();};
+                if(image) continue;
+                layout=new LinearLayout.LayoutParams(style);
+                layout.width=width; layout.height=-2;
+            }
+            var card=new LinearLayout(host);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackgroundResource(R.drawable.nx_entry);
+            card.setPadding(dp(10),dp(6),dp(10),dp(4));
+            boolean pdf="application/pdf".equals(f.mimeType);
+            var name=new TextView(host);
+            name.setTextAppearance(R.style.NexaBody);
+            name.setTextColor(host.getColor(R.color.home_text));
+            String format=pdf ? "PDF" : "MP4";
+            name.setText((f.originalFileName==null?"":f.originalFileName+"\n")+format+" · "+
+                    android.text.format.Formatter.formatShortFileSize(host,f.size));
+            name.setCompoundDrawablesRelativeWithIntrinsicBounds(pdf?R.drawable.nx_pdf:R.drawable.nx_video,0,0,0);
+            name.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(name.getCurrentTextColor()));
+            name.setCompoundDrawablePadding(dp(8));name.setGravity(Gravity.CENTER_VERTICAL);
+            card.addView(name);
+            var actions=new LinearLayout(host);card.addView(actions);
+            for(int label:new int[]{R.string.media_download,R.string.media_share}){
+                var button=new Button(host);
+                com.nexa.chat.ui.ChatStyle.action(button,0,false);
+                button.setText(label);
+                actions.addView(button,new LinearLayout.LayoutParams(0,-2,1));
+                button.setOnClickListener(v->{
+                    if(!foreground(v))return;
+                    if(label==R.string.media_download)f.save.run();
+                    else transfer(v,f,false);
+                });
+            }
+            name.setMinHeight(dp(48));
+            name.setOnLongClickListener(v->anchor.performLongClick());
+            name.setOnClickListener(v->{
+                if(!foreground(v))return;
+                if(pdf)transfer(v,f,true);
+                else new ScopedVideo(host,screen,this::valid).open(f);
+            });
+            card.setOnLongClickListener(v->anchor.performLongClick());
+            column.addView(card,pos++,layout);
+            column.typedCard(anchor,card);
+            if(pdf)column.observeBubble(card,part);
+        }
+        column.invalidate();
     }
 
     void gallery(List<AttachmentMetadata> items) {

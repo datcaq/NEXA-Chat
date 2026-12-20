@@ -1,0 +1,19 @@
+<resources>
+    <string name="media_voice_message">语音消息</string>
+    <string name="media_play_audio">播放音频</string>
+    <string name="media_location">共享位置</string>
+    <string name="media_open_map">打开地图</string>
+    <string name="media_copy_coordinates">复制坐标</string>
+    <string name="media_map_unavailable">未安装地图应用</string>
+    <string name="media_unavailable">内容不可用</string>
+    <string name="media_download">下载</string>
+    <string name="media_share">分享</string>
+    <string name="media_files">文件</string>
+    <string name="media_record">录音</string>
+    <string name="media_hide">关闭附件</string>
+    <string name="media_shared">已分享的内容</string>
+    <string name="media_working">处理中…</string>
+    <string name="media_place">位置</string>
+    <string name="media_gps_prompt">无法获取大致位置。尝试使用一次 GPS 吗？</string>
+    <string name="media_gps_once">尝试 GPS</string>
+</resources>

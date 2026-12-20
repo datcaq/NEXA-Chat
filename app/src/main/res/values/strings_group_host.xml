@@ -5,7 +5,7 @@
     <string name="group_host_no_history">History unavailable.</string>
     <string name="group_host_empty">No messages yet.</string>
     <string name="group_host_pending">Pending messages: %1$d</string>
-    <string name="group_host_input">Group message</string>
+    <string name="group_host_input">Message</string>
     <string name="group_host_send">Send</string>
     <string name="group_host_restore">Restore previous draft</string>
     <string name="group_host_invalid">Enter a valid message.</string>

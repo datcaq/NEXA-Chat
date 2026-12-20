@@ -18,10 +18,14 @@ import okhttp3.*;
 /** One foreground host, one exclusive socket lease. All reducer transitions run on UI. */
 final class GroupIntegration implements GroupHostAdapter.Resolver {
     // Opt-in debug evidence. No message bodies, raw identifiers, credentials or user metadata.
-    private static void traceDelivery(String event, UUID messageId) {
-        if (!MessagingFeatures.GROUP) return;
+    static void traceDelivery(String event, UUID messageId) {
+        if (!com.nexa.chat.BuildConfig.DEBUG) return;
         try {
             if (!android.util.Log.isLoggable("NexaG14", android.util.Log.DEBUG)) return;
+            if (messageId == null) {
+                android.util.Log.d("NexaG14", event);
+                return;
+            }
             byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(
                     messageId.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
             android.util.Log.d("NexaG14", event + " sha256=" + okio.ByteString.of(digest).hex());
@@ -61,6 +65,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                             && response.headers("Sec-WebSocket-Protocol")
                             .equals(Collections.singletonList(protocol)));
                     negotiated.set(com.nexa.chat.feature.messaging.inbox.PremiumEvents.negotiated(response));
+                    if (negotiated.get()) traceDelivery("group.nexa.premium.v1",null);
                 }
                 @Override public void onMessage(WebSocket ws, String text) { receive.accept(text); }
                 @Override public void onClosing(WebSocket ws, int code, String reason) { receive.accept(null); }
@@ -243,7 +248,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
 
         private void release(SendStatus status, UUID failed, SendStatus failure) {
             current = null;
-            if (reader != null) reader.close();
+            if (reader != null) reader.releaseGroupTransport();
             persisted.clear();
             pageToken = null;
             pending.clear();
@@ -265,6 +270,12 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (!active()) return;
             if (snapshot == null || snapshot.firstVisible == null) { end(); return; }
             authority = snapshot;
+            if (reader != null && reader.active() && !reader.matchesGroup(group, authority.period,
+                    Long.toString(authority.revision))) {
+                reader.close();
+                end();
+                return;
+            }
             try {
                 Consumer<String> inbound = text -> ui.execute(() -> receive(text));
                 var tools = reader == null ? null : reader.tools();
@@ -314,6 +325,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                     uuid(payload,"messageId");
                     long sequence = Long.parseLong(string(payload,"serverSequence"));
                     if (sequence > timelineHint) {
+                        traceDelivery("group.timeline.live",uuid(payload,"messageId"));
                         timelineHint = sequence;
                         refreshHistory();
                     }
@@ -401,6 +413,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
         }
 
         void page(GroupMembership.Page cursor) {
+            traceDelivery("group.history", null);
             var get = historyRequest(origin, group, cursor == null ? null : cursor.cursor, 50);
             Object expected = new Object();
             pageToken = expected;

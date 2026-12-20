@@ -1,0 +1,19 @@
+<resources>
+    <string name="media_voice_message">Mensaje de voz</string>
+    <string name="media_play_audio">Reproducir audio</string>
+    <string name="media_location">Ubicación compartida</string>
+    <string name="media_open_map">Abrir mapa</string>
+    <string name="media_copy_coordinates">Copiar coordenadas</string>
+    <string name="media_map_unavailable">No hay una app de mapas instalada</string>
+    <string name="media_unavailable">Contenido no disponible</string>
+    <string name="media_download">Descargar</string>
+    <string name="media_share">Compartir</string>
+    <string name="media_files">Archivos</string>
+    <string name="media_record">Grabar voz</string>
+    <string name="media_hide">Cerrar adjuntos</string>
+    <string name="media_shared">Contenido compartido</string>
+    <string name="media_working">Procesando…</string>
+    <string name="media_place">Ubicación</string>
+    <string name="media_gps_prompt">Ubicación aproximada no disponible. ¿Probar el GPS una vez?</string>
+    <string name="media_gps_once">Probar GPS</string>
+</resources>

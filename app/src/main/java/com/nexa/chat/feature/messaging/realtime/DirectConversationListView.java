@@ -129,7 +129,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         if (visible == isVisible) return;
         visible = isVisible;
         if (rest == null || !foreground || closed) return;
-        if (visible) refresh();
+        if (visible) resumeInbox();
         else { retireReader(); rest.invalidate(); }
     }
     private LifecycleOwner lifecycleOwner;
@@ -158,7 +158,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         strip.setHorizontalScrollBarEnabled(false);
         strip.addView(filters);
         ((LinearLayout) getParent()).addView(strip, 1);
-        filters.setPadding(dp(16), 0, dp(8), dp(4));
+        filters.setPaddingRelative(dp(16), 0, dp(8), dp(4));
         addFilter(Filter.ALL, R.string.inbox_all);
         addFilter(Filter.UNREAD, R.string.inbox_unread);
         addFilter(Filter.GROUP, R.string.home_groups);
@@ -205,7 +205,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         button.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         button.setMinHeight(dp(48));
         button.setMinimumHeight(dp(48));
-        button.setPadding(dp(19), dp(10), dp(19), dp(10));
+        button.setPadding(dp(15), dp(10), dp(15), dp(10));
         button.setStateListAnimator(null);
         button.setOnClickListener(v -> {
             if (!foreground || !active() || !expected.equals(scope.get())) return;
@@ -231,14 +231,15 @@ public final class DirectConversationListView extends ScrollView implements Auto
         pill.setCornerRadius(dp(64));
         if (active) {
             pill.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT);
-            pill.setColors(new int[]{0xff4338ca, 0xff635bff});
+            pill.setColors(new int[]{getContext().getColor(R.color.nx_outgoing),
+                    getContext().getColor(R.color.nx_ink_end)});
         } else pill.setColor(getContext().getColor(R.color.nx_field));
         var inset = new android.graphics.drawable.InsetDrawable(pill, 0, dp(5), 0, dp(5));
         chip.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x24635bff), inset, null));
         chip.setGravity(android.view.Gravity.CENTER);
-        chip.setPadding(dp(19), dp(10), dp(19), dp(10));
-        chip.setTextColor(active ? 0xffffffff : getContext().getColor(R.color.home_text));
+        chip.setPadding(dp(15), dp(10), dp(15), dp(10));
+        chip.setTextColor(getContext().getColor(active ? R.color.nx_on_primary : R.color.home_text));
         if (index == 3) {
             var icon = getContext().getDrawable(R.drawable.nx_work).mutate();
             icon.setTint(chip.getCurrentTextColor());
@@ -277,7 +278,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 }
             };
             connectivity.registerDefaultNetworkCallback(network, owner);
-            refresh();
+            resumeInbox();
         }
         @Override public void onPause(LifecycleOwner ownerActivity) { pauseInbox(); }
         @Override public void onDestroy(LifecycleOwner ownerActivity) { close(); }
@@ -288,10 +289,18 @@ public final class DirectConversationListView extends ScrollView implements Auto
         if (badge!=null) badge.invalidate();
     }
 
+    private void resumeInbox() {
+        if (reader == null || !reader.resumingGroupWindow()) { refresh(); return; }
+        // After SAF, ON_RESUME can precede visibility. Wait for the visibility callback.
+        if (visible && !closed && rest != null) rest.refresh(selected, extensions.archivePartition());
+    }
+
     private void pauseInbox() {
         clearBadge();
         extensions.pause();
-        retireReader();
+        // A system picker or permission sheet pauses its owner before delivering a result.
+        // The group window revalidates the exact period and visibility on the new socket.
+        if (reader == null || !reader.resumingGroupWindow()) retireReader();
         foreground = false;
         if (network != null) connectivity.unregisterNetworkCallback(network);
         network = null;

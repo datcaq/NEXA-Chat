@@ -210,7 +210,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             body.addView(feedback);
             controls = new LinearLayout(activity);
             controls.setOrientation(LinearLayout.VERTICAL);
-            controls.setPadding(padding / 2, padding / 3, padding / 2, padding / 3);
+            controls.setPadding(padding / 6, padding / 3, padding / 4, padding / 3);
             controls.setVisibility(View.GONE);
             input = new EditText(activity);
             input.setSaveEnabled(false);
@@ -249,11 +249,15 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             controls.addView(restore);
             var composeRow = new LinearLayout(activity);
             composeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            if (reader != null && reader.tools() == null) reader.mountPremium(controls, this::mediaAllowed);
+            var plus = ConversationScreen.icon(activity, R.drawable.nx_plus, R.string.messaging_media_add);
+            composeRow.addView(plus);
+            var shortcuts = new com.nexa.chat.ui.ComposerActions(activity, composeRow, input, plus);
+            if (reader != null && reader.tools() == null) reader.mountPremium(controls, shortcuts, this::mediaAllowed);
             composeRow.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
             ConversationScreen.sendIcon(activity, send, R.string.group_host_send);
             composeRow.addView(send);
             controls.addView(composeRow);
+            shortcuts.attach(controls);
             body.addView(controls);
             screen = new ConversationScreen(activity, true, title, scroll, body, null);
             screen.translationTools(content, input, this::mediaAllowed);
@@ -361,7 +365,10 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                             && period != null && input.length() > 0
                             ? new Draft(scope, group, period, input.getText().toString()) : null;
                     suspending = true;
-                    try { session.suspend(); } finally { suspending = false; }
+                    try {
+                        if (reader != null) reader.pauseWindow(session::suspend);
+                        else session.suspend();
+                    } finally { suspending = false; }
                     break;
                 case ON_DESTROY:
                     dismiss();
@@ -427,7 +434,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             if (attachments != null) attachments.reset();
             if (opened) {
                 retireTools();
-                if (extras != null) extras.close();
+                if (extras != null && !suspending) extras.close();
             }
             if (members != null) members.close();
             members = null;
@@ -483,12 +490,18 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             else if (rows.isEmpty()) text.append(activity.getString(R.string.group_host_empty));
             else for (int i=0; i<rows.size(); i++) {
                 var row = rows.get(i);
-                screen.record(row.body);
+                var typed = reader!=null && period!=null && period.equals(expectedPeriod)
+                        ? reader.mediaRows(activity,screen) : null;
+                boolean placeholder = (reader==null || reader.tools()==null)
+                        && com.nexa.chat.feature.messaging.inbox.TypedRows.fallback(row.body);
+                if (!placeholder) screen.record(row.body);
                 boolean start = i == 0 || !com.nexa.chat.ui.MessageRun.adjacent(rows.get(i-1).senderUserId,
                         rows.get(i-1).createdAt,row.senderUserId,row.createdAt);
                 boolean end = i+1 == rows.size() || !com.nexa.chat.ui.MessageRun.adjacent(row.senderUserId,
                         row.createdAt,rows.get(i+1).senderUserId,rows.get(i+1).createdAt);
-                var bubble = content.message(row.body, scope.userId().equals(row.senderUserId), row.createdAt, row.body,
+                var bubble = content.message(placeholder ? activity.getString(typed==null
+                        ? R.string.media_unavailable : R.string.chat_loading) : row.body,
+                        scope.userId().equals(row.senderUserId), row.createdAt, placeholder ? null : row.body,
                         () -> current() && period != null && period.equals(session.period().orElse(null)));
                 if (extras != null && period != null && period.equals(expectedPeriod))
                     extras.bind(bubble, row.messageId, row.replyToMessageId,
@@ -508,7 +521,9 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                     };
                     if (reader.tools() != null && period != null && period.equals(expectedPeriod))
                         reader.tools().groupBubble(row.messageId, bubble, observed);
-                    else content.observeBubble(bubble, observed);
+                    else if (typed != null) typed.bind(content,bubble,row.messageId,Long.parseLong(row.serverSequence),
+                            row.senderUserId,row.body,own,observed,null);
+                    else if(!placeholder) content.observeBubble(bubble, observed);
                 }
             }
             if (extras != null) extras.publish();
@@ -522,6 +537,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 if (!messagingAllowed) text.append('\n').append(activity.getString(R.string.group_host_read_only));
             }
             renderControls();
+            if (reader != null) reader.resumeComposer();
             content.note(text.toString());
             if (follow) screen.bottom();
         }

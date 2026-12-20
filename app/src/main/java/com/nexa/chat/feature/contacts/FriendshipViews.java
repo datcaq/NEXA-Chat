@@ -93,6 +93,8 @@ final class FriendshipViews {
         if (!sentTab) for (var invitation : workflow.inbox()) {
             LinearLayout row = personRow(inbox, invitation.sender.displayName);
             TextView statusView = new TextView(root.getContext());
+            statusView.setTextAppearance(R.style.NexaCaption);
+            statusView.setGravity(android.view.Gravity.CENTER);
             statusView.setText(R.string.contacts_invitation_pending);
             row.addView(statusView);
             button(row, R.string.contacts_friend_accept,
@@ -104,30 +106,32 @@ final class FriendshipViews {
 
     private LinearLayout personRow(LinearLayout parent, String name) {
         LinearLayout row = new LinearLayout(root.getContext());
-        row.setOrientation(LinearLayout.VERTICAL);
-        int spacing = Math.round(8 * root.getResources().getDisplayMetrics().density);
-        int size = spacing * 6;
-        row.setPadding(2 * spacing, 2 * spacing, 2 * spacing, 2 * spacing);
+        var config = parent.getResources().getConfiguration();
+        boolean inline = parent.getId() == R.id.contacts_friend_rows
+                && config.screenWidthDp >= 360 && config.fontScale <= 1.15f;
+        row.setOrientation(inline ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        int spacing = root.getResources().getDimensionPixelSize(R.dimen.nx_8);
+        int size = root.getResources().getDimensionPixelSize(R.dimen.nx_24) * 2;
+        int vertical = inline ? spacing : spacing * 2;
+        row.setPaddingRelative(2 * spacing, vertical, 2 * spacing, vertical);
         row.setBackgroundResource(R.drawable.nx_tile);
         var params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = spacing;
         row.setLayoutParams(params);
-        row.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        row.setGravity(inline ? android.view.Gravity.CENTER_VERTICAL : android.view.Gravity.CENTER_HORIZONTAL);
         ImageView avatar = new ImageView(root.getContext());
-        avatar.setImageResource(R.drawable.ic_home_profile);
+        avatar.setImageDrawable(com.nexa.chat.ui.InboxAvatar.forTitle(root.getContext(), name == null ? "" : name));
         avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        avatar.setBackgroundResource(R.drawable.nx_circle);
-        avatar.setPadding(spacing, spacing, spacing, spacing);
-        avatar.setImageTintList(android.content.res.ColorStateList.valueOf(
-                root.getContext().getColor(R.color.home_accent)));
         row.addView(avatar, new LinearLayout.LayoutParams(size, size));
         TextView label = new TextView(root.getContext());
         label.setText(name);
-        label.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Subtitle1);
-        label.setPadding(0, spacing, 0, spacing);
-        label.setTextColor(root.getContext().getColor(R.color.home_text));
-        label.setGravity(android.view.Gravity.CENTER);
-        row.addView(label, new LinearLayout.LayoutParams(-1, -2));
+        label.setTextAppearance(R.style.NexaBody);
+        label.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        label.setPaddingRelative(inline ? spacing + spacing / 2 : 0, spacing, inline ? spacing : 0, spacing);
+        label.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        label.setGravity(inline ? android.view.Gravity.START : android.view.Gravity.CENTER);
+        row.addView(label, inline ? new LinearLayout.LayoutParams(0, -2, 1)
+                : new LinearLayout.LayoutParams(-1, -2));
         parent.addView(row);
         return row;
     }
@@ -136,7 +140,19 @@ final class FriendshipViews {
         MaterialButton button = new MaterialButton(root.getContext());
         button.setText(label);
         button.setAllCaps(false);
-        if (label == R.string.contacts_friend_reject) {
+        int unit = root.getResources().getDimensionPixelSize(R.dimen.nx_4);
+        int touchTarget = Math.round(48 * root.getResources().getDisplayMetrics().density);
+        button.setMinHeight(touchTarget);
+        button.setMinimumHeight(touchTarget);
+        button.setCornerRadius(5 * unit);
+        if (label == R.string.contacts_friend_profile) {
+            button.setTextSize(14);
+            button.setPaddingRelative(3 * unit, 2 * unit, 3 * unit, 2 * unit);
+            if (parent.getOrientation() == LinearLayout.HORIZONTAL) button.setMaxWidth(32 * unit);
+            button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    root.getContext().getColor(R.color.home_accent_container)));
+            button.setTextColor(root.getContext().getColor(R.color.home_accent));
+        } else if (label == R.string.contacts_friend_reject) {
             button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
                     root.getContext().getColor(R.color.nx_field)));
             button.setTextColor(root.getContext().getColorStateList(R.color.nx_action_label));

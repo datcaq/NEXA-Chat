@@ -31,6 +31,41 @@ public class PremiumInboxWireTest {
         assertEquals("Xin chào",p.rows.get(0).lastVisibleMessage().excerpt());
         assertEquals("14474011154664524427946373126085988481658748083205070504932198000989141204999",p.revision);
     }
+    @Test public void unifiedVoiceAndLocationKeepMixedInboxAndUnknownGroupProgress() throws Exception {
+        for (String kind : java.util.List.of("VOICE", "LOCATION")) {
+            var group = com.google.gson.JsonParser.parseString(ROW).getAsJsonObject();
+            group.addProperty("type","GROUP");
+            group.addProperty("conversationId","00000000-0000-4000-8000-000000000004");
+            group.add("membershipPeriod",group.get("directAuthorityId"));
+            group.add("directAuthorityId",com.google.gson.JsonNull.INSTANCE);
+            group.addProperty("revision","23");
+            var preview = group.getAsJsonObject("lastVisibleMessage");
+            preview.addProperty("kind",kind);
+            preview.addProperty("sequence","23");
+            preview.addProperty("id","00000000-0000-4000-8000-000000000005");
+            preview.add("excerpt",com.google.gson.JsonNull.INSTANCE);
+            var result = PremiumInboxWire.page(page(ROW + "," + group));
+            assertEquals(2,result.rows.size());
+            assertEquals("Xin chào",result.rows.get(0).lastVisibleMessage().excerpt());
+            var row = result.rows.get(1);
+            assertEquals(PremiumInboxState.Type.GROUP,row.type());
+            assertNull(row.unreadCount());
+            assertNull(row.readThrough());
+            assertEquals(kind,row.lastVisibleMessage().kind());
+            assertEquals("23",row.lastVisibleMessage().sequence());
+            assertNull(row.lastVisibleMessage().excerpt());
+            assertNull(row.lastVisibleMessage().senderDisplayName());
+            preview.addProperty("excerpt","undisclosed");
+            invalid(page(group.toString()));
+            preview.add("excerpt",com.google.gson.JsonNull.INSTANCE);
+            preview.addProperty("senderDisplayName","undisclosed");
+            invalid(page(group.toString()));
+            preview.add("senderDisplayName",com.google.gson.JsonNull.INSTANCE);
+            preview.addProperty("kind","UNRECOGNIZED");
+            invalid(page(group.toString()));
+        }
+    }
+
     @Test public void preservesUnknownZeroAndPositiveProgressIndependently() throws Exception {
         var known = ROW.replace("\"unreadCount\":null", "\"unreadCount\":3");
         var row = PremiumInboxWire.page(page(known)).rows.get(0);

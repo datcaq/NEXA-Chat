@@ -1,0 +1,19 @@
+<resources>
+    <string name="media_voice_message">Message vocal</string>
+    <string name="media_play_audio">Lire le son</string>
+    <string name="media_location">Position partagée</string>
+    <string name="media_open_map">Ouvrir la carte</string>
+    <string name="media_copy_coordinates">Copier les coordonnées</string>
+    <string name="media_map_unavailable">Aucune application de cartes installée</string>
+    <string name="media_unavailable">Contenu indisponible</string>
+    <string name="media_download">Télécharger</string>
+    <string name="media_share">Partager</string>
+    <string name="media_files">Fichiers</string>
+    <string name="media_record">Enregistrer</string>
+    <string name="media_hide">Fermer les pièces jointes</string>
+    <string name="media_shared">Contenu partagé</string>
+    <string name="media_working">Traitement…</string>
+    <string name="media_place">Position</string>
+    <string name="media_gps_prompt">Position approximative indisponible. Essayer le GPS une fois ?</string>
+    <string name="media_gps_once">Essayer le GPS</string>
+</resources>

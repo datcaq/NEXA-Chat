@@ -2,7 +2,9 @@ package com.nexa.chat.ui;
 
 import android.graphics.Rect;
 import com.nexa.chat.feature.translation.TranslationSession;
+import android.view.Gravity;
 import android.view.Menu;
+import android.widget.LinearLayout;
 import android.view.View;
 import android.widget.TextView;
 import com.nexa.chat.feature.messaging.inbox.DirectReceiptClient.State;
@@ -21,7 +23,7 @@ public final class MessageDecorations implements AutoCloseable {
     private final Map<TextView, UUID> ids = new IdentityHashMap<>();
     private final List<TextView> labels = new ArrayList<>();
     private final List<MessageActions.Row> rows = new ArrayList<>();
-    private boolean closed;
+    private boolean closed, published;
 
     public MessageDecorations(MessageColumn column, MessageActions actions, DirectReceiptClient receipts) {
         this.column = column;
@@ -29,6 +31,7 @@ public final class MessageDecorations implements AutoCloseable {
         this.receipts = receipts != null && receipts.belongsTo(actions.admission()) ? receipts : null;
         if (this.receipts != null) this.receipts.observe(this::render);
         draft = label();
+        styleQuote(draft);
         draft.setVisibility(View.GONE);
         draft.setOnClickListener(v -> actions.select(null));
         column.decorations = this;
@@ -55,6 +58,29 @@ public final class MessageDecorations implements AutoCloseable {
         return text;
     }
 
+    private void styleQuote(TextView quote) {
+        quote.setTextColor(column.getContext().getColor(R.color.home_accent));
+        quote.setBackgroundResource(R.drawable.nx_reply_preview);
+        quote.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        quote.setMinHeight(Math.round(48 * column.getResources().getDisplayMetrics().density));
+        quote.setMaxLines(2);
+        quote.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    }
+
+    // Copy the bubble's logical edges, including the sender's profile gutter in groups.
+    private void place(TextView bubble, TextView label, boolean before) {
+        var source = (LinearLayout.LayoutParams) bubble.getLayoutParams();
+        var params = new LinearLayout.LayoutParams(-2, -2);
+        params.gravity = source.gravity;
+        params.setMarginStart(source.getMarginStart());
+        params.setMarginEnd(source.getMarginEnd());
+        int gap = column.getResources().getDimensionPixelSize(R.dimen.nx_4);
+        params.topMargin = before ? gap : gap / 2;
+        label.setMaxWidth(bubble.getMaxWidth());
+        labels.add(label);
+        column.addView(label, before ? column.indexOfChild(bubble) : column.afterContent(bubble), params);
+    }
+
     public void bind(TextView bubble, UUID id, UUID replyToMessageId, UUID clientMessageId) {
         if (closed || bubble == null || !actions.current()) return;
         rows.add(actions.row(id, replyToMessageId, clientMessageId));
@@ -63,7 +89,13 @@ public final class MessageDecorations implements AutoCloseable {
     }
 
     public void publish() {
-        if (!closed) actions.replaceVisible(rows);
+        if (closed) return;
+        published = true;
+        actions.replaceVisible(rows);
+    }
+
+    void metadataChanged() {
+        if (!closed && published) render();
     }
 
     public boolean interceptReply(String body, Runnable accepted) {
@@ -79,7 +111,7 @@ public final class MessageDecorations implements AutoCloseable {
             menu.add(0, 1, 1, R.string.message_reply);
             handlers.put(1, () -> actions.select(id));
         }
-        if (translations != null) {
+        if (translations != null && !column.isTyped(bubble)) {
             menu.add(0, 100, 100, R.string.v4_translate_vi);
             menu.add(0, 101, 101, R.string.v4_translate_en);
             handlers.put(100, () -> translate(id,bubble,TranslationSession.Direction.EN_TO_VI));
@@ -93,9 +125,10 @@ public final class MessageDecorations implements AutoCloseable {
     }
 
     private void translate(UUID id, TextView bubble, TranslationSession.Direction direction) {
-        if (closed || bubbles.get(id) != bubble || !bubble.isShown() || !actions.contains(id)) return;
+        if (closed || bubbles.get(id) != bubble || column.isTyped(bubble)
+                || !bubble.isShown() || !actions.contains(id)) return;
         translations.request(id,bubble.getText().toString(),direction,success -> {
-            if (closed || bubbles.get(id) != bubble || !actions.contains(id)) return;
+            if (closed || bubbles.get(id) != bubble || column.isTyped(bubble) || !actions.contains(id)) return;
             render();
             if (!success && bubble.isShown()) android.widget.Toast.makeText(column.getContext(),
                     R.string.v4_translation_failed,android.widget.Toast.LENGTH_SHORT).show();
@@ -105,9 +138,12 @@ public final class MessageDecorations implements AutoCloseable {
 
     private String preview(UUID id) {
         TextView original = bubbles.get(id);
-        if (original == null || !actions.contains(id)) return "";
+        if (original == null || original.getParent() != column || !actions.contains(id)) return "";
         String raw = original.getText().toString();
-        return raw.substring(0, raw.offsetByCodePoints(0, Math.min(100, raw.codePointCount(0, raw.length()))));
+        if (column.isTyped(original) && raw.trim().isEmpty())
+            return column.getContext().getString(R.string.media_unavailable);
+        int end = raw.offsetByCodePoints(0, Math.min(100, raw.codePointCount(0, raw.length())));
+        return raw.substring(0, end).replaceAll("[\r\n\t]+", " ").trim();
     }
 
     private void jump(UUID id) {
@@ -152,7 +188,7 @@ public final class MessageDecorations implements AutoCloseable {
         for (var entry : bubbles.entrySet()) {
             UUID id = entry.getKey();
             var bubble = entry.getValue();
-            if (!actions.contains(id)) {
+            if (bubble.getParent() != column || !actions.contains(id)) {
                 if (translations != null) translations.remove(id);
                 scrub(bubble);
                 continue;
@@ -160,50 +196,60 @@ public final class MessageDecorations implements AutoCloseable {
             UUID target = actions.target(id);
             if (target != null && bubbles.containsKey(target)) {
                 var quote = label();
+                styleQuote(quote);
                 quote.setText("↪ " + preview(target));
                 quote.setOnClickListener(v -> {
                     if (target.equals(actions.target(id))) jump(target);
                 });
-                labels.add(quote);
-                column.addView(quote, column.indexOfChild(bubble));
+                place(bubble, quote, true);
             }
-            if (translations != null) {
+            if (translations != null && !column.isTyped(bubble)) {
                 String translated = translations.result(id,bubble.getText().toString());
                 if (translated != null) {
                     var translation = label();
                     translation.setText(column.getContext().getString(R.string.v4_translation,translated));
-                    labels.add(translation);
-                    column.addView(translation,column.indexOfChild(bubble) + 1);
+                    place(bubble, translation, false);
                 }
             }
             var summary = new StringBuilder();
             var reactions = actions.reactions.get(id);
             if (reactions != null) reactions.counts.forEach((emoji, count) ->
                     summary.append(emoji).append(' ').append(count).append("  "));
+            int receipt = 0;
             if (evidence.containsKey(id)) {
                 State state = evidence.get(id);
-                if (state != State.UNKNOWN) summary.append(column.getContext().getString(
-                        state == State.SEEN ? R.string.messaging_receipt_read : R.string.messaging_receipt_delivered));
+                if (state != State.UNKNOWN) receipt = state == State.SEEN
+                        ? R.string.messaging_receipt_read : R.string.messaging_receipt_delivered;
             } else if (receipts != null && Boolean.TRUE.equals(receipts.seen(id)))
-                summary.append(column.getContext().getString(R.string.messaging_receipt_read));
+                receipt = R.string.messaging_receipt_read;
             else if (receipts != null && receipts.deliveredAt(id) != null)
-                summary.append(column.getContext().getString(R.string.messaging_receipt_delivered));
+                receipt = R.string.messaging_receipt_delivered;
+            if (receipt != 0) {
+                var status = label();
+                status.setTextAppearance(R.style.NexaTime);
+                status.setText(receipt);
+                place(bubble, status, false);
+            }
             if (summary.length() > 0) {
                 var trailing = label();
-                trailing.setText(summary);
-                labels.add(trailing);
-                column.addView(trailing, column.indexOfChild(bubble) + 1);
+                trailing.setBackgroundResource(R.drawable.nx_tile);
+                trailing.setTextColor(column.getContext().getColor(R.color.home_text));
+                trailing.setText(summary.toString().trim());
+                place(bubble, trailing, false);
             }
         }
     }
 
     private void scrub(TextView bubble) {
+        column.retireTyped(bubble);
+        column.translations.unregister(bubble);
         bubble.setText("");
         bubble.setOnLongClickListener(null);
         bubble.setVisibility(View.GONE);
     }
 
     void reset() {
+        published = false;
         if (translations != null) translations.clear();
         clearLabels();
         for (var bubble : bubbles.values()) scrub(bubble);

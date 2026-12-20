@@ -55,11 +55,12 @@ final class AccountMenu {
         if (title != 0) {
             var heading = text(context.getString(title), 14, R.color.home_secondary);
             heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            heading.setPadding(dp(6), dp(16), 0, dp(7));
+            androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
+            heading.setPaddingRelative(dp(6), dp(14), 0, dp(6));
             content.addView(heading);
         }
         card = column();
-        card.setBackground(surface(R.color.home_surface, 20));
+        card.setBackground(surface(R.color.home_surface, 18));
         card.setClipToOutline(true);
         content.addView(card);
     }
@@ -70,29 +71,37 @@ final class AccountMenu {
         int tint = exit ? R.color.nx_error : R.color.home_accent;
         var line = new LinearLayout(context);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(dp(14), dp(10), dp(14), dp(10));
-        line.setMinimumHeight(dp(56));
+        int vertical = dp(account ? 14 : 8);
+        line.setPaddingRelative(dp(14), vertical, dp(12), vertical);
+        line.setMinimumHeight(dp(52));
         var image = new ImageView(context);
         image.setImageResource(icon);
         image.setImageTintList(android.content.res.ColorStateList.valueOf(context.getColor(tint)));
-        image.setBackground(surface(R.color.home_accent_container, account ? 32 : 12));
+        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        image.setBackground(surface(exit ? R.color.nx_field : R.color.home_accent_container, account ? 28 : 12));
         image.setClipToOutline(true);
-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        image.setPadding(dp(7),dp(7),dp(7),dp(7));
-        int size = dp(account ? 54 : 34);
+        image.setScaleType(account ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
+        int inset = dp(account ? 12 : 7);
+        image.setPadding(inset, inset, inset, inset);
+        int size = dp(account ? 56 : 36);
         line.addView(image, size, size);
         var labels = column();
-        labels.setPadding(dp(12),0,dp(8),0);
+        labels.setPaddingRelative(dp(12), 0, dp(8), 0);
         var label = text(context.getString(title), account ? 19 : 16, exit ? tint : R.color.home_text);
-        if (account) label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        if (account) {
+            label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            label.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        }
         labels.addView(label);
         if (subtitle != null) {
-            var summary = text(subtitle, 13, R.color.home_secondary);
+            var summary = text(subtitle, 13, account ? R.color.home_accent : R.color.home_secondary);
+            summary.setPadding(0, dp(2), 0, 0);
             if (title == R.string.nav_theme) summary.setId(R.id.menu_theme_summary);
             labels.addView(summary);
         }
         line.addView(labels, new LinearLayout.LayoutParams(0,-2,1));
         var arrow = new ImageView(context);
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         arrow.setImageResource(R.drawable.nx_nav_chevron);
         arrow.setImageTintList(android.content.res.ColorStateList.valueOf(context.getColor(R.color.home_secondary)));
         line.addView(arrow,dp(18),dp(18));
@@ -103,15 +112,8 @@ final class AccountMenu {
         return line;
     }
 
-    void messaging(Runnable unread) {
-        section(0);
-        row(R.drawable.ic_home_messages,R.string.inbox_unread,null,unread);
-        row(R.drawable.ic_home_contacts,R.string.v4_qr,context.getString(R.string.v4_off),() ->
-                android.widget.Toast.makeText(context,R.string.v4_off,android.widget.Toast.LENGTH_SHORT).show());
-    }
-
     void populate(Fragment profile, Fragment contacts, Runnable groups, Runnable create, Runnable logout,
-                  Runnable openProfile, IntConsumer profileSection, IntConsumer contactSection) {
+                  Runnable openProfile, IntConsumer profileSection, IntConsumer contactSection, Runnable unread) {
         var verified = profile instanceof ProfileFragment ? (ProfileFragment) profile : null;
         if (profile != null || logout == null) {
             section(0);
@@ -122,12 +124,15 @@ final class AccountMenu {
                     (TextView)((LinearLayout)identity.getChildAt(1)).getChildAt(0), (ImageView)identity.getChildAt(0));
         }
         section(R.string.nav_connections);
+        if (unread != null) row(R.drawable.ic_home_messages, R.string.inbox_unread, null, unread);
         if (create != null || logout == null)
             row(R.drawable.ic_home_groups, R.string.nav_groups, null, groups).setId(R.id.home_tab_groups);
         if (create != null) row(R.drawable.nx_nav_create, R.string.nav_create, null, create);
         if (contacts != null) row(R.drawable.ic_home_contacts, R.string.nav_invites, null,
                 () -> contactSection.accept(R.id.contacts_invitation_title));
         if (logout != null) host.requests.addMenuEntry(this);
+        if (unread != null) row(R.drawable.nx_quick_scan, R.string.v4_qr, context.getString(R.string.v4_off), () ->
+                Toast.makeText(context, R.string.v4_off, Toast.LENGTH_SHORT).show());
         section(R.string.nav_settings);
         if (logout != null) row(R.drawable.nx_nav_privacy, R.string.v4_security, null,
                 () -> host.security(verified == null ? null : openProfile,

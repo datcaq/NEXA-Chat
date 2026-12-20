@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="messaging_media_add">Add local attachment</string>
+    <string name="messaging_media_add">Add attachment</string>
     <string name="messaging_media_remove">Remove attachment</string>
     <string name="messaging_media_image">Choose image</string>
     <string name="messaging_media_file">Choose file</string>

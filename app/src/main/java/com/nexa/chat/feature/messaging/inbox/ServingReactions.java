@@ -90,12 +90,17 @@ final class ServingReactions implements AutoCloseable {
         if (refreshAgain.remove(id) || op != null && !applied) send(id,null,null,0);
     }
 
-    @Override public void close() {
-        closed = true;
+    void disconnected() {
+        connected = false;
         for (Call call : calls.values()) call.cancel();
         calls.clear();
         displayed.clear();
         refreshAgain.clear();
+    }
+
+    @Override public void close() {
+        closed = true;
+        disconnected();
         actions.close();
     }
 }

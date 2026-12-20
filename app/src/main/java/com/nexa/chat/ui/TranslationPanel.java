@@ -58,6 +58,16 @@ final class TranslationPanel {
         }
     }
 
+    void unregister(TextView source) {
+        lazy.remove(source);
+        TextView note = notes.remove(source);
+        if (note == null) return;
+        Future<?> job = jobs.remove(note);
+        if (job != null) job.cancel(true);
+        note.setText("");
+        column.removeView(note);
+    }
+
     void register(TextView source, String text, BooleanSupplier allowed) {
         if (!TranslationEngine.eligible(text)) return;
         lazy.put(source, () -> {

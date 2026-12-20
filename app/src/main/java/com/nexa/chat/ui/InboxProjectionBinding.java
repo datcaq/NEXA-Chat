@@ -146,6 +146,8 @@ public final class InboxProjectionBinding implements AutoCloseable {
                 case "IMAGE": body = context.getString(R.string.inbox_photo); icon = R.drawable.nx_photo; break;
                 case "VIDEO": body = context.getString(R.string.inbox_video); icon = R.drawable.nx_video; break;
                 case "FILE": body = context.getString(R.string.projection_file); icon = R.drawable.nx_pdf; break;
+                case "VOICE": body = context.getString(R.string.media_voice_message); icon = R.drawable.nx_voice; break;
+                case "LOCATION": body = context.getString(R.string.media_location); icon = R.drawable.nx_location; break;
                 default: break;
             }
             line = InboxLabels.preview(body, preview.own(), context.getString(R.string.inbox_own),

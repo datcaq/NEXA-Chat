@@ -24,6 +24,64 @@ public class ServingMessagesTest {
         return new ServingMessages(new OkHttpClient(),HttpUrl.get("https://127.0.0.1:36444"),owner,caps,()->active);
     }
 
+    @Test public void directHydrationRequiresSameCanonicalMessageAndRealAttachment() {
+        var canonical=new JsonObject();
+        for(String field:List.of("messageId","conversationId","senderId"))
+            canonical.addProperty(field,randomUUID().toString());
+        canonical.addProperty("serverSequence","31");
+        canonical.addProperty("type","MEDIA");
+        canonical.addProperty("createdAt","2026-12-18T17:00:00Z");
+        var source=canonical.deepCopy();
+        assertFalse(ServingMessages.sameMedia(canonical,source));
+        var files=new JsonArray();
+        source.add("attachments",files);
+        assertFalse(ServingMessages.sameMedia(canonical,source));
+        files.add(new JsonObject());
+        source.addProperty("createdAt","2026-12-18T17:00:00.000000Z");
+        assertTrue(ServingMessages.sameMedia(canonical,source));
+        for(String field:List.of("messageId","conversationId","senderId","serverSequence","type")){
+            var other=source.deepCopy();
+            other.addProperty(field,randomUUID().toString());
+            assertFalse(ServingMessages.sameMedia(canonical,other));
+        }
+        source.addProperty("createdAt","2026-12-18T17:00:00.000001Z");
+        assertFalse(ServingMessages.sameMedia(canonical,source));
+    }
+
+    @Test public void canonicalPaginationKeepsAuthorityAndReconcilesBothPages() throws Exception {
+        var first=randomUUID();
+        var second=randomUUID();
+        var pages=new java.util.concurrent.atomic.AtomicInteger();
+        var client=new OkHttpClient.Builder().addInterceptor(chain->{
+            var request=chain.request();
+            assertEquals(owner.lineage.toString(),request.header("X-Membership-Period"));
+            assertEquals("1",request.header("X-Visibility-Revision"));
+            int page=pages.incrementAndGet();
+            assertTrue(page<=2);
+            assertEquals(page==1?null:"2",request.url().queryParameter("beforeSequence"));
+            assertNull(request.url().queryParameter("cursor"));
+            JsonObject item=new JsonObject();
+            item.addProperty("messageId",page==1?second.toString():first.toString());
+            item.addProperty("serverSequence",page==1?"2":"1");
+            item.addProperty("createdAt","2026-12-18T17:00:00Z");
+            JsonObject body=new JsonObject();
+            JsonArray items=new JsonArray();items.add(item);body.add("items",items);
+            body.addProperty("nextBeforeSequence",page==1?"2":null);
+            return new Response.Builder().request(request).code(200).protocol(Protocol.HTTP_1_1)
+                    .message("OK").body(ResponseBody.create(body.toString(),MediaType.get("application/json"))).build();
+        }).build();
+        var features=new JsonObject();
+        features.addProperty("inbox.v1",true);features.addProperty("canonical-timeline.v1",true);
+        var root=new JsonObject();root.add("capabilities",features);
+        var api=new ServingMessages(client,HttpUrl.get("https://127.0.0.1:36444"),owner,
+                PremiumInboxWire.capabilities(root.toString()),()->active);
+        assertEquals(2,api.history().size());
+        assertEquals(List.of(first,second),api.visibleOrder());
+        assertEquals(2,pages.get());
+        api.close();
+        assertThrows(IllegalStateException.class,api::history);
+    }
+
     @Test public void rejectsDisabledAndMissing() throws Exception {
         assertThrows(IllegalArgumentException.class,()->open(false));
         var caps=PremiumInboxWire.capabilities("{}");

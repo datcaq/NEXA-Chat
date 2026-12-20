@@ -26,6 +26,37 @@ public class ScopedMediaDeviceTest {
         return screen;
     }
 
+    @Test public void mixedPartsKeepCanonicalOrderAndNeverMarkUnloadedTilesRead() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                var screen = show(activity);
+                var timeline = new MessageColumn(activity);
+                var scope = new ConversationImages(activity, screen, () -> true);
+                var anchor = timeline.message("Caption",true,null,null,null);
+                timeline.actionMenu(anchor,()->true);
+                var parts = new java.util.ArrayList<ConversationImages.Entry>();
+                for (String mime : java.util.List.of("image/png","image/jpeg","application/pdf","video/mp4","image/png"))
+                    parts.add(new ConversationImages.Entry(UUID.randomUUID(),mime,null,2048,
+                            callback -> fail("Detached tile requested content"), () -> fail("Unexpected export")));
+                scope.parts(timeline,anchor,parts,()->fail("Unread media cannot advance the cursor"));
+                assertEquals(6,timeline.getChildCount());
+                assertEquals("Caption",anchor.getText().toString());
+                var grid=(LinearLayout)timeline.getChildAt(1);
+                assertEquals(2,grid.getChildCount());
+                assertEquals("image/png",((ConversationImages.Tile)grid.getChildAt(0)).file.mimeType);
+                assertEquals("image/jpeg",((ConversationImages.Tile)grid.getChildAt(1)).file.mimeType);
+                var pdf=(LinearLayout)timeline.getChildAt(2);
+                assertTrue(((TextView)pdf.getChildAt(0)).getText().toString().startsWith("PDF"));
+                assertTrue(((ConversationImages.Tile)timeline.getChildAt(3)).video);
+                assertTrue(timeline.getChildAt(4) instanceof LinearLayout);
+                assertEquals("image/png",((ConversationImages.Tile)timeline.getChildAt(5)).file.mimeType);
+                timeline.reset();
+                assertEquals(0,timeline.getChildCount());
+                scope.close();screen.dismiss();
+            });
+        }
+    }
+
     @Test public void lateVideoAfterPopIsErasedWithoutReopeningPage() {
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {

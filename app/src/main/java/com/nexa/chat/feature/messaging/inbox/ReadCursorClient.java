@@ -26,7 +26,7 @@ import okhttp3.Response;
 /** One foreground admission. All mutation is serialized by the UI owner. No automatic initialization. */
 public final class ReadCursorClient implements AutoCloseable {
     private final PremiumInboxWire.Capabilities capabilities;
-    private final PremiumEvents events = new PremiumEvents();
+    private final PremiumEvents events = new PremiumEvents(true);
     public enum Failure { INVALID, SESSION, DENIED, CHANGED, UNAVAILABLE }
     private java.util.function.Consumer<Failure> invalidate = ignored -> {};
     private Runnable committed = () -> {};
@@ -121,9 +121,26 @@ public final class ReadCursorClient implements AutoCloseable {
     private final java.util.concurrent.ExecutorService typedWorker =
             java.util.concurrent.Executors.newSingleThreadExecutor();
 
-    public void mountPremium(android.widget.LinearLayout parent, java.util.function.BooleanSupplier authorized) {
-        if (messages == null || serving == null) return;
-        new PremiumPanel(parent, capabilities, messages, typedWorker,
+    private PremiumPanel premiumPanel;
+    private TypedRows mediaRows;
+
+    public TypedRows mediaRows(androidx.appcompat.app.AppCompatActivity host,
+                               com.nexa.chat.ui.ConversationScreen screen) {
+        if (!active() || !echoed || messages == null || tools != null) return null;
+        var bound=messages;
+        if(mediaRows!=null && !mediaRows.mountedOn(screen)){
+            mediaRows.close();
+            mediaRows=null;
+        }
+        if (mediaRows==null) mediaRows=new TypedRows(host,screen,bound,typedWorker,
+                () -> echoed && active() && bound==messages,premiumPanel,group);
+        return mediaRows;
+    }
+
+    public void mountPremium(android.widget.LinearLayout parent, com.nexa.chat.ui.ComposerActions controls,
+                             java.util.function.BooleanSupplier authorized) {
+        if (messages == null) return;
+        premiumPanel = new PremiumPanel(parent, controls, capabilities, messages, typedWorker,
                 () -> echoed && active() && authorized.getAsBoolean(),group,() -> typedCommit.run());
     }
 
@@ -191,25 +208,63 @@ public final class ReadCursorClient implements AutoCloseable {
         });
         return true;
     }
+    private boolean windowPausing, suspendedGroup;
+    public boolean resumingGroupWindow() { return suspendedGroup && group && active(); }
+
+    /** Suspend only a foreground GROUP window, never an authority or transport failure. */
+    public void pauseWindow(Runnable suspend) {
+        if (!group || tools != null || !active()) { suspend.run(); return; }
+        windowPausing = true;
+        suspendedGroup = true;
+        echoed = false;
+        typedCommit = () -> {};
+        if (mediaRows != null) { mediaRows.close(); mediaRows = null; }
+        if (serving != null) serving.disconnected();
+        if (pending != null) { pending.cancel(); pending = null; }
+        groupQuotes.queued.clear();
+        loaded = false;
+        history.clear();
+        ids.clear();
+        groupPrefix.clear();
+        observed.clear();
+        try { suspend.run(); } finally { windowPausing = false; }
+    }
+
+    public void releaseGroupTransport() {
+        if (!windowPausing) close();
+    }
+
+    public boolean matchesGroup(UUID id, UUID period, String revision) {
+        return group && active() && conversation.equals(id) && lineage.equals(period)
+                && visibility.equals(revision);
+    }
+
     public boolean premiumSocket() { return active() && tools == null && capabilities.inbox && capabilities.cursor && capabilities.premiumWss; }
 
     public com.nexa.chat.feature.messaging.advanced.MessageActions servingActions() {
-        if (!premiumSocket() || !capabilities.reaction || admission() == null) return null;
+        if (!premiumSocket() || admission() == null) return null;
         if (messages == null && capabilities.timeline && !com.nexa.chat.BuildConfig.AUTH_BASE_URL.isEmpty()
                 && origin.equals(HttpUrl.get(com.nexa.chat.BuildConfig.AUTH_BASE_URL))) {
             var original = admission;
             messages = com.nexa.chat.feature.messaging.advanced.ServingMessages.foreground(http,origin,
                     original,capabilities,() -> echoed && original == admission && expected.equals(current.get()));
         }
+        if (!capabilities.reaction) return null;
         if (serving == null) serving = new ServingReactions(http, origin, main, admission,
                 () -> active() ? admission : null, () -> retireAndRefresh(Failure.DENIED), messages != null && capabilities.reply ? (group ? groupQuotes : this::reply) : null);
         return serving.actions;
     }
 
+    public void resumeComposer() {
+        if (premiumPanel != null && echoed && active()) premiumPanel.admissionChanged();
+    }
+
     public void negotiatedServing() {
         echoed = premiumSocket();
+        if (echoed) suspendedGroup = false;
         if (serving != null && echoed) serving.connected();
         if (group && echoed) groupQuotes.lookup();
+        resumeComposer();
     }
 
     public void reactionsFor(UUID id) {
@@ -223,7 +278,11 @@ public final class ReadCursorClient implements AutoCloseable {
             retireAndRefresh(Failure.CHANGED);
             return;
         }
-        if (serving != null && "SUMMARY_CHANGED".equals(frame.get("kind").getAsString())) serving.refresh();
+        String kind = frame.get("kind").getAsString();
+        if (serving != null && "SUMMARY_CHANGED".equals(kind)) serving.refresh();
+        // WSS invalidates cached evidence only. The authenticated sender history owns the state.
+        if (!group && echoed && capabilities.receipt
+                && ("DELIVERY_CONFIRMED".equals(kind) || "READ_ADVANCED".equals(kind))) typedCommit.run();
         badge.run();
     }
 
@@ -238,7 +297,7 @@ public final class ReadCursorClient implements AutoCloseable {
     private final Map<UUID, DirectReceiptClient.State> receipts = new java.util.HashMap<>();
 
     public boolean scopedHistory(Request.Builder request, UUID room, UUID authority) {
-        if (group || !capabilities.receipt || !conversation.equals(room)
+        if (group || !(capabilities.receipt || (capabilities.timeline && premiumSocket())) || !conversation.equals(room)
                 || !lineage.equals(authority) || !active()) return false;
         request.header("X-Direct-Authority", lineage.toString())
                 .header("X-Visibility-Revision", visibility);
@@ -246,7 +305,7 @@ public final class ReadCursorClient implements AutoCloseable {
     }
 
     public void received(UUID room, UUID authority, UUID id, UUID sender) {
-        if (expected.account().equals(sender) || deliveries.containsKey(id)
+        if (!capabilities.receipt || expected.account().equals(sender) || deliveries.containsKey(id)
                 || delivered.contains(id) || deliveries.size() >= 32) return;
         var request = new Request.Builder().url(origin.newBuilder().encodedPath(
                 "/api/v1/conversations/" + conversation + "/messages/" + id + "/delivery").build());
@@ -438,10 +497,14 @@ public final class ReadCursorClient implements AutoCloseable {
         delivered.clear();
         receipts.clear();
         closed = true;
+        suspendedGroup = false;
         typedCommit = () -> {};
         groupQuotes.queued.clear();
         echoed = false;
+        if (mediaRows != null) mediaRows.close();
+        mediaRows = null;
         if (messages != null) messages.close();
+        if (premiumPanel != null) { premiumPanel.close(); premiumPanel = null; }
         messages = null;
         typedWorker.shutdownNow();
         if (serving != null) serving.close();

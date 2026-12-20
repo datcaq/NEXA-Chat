@@ -113,6 +113,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         JSONObject payload = frame.getJSONObject("payload");
         long sequence = Long.parseLong(payload.getString("serverSequence"));
         if (sequence <= timelineHint || seen.contains(id(payload,"messageId"))) return;
+        GroupIntegration.traceDelivery("direct.timeline.live",id(payload,"messageId"));
         timelineHint = sequence;
         if (state == State.RECOVERING || syncingTimeline) {
             syncAgain = true;
@@ -237,6 +238,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
             serial.execute(() -> {
                 if (active(current) && source == socket) {
                     if (servingPremium && !negotiated) { source.cancel(); recover(); return; }
+                    if (servingPremium && negotiated) GroupIntegration.traceDelivery("direct.nexa.premium.v1",null);
                     labEcho = echo;
                     echoedProtocol = protocol;
                 }
@@ -322,6 +324,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
                     || Long.parseLong(ack.getString("serverSequence")) <= 0) {
                 throw new JSONException("Unexpected acknowledgement");
             }
+            GroupIntegration.traceDelivery("direct.persisted.ack",messageId);
             UUID previous = acknowledged.get(key);
             if (messageId.equals(previous)) return;
             if (previous != null || !inFlight || pending == null
@@ -369,13 +372,18 @@ public final class DirectRealtimeClient implements AutoCloseable {
     }
 
     private void page(long current, String cursor, int pages) {
+        page(current,cursor,pages,false);
+    }
+
+    private void page(long current, String cursor, int pages, boolean beforeSequence) {
         if (pages >= MAX_PAGES) {
             recover();
             return;
         }
         var link = url("api", "v1", "conversations", conversation.toString(), "messages").newBuilder()
                 .addQueryParameter("limit", "100");
-        if (cursor != null) link.addQueryParameter("cursor", cursor);
+        if (cursor != null) link.addQueryParameter(beforeSequence ? "beforeSequence" : "cursor", cursor);
+        GroupIntegration.traceDelivery("direct.history", null);
         var pageRequest = request(link.build());
         scopeHistory.accept(pageRequest);
         execute(current, pageRequest.build(), response -> {
@@ -385,7 +393,9 @@ public final class DirectRealtimeClient implements AutoCloseable {
                 if (!conversation.equals(id(message, "conversationId"))) throw new JSONException("Wrong conversation");
                 history.put(id(message, "messageId"), message);
             }
-            if (response.isNull("nextCursor")) {
+            boolean canonical = response.has("nextBeforeSequence");
+            String nextField = canonical ? "nextBeforeSequence" : "nextCursor";
+            if (response.isNull(nextField)) {
                 var messages = new java.util.ArrayList<>(history.values());
                 messages.sort(java.util.Comparator.comparingLong(
                         message -> Long.parseLong(message.optString("serverSequence"))));
@@ -428,7 +438,12 @@ public final class DirectRealtimeClient implements AutoCloseable {
                     page(current, null, 0);
                 }
             } else {
-                page(current, response.getString("nextCursor"), pages + 1);
+                String next = response.getString(nextField);
+                if (canonical && (items.length() == 0 || !next.matches("[1-9][0-9]{0,18}")
+                        || !next.equals(items.getJSONObject(items.length()-1).getString("serverSequence"))
+                        || (cursor != null && Long.parseLong(next) >= Long.parseLong(cursor))))
+                    throw new JSONException("Invalid history boundary");
+                page(current, next, pages + 1, canonical);
             }
         });
     }
@@ -436,6 +451,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private void deliverLive(JSONObject frame) throws JSONException {
         if (Objects.equals(subscription, id(frame, "subscriptionId"))) {
             var message = frame.getJSONObject("payload");
+            GroupIntegration.traceDelivery("direct.message.live", id(message,"messageId"));
             message.put("conversationId", conversation.toString());
             emit(message);
         }

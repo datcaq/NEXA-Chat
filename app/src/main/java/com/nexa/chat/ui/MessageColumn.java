@@ -38,18 +38,59 @@ public final class MessageColumn extends LinearLayout {
                 && hasWindowFocus() && allowed.getAsBoolean();
     }
 
-    private void copyMenu(TextView bubble, String raw, java.util.function.BooleanSupplier allowed) {
+    // Typed anchors carry display metadata only. They never supply copy or translation input.
+    private final java.util.Map<TextView, java.util.List<View>> typed = new java.util.IdentityHashMap<>();
+
+    public void actionMenu(TextView bubble, java.util.function.BooleanSupplier allowed) {
+        if (bubble == null || bubble.getParent() != this || allowed == null) return;
+        typed.computeIfAbsent(bubble, ignored -> new java.util.ArrayList<>());
+        translations.unregister(bubble);
+        bubble.setMinHeight(Math.round(48 * getResources().getDisplayMetrics().density));
+        bindMenu(bubble, null, allowed);
+    }
+
+    boolean isTyped(TextView bubble) { return typed.containsKey(bubble); }
+
+    public void typedCard(TextView bubble, View card) {
+        if (bubble == null || card == null || bubble == card
+                || bubble.getParent() != this || card.getParent() != this) return;
+        var cards = typed.computeIfAbsent(bubble, ignored -> new java.util.ArrayList<>());
+        if (!cards.contains(card)) cards.add(card);
+    }
+
+    int afterContent(TextView bubble) {
+        int last = indexOfChild(bubble);
+        var cards = typed.get(bubble);
+        if (cards != null) for (var card : cards) last = Math.max(last, indexOfChild(card));
+        return last + 1;
+    }
+
+    void retireTyped(TextView bubble) {
+        observations.remove(bubble);
+        var cards = typed.remove(bubble);
+        if (cards != null) for (var card : cards) {
+            observations.remove(card);
+            removeView(card);
+        }
+    }
+
+    public void typedChanged() {
+        if (decorations != null) decorations.metadataChanged();
+    }
+
+    private void bindMenu(TextView bubble, String raw, java.util.function.BooleanSupplier allowed) {
         bubble.setOnLongClickListener(anchor -> {
             if (!permitted(anchor, allowed)) return false;
             dismissMenu();
             var popup = new android.widget.PopupMenu(getContext(), anchor);
-            popup.getMenu().add(android.R.string.copy);
+            if (raw != null) popup.getMenu().add(android.R.string.copy);
             var handlers = new java.util.HashMap<Integer, Runnable>();
-            if (TranslationEngine.eligible(raw)) {
+            if (raw != null && TranslationEngine.eligible(raw)) {
                 popup.getMenu().add(0, R.string.tr_translate, 0, R.string.tr_translate);
                 handlers.put(R.string.tr_translate, () -> translations.translate(bubble, raw, allowed));
             }
             if (decorations != null) decorations.menu(bubble, popup.getMenu(), handlers);
+            if (popup.getMenu().size() == 0) return false;
             popup.setOnDismissListener(ignored -> {
                 anchor.setAlpha(1f);
                 if (menu == popup) menu = null;
@@ -63,6 +104,7 @@ public final class MessageColumn extends LinearLayout {
                     handler.run();
                     return true;
                 }
+                if (raw == null) return true;
                 var clip = android.content.ClipData.newPlainText("", raw);
                 var extras = new android.os.PersistableBundle();
                 extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
@@ -137,6 +179,7 @@ public final class MessageColumn extends LinearLayout {
         observations.clear();
         dismissMenu();
         if (decorations != null) decorations.reset();
+        typed.clear();
         removeAllViews();
         lastDay = null;
 
@@ -158,6 +201,20 @@ public final class MessageColumn extends LinearLayout {
         addView(text, new LayoutParams(-1, -2));
     }
 
+    /** Sender-only DIRECT status. The caller supplies an authorized, explicit receipt. */
+    public void receipt(int label) {
+        if (label != R.string.messaging_receipt_delivered && label != R.string.messaging_receipt_read) return;
+        var text = new TextView(getContext());
+        text.setTextAppearance(R.style.NexaTime);
+        text.setText(label);
+        text.setSaveEnabled(false);
+        int gap = getResources().getDimensionPixelSize(R.dimen.nx_4);
+        text.setPaddingRelative(gap, 0, gap, gap / 2);
+        var row = new LayoutParams(-2, -2);
+        row.gravity = Gravity.END;
+        addView(text, row);
+    }
+
     public void message(CharSequence body, boolean mine, Instant timestamp) {
         message(body, mine, timestamp, null, null);
     }
@@ -173,7 +230,16 @@ public final class MessageColumn extends LinearLayout {
         }
         if (local != null && !local.toLocalDate().equals(lastDay)) {
             lastDay = local.toLocalDate();
-            note(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(lastDay));
+            TextView date = new TextView(getContext());
+            date.setTextAppearance(R.style.NexaTime);
+            date.setText(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(lastDay));
+            date.setBackgroundResource(R.drawable.nx_query);
+            int spacing = getResources().getDimensionPixelSize(R.dimen.nx_4);
+            date.setPadding(3 * spacing, spacing, 3 * spacing, spacing);
+            var centered = new LayoutParams(-2, -2);
+            centered.gravity = Gravity.CENTER_HORIZONTAL;
+            centered.topMargin = centered.bottomMargin = spacing * 2;
+            addView(date, centered);
         }
         int gap = getResources().getDimensionPixelSize(R.dimen.nx_4);
         TextView text = new TextView(getContext());
@@ -181,14 +247,18 @@ public final class MessageColumn extends LinearLayout {
         text.setTextSize(16);
         text.setBackgroundResource(mine ? R.drawable.nx_out : R.drawable.nx_in);
         text.setTextColor(getContext().getColor(mine ? R.color.nx_on_primary : R.color.home_text));
-        text.setPadding(4 * gap, 2 * gap, 4 * gap, 2 * gap);
+        text.setPadding(3 * gap + gap / 2, 2 * gap, 3 * gap + gap / 2, 2 * gap);
+        text.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         text.setLineSpacing(gap / 2f, 1f);
-        text.setMaxWidth(Math.round(getResources().getConfiguration().screenWidthDp
-                * getResources().getDisplayMetrics().density * .78f));
+        float density = getResources().getDisplayMetrics().density;
+        text.setMaxWidth(Math.round(Math.min(480f, getResources().getConfiguration().screenWidthDp * .78f)
+                * density));
         text.setText(body);
         if (raw != null && !raw.isEmpty() && allowed != null) {
-            copyMenu(text, raw, allowed);
-            if (!mine) translations.register(text,raw,allowed);
+            text.setMinHeight(Math.round(48 * density));
+            java.util.function.BooleanSupplier textAllowed = () -> !isTyped(text) && allowed.getAsBoolean();
+            bindMenu(text, raw, textAllowed);
+            if (!mine) translations.register(text, raw, textAllowed);
         }
         text.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         LayoutParams row = new LayoutParams(-2, -2);
@@ -200,9 +270,8 @@ public final class MessageColumn extends LinearLayout {
         addView(text, row);
         if (local != null) {
             TextView time = new TextView(getContext());
-
             time.setTextAppearance(R.style.NexaTime);
-            time.setPadding(gap, 0, gap, gap);
+            time.setPaddingRelative(gap, 0, gap, gap / 2);
             time.setGravity(row.gravity);
             time.setText(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(local));
             addView(time, new LayoutParams(-1, -2));
@@ -214,20 +283,21 @@ public final class MessageColumn extends LinearLayout {
         float scale = getResources().getDisplayMetrics().density;
         int gap = Math.round(4 * scale);
         int index = indexOfChild(bubble);
-        int inset = member == null ? 0 : gap * 12;
+        int inset = member == null ? 0 : Math.round(48 * scale);
         var lp = (LayoutParams) bubble.getLayoutParams();
-        lp.topMargin = start ? gap * 2 : gap / 2;
+        lp.topMargin = start ? (inset == 0 ? gap * 2 : gap) : gap / 2;
         if (!mine) lp.setMarginStart(inset);
         if (inset > 0) bubble.setMaxWidth(Math.min(bubble.getMaxWidth(),
                 Math.round((getResources().getConfiguration().screenWidthDp - 88) * scale)));
         var shape = (android.graphics.drawable.GradientDrawable) bubble.getBackground().mutate();
-        float round = 18 * scale, small = 5 * scale;
-        float leftTop = !mine && !start ? small : round, rightTop = mine && !start ? small : round;
-        float leftBottom = !mine && !end ? small : round, rightBottom = mine && !end ? small : round;
+        float round = 16 * scale, small = 6 * scale;
+        boolean onRight = mine != (getResources().getConfiguration().getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+        float leftTop = !onRight && !start ? small : round, rightTop = onRight && !start ? small : round;
+        float leftBottom = !onRight && !end ? small : round, rightBottom = onRight && !end ? small : round;
         shape.setCornerRadii(new float[]{leftTop,leftTop,rightTop,rightTop,rightBottom,rightBottom,leftBottom,leftBottom});
         if (inset == 0) return null;
         var time = getChildAt(index + 1);
-        if (time != null) time.setPaddingRelative(inset+gap,0,gap,gap);
+        if (time != null) time.setPaddingRelative(inset + gap, 0, gap, gap / 2);
         if (end) {
             var icon = new android.widget.ImageButton(getContext());
             icon.setContentDescription(getContext().getString(R.string.chat_profile));
@@ -244,7 +314,10 @@ public final class MessageColumn extends LinearLayout {
         var label = new TextView(getContext());
         label.setTextAppearance(R.style.NexaCaption);
         label.setTextColor(getContext().getColor(R.color.home_accent));
-        label.setPaddingRelative(inset+gap,gap*2,0,0);
+        label.setMinHeight(inset);
+        label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        label.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        label.setPaddingRelative(inset + gap, gap, 0, 0);
         label.setOnClickListener(v -> member.run());
         addView(label,index,new LayoutParams(-2,-2));
         return label;

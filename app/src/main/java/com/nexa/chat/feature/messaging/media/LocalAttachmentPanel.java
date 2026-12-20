@@ -156,6 +156,17 @@ public final class LocalAttachmentPanel extends LinearLayout
 
     public boolean hasSelection() { return selection.selected() != null; }
 
+    public void cameraResult(Uri uri) {
+        if (selection.active() && uri != null && !closed && !frozen && picking == null && add.isEnabled())
+            prepare(uri, LocalAttachment.Kind.IMAGE);
+    }
+    public void file() {
+        if (!closed && !frozen && chooser == null && add.isEnabled()) launch(LocalAttachment.Kind.FILE);
+    }
+    public void video() {
+        if (!closed && !frozen && chooser == null && add.isEnabled()) launch(LocalAttachment.Kind.VIDEO);
+    }
+
     public void photo() {
         if (!closed && !frozen && chooser == null && add.isEnabled()) launch(LocalAttachment.Kind.IMAGE);
     }

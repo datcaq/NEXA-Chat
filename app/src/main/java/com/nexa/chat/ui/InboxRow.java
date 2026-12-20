@@ -29,13 +29,15 @@ public final class InboxRow extends Button {
         setBackgroundResource(R.drawable.nx_inbox_row);
         setTextColor(context.getColor(R.color.home_text));
         setTextSize(16);
+        setTypeface(Typeface.DEFAULT);
+        setLetterSpacing(0);
         setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         setEllipsize(TextUtils.TruncateAt.END);
         int gap = getResources().getDimensionPixelSize(R.dimen.nx_4);
         setPadding(4 * gap, 3 * gap, 4 * gap, 3 * gap);
         setCompoundDrawablePadding(3 * gap);
         setMinHeight(18 * gap);
-        setLineSpacing(gap * .75f, 1f);
+        setLineSpacing(gap * .5f, 1f);
     }
 
     /** Current DIRECT contract has no authorized preview, unread evidence or peer avatar. */
@@ -55,7 +57,8 @@ public final class InboxRow extends Button {
         boolean unread = !badge.isEmpty();
         String stamp = time == null ? "" : time;
         var text = new SpannableStringBuilder(title);
-        if (unread) text.setSpan(new StyleSpan(Typeface.BOLD), 0, text.length(), 33);
+        text.setSpan(unread ? new StyleSpan(Typeface.BOLD) : new TypefaceSpan("sans-serif-medium"),
+                0, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         var cfg = getResources().getConfiguration();
         boolean compact = cfg.fontScale >= 1.5f || (cfg.screenWidthDp <= 360 && cfg.fontScale > 1.1f);
         if (preview) {
@@ -72,7 +75,7 @@ public final class InboxRow extends Button {
             text.append(line);
             text.setSpan(new RelativeSizeSpan(.88f), start, text.length(), 33);
             text.setSpan(new ForegroundColorSpan(c.getColor(unread ? R.color.home_text : R.color.home_secondary)), start, text.length(), 33);
-            if (unread) text.setSpan(new StyleSpan(Typeface.BOLD), start, text.length(), 33);
+            if (unread) text.setSpan(new TypefaceSpan("sans-serif-medium"), start, text.length(), 33);
         }
         if (compact && !stamp.isEmpty()) {
             text.append('\n').append(stamp);
@@ -81,7 +84,7 @@ public final class InboxRow extends Button {
             text.setSpan(new ForegroundColorSpan(c.getColor(R.color.home_secondary)), start, text.length(), 33);
         }
         setMaxLines(compact ? (preview ? 9 : 6) : preview ? 3 : 2);
-        var trailing = new InboxTime(c, compact ? "" : stamp, badge);
+        var trailing = new InboxTime(c, compact ? "" : stamp, badge, preview);
         setCompoundDrawablesRelative(avatar == null ? InboxAvatar.forTitle(c, title) : avatar, null,
                 trailing.getBounds().isEmpty() ? null : trailing, null);
         setContentDescription(title + (preview ? ", " + line : "") + (stamp.isEmpty() ? "" : ", " + stamp)

@@ -76,9 +76,7 @@ public final class DirectChatDialog {
         composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
         composer.setPadding(pad / 4, pad / 2, pad / 2, pad / 2);
         var plus = ConversationScreen.icon(host, R.drawable.nx_plus, R.string.messaging_media_add);
-        var photo = ConversationScreen.icon(host, R.drawable.nx_photo, R.string.inbox_photo);
         composer.addView(plus);
-        composer.addView(photo);
         composer.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         ConversationScreen.sendIcon(host, send, R.string.messaging_realtime_send);
         composer.addView(send);
@@ -86,14 +84,13 @@ public final class DirectChatDialog {
         if (extras != null) content.addView(extras.draft());
         var tools = model.tools();
         if (tools != null) tools.mount(content, input, extras, () -> model.reader() != null && model.reader().active());
-        if (tools == null) model.mountPremium(content, send);
+        var controls = new com.nexa.chat.ui.ComposerActions(host, composer, input, plus);
         content.addView(retry);
         var attachments = MessagingFeatures.MEDIA ? null : new LocalAttachmentPanel(host, model::current);
-        var media = MessagingFeatures.MEDIA ? new DirectMediaPanel(host, model, plus, photo) : null;
+        var media = MessagingFeatures.MEDIA ? new DirectMediaPanel(host, model, plus, controls) : null;
         if (attachments != null) {
             attachments.inline(() -> {});
-            plus.setOnClickListener(v -> attachments.choose());
-            photo.setOnClickListener(v -> attachments.photo());
+            controls.media(attachments::file, attachments::video, attachments::photo, attachments::cameraResult);
         }
         var tray = new ScrollView(host) {
             @Override protected void onMeasure(int width, int height) {
@@ -103,7 +100,9 @@ public final class DirectChatDialog {
         };
         tray.addView(media == null ? attachments : media);
         content.addView(tray);
+        if (tools == null) model.mountPremium(content, controls, send);
         content.addView(composer);
+        controls.attach(content);
         var screen = new ConversationScreen(host, false, title, scroll, content, status);
         screen.translationTools(timeline, input, model::presentationReady);
         screen.addEmoji(composer, input);
@@ -124,41 +123,52 @@ public final class DirectChatDialog {
             screen.beginRows();
             for (int i=0;i<snapshot.messages.size();i++) {
                 var row=snapshot.messages.get(i);
-                screen.record(row.text);
                 // A persisted row can be attachment-only. Observe every rendered part
                 // before handing one message ID to the owner's contiguous-prefix reader.
                 var reader = model.reader();
-                if (row.text == null && row.attachments.isEmpty()) {
-                    // No typed content was disclosed. No copy, read observation or media action.
-                    timeline.message(host.getString(R.string.home_unavailable), row.own, row.displayedAt, null, null);
-                    continue;
-                }
-                boolean text = row.text != null && !row.text.isEmpty();
-                int[] remaining = { row.attachments.size() + (text ? 1 : 0) };
+                boolean typed = row.attachments.isEmpty() && (row.text == null
+                        || (tools == null && com.nexa.chat.feature.messaging.inbox.TypedRows.fallback(row.text)));
+                boolean text = !typed && row.text != null && !row.text.isEmpty();
+                if(text) screen.record(row.text);
+                int[] remaining = { (row.attachments.isEmpty()?0:1) + (text || typed ? 1 : 0) };
                 Runnable visible = () -> {
                     if (reader != null && model.reader() == reader && screen.isShowing()
                             && host.getLifecycle().getCurrentState() == Lifecycle.State.RESUMED
-                            && --remaining[0] == 0) reader.visible(row.id);
+                            && --remaining[0] == 0) {
+                        reader.visible(row.id);
+                        reader.reactionsFor(row.id);
+                    }
                 };
-                if (media != null) for (var file : row.attachments) {
-                    String size = android.text.format.Formatter.formatShortFileSize(host, file.sizeBytes);
-                    var item = timeline.message(file.originalFileName + "  ·  " + size,
-                            row.own, row.displayedAt, null, null);
-                    if (media.image(timeline,item,file,visible)) continue;
-                    item.setContentDescription(host.getString(R.string.messaging_attachment_save, file.originalFileName));
-                    item.setCompoundDrawablesRelativeWithIntrinsicBounds(file.mediaType == com.nexa.chat.feature.messaging.media.AttachmentMetadata.Kind.FILE ? R.drawable.nx_pdf : R.drawable.nx_video, 0, 0, 0);
-                    item.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(item.getCurrentTextColor()));
-                    item.setCompoundDrawablePadding(pad / 2);
-                    item.setMinHeight(pad * 3);
-                    item.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    if (reader != null && reader.active()) timeline.observeBubble(item, visible);
-                    item.setOnClickListener(v -> {
-                        if (screen.isShowing() && model.current() && v.getParent() == timeline
-                                && host.getLifecycle().getCurrentState() == Lifecycle.State.RESUMED)
-                            media.save(file);
-                    });
+                if (typed) {
+                    var rows = reader == null ? null : reader.mediaRows(host,screen);
+                    var anchor = timeline.message(host.getString(rows == null ? R.string.media_unavailable : R.string.chat_loading),
+                            row.own,row.displayedAt,null,null);
+                    if (rows != null) {
+                        if(extras!=null)extras.bind(anchor,row.id,row.replyToMessageId,row.clientMessageId);
+                        rows.bind(timeline,anchor,row.id,row.sequence,row.sender,row.text,row.own,()->{
+                            var admission=reader.currentAdmission();
+                            if(reader==model.reader() && admission!=null)
+                                reader.received(admission.conversation,admission.lineage,row.id,row.sender);
+                            visible.run();
+                        },
+                                dto->model.restoreMedia(row,dto));
+                    }
                 }
-                if (text) {
+                if (!row.attachments.isEmpty()) {
+                    var file = row.attachments.get(0);
+                    String label=host.getString(file.mediaType == com.nexa.chat.feature.messaging.media.AttachmentMetadata.Kind.IMAGE
+                            ? R.string.chat_image : file.mediaType == com.nexa.chat.feature.messaging.media.AttachmentMetadata.Kind.VIDEO
+                            ? R.string.inbox_video : R.string.projection_file);
+                    if(row.attachments.size()>1)label+=" · "+row.attachments.size();
+                    var anchor=timeline.message(text ? row.text : label,row.own,row.displayedAt,null,null);
+                    timeline.actionMenu(anchor,()->model.presentationReady() && screen.isShowing());
+                    if(extras!=null && snapshot.state==DirectRealtimeClient.State.READY)
+                        extras.bind(anchor,row.id,row.replyToMessageId,row.clientMessageId);
+                    if(text)timeline.observeBubble(anchor,visible);
+                    if(media!=null)media.parts(timeline,anchor,row.attachments,visible);
+                    else anchor.setText(R.string.media_unavailable);
+                }
+                if (text && row.attachments.isEmpty()) {
                     var bubble = timeline.message(row.text, row.own, row.displayedAt, row.text,
                             () -> model.current() && screen.isShowing()
                                     && host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED));
@@ -174,14 +184,15 @@ public final class DirectChatDialog {
                             next == null || !com.nexa.chat.ui.MessageRun.adjacent(
                                     row.own,row.displayedAt,next.own,next.displayedAt),null);
                     if (reader != null && reader.active()) {
-                        timeline.observeBubble(bubble, () -> { visible.run(); reader.reactionsFor(row.id); });
+                        timeline.observeBubble(bubble, visible);
                     }
                 }
                 if (row.own && reader != null && reader.active()) {
                     var evidence = reader.receipt(row.id);
-                    if (evidence != null) timeline.note(host.getString(
-                            evidence == com.nexa.chat.feature.messaging.inbox.DirectReceiptClient.State.SEEN
-                                    ? R.string.messaging_receipt_read : R.string.messaging_receipt_delivered));
+                    if (evidence == com.nexa.chat.feature.messaging.inbox.DirectReceiptClient.State.SEEN)
+                        timeline.receipt(R.string.messaging_receipt_read);
+                    else if (evidence == com.nexa.chat.feature.messaging.inbox.DirectReceiptClient.State.DELIVERED)
+                        timeline.receipt(R.string.messaging_receipt_delivered);
                 }
             }
             if (extras != null && snapshot.state == DirectRealtimeClient.State.READY) extras.publish();

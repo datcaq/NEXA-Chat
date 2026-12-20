@@ -1,0 +1,19 @@
+<resources>
+    <string name="media_voice_message">Sprachnachricht</string>
+    <string name="media_play_audio">Audio abspielen</string>
+    <string name="media_location">Geteilter Standort</string>
+    <string name="media_open_map">Karte öffnen</string>
+    <string name="media_copy_coordinates">Koordinaten kopieren</string>
+    <string name="media_map_unavailable">Keine Karten-App installiert</string>
+    <string name="media_unavailable">Inhalt nicht verfügbar</string>
+    <string name="media_download">Herunterladen</string>
+    <string name="media_share">Teilen</string>
+    <string name="media_files">Dateien</string>
+    <string name="media_record">Aufnehmen</string>
+    <string name="media_hide">Anhänge schließen</string>
+    <string name="media_shared">Geteilte Inhalte</string>
+    <string name="media_working">Wird verarbeitet…</string>
+    <string name="media_place">Standort</string>
+    <string name="media_gps_prompt">Ungefährer Standort nicht verfügbar. GPS einmal versuchen?</string>
+    <string name="media_gps_once">GPS versuchen</string>
+</resources>

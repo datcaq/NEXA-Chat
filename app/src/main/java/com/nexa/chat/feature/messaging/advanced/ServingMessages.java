@@ -48,6 +48,7 @@ public final class ServingMessages implements AutoCloseable {
     }
 
     public void ensureCurrent(){check();}
+    public boolean currentAdmission(){return !closed && current.getAsBoolean();}
 
     private void check(){
         if(closed || !current.getAsBoolean()){close();throw new IllegalStateException("Retired");}
@@ -66,22 +67,30 @@ public final class ServingMessages implements AutoCloseable {
         var rows=new JsonArray();
         var cursors=new HashSet<String>();
         String cursor=null;
+        String parameter="cursor";
         do {
             var b=request("/messages?limit=100");
             if(cursor!=null) {
                 require(cursors.size()<32 && cursors.add(cursor));
-                b.url(b.build().url().newBuilder().addQueryParameter("cursor",cursor).build());
+                b.url(b.build().url().newBuilder().addQueryParameter(parameter,cursor).build());
             }
             var page=json(b.build()).getAsJsonObject();
             rows.addAll(page.getAsJsonArray("items"));
-            cursor=page.has("nextCursor") && !page.get("nextCursor").isJsonNull()
-                    ? page.get("nextCursor").getAsString():null;
+            String key=page.has("nextBeforeSequence") ? "nextBeforeSequence" : "nextCursor";
+            parameter=key.equals("nextBeforeSequence") ? "beforeSequence" : "cursor";
+            cursor=page.has(key) && !page.get(key).isJsonNull() ? page.get(key).getAsString():null;
+            if(cursor!=null && parameter.equals("beforeSequence")){
+                var items=page.getAsJsonArray("items");
+                require(cursor.matches("[1-9][0-9]{0,18}") && items.size()>0 &&
+                        cursor.equals(items.get(items.size()-1).getAsJsonObject().get("serverSequence").getAsString()));
+            }
         } while(cursor!=null);
         var next=new HashMap<UUID,Long>();
         var sorted=new TreeMap<Long,UUID>();
         for(var item:rows){
             var row=item.getAsJsonObject();
             UUID id=UUID.fromString(row.get("messageId").getAsString());
+            if(row.has("conversationId")) require(scope.conversation.toString().equals(row.get("conversationId").getAsString()));
             long sequence=Long.parseLong(row.get("serverSequence").getAsString());
             require(sequence>0 && next.put(id,sequence)==null && sorted.put(sequence,id)==null);
             Instant.parse(row.get("createdAt").getAsString());
@@ -96,6 +105,74 @@ public final class ServingMessages implements AutoCloseable {
             order.clear();order.putAll(sorted);
         }
         return rows;
+    }
+
+    /** Classic DIRECT metadata is only usable when it matches an already admitted canonical row.
+     * Its read contract uses the same account and grant, with opaque cursor pagination. */
+    public Map<UUID,JsonObject> directFiles(Map<UUID,JsonObject> wanted) throws IOException {
+        check();
+        require(!group && !wanted.isEmpty() && com.nexa.chat.BuildConfig.DEBUG && com.nexa.chat.BuildConfig.STAGE_MEDIA);
+        Map<UUID,JsonObject> result=new HashMap<>();
+        for(var entry:wanted.entrySet()){
+            var source=entry.getValue();
+            synchronized(this){
+                check();
+                require(entry.getKey().toString().equals(source.get("messageId").getAsString())
+                        && scope.conversation.toString().equals(source.get("conversationId").getAsString())
+                        && "MEDIA".equals(source.get("type").getAsString())
+                        && Objects.equals(visible.get(entry.getKey()),source.get("serverSequence").getAsLong()));
+            }
+        }
+        Set<String> cursors=new HashSet<>();
+        String cursor=null;
+        do {
+            // R1 exposes attachment metadata. Its cursor and schema are distinct from
+            // the canonical serving route, selected by X-Visibility-Revision.
+            Request.Builder b=new Request.Builder().url(origin.resolve(root+"/messages?limit=100"))
+                    .tag(ChatAdmission.class,scope).header("X-Direct-Authority",scope.lineage.toString())
+                    .header("Cache-Control","no-store");
+            if(cursor!=null){
+                require(cursors.size()<32 && cursors.add(cursor));
+                b.url(b.build().url().newBuilder().addQueryParameter("cursor",cursor).build());
+            }
+            var page=json(b.build()).getAsJsonObject();
+            for(var item:page.getAsJsonArray("items")){
+                var row=item.getAsJsonObject();
+                UUID id=UUID.fromString(row.get("messageId").getAsString());
+                JsonObject original=wanted.get(id);
+                if(original==null) continue;
+                synchronized(this){
+                    check();
+                    require(Objects.equals(visible.get(id),original.get("serverSequence").getAsLong()));
+                }
+                if(!sameMedia(original,row) || !scope.conversation.toString().equals(row.get("conversationId").getAsString()))
+                    continue;
+                require(result.put(id,row)==null);
+            }
+            cursor=page.has("nextCursor") && !page.get("nextCursor").isJsonNull()
+                    ? page.get("nextCursor").getAsString():null;
+        } while(cursor!=null && result.size()<wanted.size());
+        // The classic API authorizes the account and conversation. Require a fresh canonical
+        // response under this exact visibility revision and grant before returning anything.
+        if(result.isEmpty())return result;
+        Map<UUID,JsonObject> verified=new HashMap<>();
+        for(var element:history()){
+            var scoped=element.getAsJsonObject();
+            UUID id=UUID.fromString(scoped.get("messageId").getAsString());
+            var legacy=result.get(id);
+            if(legacy!=null && sameMedia(scoped,legacy))verified.put(id,legacy);
+        }
+        check();
+        return verified;
+    }
+
+    static boolean sameMedia(JsonObject canonical,JsonObject legacy){
+        if(!legacy.has("attachments") || !legacy.get("attachments").isJsonArray()
+                || legacy.getAsJsonArray("attachments").size()==0) return false;
+        for(String field:List.of("messageId","conversationId","senderId","serverSequence","type"))
+            if(!canonical.has(field) || !canonical.get(field).equals(legacy.get(field))) return false;
+        return "MEDIA".equals(canonical.get("type").getAsString())
+                && Instant.parse(canonical.get("createdAt").getAsString()).equals(Instant.parse(legacy.get("createdAt").getAsString()));
     }
 
     public synchronized List<UUID> visibleOrder(){

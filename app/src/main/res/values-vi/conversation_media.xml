@@ -1,0 +1,19 @@
+<resources>
+    <string name="media_voice_message">Tin nhắn thoại</string>
+    <string name="media_play_audio">Phát âm thanh</string>
+    <string name="media_location">Vị trí đã chia sẻ</string>
+    <string name="media_open_map">Xem vị trí</string>
+    <string name="media_copy_coordinates">Sao chép tọa độ</string>
+    <string name="media_map_unavailable">Chưa cài ứng dụng bản đồ</string>
+    <string name="media_unavailable">Nội dung không khả dụng</string>
+    <string name="media_download">Tải xuống</string>
+    <string name="media_share">Chia sẻ</string>
+    <string name="media_files">Tệp</string>
+    <string name="media_record">Ghi âm</string>
+    <string name="media_hide">Đóng bảng đính kèm</string>
+    <string name="media_shared">Nội dung đã chia sẻ</string>
+    <string name="media_working">Đang xử lý…</string>
+    <string name="media_place">Vị trí</string>
+    <string name="media_gps_prompt">Không tìm được vị trí gần đúng. Thử GPS một lần?</string>
+    <string name="media_gps_once">Thử GPS</string>
+</resources>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="messaging_realtime_title">Direct messages</string>
-    <string name="messaging_realtime_write">Write a message</string>
+    <string name="messaging_realtime_write">Message</string>
     <string name="messaging_realtime_send">Send</string>
     <string name="messaging_realtime_retry">Retry</string>
     <string name="messaging_realtime_you">You: %1$s</string>

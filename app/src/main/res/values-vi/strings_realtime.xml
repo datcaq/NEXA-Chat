@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="messaging_realtime_title">Tin nhắn trực tiếp</string>
-    <string name="messaging_realtime_write">Nhập tin nhắn</string>
+    <string name="messaging_realtime_write">Tin nhắn</string>
     <string name="messaging_realtime_send">Gửi</string>
     <string name="messaging_realtime_retry">Thử lại</string>
     <string name="messaging_realtime_you">Bạn: %1$s</string>

@@ -21,7 +21,7 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
     private final TextView status;
     private final Button send;
     private final LinearLayout strip;
-    private final android.view.View plus, photo;
+    private final android.view.View plus;
 
     private java.util.List<AttachmentMetadata> visible = java.util.Collections.emptyList();
     private DirectMediaComposer composer;
@@ -36,19 +36,19 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
         }
     }
 
-    boolean image(com.nexa.chat.ui.MessageColumn timeline, TextView stub, AttachmentMetadata file,
-                  Runnable visibleRow) {
-        if (file.mediaType != AttachmentMetadata.Kind.IMAGE) return false;
-        if (images != null) images.inline(timeline,stub,file,visibleRow);
-        else stub.setText(R.string.chat_loading);
-        return true;
+    void parts(com.nexa.chat.ui.MessageColumn timeline,TextView anchor,java.util.List<AttachmentMetadata> files,Runnable observed) {
+        if(images==null){anchor.setText(R.string.media_unavailable); return;}
+        var entries=new java.util.ArrayList<ConversationImages.Entry>();
+        for(var file:files)entries.add(images.entry(file));
+        images.parts(timeline,anchor,entries,observed);
     }
+
     private LocalAttachmentPanel picker;
     private ActivityResultLauncher<String> save;
     private AttachmentMetadata target;
     private boolean closed;
 
-    DirectMediaPanel(AppCompatActivity host, DirectChatViewModel model, android.view.View plus, android.view.View photo) {
+    DirectMediaPanel(AppCompatActivity host, DirectChatViewModel model, android.view.View plus, com.nexa.chat.ui.ComposerActions actions) {
         super(host);
         this.host = host;
         this.model = model;
@@ -59,11 +59,11 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
         com.nexa.chat.ui.ConversationScreen.sendIcon(host, send, R.string.messaging_attachment_send);
         send.setOnClickListener(view -> send());
         this.plus = plus;
-        this.photo = photo;
-        plus.setOnClickListener(v -> { if (picker != null) picker.choose(); });
-        photo.setOnClickListener(v -> { if (picker != null) picker.photo(); });
+        actions.media(() -> { if (picker != null) picker.file(); },
+                () -> { if (picker != null) picker.video(); },
+                () -> { if (picker != null) picker.photo(); },
+                uri -> { if (picker != null) picker.cameraResult(uri); });
         plus.setEnabled(false);
-        photo.setEnabled(false);
         send.setVisibility(GONE);
         int pad = getResources().getDimensionPixelSize(R.dimen.nx_8);
         setPadding(pad, 0, pad, 0);
@@ -96,7 +96,6 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
             picker = new LocalAttachmentPanel(host, bound::current);
             strip.addView(picker, 0, new LayoutParams(0, -2, 1));
             plus.setEnabled(true);
-            photo.setEnabled(true);
             picker.inline(() -> send.setVisibility(picker.hasSelection() ? VISIBLE : GONE));
             send.setEnabled(true);
             send.setContentDescription(host.getString(R.string.messaging_attachment_send));
@@ -183,7 +182,6 @@ final class DirectMediaPanel extends LinearLayout implements AutoCloseable {
         if (picker != null) { picker.close(); strip.removeView(picker); }
         picker = null;
         plus.setEnabled(false);
-        photo.setEnabled(false);
         send.setVisibility(GONE);
         visible = java.util.Collections.emptyList();
         status.setText("");

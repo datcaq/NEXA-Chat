@@ -1,0 +1,19 @@
+<resources>
+    <string name="media_voice_message">Pesan suara</string>
+    <string name="media_play_audio">Putar audio</string>
+    <string name="media_location">Lokasi yang dibagikan</string>
+    <string name="media_open_map">Buka peta</string>
+    <string name="media_copy_coordinates">Salin koordinat</string>
+    <string name="media_map_unavailable">Aplikasi peta belum terpasang</string>
+    <string name="media_unavailable">Konten tidak tersedia</string>
+    <string name="media_download">Unduh</string>
+    <string name="media_share">Bagikan</string>
+    <string name="media_files">Berkas</string>
+    <string name="media_record">Rekam suara</string>
+    <string name="media_hide">Tutup lampiran</string>
+    <string name="media_shared">Konten bersama</string>
+    <string name="media_working">Memproses…</string>
+    <string name="media_place">Lokasi</string>
+    <string name="media_gps_prompt">Lokasi perkiraan tidak tersedia. Coba GPS sekali?</string>
+    <string name="media_gps_once">Coba GPS</string>
+</resources>

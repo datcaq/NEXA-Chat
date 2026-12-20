@@ -242,6 +242,8 @@ public final class HomeFragment extends Fragment {
         TextView title = view.findViewById(R.id.home_tab_title);
         boolean detail = selectedTab == HomeTab.PROFILE || selectedTab == HomeTab.GROUPS;
         back.setEnabled(detail);
+        ((View) title.getParent()).setBackgroundResource(
+                selectedTab == HomeTab.MESSAGES ? R.color.home_surface : R.color.home_background);
         quick.position(view);
         quick.render(view, selectedTab == HomeTab.MESSAGES, contacts != null, create);
         ((View) title.getParent()).setVisibility(!detail && getResources().getConfiguration().orientation
@@ -256,11 +258,12 @@ public final class HomeFragment extends Fragment {
         menu.removeAllViews();
         if (selectedTab == HomeTab.MENU) {
             var panel = new AccountMenu(this, menu);
-            if (unread != null) panel.messaging(() -> {
-                if (getView() != view || selectedTab != HomeTab.MENU) return;
-                unread.run();
+            Runnable unreadAction = unread;
+            Runnable openUnread = unreadAction == null ? null : () -> {
+                if (getView() != view || selectedTab != HomeTab.MENU || unreadAction != unread) return;
+                unreadAction.run();
                 navigation.setSelectedItemId(R.id.home_tab_messages);
-            });
+            };
             panel.populate(profile, contacts, openGroups == null ? () -> detail(HomeTab.GROUPS, view, navigation) : openGroups,
                     openGroups == null ? null : create, signOut,
                     () -> detail(HomeTab.PROFILE, view, navigation),
@@ -271,7 +274,7 @@ public final class HomeFragment extends Fragment {
                         navigation.setSelectedItemId(R.id.home_tab_contacts);
                         if (id == R.id.contacts_invitation_title) view.findViewById(R.id.contacts_received).performClick();
                         reveal(view, id);
-                    });
+                    }, openUnread);
         }
         for (HomeTab tab : HomeTab.values()) {
             view.findViewById(containerId(tab)).setVisibility(

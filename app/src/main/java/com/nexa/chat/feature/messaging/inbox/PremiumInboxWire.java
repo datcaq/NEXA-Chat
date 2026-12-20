@@ -64,7 +64,9 @@ public final class PremiumInboxWire {
         JsonObject p = object(e);
         if (p.size() != 6) throw new IOException("Unexpected preview shape");
         String kind = string(field(p, "kind"));
-        if (!java.util.Arrays.asList("TEXT", "IMAGE", "VIDEO", "FILE").contains(kind)) throw new IOException("Invalid kind");
+        // Unified inbox projects premium_kinds directly, with a null excerpt for typed content.
+        if (!java.util.Arrays.asList("TEXT", "IMAGE", "VIDEO", "FILE", "VOICE", "LOCATION").contains(kind))
+            throw new IOException("Invalid kind");
         String sender = nullableString(field(p,"senderDisplayName"));
         // V3.1 has no authorized sender name projection yet.
         if (sender != null) throw new IOException("Unapproved sender disclosure");

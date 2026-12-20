@@ -102,6 +102,55 @@ public class MessageDecorationsTest {
         }
     }
 
+    @Test public void typedReplyTracksLocalizedMetadataAndReactionsFollowEveryPart() {
+        UUID source = UUID.randomUUID(), reply = UUID.randomUUID();
+        var scope = new ChatAdmission(new Scope(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()),
+                Type.GROUP, UUID.randomUUID(), UUID.randomUUID(), 17);
+        var actions = new MessageActions(scope, () -> scope, operation -> true,
+                (admission, key, id, emoji, rev) -> true, Collections.singleton("👍"));
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(host -> {
+                var column = new MessageColumn(host);
+                var binding = new MessageDecorations(column, actions, null);
+                var anchor = column.message(host.getString(R.string.media_working), false, null, null, null);
+                column.decorate(anchor, false, true, true, () -> {});
+                column.actionMenu(anchor, actions::current);
+                binding.bind(anchor, source, null, null);
+                View first = new View(host), second = new View(host);
+                column.addView(first, column.indexOfChild(anchor) + 1);
+                column.addView(second, column.indexOfChild(first) + 1);
+                column.typedCard(anchor, first);
+                column.typedCard(anchor, second);
+                column.typedChanged();
+                assertSame(column, first.getParent());
+                var answer = column.message("Answer", true, null, "Answer", actions::current);
+                binding.bind(answer, reply, source, null);
+                binding.publish();
+                actions.select(source);
+                actions.reactions.merge(scope, null, actions.reactions.decode(source, "1",
+                        Collections.singletonMap("👍", "1"), null));
+                String label = host.getString(R.string.media_voice_message);
+                anchor.setText(label);
+                column.typedChanged();
+                var quote = (TextView) column.getChildAt(column.indexOfChild(answer) - 1);
+                var badge = (TextView) column.getChildAt(column.indexOfChild(second) + 1);
+                assertEquals("↪ " + label, quote.getText().toString());
+                assertTrue(binding.draft().getText().toString().contains(label));
+                assertEquals(android.view.Gravity.END, ((LinearLayout.LayoutParams) quote.getLayoutParams()).gravity);
+                assertEquals("👍 1", badge.getText().toString());
+                assertEquals(((LinearLayout.LayoutParams) anchor.getLayoutParams()).getMarginStart(),
+                        ((LinearLayout.LayoutParams) badge.getLayoutParams()).getMarginStart());
+                actions.hide(scope, source);
+                assertNull(first.getParent());
+                assertNull(second.getParent());
+                assertNull(quote.getParent());
+                assertNull(badge.getParent());
+                assertEquals("", binding.draft().getText().toString());
+                binding.close();
+            });
+        }
+    }
+
     @Test public void replyMenuScrollReactionAndRevocationScrubExistingViews() {
         UUID source = UUID.randomUUID(), reply = UUID.randomUUID();
         var scope = new ChatAdmission(new Scope(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()),

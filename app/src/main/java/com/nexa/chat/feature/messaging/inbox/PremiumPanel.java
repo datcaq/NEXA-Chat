@@ -28,10 +28,11 @@ final class PremiumPanel implements DefaultLifecycleObserver {
     private final ServingMessages api;
     private final Executor worker;
     private final BooleanSupplier current;
-    private final Button menu;
+    private final TextView menu;
+    Runnable stopInlineAudio = () -> {};
     private final boolean vi;
     private final ActivityResultLauncher<String> permission;
-    private final ActivityResultLauncher<String[]> picker;
+    private final ActivityResultLauncher<String[]> picker, precision;
     private final ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest> photo;
     private final ActivityResultLauncher<String> save;
     private final List<String> formats = Arrays.asList("image/jpeg","image/png","application/pdf","video/mp4");
@@ -44,22 +45,27 @@ final class PremiumPanel implements DefaultLifecycleObserver {
     private AudioTrack track;
     private LocationListener listener;
     private byte[] export;
-    private Runnable returning;
+    private Runnable returning, afterPermission;
     private void resumed(Runnable result) {
         if (closed) return;
         returning=result;
         if (host.getLifecycle().getCurrentState()==Lifecycle.State.RESUMED) onResume(host);
     }
-    @Override public void onResume(LifecycleOwner owner) {
+    @Override public void onResume(LifecycleOwner owner) { admissionChanged(); }
+
+    // The picker can return before the renewed membership check and socket echo.
+    // Consume its result once, and only inside this window's original admission.
+    void admissionChanged() {
+        if (returning == null || closed) return;
         menu.post(() -> {
-            if (returning==null || closed || !host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) return;
-            var result=returning;
-            returning=null;
-            if (active()) result.run();
+            if (returning == null || !active()) return;
+            var result = returning;
+            returning = null;
+            result.run();
         });
     }
 
-    PremiumPanel(LinearLayout parent, PremiumInboxWire.Capabilities caps, ServingMessages api,
+    PremiumPanel(LinearLayout parent, com.nexa.chat.ui.ComposerActions actions, PremiumInboxWire.Capabilities caps, ServingMessages api,
                  Executor worker, BooleanSupplier current, boolean group, Runnable refresh) {
         this.refresh=refresh;
         this.api=api;
@@ -70,9 +76,16 @@ final class PremiumPanel implements DefaultLifecycleObserver {
         var registry=host.getActivityResultRegistry();
         String key=UUID.randomUUID().toString();
         permission=registry.register(key+"p",new ActivityResultContracts.RequestPermission(),ok->{
-            if(active()) note(ok ? t("Đã cấp quyền. Chọn lại thao tác.","Permission granted. Select again.") :
-                    t("Chưa được cấp quyền","Permission denied"));
+            Runnable next = afterPermission;
+            afterPermission = null;
+            if (ok && next != null) resumed(next);
+            else if (!ok) resumed(() -> note(t("Chưa được cấp quyền","Permission denied")));
         });
+        precision=registry.register(key+"gps",new ActivityResultContracts.RequestMultiplePermissions(),result->
+                resumed(()->{
+                    if (Boolean.TRUE.equals(result.get(Manifest.permission.ACCESS_FINE_LOCATION))) locate();
+                    else note(t("Không có vị trí chính xác","Precise location unavailable"));
+                }));
         picker=registry.register(key+"f",new ActivityResultContracts.OpenDocument(),uri->menuFile(uri));
         photo=registry.register(key+"i",new ActivityResultContracts.PickVisualMedia(),uri->menuFile(uri));
         save=registry.register(key+"s",new ActivityResultContracts.CreateDocument("*/*"),uri->{
@@ -86,28 +99,35 @@ final class PremiumPanel implements DefaultLifecycleObserver {
                 return true;
             },ok->note(t("Đã lưu","Saved"))));
         });
-        menu=new Button(host);
-        menu.setAllCaps(false);
-        menu.setText(t("Đa phương tiện","Media & location"));
-        menu.setOnClickListener(v->{
-            if(!active() || busy)return;
-            var choices=new LinkedHashMap<String,Runnable>();
-            if(caps.voice) choices.put(t("Ghi âm","Record voice"),this::record);
-            if(caps.location) choices.put(t("Chia sẻ vị trí","Share location"),this::locate);
-            if(group && caps.groupMedia){
-                choices.put(t("Ảnh hoặc video","Photo or video"),()->photo.launch(
-                        new androidx.activity.result.PickVisualMediaRequest.Builder().build()));
-                choices.put(t("Chọn tệp","Choose file"),()->picker.launch(formats.toArray(new String[0])));
-            }
-            choices.put(t("Mở nội dung đã nhận","Open shared content"),this::gallery);
-            choose(choices);
-        });
+        menu=new TextView(host);
+        menu.setGravity(Gravity.CENTER);
+        menu.setText(com.nexa.chat.R.string.media_working);
+        menu.setVisibility(View.GONE);
+        actions.premium(caps.location ? () -> start(this::locate) : null,
+                caps.voice ? () -> start(this::record) : null, () -> start(this::gallery));
+        if (group && caps.groupMedia) {
+            actions.media(() -> start(() -> picker.launch(formats.toArray(new String[0]))),
+                    () -> start(() -> visual(false)), () -> start(() -> visual(true)), this::menuFile);
+        }
         parent.addView(menu);
         host.getLifecycle().addObserver(this);
         menu.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
             public void onViewAttachedToWindow(View v){}
             public void onViewDetachedFromWindow(View v){ close(); }
         });
+    }
+
+    private void start(Runnable task) {
+        if (active() && !busy && !recording) task.run();
+        else if (!closed && !busy) noteUnavailable();
+    }
+    private void noteUnavailable() {
+        Toast.makeText(host,com.nexa.chat.R.string.media_unavailable,Toast.LENGTH_SHORT).show();
+    }
+    private void visual(boolean image) {
+        var filter = image ? ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE
+                : ActivityResultContracts.PickVisualMedia.VideoOnly.INSTANCE;
+        photo.launch(new androidx.activity.result.PickVisualMediaRequest.Builder().setMediaType(filter).build());
     }
 
     private String t(String vn,String en){return vi?vn:en;}
@@ -128,8 +148,7 @@ final class PremiumPanel implements DefaultLifecycleObserver {
     private <T> void work(Callable<T> job,Consumer<T> success){
         if(!active() || busy)return;
         busy=true;
-        menu.setEnabled(false);
-        menu.setText(t("Đang xử lý…","Working…"));
+        menu.setVisibility(View.VISIBLE);
         int ticket=turn;
         worker.execute(()->{
             T value=null;
@@ -139,8 +158,7 @@ final class PremiumPanel implements DefaultLifecycleObserver {
                 if(closed)return;
                 if(progress!=null){progress.dismiss();progress=null;}
                 busy=false;
-                menu.setEnabled(true);
-                menu.setText(t("Đa phương tiện","Media & location"));
+                menu.setVisibility(View.GONE);
                 if(ticket!=turn || !active())return;
                 if(result!=null)success.accept(result);
                 else note(t("Chưa xác nhận. Kiểm tra lịch sử trước khi thử lại.","Not confirmed. Check history before retrying."));
@@ -150,19 +168,30 @@ final class PremiumPanel implements DefaultLifecycleObserver {
     private void confirmed(JsonObject result){
         if(result.has("messageId")){refresh.run();note(t("Máy chủ đã lưu","Saved by server"));}
     }
-    private boolean allowed(String p){
+    private boolean allowed(String p, Runnable next){
         if(host.checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED)return true;
+        afterPermission=next;
         permission.launch(p);return false;
     }
     private void locate(){
-        if(!allowed(Manifest.permission.ACCESS_COARSE_LOCATION))return;
+        if(!allowed(Manifest.permission.ACCESS_COARSE_LOCATION, this::locate))return;
         var service=host.getSystemService(LocationManager.class);
-        if(!service.isProviderEnabled(LocationManager.NETWORK_PROVIDER)){note(t("Bật vị trí mạng","Enable network location"));return;}
+        if (service == null || listener != null) return;
+        boolean gps = service.isProviderEnabled(LocationManager.GPS_PROVIDER);
+        boolean precise = host.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        String provider = precise && gps ? LocationManager.GPS_PROVIDER
+                : Build.VERSION.SDK_INT >= 31 && service.isProviderEnabled(LocationManager.FUSED_PROVIDER)
+                ? LocationManager.FUSED_PROVIDER : LocationManager.NETWORK_PROVIDER;
+        if (!service.isProviderEnabled(provider)) { unavailableFix(gps && !precise); return; }
         listener=new LocationListener(){
             public void onLocationChanged(Location l){
                 if(listener!=this)return;
                 service.removeUpdates(this);listener=null;
-                if(!active() || l.isFromMockProvider() || SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos()>60000000000L){
+                long age = SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos();
+                if (!active() || l.isFromMockProvider() || age < 0 || age > 60000000000L
+                        || !Double.isFinite(l.getLatitude()) || !Double.isFinite(l.getLongitude())
+                        || Math.abs(l.getLatitude()) > 90 || Math.abs(l.getLongitude()) > 180) {
                     note(t("Không có vị trí hiện tại","Current location unavailable"));return;
                 }
                 var point=api.preview(l.getLatitude(),l.getLongitude());
@@ -176,14 +205,25 @@ final class PremiumPanel implements DefaultLifecycleObserver {
         };
         try{
             var attempt=listener;
-            service.requestSingleUpdate(LocationManager.NETWORK_PROVIDER,attempt,Looper.getMainLooper());
+            service.requestSingleUpdate(provider,attempt,Looper.getMainLooper());
             menu.postDelayed(()->{
                 if(listener==attempt){
                     service.removeUpdates(attempt);listener=null;
-                    note(t("Không tìm được vị trí","No location fix"));
+                    unavailableFix(gps && !precise);
                 }
             },20000);
         }catch(RuntimeException denied){listener=null;note(t("Không có vị trí","Location unavailable"));}
+    }
+    // Coarse first. Only offer one GPS fix after a failed approximate lookup and explicit opt-in.
+    private void unavailableFix(boolean mayRequestGps) {
+        if (!active()) return;
+        if (!mayRequestGps) { note(t("Không tìm được vị trí","No location fix")); return; }
+        show(new AlertDialog.Builder(host).setTitle(com.nexa.chat.R.string.media_gps_prompt)
+                .setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(com.nexa.chat.R.string.media_gps_once,(d,i)->{
+                    if (active()) precision.launch(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,
+                            Manifest.permission.ACCESS_FINE_LOCATION});
+                }));
     }
     private void menuFile(Uri uri){
         resumed(()->file(uri));
@@ -262,7 +302,9 @@ final class PremiumPanel implements DefaultLifecycleObserver {
         dialog.setOnDismissListener(d->stopPlayback());
     }
     private void record(){
-        if(recording || !allowed(Manifest.permission.RECORD_AUDIO))return;
+        stopInlineAudio.run();
+        stopPlayback();
+        if(recording || !allowed(Manifest.permission.RECORD_AUDIO, this::record))return;
         recording=true;
         int ticket=turn;
         var capture=new java.util.concurrent.atomic.AtomicBoolean();
@@ -291,8 +333,9 @@ final class PremiumPanel implements DefaultLifecycleObserver {
         },bytes->{if(bytes.length>0)preview("audio/wav",bytes);});
     }
     private void play(byte[] bytes){
-        if(!active())return;
+        stopInlineAudio.run();
         stopPlayback();
+        if(!active())return;
         try{
             track=new AudioTrack(AudioManager.STREAM_MUSIC,16000,AudioFormat.CHANNEL_OUT_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,bytes.length-44,AudioTrack.MODE_STATIC);
@@ -300,8 +343,8 @@ final class PremiumPanel implements DefaultLifecycleObserver {
             track.play();
         }catch(RuntimeException failure){stopPlayback();note(t("Không thể phát","Playback unavailable"));}
     }
-    private void stopPlayback(){if(track!=null){track.release();track=null;}}
-    private void saveVerified(UUID file,String mime,byte[] bytes){
+    void stopPlayback(){if(track!=null){track.release();track=null;}}
+    void saveVerified(UUID file,String mime,byte[] bytes){
         if(!active() || bytes.length==0)return;
         String ext=mime.equals("image/png")?".png":mime.equals("image/jpeg")?".jpg":
                 mime.equals("video/mp4")?".mp4":".pdf";
@@ -377,10 +420,10 @@ final class PremiumPanel implements DefaultLifecycleObserver {
         if(listener!=null){host.getSystemService(LocationManager.class).removeUpdates(listener);listener=null;}
     }
     @Override public void onDestroy(LifecycleOwner owner){close();}
-    private void close(){
+    void close(){
         if(closed)return;
-        closed=true;onPause(host);export=null;returning=null;
-        permission.unregister();picker.unregister();photo.unregister();save.unregister();
+        closed=true;onPause(host);export=null;returning=null;afterPermission=null;
+        permission.unregister();precision.unregister();picker.unregister();photo.unregister();save.unregister();
         host.getLifecycle().removeObserver(this);
     }
 }

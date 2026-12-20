@@ -52,15 +52,19 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
 
     public static final class Row {
         public final UUID id, replyToMessageId, clientMessageId;
+        final UUID sender;
+        final long sequence;
         public final boolean own;
         public final String text;
         public final List<AttachmentMetadata> attachments;
         public final java.time.Instant displayedAt;
         Row(UUID id, boolean own, String text, List<AttachmentMetadata> attachments) {
-            this(id, own, text, attachments, null, null, null);
+            this(id, own, text, attachments, null, null, null, null, 0);
         }
         private Row(UUID id, boolean own, String text, List<AttachmentMetadata> attachments,
-                    java.time.Instant displayedAt, UUID replyToMessageId, UUID clientMessageId) {
+                    java.time.Instant displayedAt, UUID replyToMessageId, UUID clientMessageId, UUID sender, long sequence) {
+            this.sender=sender;
+            this.sequence=sequence;
             this.clientMessageId = own ? clientMessageId : null;
             this.replyToMessageId = replyToMessageId;
             this.displayedAt = displayedAt;
@@ -121,8 +125,8 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         refreshBadge = reader==null ? () -> {} : reader.unreadInvalidation();
     }
 
-    void mountPremium(android.widget.LinearLayout parent, android.widget.Button send) {
-        if (reader != null && current()) reader.mountPremium(parent, () -> presentationReady() && send.isEnabled());
+    void mountPremium(android.widget.LinearLayout parent, com.nexa.chat.ui.ComposerActions controls, android.widget.Button send) {
+        if (reader != null && current()) reader.mountPremium(parent, controls, () -> presentationReady() && send.isEnabled());
     }
 
     boolean presentationReady() {
@@ -292,6 +296,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                         }
                         reader.reconcile(conversation, authority, persisted);
                         reader.history(conversation, authority, null, ordered);
+                        if (state == DirectRealtimeClient.State.READY && accepted.accepts()) publish();
                     } catch (JSONException | IllegalArgumentException invalid) { retireReader(); }
                 }
 
@@ -377,7 +382,15 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             var previous = rows.get(sequence);
             if (previous != null && !previous.id.equals(id)) { close(); return; }
             boolean media = "MEDIA".equals(message.has("type") ? GroupChatWire.string(message, "type") : "");
-            if (media && !MessagingFeatures.MEDIA) return;
+            if (media && !MessagingFeatures.MEDIA) {
+                // Maintain the canonical slot while the attachment gate is closed.
+                if(room==null || !room.equals(GroupChatWire.uuid(message,"conversationId"))){close();return;}
+                UUID sender=GroupChatWire.uuid(message,"senderId");
+                rows.put(sequence,new Row(id,user.equals(sender),null,java.util.Collections.emptyList(),
+                        displayTime(message),null,null,sender,sequence));
+                publish();
+                return;
+            }
             boolean envelope = metadataOnly(message);
             if (envelope && (room == null || !room.equals(GroupChatWire.uuid(message, "conversationId")))) {
                 close();
@@ -389,13 +402,30 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             rows.put(sequence, new Row(id, user.equals(sender),
                     envelope ? null : GroupChatWire.string(message, "body"), files, displayTime(message),
                     GroupChatWire.optionalId(message, "replyToMessageId"),
-                    GroupChatWire.optionalId(message, "clientMessageId")));
+                    GroupChatWire.optionalId(message, "clientMessageId"),sender,sequence));
             if (reader != null && admission != null && admission.accepts() && expectedGrant != null) {
                 reader.directMessage(expectedConversation, expectedGrant, sequence, id);
                 if (!envelope) reader.received(expectedConversation, expectedGrant, id, sender);
             }
             publish();
         } catch (RuntimeException invalid) { close(); }
+    }
+
+    private final Runnable mediaUpdated=this::publish;
+
+    // Preserve canonical identity, reply and receipt bindings. Only R1 supplies DIRECT file metadata.
+    void restoreMedia(Row original, com.google.gson.JsonObject dto) {
+        if (!presentationReady() || reader == null || !reader.active()
+                || rows.get(original.sequence)!=original || !original.attachments.isEmpty()
+                || !com.nexa.chat.feature.messaging.inbox.TypedRows.fallback(original.text)) return;
+        var files=DirectMediaRest.projection(expectedConversation,dto);
+        if(files.isEmpty())throw new IllegalArgumentException("Missing metadata");
+        var caption=GroupChatWire.string(dto,"body");
+        rows.put(original.sequence,new Row(original.id,original.own,caption,files,original.displayedAt,
+                original.replyToMessageId,original.clientMessageId,original.sender,original.sequence));
+        reader.received(expectedConversation,expectedGrant,original.id,original.sender);
+        owner.removeCallbacks(mediaUpdated);
+        owner.post(mediaUpdated);
     }
 
     DirectMediaComposer composer(java.nio.file.Path cache, java.util.concurrent.Executor worker) {
@@ -460,6 +490,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     @Override public void close() {
         if (closed) return;
         closed = true;
+        owner.removeCallbacks(mediaUpdated);
         refreshBadge = () -> {};
         calls.close();
         retireReader();
