@@ -5,6 +5,13 @@ import static org.junit.Assert.*;
 import java.io.IOException;
 
 public class PremiumInboxWireTest {
+    @Test public void receiptRequiresExplicitServingCapability() throws IOException {
+        String prefix = "{\"capabilities\":{\"inbox.v1\":true,\"read-cursor.v1\":true";
+        assertFalse(PremiumInboxWire.capabilities(prefix + "}}").receipt);
+        assertFalse(PremiumInboxWire.capabilities(prefix + ",\"read-receipt.v1\":false}}").receipt);
+        assertTrue(PremiumInboxWire.capabilities(prefix + ",\"read-receipt.v1\":true}}").receipt);
+    }
+
     static final String ROW = "{\"conversationId\":\"00000000-0000-4000-8000-000000000001\",\"type\":\"DIRECT\",\"title\":null,\"avatarRef\":null,\"visibleUpdatedAt\":\"2026-12-18T00:00:00Z\",\"revision\":\"1\",\"visibilityRevision\":\"2\",\"directAuthorityId\":\"00000000-0000-4000-8000-000000000002\",\"membershipPeriod\":null,\"lastVisibleMessage\":{\"id\":\"00000000-0000-4000-8000-000000000003\",\"sequence\":\"1\",\"own\":false,\"senderDisplayName\":null,\"kind\":\"TEXT\",\"excerpt\":\"Xin chào\"},\"unreadCount\":null,\"readThrough\":null}";
     static String page(String row) { return "{\"items\":["+row+"],\"nextCursor\":null,\"snapshotRevision\":\"14474011154664524427946373126085988481658748083205070504932198000989141204999\"}"; }
     @Test public void closedServingShapesRejectExtraProperties() throws Exception {

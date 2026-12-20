@@ -10,7 +10,7 @@ import okhttp3.*;
 
 /** Disposable release only. All calls and callbacks belong to one serial foreground owner. */
 public final class GroupLifecycle implements AutoCloseable {
-    private static final String RELEASE = "aee9d75b271f1df59157358b05a6fa5421f7e7f97c7067a5508fac2f840179bd";
+    private static final String RELEASE = "e0d6e391b3feb9f47588c1a0c72c62271cb6d844e299367b4139e216a4e045b4";
     private final HttpUrl origin;
     private final UUID group;
     private final Scope scope;

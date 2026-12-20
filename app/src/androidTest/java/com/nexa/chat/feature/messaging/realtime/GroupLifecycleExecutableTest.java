@@ -1,6 +1,7 @@
 package com.nexa.chat.feature.messaging.realtime;
 
 import android.util.Log;
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxWire;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.google.gson.*;
 import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope;
@@ -37,7 +38,7 @@ public class GroupLifecycleExecutableTest {
         final OkHttpClient http, writer;
         final HttpUrl app, replica;
         final OkHttpClient publisher;
-        final String release;
+        final String release, refresh;
         final BlockingQueue<String> events=new LinkedBlockingQueue<>();
         WebSocket socket;
         UUID generation;
@@ -47,6 +48,7 @@ public class GroupLifecycleExecutableTest {
             origin=HttpUrl.get("https://"+(reverse ? "127.0.0.1" : "10.0.2.2")+":"+port);
             JsonObject response=execute(template,new Request.Builder().url(origin.resolve("/api/v1/auth/login"))
                     .post(body(login)).build(),200).getAsJsonObject();
+            refresh=response.get("refreshToken").getAsString();
             http=GroupTestSession.bind(template,origin,response.get("accessToken").getAsString());
             app=origin.newBuilder().port(36444).build();
             replica=origin.newBuilder().port(36445).build();
@@ -174,10 +176,20 @@ public class GroupLifecycleExecutableTest {
             return;
         }
         boolean checkDirect="true".equals(args.getString("tv2Direct"));
+        String mode=args.getString("tv2Mode","");
+        boolean reverse="reverse".equals(mode) || "receipts".equals(mode);
         boolean same=checkDirect && !"true".equals(args.getString("tv2CrossNode"));
-        try(Client a=new Client(same ? 36445 : 36444,client,cfg.getAsJsonObject("a"),release);
-            Client b=new Client(36445,client,cfg.getAsJsonObject("b"),release)){
+        try(Client a=new Client(same || reverse ? 36445 : 36444,client,cfg.getAsJsonObject("a"),release);
+            Client b=new Client(reverse ? 36444 : 36445,client,cfg.getAsJsonObject("b"),release)){
             assertNotEquals(a.scope.account(),b.scope.account());
+            if("setup".equals(mode)){
+                UUID op=randomUUID();
+                String path="/api/v1/contacts/friend-requests";
+                a.request("POST",path,json("recipientId",b.scope.account(),"operationId",op),200);
+                b.request("POST",path+"/"+op+"/accept",null,200);
+                return;
+            }
+            if("receipts".equals(mode)){ receipts(a,b); return; }
             if(checkDirect) direct(a,b); else exercise(a,b);
         }
     }
@@ -186,10 +198,175 @@ public class GroupLifecycleExecutableTest {
         var response=Client.execute(client.http,new Request.Builder()
                 .url(client.origin.resolve("/realtime/subscriptions"))
                 .header("X-Realtime-Connection",client.generation.toString())
+                .header("X-Nexa-Retirement","1")
                 .post(body(json("conversationId",room))).build(),201).getAsJsonObject();
         assertEquals(client.generation,id(response,"connectionGeneration"));
         return id(response,"subscriptionId");
     }
+
+    private static JsonObject inboxItem(Client c, UUID room) throws Exception {
+        for(var item:c.get("/api/v1/inbox").getAsJsonArray("items"))
+            if(room.equals(id(item.getAsJsonObject(),"conversationId"))) return item.getAsJsonObject();
+        throw new AssertionError("Missing DIRECT");
+    }
+
+    private static JsonElement scoped(Client c, JsonObject item, String path, int status) throws Exception {
+        var req=new Request.Builder().url(c.origin.resolve(path))
+                .header("X-Direct-Authority",id(item,"directAuthorityId").toString())
+                .header("X-Visibility-Revision",item.get("visibilityRevision").getAsString());
+        if(path.endsWith("/delivery")) req.put(RequestBody.create(new byte[0],null));
+        return Client.execute(c.http,req.build(),status);
+    }
+
+    private static UUID sendText(Client c, JsonObject item, String path) throws Exception {
+        var data=json("clientMessageId",randomUUID(),"type","TEXT","body","Receipt acceptance",
+                "attachmentIds",new JsonArray(),"replyToMessageId",JsonNull.INSTANCE);
+        var req=new Request.Builder().url(c.origin.resolve(path))
+                .header("X-Direct-Authority",id(item,"directAuthorityId").toString()).post(body(data));
+        return id(Client.execute(c.http,req.build(),201).getAsJsonObject().getAsJsonObject("message"),"messageId");
+    }
+
+    private static JsonObject evidence(Client c, JsonObject item, String path, UUID mid,
+                                       boolean delivered, boolean read) throws Exception {
+        // Pace the fixture below the serving read quota. Never retry a failed request.
+        Thread.sleep(11000);
+        var dto=scoped(c,item,path+"/"+mid+"/receipt",200).getAsJsonObject();
+        assertEquals(3,dto.size());
+        assertEquals(mid,id(dto,"messageId"));
+        assertEquals(delivered,!dto.get("deliveredAt").isJsonNull());
+        assertEquals(read,!dto.get("readAt").isJsonNull());
+        for(String field:List.of("deliveredAt","readAt"))
+            if(!dto.get(field).isJsonNull()) java.time.Instant.parse(dto.get(field).getAsString());
+        return dto;
+    }
+
+    private static void receipts(Client a, Client b) throws Exception {
+        for(Client c:List.of(a,b))
+            assertTrue(PremiumInboxWire.capabilities(c.get("/api/v1/capabilities").toString()).receipt);
+        String open="/api/v1/conversations/direct";
+        var left=a.request("POST",open,json("peerUserId",b.scope.account()),200).getAsJsonObject();
+        var right=b.request("POST",open,json("peerUserId",a.scope.account()),200).getAsJsonObject();
+        UUID room=id(left,"id");
+        assertEquals(room,id(right,"id"));
+        String base="/api/v1/conversations/"+room, path=base+"/messages";
+        var sender=inboxItem(a,room);
+        var reader=inboxItem(b,room);
+        assertEquals(id(left,"directAuthorityId"),id(sender,"directAuthorityId"));
+        assertEquals(id(right,"directAuthorityId"),id(reader,"directAuthorityId"));
+        UUID first=sendText(a,sender,path);
+        evidence(a,sender,path,first,false,false);
+        scoped(b,reader,path+"/"+first+"/receipt",404);
+        String delivery=path+"/"+first+"/delivery";
+        scoped(a,sender,delivery,404);
+        scoped(b,reader,delivery,204);
+        var delivered=evidence(a,sender,path,first,true,false);
+        scoped(b,reader,delivery,204);
+        assertEquals(delivered,evidence(a,sender,path,first,true,false));
+        UUID second=sendText(a,sender,path);
+        // Only this disposable fixture explicitly observes the entire returned prefix.
+        long start=reader.get("readThrough").isJsonNull()?0:reader.get("readThrough").getAsLong();
+        var observed=new TreeMap<Long,UUID>();
+        for(var entry:b.get(path+"?limit=100").getAsJsonArray("items")){
+            var row=entry.getAsJsonObject();
+            long seq=row.get("serverSequence").getAsLong();
+            if(seq>start) assertNull(observed.put(seq,id(row,"messageId")));
+        }
+        assertEquals(second,observed.lastEntry().getValue());
+        var cursor=json("throughMessageId",second,"visibilityRevision",reader.get("visibilityRevision").getAsString(),
+                "observedMessageIds",new ArrayList<>(observed.values()));
+        Client.execute(b.http,new Request.Builder().url(b.origin.resolve(base+"/read-cursor"))
+                .header("X-Direct-Authority",id(reader,"directAuthorityId").toString()).put(body(cursor)).build(),200);
+        var seen=evidence(a,sender,path,first,true,true);
+        assertEquals(delivered.get("deliveredAt"),seen.get("deliveredAt"));
+        var early=evidence(a,sender,path,second,false,true);
+        var expected=Map.of(first,seen,second,early);
+        UUID subscription=null;
+        for(int round=0;round<3;round++){
+            if(round==2){
+                a.socket.cancel();
+                File signal=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"resume-replica");
+                assertFalse(signal.exists());
+                Log.i(TAG,"Await replica restart");
+                for(int i=0;i<180 && !signal.exists();i++) Thread.sleep(1000);
+                assertTrue(signal.delete());
+            }
+            a.connect();
+            subscription=directSubscribe(a,room);
+            if(round>0) assertEquals(seen,evidence(a,sender,path,first,true,true));
+            if(round>0) assertEquals(early,evidence(a,sender,path,second,false,true));
+            var remaining=new HashMap<>(expected);
+            for(var entry:scoped(a,sender,path+"?limit=2",200).getAsJsonObject().getAsJsonArray("items")){
+                var row=entry.getAsJsonObject();
+                assertEquals(remaining.remove(id(row,"messageId")),row.getAsJsonObject("receipt"));
+            }
+            assertTrue(remaining.isEmpty());
+            Log.i(TAG,"Receipt GET + scoped HISTORY matched round="+round);
+        }
+        b.request("POST","/api/v1/auth/logout",json("refreshToken",b.refresh),204);
+        scoped(b,reader,path+"/"+second+"/delivery",401);
+        evidence(a,sender,path,second,false,true);
+        Client.execute(a.writer,new Request.Builder().url(a.app.resolve("/api/v1/users/me/blocks/"+b.scope.account()))
+                .put(RequestBody.create(new byte[0],null)).build(),204);
+        var retired=a.frame("subscription.retired");
+        assertEquals(subscription,id(retired,"subscriptionId"));
+        assertEquals(a.generation,id(retired,"connectionGeneration"));
+        scoped(a,sender,path+"/"+first+"/receipt",404);
+        scoped(a,sender,path+"?limit=2",404);
+        Log.i(TAG,"Logout 401, block retirement and concealment PASS");
+    }
+
+    private static void concurrent(Client a, Client b, UUID room, UUID grant, UUID subscription) throws Exception {
+        String path="/api/v1/conversations/"+room+"/messages";
+        var pool=Executors.newFixedThreadPool(2);
+        var gate=new CyclicBarrier(2);
+        var writes=new ArrayList<Future<JsonObject>>();
+        try {
+            for(int i=0;i<2;i++) writes.add(pool.submit(()->{
+                UUID key=randomUUID();
+                var data=json("clientMessageId",key,"type","TEXT","body","Concurrent acceptance",
+                        "attachmentIds",new JsonArray(),"replyToMessageId",JsonNull.INSTANCE);
+                var request=new Request.Builder().url(a.origin.resolve(path))
+                        .header("X-Direct-Authority",grant.toString()).post(body(data)).build();
+                gate.await(5,TimeUnit.SECONDS);
+                var result=Client.execute(a.http,request,201).getAsJsonObject();
+                assertEquals(result,Client.execute(a.http,request,200).getAsJsonObject());
+                var row=result.getAsJsonObject("message");
+                assertEquals(key,id(row,"clientMessageId"));
+                assertEquals(id(row,"messageId"),id(result.getAsJsonObject("acknowledgement"),"messageId"));
+                return row;
+            }));
+            var expected=new HashMap<UUID,JsonElement>();
+            var pending=new HashSet<UUID>();
+            for(var write:writes){
+                var row=write.get(12,TimeUnit.SECONDS);
+                assertNull(expected.put(id(row,"messageId"),row.get("serverSequence")));
+            }
+            pending.addAll(expected.keySet());
+            long last=0;
+            for(int i=0;i<2;i++){
+                var frame=b.frame("message.live");
+                assertEquals(room,id(frame,"conversationId"));
+                assertEquals(subscription,id(frame,"subscriptionId"));
+                assertEquals(b.generation,id(frame,"connectionGeneration"));
+                var live=frame.getAsJsonObject("payload");
+                assertTrue(pending.remove(id(live,"messageId")));
+                assertEquals(expected.get(id(live,"messageId")),live.get("serverSequence"));
+                long sequence=live.get("serverSequence").getAsLong();
+                assertTrue(sequence>last);
+                last=sequence;
+            }
+            pending.addAll(expected.keySet());
+            for(var entry:b.get(path).getAsJsonArray("items")){
+                var row=entry.getAsJsonObject();
+                var seq=expected.get(id(row,"messageId"));
+                if(seq!=null){assertEquals(seq,row.get("serverSequence"));assertTrue(pending.remove(id(row,"messageId")));}
+            }
+            assertTrue(pending.isEmpty());
+            assertNull("duplicate concurrent LIVE",b.events.poll(2200,TimeUnit.MILLISECONDS));
+            Log.i(TAG,"Concurrent "+a.origin.port()+"->"+b.origin.port()+" 201/200, ordered LIVE and HISTORY PASS");
+        } finally {pool.shutdownNow();}
+    }
+
 
     private static void direct(Client a, Client b) throws Exception {
         String open="/api/v1/conversations/direct";
@@ -212,6 +389,7 @@ public class GroupLifecycleExecutableTest {
                         .post(body(json("conversationId",room))).build(),404);
             }
             UUID subscription=directSubscribe(b,room);
+            if(round==1) concurrent(a,b,room,id(left,"directAuthorityId"),subscription);
             UUID key=randomUUID();
             var op=json("type","message.send","schemaVersion",1,"conversationId",room,
                     "payload",json("clientMessageId",key,"directAuthorityId",id(left,"directAuthorityId"),
