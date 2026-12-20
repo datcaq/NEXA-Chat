@@ -19,13 +19,15 @@ import static com.nexa.chat.backend.privacy.ContactsFailure.*;
 
 @RestController
 @Profile("serving-candidate & !production & !prod")
-@ConditionalOnProperty(name="nexa.package2.requests.enabled", havingValue="true")
+@ConditionalOnProperty(name={"nexa.package2.requests.enabled","nexa.package2.isolated","nexa.premium.serving.enabled"}, havingValue="true")
 @RequestMapping("/api/v1/message-requests")
 final class MessageRequests {
   // No production defaults. The owner policy must supply limits, reciprocal behavior and
   // consent direction. Consent writes participate in this transaction or fail it.
   interface Policy {
     Duration ttl();
+    default void checkNewConsent(Row request) {}
+    default void bindConsent(Row request) {}
     void authorizeSend(UUID actor, UUID recipient, List<Row> previous);
     boolean unread(Row row);
     Duration cooldown(Row previous, UUID sender);
@@ -158,6 +160,7 @@ final class MessageRequests {
             """,action,id,user,revision)!=1)throw CONFLICT.error();
         if(action.equals("ACCEPTED")){
           Row request=find(id);
+          policy.checkNewConsent(request);
           var actors=policy.consentActors(request.sender(),request.recipient());
           if(actors==null || actors.isEmpty() || !Set.of(pair.low(),pair.high()).containsAll(actors))
             throw UNAVAILABLE.error();
@@ -172,6 +175,7 @@ final class MessageRequests {
                   and not exists(select from nexa_relationship_candidate.user_blocks b where b.pair_id=p.id))
                 """,Boolean.class,pair.low(),pair.high(),direction.equals(pair.low())))throw UNAVAILABLE.error();
           }
+          policy.bindConsent(request);
           session(actor);
           if(!allowed(actor,pair))throw NOT_FOUND.error();
         }
@@ -202,18 +206,22 @@ final class MessageRequests {
       String q="select * from "+TABLE+" where not retired and "+side+"=?";
       List<Object> params=new ArrayList<>();
       params.add(actor.userId());
+      Row anchor=null;
       if(cursor!=null){
-        var anchor=find(cursor);
+        anchor=find(cursor);
         if(!(direction==Direction.INCOMING?anchor.recipient():anchor.sender()).equals(actor.userId()))throw NOT_FOUND.error();
         q+=" and (created_at,request_id)<(select created_at,request_id from "+TABLE+" where request_id=?)";
         params.add(cursor);
       }
       params.add(limit+1);
       var rows=db.query(q+" order by created_at desc,request_id desc limit ?",MAP,params.toArray());
-      pairs.lock(rows.stream().map(Row::pair).toList());
+      var scope=new ArrayList<>(rows);
+      if(anchor!=null)scope.add(anchor);
+      pairs.lock(scope.stream().map(Row::pair).toList());
       session(actor);
-      RelationshipAccountFence.lockForRead(db,rows.stream().flatMap(r->
+      RelationshipAccountFence.lockForRead(db,scope.stream().flatMap(r->
           java.util.stream.Stream.of(r.sender(),r.recipient())).toList());
+      if(anchor!=null && !allowed(actor,find(cursor).pair()))throw NOT_FOUND.error();
       var out=new ArrayList<View>();
       UUID next=null;
       for(var row:rows){
@@ -226,6 +234,11 @@ final class MessageRequests {
   }
   private static <T> ResponseEntity<T> ok(T value){
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);
+  }
+  @ExceptionHandler(MessageRequestPolicy.Throttled.class)
+  ResponseEntity<?> limited(){
+    return ResponseEntity.status(429).cacheControl(CacheControl.noStore()).body(
+        Map.of("code","RATE_LIMITED","message","Request limit reached","requestId",UUID.randomUUID()));
   }
   @ExceptionHandler(Problem.class)
   ResponseEntity<?> failure(Problem e){

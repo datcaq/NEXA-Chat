@@ -26,6 +26,13 @@ class MessageRequestsTest {
     when(actor.withinTokenLifetime()).thenReturn(true);
     return actor;
   }
+  @Test void policyScope(){
+    var policy=new MessageRequestPolicy(null);
+    UUID a=UUID.randomUUID(),b=UUID.randomUUID();
+    assertEquals(Duration.ofHours(24),policy.cooldown(null,a));
+    assertEquals(Duration.ofDays(7),policy.ttl());
+    assertEquals(Set.of(a),policy.consentActors(a,b));
+  }
   @Test void lifecycle()throws Exception{
     try(var pg=new PostgreSQLContainer<>("postgres:16-alpine")){
       pg.start();

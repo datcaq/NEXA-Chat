@@ -22,10 +22,11 @@ public final class PostgresRelationshipReader implements FencedRelationshipAutho
              he.eligible AND h.enabled AND coalesce(p.high_eligible,true) AS high_eligible,
              bl.id IS NOT NULL AS block_low, bh.id IS NOT NULL AS block_high,
              coalesce(ds.discoverable,false) AS discoverable,
-             coalesce(f.active,false) AS friendship, c.id IS NOT NULL AS consent,
+             coalesce(f.active,false) AS friendship, c.id IS NOT NULL AND
+             (to_jsonb(c)->>'request_origin' IS NULL OR ?) AS consent,
              g.id AS grant_id, g.generation, g.lifecycle,
-             coalesce(d.open_permit,false) AS open_permit,
-             coalesce(d.metadata_visible,false) AS metadata_visible,
+             coalesce(d.open_permit,? AND ds.discoverable AND to_jsonb(c)->>'request_origin' IS NOT NULL,false) AS open_permit,
+             coalesce(d.metadata_visible,? AND ds.discoverable AND to_jsonb(c)->>'request_origin' IS NOT NULL,false) AS metadata_visible,
              coalesce(d.history_visible,false) AS history_visible,
              coalesce(d.requested_scope_visible,false) AS requested_visible,
              g.lifecycle='ACTIVE' AND coalesce(o.original_visible,false)
@@ -59,7 +60,10 @@ public final class PostgresRelationshipReader implements FencedRelationshipAutho
       """;
   private final JdbcTemplate jdbc;
 
-  public PostgresRelationshipReader(JdbcTemplate jdbc) {
+  private final boolean requests;
+  public PostgresRelationshipReader(JdbcTemplate jdbc) { this(jdbc,false); }
+  PostgresRelationshipReader(JdbcTemplate jdbc,boolean requests) {
+    this.requests=requests;
     this.jdbc = Objects.requireNonNull(jdbc);
   }
 
@@ -94,7 +98,7 @@ public final class PostgresRelationshipReader implements FencedRelationshipAutho
     // Acceptance authenticates the invitee while rechecking the original invitation direction.
     boolean inviterIsLow = query.purpose() == Purpose.GROUP_ACCEPT ? !low : low;
     return jdbc.query(FACTS, (row, index) -> facts(row, low, grantBoundScope),
-        query.purpose() == Purpose.HISTORY,
+        requests && query.purpose() == Purpose.OPEN,requests,requests,query.purpose() == Purpose.HISTORY,
         pair.high(), inviterIsLow ? pair.high() : pair.low(), inviterIsLow, low, low, grantId, grantId,
         generation, query.committedOperationId(), actor, pair.low()).stream().findFirst();
   }

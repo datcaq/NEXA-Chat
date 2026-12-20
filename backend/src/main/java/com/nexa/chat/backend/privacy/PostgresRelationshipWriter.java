@@ -29,11 +29,16 @@ public final class PostgresRelationshipWriter {
 
   public PostgresRelationshipWriter(
       JdbcTemplate jdbc, PlatformTransactionManager transactions, TransactionSessionFence sessions) {
+    this(jdbc,transactions,sessions,new PostgresRelationshipReader(jdbc));
+  }
+
+  PostgresRelationshipWriter(JdbcTemplate jdbc, PlatformTransactionManager transactions,
+      TransactionSessionFence sessions,PostgresRelationshipReader reader) {
     this.jdbc = Objects.requireNonNull(jdbc);
     transaction = new TransactionTemplate(transactions);
     fences = new RelationshipPairFence(jdbc);
     authority = new FencedRelationshipAuthority(
-        Objects.requireNonNull(jdbc.getDataSource()), sessions, new PostgresRelationshipReader(jdbc));
+        Objects.requireNonNull(jdbc.getDataSource()), sessions, reader);
   }
 
   /** Accepts only an existing pending request for this pair, by its recipient. */

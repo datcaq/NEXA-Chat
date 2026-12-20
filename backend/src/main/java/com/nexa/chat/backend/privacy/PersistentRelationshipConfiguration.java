@@ -24,8 +24,9 @@ public class PersistentRelationshipConfiguration {
   }
 
   @Bean
-  PostgresRelationshipReader postgresRelationshipReader(JdbcTemplate jdbc) {
-    return new PostgresRelationshipReader(jdbc);
+  PostgresRelationshipReader postgresRelationshipReader(JdbcTemplate jdbc,
+      org.springframework.beans.factory.ObjectProvider<MessageRequestPolicy> requests) {
+    return new PostgresRelationshipReader(jdbc,requests.getIfAvailable()!=null);
   }
 
   @Bean
@@ -36,8 +37,8 @@ public class PersistentRelationshipConfiguration {
 
   @Bean
   PostgresRelationshipWriter postgresRelationshipWriter(
-      JdbcTemplate jdbc, PlatformTransactionManager manager, TransactionSessionFence sessions) {
-    return new PostgresRelationshipWriter(jdbc, manager, sessions);
+      JdbcTemplate jdbc, PlatformTransactionManager manager, TransactionSessionFence sessions, PostgresRelationshipReader reader) {
+    return new PostgresRelationshipWriter(jdbc, manager, sessions, reader);
   }
 
   @Bean
