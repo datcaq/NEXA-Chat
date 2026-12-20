@@ -3,7 +3,7 @@
   "info": {
     "title": "TV3 isolated unified V4 candidate",
     "version": "4.0.0-pre-v4-serving",
-    "description": "Local only. Legacy 36443. Isolated policy nodes 36444 and 36445. GROUP text LIVE follows the subscribed connection across replicas via committed stream polling. Reconcile HISTORY on reconnect. Public advanced Premium remains OFF."
+    "description": "Isolated serving. DIRECT and GROUP committed relay over PostgreSQL. Optional DIRECT receipts on progress-aware replicas. Legacy 36443 remains unchanged."
   },
   "paths": {
     "/api/v1/inbox": {
@@ -3983,6 +3983,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
           }
         ],
         "responses": {
@@ -4050,7 +4068,7 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/DirectMessage"
+                        "$ref": "#/components/schemas/DirectHistoryRow"
                       }
                     },
                     "nextCursor": {
@@ -4065,7 +4083,8 @@
               }
             }
           }
-        }
+        },
+        "description": "With read-receipt.v1 send both scope headers to project receipt on own messages only. Without revision the legacy page is returned."
       },
       "post": {
         "summary": "Send DIRECT with stable clientMessageId and ordered attachments",
@@ -4186,6 +4205,149 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/conversations/{conversationId}/messages/{messageId}/delivery": {
+      "put": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid scope or nonempty request"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "404": {
+            "description": "Concealed"
+          },
+          "409": {
+            "description": "Visibility changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "204": {
+            "description": "Idempotent incoming ACK"
+          }
+        },
+        "x-capability": "read-receipt.v1"
+      }
+    },
+    "/api/v1/conversations/{conversationId}/messages/{messageId}/receipt": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid scope or nonempty request"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "404": {
+            "description": "Concealed"
+          },
+          "409": {
+            "description": "Visibility changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "Original sender evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectReceipt"
+                }
+              }
+            }
+          }
+        },
+        "x-capability": "read-receipt.v1"
       }
     }
   },
@@ -5469,6 +5631,147 @@
             "additionalProperties": false
           }
         ]
+      },
+      "DirectReceipt": {
+        "type": "object",
+        "required": [
+          "messageId",
+          "deliveredAt",
+          "readAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "readAt implies SEEN even without delivery. Only deliveredAt implies DELIVERED. Both null implies UNKNOWN."
+      },
+      "DirectHistoryRow": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "messageId",
+              "clientMessageId",
+              "conversationId",
+              "senderId",
+              "serverSequence",
+              "createdAt",
+              "type",
+              "body"
+            ],
+            "properties": {
+              "messageId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "clientMessageId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "conversationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "senderId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "serverSequence": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "type": {
+                "const": "TEXT"
+              },
+              "body": {
+                "type": "string"
+              },
+              "receipt": {
+                "$ref": "#/components/schemas/DirectReceipt"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "messageId",
+              "clientMessageId",
+              "conversationId",
+              "senderId",
+              "serverSequence",
+              "createdAt",
+              "type",
+              "body",
+              "attachments"
+            ],
+            "properties": {
+              "messageId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "clientMessageId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "conversationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "senderId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "serverSequence": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "type": {
+                "const": "MEDIA"
+              },
+              "body": {
+                "type": "string"
+              },
+              "attachments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DirectItem"
+                },
+                "minItems": 1,
+                "maxItems": 10
+              },
+              "receipt": {
+                "$ref": "#/components/schemas/DirectReceipt"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     }
   },
@@ -5507,7 +5810,7 @@
     }
   },
   "x-premium-registry": {
-    "status": "TV3 reserved, joint approval pending. Absent or false is OFF. Malformed is unavailable.",
+    "status": "Missing or false is OFF. Only read-receipt.v1 is available with -Receipts on 36444/36445. No Premium protocol negotiation.",
     "keys": {
       "read-receipt.v1": "DIRECT",
       "premium-wss.v1": "DIRECT/GROUP",
@@ -5518,6 +5821,6 @@
       "location.v1": "DIRECT/GROUP",
       "canonical-timeline.v1": "DIRECT/GROUP"
     },
-    "tv2Reference": "25896921d705b17bc507a8b0df8647316eb701c5"
+    "tv2Reference": "43692fb3ee3aa9bbb86daddbf18e46a8ad386c2f"
   }
 }

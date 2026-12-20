@@ -54,6 +54,8 @@ if serving:
         svc=services[key]
         svc["volumes"].append("./metrics-token:/run/secrets/tv3_metrics:ro")
         flags=svc["environment"]
+        if key!="legacy" and "--receipts" in sys.argv:
+            flags["NEXA_PREMIUM_READ_RECEIPT_ENABLED"]="true"
         for k in list(flags):
             if k.startswith("NEXA_PREMIUM_LAB_"): del flags[k]
         flags.update(NEXA_MEDIA_DIRECT_CANDIDATE_OWNER_BUDGET="12000000",SPRING_SERVLET_MULTIPART_ENABLED="true",SPRING_SERVLET_MULTIPART_RESOLVE_LAZILY="true",SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE="3MB",SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE="4MB",SPRING_PROFILES_ACTIVE="serving-candidate",NEXA_SERVING_MEDIA="/tmp",

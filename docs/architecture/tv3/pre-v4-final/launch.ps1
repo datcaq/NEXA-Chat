@@ -1,5 +1,6 @@
 #requires -Version 7.0
-param([Parameter(Mandatory)][string]$Directory,[switch]$Stop,[switch]$Lab,[switch]$WireTrial)
+param([Parameter(Mandatory)][string]$Directory,[switch]$Receipts,[switch]$Stop,[switch]$Lab,[switch]$WireTrial)
+if ($Lab -and $Receipts) {throw "Receipts profile requires serving"}
 if ($WireTrial -and !$Lab) {throw "Use -Lab for wire trial"}
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
@@ -18,7 +19,7 @@ try {
     $tools="docs/architecture/tv3/final-runtime/runtime"
     $expected=(Get-Content results.json -Raw|ConvertFrom-Json).sha256
     python -c "import bcrypt, yaml, websocket, PIL"
-    & "$tools/start.ps1" -Serving:(!$Lab) -WireTrial:$WireTrial -Artifact "$PSScriptRoot/nexa-tv3-v4.jar" -Directory $rt -ExpectedSha256 $expected
+    & "$tools/start.ps1" -Receipts:$Receipts -Serving:(!$Lab) -WireTrial:$WireTrial -Artifact "$PSScriptRoot/nexa-tv3-v4.jar" -Directory $rt -ExpectedSha256 $expected
     if($Lab){Write-Output "Lab started. Tests have not run. Run runtime/probe.py as documented."}
     else {python "$tools/serving_probe.py" $rt --provision}
 } finally { Pop-Location }

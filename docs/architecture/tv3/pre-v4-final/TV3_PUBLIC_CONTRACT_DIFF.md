@@ -1,3 +1,5 @@
+> Historical trial reference only. Superseded for serving by serving-openapi.json and TV3_ANDROID_HANDOFF.md.
+
 # TV2 decision diff — Premium on the existing socket and canonical store
 
 Serving activation OFF. Joint approval pending. TV2 25896921d705b17bc507a8b0df8647316eb701c5, TV2-PREMIUM-PUBLIC-CONTRACT-FREEZE.md, LabTransport, LabMessages, LabMedia, LabTyped, LabSocket and PremiumEvents. Existing behavior is defined in serving-openapi.json (serving) and openapi.json (debug lab). LabTransport constructs /api/lab/v3/{room}/{lineage}/{revision}. Do not rewrite that prefix or send lab credentials to another host.

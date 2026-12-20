@@ -1,0 +1,92 @@
+{
+  "source": "f392327813ed66b972b6f7124683699be32ab76b",
+  "zip": "bf2d8f1bf25219193ea0c8058c7c45cf35839ec94188fd08021ece0ccfdf1a64",
+  "jar": "e0d6e391b3feb9f47588c1a0c72c62271cb6d844e299367b4139e216a4e045b4",
+  "exit": 0,
+  "logs": {
+    "portable8-cross_node.log": {
+      "sha256": "03cf044e23b99434fb225dcea99a168b9b38dffbdfe1575d558fa54e6964db0c",
+      "checks": [
+        "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
+        "PASS reconnect denied 2026-12-20T03:36:21.691789+00:00",
+        "PASS retired period LEFT duplicate 204, stale REST 404",
+        "PASS commit, node 2 history before LIVE 6",
+        "PASS G14 new period, gap hidden, first LIVE and single history row 6",
+        "PASS reconnect denied 2026-12-20T03:36:27.312925+00:00",
+        "PASS retired period REMOVED duplicate 204, stale REST 404",
+        "PASS transfer retry, conflict and reverse ownership",
+        "PASS cross-node burst B>A ['7', '8', '9', '10']",
+        "PASS cross-node burst A>B ['11', '12', '13', '14']",
+        "PASS concurrent two-publisher order ['15', '16']",
+        "PASS restart, history reconciliation, new generation LIVE"
+      ]
+    },
+    "portable8-direct_relay.log": {
+      "sha256": "8a556940101841bbd92ffcf17958ec7d037b2a72e701501fc1b9e9c252220467",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS DIRECT 36444 36445 round 0 WSS TEXT LIVE ms 965",
+        "PASS DIRECT 36444 36445 round 0 REST MEDIA LIVE ms 773",
+        "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 824",
+        "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 842",
+        "PASS DIRECT 36444 36445 round 1 WSS TEXT LIVE ms 544",
+        "PASS DIRECT 36444 36445 round 1 REST MEDIA LIVE ms 765",
+        "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 795",
+        "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 808",
+        "PASS DIRECT 36445 36444 round 0 WSS TEXT LIVE ms 748",
+        "PASS DIRECT 36445 36444 round 0 REST MEDIA LIVE ms 835",
+        "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 846",
+        "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 860",
+        "PASS DIRECT 36445 36444 round 1 WSS TEXT LIVE ms 586",
+        "PASS DIRECT 36445 36444 round 1 REST MEDIA LIVE ms 810",
+        "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 791",
+        "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 819"
+      ]
+    },
+    "portable8-direct_reliability.log": {
+      "sha256": "39ded676306065e192912f8b3ee55c526a7d7e94b488c1c9c31097884929f80e",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS media 0 replay + recipient download + unrelated concealment",
+        "PASS restart after upload and current grant check",
+        "PASS media 1 replay + recipient download + unrelated concealment",
+        "PASS media 2 replay + recipient download + unrelated concealment",
+        "PASS media 3 replay + recipient download + unrelated concealment"
+      ]
+    },
+    "portable8-public_receipts.log": {
+      "sha256": "ae0eb1b80545433a177f8c1e3b1a7f45aef26a8b9dca359a6db76305fc1bf68a",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS UNKNOWN, explicit delivery, owner and C denial, cross-node replay",
+        "PASS SEEN before delivery, scoped sender HISTORY",
+        "PASS sender HISTORY after replica restart"
+      ]
+    },
+    "portable8-public_settlement.log": {
+      "sha256": "bfa0e18ff6d61f3c20652053ace1f8affb7227d76baf01e0ef5f9cd600ced51b",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS 36444 36445 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
+        "PASS 36445 36444 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
+        "PASS 36444 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY",
+        "PASS 36445 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY"
+      ]
+    },
+    "portable8-receipt_retire.log": {
+      "sha256": "178c1ae3795a2b604468db3cf77465035d057a083a09f0c300acde2ae774876c",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS logout rejects ACK, block retires remote subscription and conceals evidence"
+      ]
+    },
+    "portable8-start.log": {
+      "sha256": "6e142e247d346d79a4bc0415e8329aa9048c554a62c6d9408365ee56a9005cf2",
+      "checks": [
+        "PASS three independent logins without pre-authorized pairs"
+      ]
+    }
+  }
+}

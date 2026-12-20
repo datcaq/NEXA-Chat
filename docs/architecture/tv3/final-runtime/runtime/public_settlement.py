@@ -31,7 +31,8 @@ for tx,rx in ((one,two),(two,one)):
         from direct_pairs where conversation_id='{conv}'"""
     before=sql(statement)
     require(before.endswith("|0"),"unlinked pair")
-    sql(f"update media_candidate_uploads set upload_expires_at=clock_timestamp() where id='{expired}'")
+    sql(f"update media_candidate_uploads set created_at=clock_timestamp()-interval '1 day',upload_expires_at=clock_timestamp()-interval '5 minutes' where id='{expired}'")
+    require(sql(f"select upload_expires_at < clock_timestamp() from media_candidate_uploads where id='{expired}'")=="t","expired fixture")
     body=dict(clientMessageId=str(uuid4()),type="MEDIA",body="",attachmentIds=[first],replyToMessageId=None)
     # Sequence is a test witness only. Unlike an audit-table insert it survives PostgreSQL rollback.
     tag="witness_"+uuid4().hex

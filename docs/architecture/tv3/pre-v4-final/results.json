@@ -1,46 +1,33 @@
 {
-  "base": "d33251eb7b0e8fcb21a528f6414347cf7b182301",
-  "tested": "dc10c087caf4d1d75d04e5bfa25bb3b3de2d9c7c",
-  "tree": "fcde378865ec5c9adf73a7be38af3a4e9f60ac49",
-  "backend": "e4b30ad953a4e31c83bf1a9824f0dd7968271220",
-  "sha256": "aee9d75b271f1df59157358b05a6fa5421f7e7f97c7067a5508fac2f840179bd",
-  "size": 61722698,
+  "base": "752325c308ec1d7035ebb24bb98038986f6f407a",
+  "tested": "f392327813ed66b972b6f7124683699be32ab76b",
+  "tree": "2ac09b857f987ba67b78c6281a0549ba1d2dd3b7",
+  "backend": "730ba0c9cfda822ee9e44bd3415f4bbc794d245f",
+  "sha256": "e0d6e391b3feb9f47588c1a0c72c62271cb6d844e299367b4139e216a4e045b4",
+  "size": 61729731,
   "maven": {
-    "passed": 382,
+    "passed": 384,
     "failed": 0,
     "errors": 0,
     "skipped": 0,
     "exit": 0
   },
   "postgres": "16.16",
-  "android": "pending for this digest",
+  "android": "pending",
   "mediaCause": "ROOT_CAUSE_UNRESOLVED",
-  "publicPremium": "OFF",
-  "tv2": "25896921d705b17bc507a8b0df8647316eb701c5",
+  "tv2": "43692fb3ee3aa9bbb86daddbf18e46a8ad386c2f",
   "logs": {
-    "Settlement.log": "da09aaf898a3635276e4fa657d8336b83849cc4d3608f246b13c128781520953",
-    "Verify.log": "4d25e6bb24e618dc96c59cffeabcda50133cacfda0dab6c86d7be30e6e96a5b8",
-    "public5-start.log": "08089960e5ed80399e0fa4e7d2a609b8a23a9548f39e1ae6daaae751a1fa2786",
-    "public5-cross.log": "b084ffae4402c030e05f15028fb6b0f99b480ed44058b9804282348701df53fd",
-    "public5-rollback.log": "730842de8c585854e4fc2c2d1bc530e0084fa1762bac507dc386c2ff2b9af691",
-    "public5-media.log": "19eb37288158a5cb31acd67e1b93909d51622cc38690de64bfadddfa17f763ef"
+    "Verify.log": "0bb108807f32d3d0d8820e8e3b934243f3ae9b29f7539ba09adde84e5687a817",
+    "node8-start.log": "3a928219941ef38d6278fdc1b533f05a2a853d11b8919718cbff62ce5f88ceac",
+    "node8-control.log": "cecf07f5471d7ce1d620b67d7d12e4b0775fc556e0eb0f34e8edbca8527c9d38",
+    "node8-group.log": "af2056e8e7058c79955990ac4b18e143396470fece249fd246bee064e5a7d4e0",
+    "node8-relay.log": "5554cd7f17d720c1caff7df816257bf3be25aa372d852d11490d592f5ff6890f",
+    "node8-proof.log": "7118fd3198ebb0a0ff94c031898706219980cda1625af150d781836325ffee6d",
+    "node8-media.log": "1efb8640671163504903922072e8541f9eb5b4295f75151c6f045362154419b0",
+    "node8-retire.log": "d1c86930e7f2b2c50a51760932eb018028c6468459e059d12ab4c1ca2c838c31"
   },
-  "observations": {
-    "public5-cross.log": [
-      "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
-      "PASS reconnect denied 2026-12-19T16:26:34.598923+00:00",
-      "PASS retired period LEFT duplicate 204, stale REST 404",
-      "PASS commit, node 2 history before LIVE 6",
-      "PASS G14 new period, gap hidden, first LIVE and single history row 6",
-      "PASS reconnect denied 2026-12-19T16:26:40.177371+00:00",
-      "PASS retired period REMOVED duplicate 204, stale REST 404",
-      "PASS transfer retry, conflict and reverse ownership",
-      "PASS cross-node burst B>A ['7', '8', '9', '10']",
-      "PASS cross-node burst A>B ['11', '12', '13', '14']",
-      "PASS concurrent two-publisher order ['15', '16']",
-      "PASS restart, history reconciliation, new generation LIVE"
-    ],
-    "public5-rollback.log": [
+  "results": {
+    "node8-control.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
       "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
       "forced linkage witness 1|t unchanged True",
@@ -50,17 +37,57 @@
       "PASS 36444 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY",
       "PASS 36445 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY"
     ],
-    "public5-media.log": [
+    "node8-group.log": [
+      "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
+      "PASS reconnect denied 2026-12-20T03:29:37.564031+00:00",
+      "PASS retired period LEFT duplicate 204, stale REST 404",
+      "PASS commit, node 2 history before LIVE 6",
+      "PASS G14 new period, gap hidden, first LIVE and single history row 6",
+      "PASS reconnect denied 2026-12-20T03:29:44.983307+00:00",
+      "PASS retired period REMOVED duplicate 204, stale REST 404",
+      "PASS transfer retry, conflict and reverse ownership",
+      "PASS cross-node burst B>A ['7', '8', '9', '10']",
+      "PASS cross-node burst A>B ['11', '12', '13', '14']",
+      "PASS concurrent two-publisher order ['15', '16']",
+      "PASS restart, history reconciliation, new generation LIVE"
+    ],
+    "node8-relay.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+      "PASS DIRECT 36444 36445 round 0 WSS TEXT LIVE ms 361",
+      "PASS DIRECT 36444 36445 round 0 REST MEDIA LIVE ms 788",
+      "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 862",
+      "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 874",
+      "PASS DIRECT 36444 36445 round 1 WSS TEXT LIVE ms 532",
+      "PASS DIRECT 36444 36445 round 1 REST MEDIA LIVE ms 788",
+      "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 829",
+      "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 840",
+      "PASS DIRECT 36445 36444 round 0 WSS TEXT LIVE ms 882",
+      "PASS DIRECT 36445 36444 round 0 REST MEDIA LIVE ms 751",
+      "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 852",
+      "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 864",
+      "PASS DIRECT 36445 36444 round 1 WSS TEXT LIVE ms 512",
+      "PASS DIRECT 36445 36444 round 1 REST MEDIA LIVE ms 732",
+      "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 869",
+      "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 887"
+    ],
+    "node8-proof.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS UNKNOWN, explicit delivery, owner and C denial, cross-node replay",
+      "PASS SEEN before delivery, scoped sender HISTORY",
+      "PASS sender HISTORY after replica restart"
+    ],
+    "node8-media.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
       "PASS media 0 replay + recipient download + unrelated concealment",
       "PASS restart after upload and current grant check",
       "PASS media 1 replay + recipient download + unrelated concealment",
       "PASS media 2 replay + recipient download + unrelated concealment",
       "PASS media 3 replay + recipient download + unrelated concealment"
+    ],
+    "node8-retire.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS logout rejects ACK, block retires remote subscription and conceals evidence"
     ]
-  },
-  "settlement": {
-    "passed": 3,
-    "exit": 0
   }
 }

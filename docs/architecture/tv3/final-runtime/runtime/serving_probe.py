@@ -63,10 +63,11 @@ def vector(name,payload):
     require(not any(word in data.lower() for word in ("accesstoken","refreshtoken","bearer ","password","phonee164")),"vector privacy")
     (root/(name+".json")).write_text(data+"\n",encoding="utf8")
 
+receipts=config["services"]["app"]["environment"].get("NEXA_PREMIUM_READ_RECEIPT_ENABLED")=="true"
 def discovery(p,read):
     result=p.request("GET",caps,200,a)
     print(p.origin.netloc,result)
-    expected={"inbox.v1":True,"read-cursor.v1":read,"read-receipt.v1":False}
+    expected={"inbox.v1":True,"read-cursor.v1":read,"read-receipt.v1":read and receipts}
     if read:
         expected.update({"session-management.v1":True,"chat-archive.v1":True,"work-classification.v1":True})
         expected.update({"password-change.v1":True,"global-unread.v1":True})
@@ -112,7 +113,7 @@ discovery(one,True)
 discovery(two,True)
 # Closed public registry: reject additional fields and non-boolean values.
 # Never serialize raw response data from this sensitive discovery endpoint.
-registry={"inbox.v1":True,"read-cursor.v1":True,"read-receipt.v1":False,
+registry={"inbox.v1":True,"read-cursor.v1":True,"read-receipt.v1":receipts,
           "session-management.v1":True,"work-classification.v1":True,"chat-archive.v1":True,
           "global-unread.v1":True,"password-change.v1":True}
 observed=one.request("GET",caps,200,a)

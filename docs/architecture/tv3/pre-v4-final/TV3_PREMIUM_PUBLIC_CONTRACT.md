@@ -1,3 +1,5 @@
+> Historical trial reference only. Superseded for serving by serving-openapi.json and TV3_ANDROID_HANDOFF.md.
+
 # Serving contract
 See docs/architecture/tv3/final-runtime/serving-openapi.json. No new wire fields.
 A fresh connection requires a fresh subscription and HISTORY. Merge LIVE and HISTORY by messageId. The server samples liveAfter under the current authority. It is not the period first-visible sequence.
