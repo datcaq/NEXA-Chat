@@ -141,11 +141,11 @@ final class DirectMessageStore {
         """, (rs, row) -> rs.getLong(1), conversationId).stream().findFirst();
   }
 
-  List<MediaSettlement.Item> lockMedia(UUID sender, Send op, long generation) {
-    return MediaSettlement.lock(jdbc,sender,op,generation);
+  List<MediaSettlement.Item> lockMedia(MediaSettlement.Trace trace) {
+    return MediaSettlement.lock(jdbc,trace);
   }
 
-  Message insertMedia(UUID sender, Send op, long sequence, List<MediaSettlement.Item> items) {
+  Message insertMedia(UUID sender, Send op, long sequence, List<MediaSettlement.Item> items, MediaSettlement.Trace trace) {
     // V2 forbids a zero-byte payload. Only MEDIA rows use a one-byte framing prefix.
     Message result = jdbc.queryForObject("""
         insert into direct_text_messages as m
@@ -155,7 +155,7 @@ final class DirectMessageStore {
         """ + MESSAGE_COLUMNS,MESSAGE,UUID.randomUUID(),op.conversationId(),sender,op.clientMessageId(),
         op.originalBinding(),"~"+op.text(),sequence,MediaSettlement.encode(items),
         MediaSettlement.fingerprint(sender,op,items));
-    MediaSettlement.link(jdbc,result.id(),items);
+    MediaSettlement.link(jdbc,result.id(),items,trace);
     return result;
   }
 

@@ -266,12 +266,15 @@ public final class DirectMessagingService {
     if (admission != Admission.ACTIVE) {
       throw new Rejected(Failure.DENIED);
     }
+    var trace = operation.attachments().isEmpty() ? null :
+        new MediaSettlement.Trace(sender, operation, requestedGrant.generation(),
+            caller instanceof DirectVerifiedPrincipal principal ? principal.sessionId() : null);
     Supplier<Message> insert = () -> {
       List<MediaSettlement.Item> media = operation.attachments().isEmpty() ? List.of()
-          : store.lockMedia(sender,operation,requestedGrant.generation());
+          : store.lockMedia(trace);
       long sequence = store.allocateSequence(operation.conversationId())
           .orElseThrow(() -> new Rejected(Failure.SEQUENCE_EXHAUSTED));
-      if (!media.isEmpty()) return store.insertMedia(sender,operation,sequence,media);
+      if (!media.isEmpty()) return store.insertMedia(sender,operation,sequence,media,trace);
       return store.insertMessage(sender, operation, sequence);
     };
     Message message = persistent == null ? insert.get()
