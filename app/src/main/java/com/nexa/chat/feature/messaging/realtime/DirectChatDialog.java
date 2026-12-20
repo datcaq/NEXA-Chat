@@ -86,6 +86,7 @@ public final class DirectChatDialog {
         if (extras != null) content.addView(extras.draft());
         var tools = model.tools();
         if (tools != null) tools.mount(content, input, extras, () -> model.reader() != null && model.reader().active());
+        if (tools == null) model.mountPremium(content, send);
         content.addView(retry);
         var attachments = MessagingFeatures.MEDIA ? null : new LocalAttachmentPanel(host, model::current);
         var media = MessagingFeatures.MEDIA ? new DirectMediaPanel(host, model, plus, photo) : null;

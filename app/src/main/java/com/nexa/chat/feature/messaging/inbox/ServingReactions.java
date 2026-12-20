@@ -23,12 +23,17 @@ final class ServingReactions implements AutoCloseable {
 
     ServingReactions(Call.Factory http, HttpUrl origin, Executor owner, ChatAdmission scope,
             Supplier<ChatAdmission> current, Runnable denied) {
+        this(http,origin,owner,scope,current,denied,null);
+    }
+
+    ServingReactions(Call.Factory http, HttpUrl origin, Executor owner, ChatAdmission scope,
+            Supplier<ChatAdmission> current, Runnable denied, MessageActions.Replies replies) {
         this.http = http;
         this.origin = origin;
         this.owner = owner;
         this.scope = scope;
         this.denied = denied;
-        actions = new MessageActions(scope, current, null,
+        actions = new MessageActions(scope, current, replies,
                 (s,op,id,emoji,revision) -> s == scope && send(id,op,emoji,revision), ServingReactionWire.EMOJI);
     }
 

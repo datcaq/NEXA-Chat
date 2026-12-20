@@ -2,6 +2,7 @@ package com.nexa.chat.feature.messaging.realtime;
 
 import android.util.Log;
 import com.nexa.chat.feature.messaging.advanced.ServingPremium;
+import com.nexa.chat.feature.messaging.advanced.ServingMessages;
 import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
 import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Type;
 import com.nexa.chat.feature.messaging.inbox.PremiumInboxWire;
@@ -203,10 +204,18 @@ public class GroupLifecycleExecutableTest {
                 b.request("POST",path+"/"+op+"/accept",null,200);
                 return;
             }
+            if("typed".equals(mode)){
+                try(Client outsider=new Client(36444,client,cfg.getAsJsonObject("c"),release)){
+                    UUID foreign=typed(a,b,outsider,false,null);
+                    typed(a,b,outsider,true,foreign);
+                }
+                return;
+            }
             if("premium".equals(mode)){
                 try(Client legacy=new Client(36443,client,cfg.getAsJsonObject("c"),release)){
                     var disabled=PremiumInboxWire.capabilities(legacy.get("/api/v1/capabilities").toString());
-                    assertFalse(disabled.premiumWss || disabled.reaction || disabled.receipt);
+                    assertFalse(disabled.premiumWss || disabled.reaction || disabled.receipt || disabled.timeline
+                            || disabled.reply || disabled.voice || disabled.groupMedia || disabled.location);
                 }
                 try(Client outsider=new Client(36444,client,cfg.getAsJsonObject("c"),release)){
                     premium(a,b,outsider,false);
@@ -217,6 +226,189 @@ public class GroupLifecycleExecutableTest {
             if("receipts".equals(mode)){ receipts(a,b); return; }
             if(checkDirect) direct(a,b); else exercise(a,b);
         }
+    }
+
+    private static UUID canonical(Client b,ServingPremium viewer,ServingMessages reader,JsonObject sent,
+                                  String kind,UUID parent) throws Exception {
+        UUID mid=id(sent,"messageId");
+        var live=b.frame("timeline.live");
+        String seq=sent.get("serverSequence").getAsString();
+        assertTrue(viewer.metadata(live,mid,seq));
+        var payload=live.getAsJsonObject("payload");
+        assertEquals(5,payload.size());
+        assertEquals(kind,payload.get("kind").getAsString());
+        assertEquals(parent==null?JsonNull.INSTANCE:new JsonPrimitive(parent.toString()),sent.get("replyToMessageId"));
+        var instant=java.time.Instant.parse(sent.get("createdAt").getAsString());
+        assertEquals(instant,java.time.Instant.parse(payload.get("createdAt").getAsString()));
+        assertEquals(sent.get("replyToMessageId"),payload.get("replyToMessageId"));
+        int found=0;
+        for(var item:reader.history()){
+            var row=item.getAsJsonObject();
+            if(!mid.equals(id(row,"messageId"))) continue;
+            found++;
+            assertEquals(seq,row.get("serverSequence").getAsString());
+            assertEquals(kind,row.get(row.has("messageType")?"messageType":"type").getAsString());
+            assertEquals(instant,java.time.Instant.parse(row.get("createdAt").getAsString()));
+            assertEquals(sent.get("replyToMessageId"),row.get("replyToMessageId"));
+            if(kind.equals("MEDIA")) assertEquals(sent.get("attachments"),row.get("attachments"));
+        }
+        assertEquals(1,found);
+        Log.i(TAG,"Canonical "+kind+" ACK/LIVE/HISTORY matched");
+        return mid;
+    }
+
+    private static void playSilence(byte[] wav) throws Exception {
+        var track=new android.media.AudioTrack.Builder()
+                .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(16000)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
+                .setBufferSizeInBytes(wav.length-44).setTransferMode(android.media.AudioTrack.MODE_STATIC).build();
+        try {
+            assertEquals(wav.length-44,track.write(wav,44,wav.length-44));
+            track.play();
+            for(int i=0;i<40 && track.getPlaybackHeadPosition()==0;i++) Thread.sleep(50);
+            assertTrue(track.getPlaybackHeadPosition()>0);
+        } finally {track.release();}
+    }
+
+    private static UUID typed(Client a,Client b,Client c,boolean group,UUID foreign) throws Exception {
+        UUID room;
+        if(group){
+            room=create(a);
+            join(a,b,room);
+            for(int i=0;i<2;i++) Client.execute(a.http,a.authority(room).rest(a.origin,randomUUID(),"Control"),201);
+        } else {
+            room=id(a.request("POST","/api/v1/conversations/direct",json("peerUserId",b.scope.account()),200)
+                    .getAsJsonObject(),"id");
+        }
+        try(var viewer=bind(b,room,group);var author=bind(a,room,group)){
+            assertTrue(b.caps.timeline && b.caps.reply && b.caps.voice && b.caps.location && b.caps.groupMedia);
+            var sender=author.messages(a.http,a.origin);
+            var reader=viewer.messages(b.http,b.origin);
+            sender.history();
+            var ids=sender.visibleOrder();
+            UUID target=ids.get(ids.size()-1),op=randomUUID();
+            var reply=sender.reply(op,"Scoped reply",target);
+            var sent=sender.send(reply);
+            assertEquals(sent,sender.send(reply));
+            UUID text=canonical(b,viewer,reader,sent,"TEXT",target);
+            Client.execute(a.http,sender.reply(op,"Scoped reply",ids.get(ids.size()-2)),409);
+            var rejected=json("clientMessageId",randomUUID(),group?"messageType":"type","TEXT",
+                    "replyToMessageId",foreign==null?randomUUID():foreign,"body","Hidden");
+            Client.execute(a.http,reply.newBuilder().post(body(rejected)).build(),404);
+            Client.execute(c.http,reply,404);
+            var invalid=json("clientMessageId",randomUUID(),group?"messageType":"type","LOCATION",
+                    "consent",true,"point",json("latitude",91,"longitude",0));
+            Client.execute(a.http,reply.newBuilder().post(body(invalid)).build(),400);
+            invalid.addProperty("consent",false);
+            invalid.add("point",json("latitude",0,"longitude",0));
+            Client.execute(a.http,reply.newBuilder().post(body(invalid)).build(),400);
+            var preview=sender.preview(0,0);
+            var point=sender.location(randomUUID(),preview,true);
+            var location=sender.send(point);
+            UUID place=canonical(b,viewer,reader,location,"LOCATION",null);
+            var detail=reader.typed(place);
+            assertTrue(detail.get("latitude").getAsDouble()==preview.latitude
+                    && detail.get("longitude").getAsDouble()==preview.longitude);
+            Client.execute(c.publisher,reader.detail(place,"typed"),404);
+            byte[] wav=com.nexa.chat.lab.LabTyped.wav(new byte[32000]);
+            UUID cancel=randomUUID(),voice=randomUUID();
+            sender.json(sender.stage(cancel,wav,"audio/wav"));
+            Client.execute(a.http,sender.cancel(cancel,true),204);
+            Client.execute(a.http,sender.voice(cancel),404);
+            sender.json(sender.stage(voice,wav,"audio/wav"));
+            var audio=sender.send(sender.voice(voice));
+            assertEquals(audio,sender.send(sender.voice(voice)));
+            UUID sound=canonical(b,viewer,reader,audio,"VOICE",null);
+            Client.execute(c.publisher,reader.detail(sound,"audio"),404);
+            var bytes=reader.audio(sound);
+            assertArrayEquals(wav,bytes);
+            playSilence(bytes);
+            Log.i(TAG,"Authorized AudioTrack playback PASS group="+group);
+            var previous=reader.detail(place,"typed");
+            var mixed=reader.visibleOrder();
+            assertTrue(mixed.indexOf(text)>=0 && mixed.indexOf(text)<mixed.indexOf(place)
+                    && mixed.indexOf(place)<mixed.indexOf(sound));
+            if(group){
+                UUID mediaId=media(a,b,c,viewer,sender,reader);
+                var period=b.authority(room).period;
+                var list=reader.detail(mediaId,"attachments");
+                var first=reader.json(list).getAsJsonArray().get(0).getAsJsonObject();
+                UUID file=id(first,"attachmentId");
+                var stream=list.newBuilder().url(list.url().newBuilder().addPathSegment(file.toString()).build()).build();
+                try(var response=b.http.newCall(stream).execute()){
+                    assertEquals(200,response.code());
+                    var source=response.body().source();
+                    source.skip(65536);
+                    a.request("DELETE",GROUPS+"/"+room+"/members/"+b.scope.account()+"/periods/"+period,null,204);
+                    assertTrue(viewer.retire(b.frame("subscription.retired")));
+                    // Discard buffered bytes without publishing a partial file.
+                }
+                Client.execute(b.http,stream,404);
+                Client.execute(b.http,list,404);
+                assertThrows(IllegalStateException.class,()->reader.download(mediaId,file));
+                Log.i(TAG,"Retirement during stream and subsequent 404 PASS");
+                Client.execute(b.http,previous,404);
+                join(a,b,room);
+                assertNotEquals(period,b.authority(room).period);
+                Client.execute(b.http,previous,404);
+                Client.execute(b.http,stream,404);
+                assertThrows(IllegalStateException.class,reader::visibleOrder);
+            }
+            return text;
+        }
+    }
+
+    private static UUID media(Client a,Client b,Client c,ServingPremium viewer,
+                              ServingMessages sender,ServingMessages reader) throws Exception {
+        var files=new LinkedHashMap<UUID,byte[]>();
+        for(int i=0;i<8;i++){
+            byte[] pdf=("%PDF-1.7\n"+"hello".repeat(i==0?500000:100+i)+"\n%%EOF\n").getBytes(StandardCharsets.US_ASCII);
+            UUID operation=randomUUID();
+            var put=sender.stage(operation,pdf,"application/pdf");
+            var dto=sender.json(put).getAsJsonObject();
+            if(i==0) assertEquals(dto,sender.json(put));
+            UUID attachment=id(dto,"attachmentId");
+            assertNotEquals(operation,attachment);
+            assertNull(files.put(attachment,pdf));
+        }
+        var ids=new ArrayList<>(files.keySet());
+        var pending=new ArrayList<UUID>();
+        for(int i=0;i<4;i++){
+            UUID key=randomUUID();
+            sender.json(sender.stage(key,files.get(ids.get(1)),"application/pdf"));
+            pending.add(key);
+        }
+        var quota=Client.execute(a.http,sender.stage(randomUUID(),files.get(ids.get(1)),"application/pdf"),429);
+        assertEquals("STORAGE_BUDGET",quota.getAsJsonObject().get("code").getAsString());
+        for(UUID key:pending) Client.execute(a.http,sender.cancel(key,false),204);
+        Log.i(TAG,"GROUP quota and cancellation PASS");
+        var missing=new ArrayList<>(ids);
+        missing.set(7,randomUUID());
+        UUID key=randomUUID();
+        var post=sender.media(key,ids,null);
+        if("true".equals(InstrumentationRegistry.getArguments().getString("tv2Rollback"))){
+            Client.execute(a.http,post,503);
+            Log.i(TAG,"GROUP witnessed settlement HTTP 503");
+        }
+        Client.execute(a.http,sender.media(randomUUID(),missing,null),404);
+        var sent=sender.send(post);
+        assertEquals(sent,sender.send(post));
+        UUID mid=canonical(b,viewer,reader,sent,"MEDIA",null);
+        var reversed=new ArrayList<>(ids);
+        Collections.reverse(reversed);
+        Client.execute(a.http,sender.media(key,reversed,null),409);
+        var meta=reader.detail(mid,"attachments");
+        Client.execute(c.publisher,meta,404);
+        var rows=reader.json(meta).getAsJsonArray();
+        assertEquals(sent.get("attachments"),rows);
+        assertEquals(8,rows.size());
+        for(int i=0;i<ids.size();i++){
+            assertEquals(ids.get(i),id(rows.get(i).getAsJsonObject(),"attachmentId"));
+            assertArrayEquals(files.get(ids.get(i)),reader.download(mid,ids.get(i)));
+        }
+        Log.i(TAG,"GROUP 404 rollback, ordered settlement and stream PASS");
+        return mid;
     }
 
     private static ServingPremium bind(Client c,UUID room,boolean group) throws Exception {

@@ -98,6 +98,13 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private boolean syncingTimeline, syncAgain;
     java.util.function.BiPredicate<UUID,String> currentTimeline = (lineage, visibility) -> false;
 
+    void committedHint() {
+        if (!servingPremium || !active(attempt) || state != State.READY) return;
+        if (syncingTimeline) { syncAgain = true; return; }
+        syncingTimeline = true;
+        page(attempt,null,0);
+    }
+
     private void reconcileTimeline(long current, JSONObject frame) throws JSONException {
         if (!Objects.equals(generation, id(frame,"connectionGeneration"))
                 || !Objects.equals(subscription, id(frame,"subscriptionId"))

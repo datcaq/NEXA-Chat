@@ -121,6 +121,10 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         refreshBadge = reader==null ? () -> {} : reader.unreadInvalidation();
     }
 
+    void mountPremium(android.widget.LinearLayout parent, android.widget.Button send) {
+        if (reader != null && current()) reader.mountPremium(parent, () -> presentationReady() && send.isEnabled());
+    }
+
     boolean presentationReady() {
         return state == DirectRealtimeClient.State.READY && admission != null
                 && admission.accepts() && current();
@@ -305,6 +309,12 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
             transport.scopeHistory = request -> {
                 if (reader != null && accepted.accepts()) reader.scopedHistory(request, conversation, authority);
             };
+            if (reader != null) {
+                var ownerTransport = transport;
+                reader.onTypedCommit(() -> {
+                    if (ownerTransport == transport && accepted.accepts()) ownerTransport.committedHint();
+                });
+            }
             transport.tools = tools();
             transport.currentTimeline = (lineage, visibility) -> accepted.accepts()
                     && reader != null && reader.premiumSocket() && authority.equals(lineage)

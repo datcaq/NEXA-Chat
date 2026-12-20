@@ -113,17 +113,58 @@ public final class ReadCursorClient implements AutoCloseable {
     public void onInvalidated(java.util.function.Consumer<Failure> callback) { invalidate = callback; }
 
     private ServingReactions serving;
+    private Runnable typedCommit = () -> {};
+    public void onTypedCommit(Runnable refresh) { if (active()) typedCommit = refresh; }
+    private volatile boolean echoed;
+    private com.nexa.chat.feature.messaging.advanced.ServingMessages messages;
+    private final java.util.concurrent.ExecutorService typedWorker =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    public void mountPremium(android.widget.LinearLayout parent, java.util.function.BooleanSupplier authorized) {
+        if (messages == null || serving == null) return;
+        new PremiumPanel(parent, capabilities, messages, typedWorker,
+                () -> echoed && active() && authorized.getAsBoolean(),group,() -> typedCommit.run());
+    }
+
+    private boolean reply(com.nexa.chat.feature.messaging.advanced.MessageActions.Pending op) {
+        if (!active() || !echoed || messages == null || !capabilities.reply || !serving.actions.contains(op.replyToMessageId)) return false;
+        var session = messages;
+        typedWorker.execute(() -> {
+            UUID result = null;
+            try {
+                session.history();
+                var response = session.send(session.reply(op.clientMessageId,op.body,op.replyToMessageId));
+                if (op.replyToMessageId.toString().equals(response.get("replyToMessageId").getAsString()))
+                    result = UUID.fromString(response.get("messageId").getAsString());
+            } catch (Exception unavailable) { /* no automatic replay */ }
+            UUID confirmed = result;
+            main.execute(() -> {
+                if (active() && session == messages && serving != null) {
+                    serving.actions.replyResult(op,confirmed,confirmed==null?null:op.replyToMessageId);
+                    if (confirmed != null) typedCommit.run();
+                }
+            });
+        });
+        return true;
+    }
     public boolean premiumSocket() { return active() && tools == null && capabilities.inbox && capabilities.cursor && capabilities.premiumWss; }
 
     public com.nexa.chat.feature.messaging.advanced.MessageActions servingActions() {
         if (!premiumSocket() || !capabilities.reaction || admission() == null) return null;
+        if (messages == null && capabilities.timeline && !com.nexa.chat.BuildConfig.AUTH_BASE_URL.isEmpty()
+                && origin.equals(HttpUrl.get(com.nexa.chat.BuildConfig.AUTH_BASE_URL))) {
+            var original = admission;
+            messages = com.nexa.chat.feature.messaging.advanced.ServingMessages.foreground(http,origin,
+                    original,capabilities,() -> echoed && original == admission && expected.equals(current.get()));
+        }
         if (serving == null) serving = new ServingReactions(http, origin, main, admission,
-                () -> active() ? admission : null, () -> retireAndRefresh(Failure.DENIED));
+                () -> active() ? admission : null, () -> retireAndRefresh(Failure.DENIED), messages != null && capabilities.reply ? this::reply : null);
         return serving.actions;
     }
 
     public void negotiatedServing() {
-        if (serving != null && premiumSocket()) serving.connected();
+        echoed = premiumSocket();
+        if (serving != null && echoed) serving.connected();
     }
 
     public void reactionsFor(UUID id) {
@@ -352,6 +393,11 @@ public final class ReadCursorClient implements AutoCloseable {
         delivered.clear();
         receipts.clear();
         closed = true;
+        typedCommit = () -> {};
+        echoed = false;
+        if (messages != null) messages.close();
+        messages = null;
+        typedWorker.shutdownNow();
         if (serving != null) serving.close();
         serving = null;
         admission = null;

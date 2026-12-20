@@ -18,7 +18,15 @@ public final class ServingPremium implements AutoCloseable {
     private final ReactionRepository repository;
     private final Set<UUID> events=new HashSet<>();
     private final boolean group;
-    private boolean closed;
+    private volatile boolean closed;
+    private final Capabilities caps;
+    private ServingMessages messages;
+
+    public synchronized ServingMessages messages(OkHttpClient client,HttpUrl origin){
+        if(!active() || messages!=null) throw new IllegalStateException();
+        messages=new ServingMessages(client,origin,scope,caps,()->!closed && current.getAsBoolean());
+        return messages;
+    }
 
     public static void offer(Request.Builder upgrade,Capabilities caps){
         if(caps.premiumWss) upgrade.header("Sec-WebSocket-Protocol",PROTOCOL);
@@ -27,6 +35,7 @@ public final class ServingPremium implements AutoCloseable {
     public ServingPremium(ChatAdmission scope, Capabilities caps, Response handshake,
                           UUID generation, UUID subscription, BooleanSupplier current){
         if(!caps.premiumWss || !PremiumEvents.negotiated(handshake)) throw new IllegalStateException();
+        this.caps=caps;
         this.scope=scope;
         this.generation=Objects.requireNonNull(generation);
         this.subscription=Objects.requireNonNull(subscription);
@@ -148,6 +157,7 @@ public final class ServingPremium implements AutoCloseable {
 
     @Override public synchronized void close(){
         closed=true;
+        if(messages!=null) messages.close();
         if(reading!=null) reading.cancel();
         events.clear();
         if(repository!=null) repository.clear();

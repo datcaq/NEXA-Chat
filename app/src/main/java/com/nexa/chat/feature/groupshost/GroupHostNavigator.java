@@ -249,6 +249,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
             controls.addView(restore);
             var composeRow = new LinearLayout(activity);
             composeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            if (reader != null && reader.tools() == null) reader.mountPremium(controls, this::mediaAllowed);
             composeRow.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
             ConversationScreen.sendIcon(activity, send, R.string.group_host_send);
             composeRow.addView(send);

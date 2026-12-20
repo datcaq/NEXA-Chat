@@ -501,6 +501,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (reader != null && admitted()) {
                 if (reader.premiumSocket()) {
                     if (socket == null || !socket.premium()) { end(); return; }
+                    reader.onTypedCommit(this::refreshHistory);
                     reader.negotiatedServing();
                 }
                 reader.unreadInvalidation().run();
