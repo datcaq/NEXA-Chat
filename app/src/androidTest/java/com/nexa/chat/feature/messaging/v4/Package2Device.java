@@ -8,7 +8,7 @@ import static com.nexa.chat.feature.messaging.v4.MessagingContract.*;
 import static org.junit.Assert.*;
 
 public final class Package2Device {
-    static void denied(int status,Runnable task){
+    public static void denied(int status,Runnable task){
         try{task.run();fail("expected denial");}
         catch(RequestTransport.Denied e){assertEquals(status,e.status);}
     }

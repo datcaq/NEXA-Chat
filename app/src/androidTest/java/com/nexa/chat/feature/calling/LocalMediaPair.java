@@ -15,7 +15,9 @@ public final class LocalMediaPair {
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final String TAG="P2LocalMedia";
 
+    public interface Cut {void run(UUID call,Runnable local,Runnable remote)throws Exception;}
     public static final class Link {
+        public Cut cut;
         final UUID gen,sub;
         final okhttp3.WebSocket socket;
         final java.util.concurrent.BlockingQueue<String> queue;
@@ -25,6 +27,14 @@ public final class LocalMediaPair {
                     okhttp3.OkHttpClient client,okhttp3.HttpUrl origin){
             this.gen=gen;this.sub=sub;this.socket=socket;this.queue=queue;this.client=client;this.origin=origin;
         }
+    }
+    static Runnable stop(Side side,long cut){
+        return ()->InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+            side.codec.retire();side.wire.close();
+            assertTrue(side.peer.released());
+            assertEquals(CallStateMachine.State.ENDED,side.call.state());
+            Log.i(TAG,"retired "+side.shade+" ms="+(SystemClock.elapsedRealtime()-cut));
+        });
     }
     static void pump(Side side){
         String raw;
@@ -204,6 +214,7 @@ public final class LocalMediaPair {
             }
             test.runOnMainSync(()->{
                 for(var side:sides) side.report();
+                if(links.length>0&&links[0].cut!=null)return;
                 for(var side:sides){
                     side.call.foreground(false);
                     assertTrue(side.call.muted());
@@ -217,7 +228,10 @@ public final class LocalMediaPair {
                     for(var side:sides) assertEquals(CallStateMachine.State.ENDED,side.call.state());
                 } else sides[0].call.hangup();
             });
-            if(retire&&links.length>0){
+            if(links.length>0&&links[0].cut!=null){
+                long cut=SystemClock.elapsedRealtime();
+                links[0].cut.run(id,stop(sides[0],cut),stop(sides[1],cut));
+            }else if(retire&&links.length>0){
                 var request=new okhttp3.Request.Builder().url(links[0].origin.resolve("/api/v1/users/me/blocks/"+b.session.account()))
                     .put(okhttp3.RequestBody.create(new byte[0],null)).build();
                 try(var response=links[0].client.newCall(request).execute()){assertEquals(204,response.code());}

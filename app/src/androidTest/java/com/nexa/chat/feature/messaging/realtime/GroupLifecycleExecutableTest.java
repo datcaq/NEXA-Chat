@@ -44,6 +44,7 @@ public class GroupLifecycleExecutableTest {
         final OkHttpClient publisher;
         final String release, refresh;
         final BlockingQueue<String> events=new LinkedBlockingQueue<>();
+        volatile boolean lost;
         volatile WebSocket socket;
         volatile Response handshake;
         PremiumInboxWire.Capabilities caps;
@@ -95,7 +96,11 @@ public class GroupLifecycleExecutableTest {
                 assertTrue(caps.premiumWss && caps.reaction && caps.receipt);
                 ServingPremium.offer(upgrade,caps);
             }
+            lost=false;
             socket=http.newWebSocket(upgrade.build(),new WebSocketListener(){
+                public void onFailure(WebSocket ws,Throwable t,Response r){if(ws==socket)lost=true;}
+                public void onClosing(WebSocket ws,int code,String reason){if(ws==socket){lost=true;ws.close(1000,null);}}
+                public void onClosed(WebSocket ws,int code,String reason){if(ws==socket)lost=true;}
                 public void onOpen(WebSocket ws,Response response){if(ws==socket) handshake=response;}
                 public void onMessage(WebSocket ws,String text){if(ws==socket) events.add(text);}
             });
@@ -197,6 +202,78 @@ public class GroupLifecycleExecutableTest {
         try(Client a=new Client(same || reverse ? 36445 : 36444,client,cfg.getAsJsonObject("a"),release);
             Client b=new Client(reverse ? 36444 : 36445,client,cfg.getAsJsonObject("b"),release)){
             assertNotEquals(a.scope.account(),b.scope.account());
+            if("p2Pages".equals(mode)||"p2Accepted".equals(mode)){
+                assertEquals("693533ea380d135b8ee2a411c40df205b04392c0974a4e0efd887c972ba7c225",release);
+                if("p2Pages".equals(mode)){
+                    try(Client c=new Client(36444,client,cfg.getAsJsonObject("c"),release);
+                        Client replica=new Client(36445,client,cfg.getAsJsonObject("c"),release)){
+                        assertEquals(c.scope.account(),replica.scope.account());
+                        assertNotEquals(c.scope.sessionId(),replica.scope.sessionId());
+                        String base="/api/v1/message-requests", list=base+"?direction=OUTGOING&limit=";
+                        UUID first=id(c.request("POST",base,json("operationId",randomUUID(),"recipientId",a.scope.account()),200)
+                                .getAsJsonObject(),"id");
+                        UUID second=id(replica.request("POST",base,json("operationId",randomUUID(),"recipientId",b.scope.account()),200)
+                                .getAsJsonObject(),"id");
+                        var page=c.get(list+"1");
+                        assertEquals(1,page.getAsJsonArray("items").size());
+                        assertEquals(second,id(page.getAsJsonArray("items").get(0).getAsJsonObject(),"id"));
+                        String next=list+"1&cursor="+id(page,"nextCursor");
+                        var tail=replica.get(next);
+                        assertTrue(tail.get("nextCursor").isJsonNull());
+                        assertEquals(1,tail.getAsJsonArray("items").size());
+                        assertEquals(first,id(tail.getAsJsonArray("items").get(0).getAsJsonObject(),"id"));
+                        var all=replica.get(list+"50").getAsJsonArray("items");
+                        assertEquals(2,all.size());
+                        assertEquals(page.getAsJsonArray("items").get(0),all.get(0));
+                        assertEquals(tail.getAsJsonArray("items").get(0),all.get(1));
+                        a.request("GET",next,null,404);
+                        a.request("GET",base+"/"+second,null,404);
+                        replica.request("POST","/api/v1/auth/logout",json("refreshToken",replica.refresh),204);
+                        replica.request("GET",next,null,401);
+                        assertEquals(tail,c.get(next));
+                    }
+                }else try(var x=new com.nexa.chat.feature.messaging.v4.Package2Http(a.scope,()->a.scope,a.origin,a.http)){
+                    UUID room=create(a),period=id(inboxItem(a,room),"membershipPeriod");
+                    var invite=a.request("POST",GROUPS+"/"+room+"/invitations",
+                        json("inviteeUserIds",Collections.singletonList(b.scope.account())),200).getAsJsonArray().get(0).getAsJsonObject();
+                    UUID invitation=id(invite,"id");
+                    b.request("POST","/api/v1/group-invitations/"+invitation+"/accept",null,200);
+                    UUID current=id(inboxItem(b,room),"membershipPeriod");
+                    for(int i=0;i<2;i++){
+                        com.nexa.chat.feature.messaging.v4.Package2Device.denied(409,()->x.cancel(room,period,invitation));
+                        assertEquals(current,id(inboxItem(b,room),"membershipPeriod"));
+                    }
+                    com.nexa.chat.feature.messaging.v4.Package2Device.denied(404,()->x.cancel(room,randomUUID(),invitation));
+                    x.disband(room,period,randomUUID());
+                    com.nexa.chat.feature.messaging.v4.Package2Device.denied(404,()->x.cancel(room,period,invitation));
+                }
+                return;
+            }
+            if("p2RealQr".equals(mode)){
+                assertEquals("693533ea380d135b8ee2a411c40df205b04392c0974a4e0efd887c972ba7c225",release);
+                try(var x=new com.nexa.chat.feature.messaging.v4.Package2Http(a.scope,()->a.scope,a.origin,a.http);
+                    var y=new com.nexa.chat.feature.messaging.v4.Package2Http(b.scope,()->b.scope,b.origin,b.http)){
+                    var token=y.code(null);
+                    String value=token.get("opaque").getAsString();
+                    long start=android.os.SystemClock.elapsedRealtime();
+                    assertEquals(b.scope.account(),id(x.code(value),"peer"));
+                    android.util.Log.i("P2LocalMedia","QR verified before expiry");
+                    Thread.sleep(301000);
+                    com.nexa.chat.feature.messaging.v4.Package2Device.denied(404,()->x.code(value));
+                    try(Client fresh=new Client(36444,client,cfg.getAsJsonObject("a"),release);
+                        var again=new com.nexa.chat.feature.messaging.v4.Package2Http(fresh.scope,()->fresh.scope,fresh.origin,fresh.http)){
+                        com.nexa.chat.feature.messaging.v4.Package2Device.denied(404,()->again.code(value));
+                        String old=y.code(null).get("opaque").getAsString();
+                        String next=y.code(null).get("opaque").getAsString();
+                        com.nexa.chat.feature.messaging.v4.Package2Device.denied(404,()->again.code(old));
+                        assertEquals(b.scope.account(),id(again.code(next),"peer"));
+                        y.revoke();
+                        com.nexa.chat.feature.messaging.v4.Package2Device.denied(404,()->again.code(next));
+                    }
+                    android.util.Log.i("P2LocalMedia","QR expiry ms="+(android.os.SystemClock.elapsedRealtime()-start));
+                }
+                return;
+            }
             if("p2SeedExpiry".equals(mode)||"p2Expiry".equals(mode)){
                 assertEquals("71478c2d3ba91816d4e1255f7ac9f3e023ee7b5f49f83eab604fa5703a04540c",release);
                 try(Client c=new Client(36445,client,cfg.getAsJsonObject("c"),release);
@@ -245,7 +322,7 @@ public class GroupLifecycleExecutableTest {
                 b.request("POST",path+"/"+op+"/accept",null,200);
                 return;
             }
-            if("p2LocalMedia".equals(mode)||mode.matches("p2(Calls|Voice|Block|Negative)")){
+            if("p2LocalMedia".equals(mode)||mode.matches("p2(Calls|Voice|Block|Negative|Logout|Network)")){
                 boolean calls=!"p2LocalMedia".equals(mode);
                 if(calls)assertEquals("693533ea380d135b8ee2a411c40df205b04392c0974a4e0efd887c972ba7c225",release);
                 else
@@ -269,11 +346,55 @@ public class GroupLifecycleExecutableTest {
                         }
                         return;
                     }
+                    UUID ga=a.generation,gb=b.generation,sa=directSubscribe(a,room),sb=directSubscribe(b,room);
+                    var link=new com.nexa.chat.feature.calling.LocalMediaPair.Link(ga,sa,a.socket,a.events,a.http,a.origin);
+                    UUID[] active={null};
+                    if(mode.equals("p2Network")||mode.equals("p2Logout"))link.cut=(call,stopA,stopB)->{
+                        active[0]=call;
+                        if(mode.equals("p2Logout")){
+                            a.request("POST","/api/v1/auth/logout",json("refreshToken",a.refresh),204);
+                            stopA.run();
+                            a.request("GET","/api/v1/inbox",null,401);
+                            var lease=new Request.Builder().url(b.origin.resolve("/api/v1/calls/"+call+"/turn-lease"))
+                                .header("X-Realtime-Connection",gb.toString()).header("X-Direct-Authority",id(right,"directAuthorityId").toString())
+                                .header("X-Conversation-Id",room.toString()).post(RequestBody.create(new byte[0],null)).build();
+                            Client.execute(b.http,lease,404);
+                            stopB.run();
+                            for(int i=0;i<200&&!a.lost;i++)Thread.sleep(50);
+                            assertTrue("logout socket still open",a.lost);
+                            // Retry only this negative assertion outside the lease throttle interval.
+                            Thread.sleep(5100);
+                            Client.execute(b.http,lease,404);
+                            var previous=json("connectionGeneration",gb,"subscriptionId",sb,
+                                "authorityId",id(right,"directAuthorityId"),"conversationId",room);
+                            var stale=signal(previous,call,"ICE");
+                            stale.add("ice",json("mid","audio","index",0,"sdp","candidate:1"));
+                            sendCall(b,stale,"sync.error");
+                        }else{
+                            android.util.Log.i("P2LocalMedia","CUT_PROXY_NOW");
+                            boolean firstLost=false,secondLost=false;
+                            for(int i=0;i<300&&!(firstLost&&secondLost);i++){
+                                if(a.lost&&!firstLost){stopA.run();firstLost=true;}
+                                if(b.lost&&!secondLost){stopB.run();secondLost=true;}
+                                Thread.sleep(50);
+                            }
+                            assertTrue(firstLost&&secondLost);
+                        }
+                    };
                     com.nexa.chat.feature.calling.LocalMediaPair.exercise(
                         new ChatAdmission(a.scope,Type.DIRECT,room,id(left,"directAuthorityId"),first.get("visibilityRevision").getAsLong()),
                         new ChatAdmission(b.scope,Type.DIRECT,room,id(right,"directAuthorityId"),second.get("visibilityRevision").getAsLong()),"p2Block".equals(mode),
-                        new com.nexa.chat.feature.calling.LocalMediaPair.Link(a.generation,directSubscribe(a,room),a.socket,a.events,a.http,a.origin),
-                        new com.nexa.chat.feature.calling.LocalMediaPair.Link(b.generation,directSubscribe(b,room),b.socket,b.events,b.http,b.origin));
+                        link,
+                        new com.nexa.chat.feature.calling.LocalMediaPair.Link(gb,sb,b.socket,b.events,b.http,b.origin));
+                    if(active[0]!=null){
+                        if(mode.equals("p2Network")){
+                            Thread.sleep(7000);
+                            recovery(a,room,active[0],ga,sa);
+                            recovery(b,room,active[0],gb,sb);
+                        }else try(Client fresh=new Client(36444,client,cfg.getAsJsonObject("a"),release)){
+                            recovery(fresh,room,active[0],ga,sa);
+                        }
+                    }
                     return;
                 }
                 com.nexa.chat.feature.calling.LocalMediaPair.run(
@@ -591,6 +712,30 @@ public class GroupLifecycleExecutableTest {
         Log.i(TAG,"Premium reconnect and peer privacy PASS group="+group);
     }
 
+    private static void recovery(Client c,UUID room,UUID call,UUID previous,UUID subscription)throws Exception{
+        var grant=id(inboxItem(c,room),"directAuthorityId");
+        c.connect(true);
+        assertNotEquals(previous,c.generation);
+        var scope=register(c,room,grant);
+        assertNotEquals(subscription,id(scope,"subscriptionId"));
+        var old=scope.deepCopy();
+        old.addProperty("subscriptionId",subscription.toString());
+        old.addProperty("connectionGeneration",previous.toString());
+        var ice=signal(old,call,"ICE");
+        ice.add("ice",json("mid","audio","index",0,"sdp","candidate:1"));
+        sendCall(c,ice,"sync.error");
+        var offer=signal(old,call,"OFFER");
+        offer.addProperty("sdp","v=0");
+        sendCall(c,offer,"sync.error");
+        scope.addProperty("type","call.history");
+        var rows=sendCall(c,scope,"call.history").getAsJsonArray("items");
+        int count=0;
+        for(var row:rows)if(call.equals(id(row.getAsJsonObject(),"callId"))){
+            count++;
+            assertTrue(row.getAsJsonObject().get("state").getAsString().matches("FAILED|ENDED"));
+        }
+        assertEquals(1,count);
+    }
     private static JsonObject register(Client c,UUID room,UUID grant)throws Exception{
         var sub=directSubscribe(c,room);
         var scope=json("connectionGeneration",c.generation,"conversationId",room,"authorityId",grant,

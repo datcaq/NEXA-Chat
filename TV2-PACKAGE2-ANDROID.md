@@ -58,3 +58,34 @@ AVD single process, two native peers on 36444 and 36445. WSS INVITE, ACCEPT, OFF
 
 Block triggered two matching subscription.retired frames and local teardown. The negative device test verified C subscription denial, duplicate INVITE ACK, busy, MISSED after 31 s, new generation and history, stale history/ICE/SDP denial, HANGUP replay and conflicting second termination, ENDED and logout HTTP 401. Logout during active media and the exact 60 s replay boundary remain unverified. Lease issuance passed for both peers in all three media runs. Convert server epoch TTL conservatively to elapsed time using HTTPS Date. No TURN daemon, no relay or cross-NAT evidence. ICE used host candidates. Production OFF.
 Regression passed 35 focused JVM, 877 full JVM, 23 instrumentation, 4 isolated executable scenarios, debug and AndroidTest APK builds and release Java compilation.
+
+## Remaining regressions on TV3 b45d2a98
+
+Use the same isolated b45d2a98 ZIP and JAR above, a fresh disposable database, generated CA and -Package2 with NEXA_LOCAL_CALL_PROBE=1. Subnet 10.239.228.x was used in the generated compose file. Use the TV3 discovery fixture for A and C, B discoverable, then setup for A/B. Run GroupLifecycleExecutableTest with tv2Mode and deviceb as above. The host fixture owns cleanup, not a production Activity.
+
+* p2Network. During decoded video, on CUT_PROXY_NOW stop only the disposable compose proxy with zero grace, wait two seconds and start it again. The AVD sees real socket loss through adb reverse. Both native peers reached ENDED and released 368/440 ms after the marker. After proxy recovery, both refreshed DIRECT authority, connected with new generations and subscriptions, rejected prior ICE/SDP and found one terminal history entry. This is a network path outage, not a radio handover or a second socket.
+* Replay. DirectCallWire.poll checks channel, current actor and peer, event state and route generation. It requires strict age below 60 seconds. To isolate its predicate on PostgreSQL, use a single reference instant for both sides of the comparison.
+
+~~~sql
+WITH samples(age_us) AS (VALUES (59999999),(60000000),(60000001))
+SELECT age_us, statement_timestamp()-age_us*interval '1 microsecond'
+       > statement_timestamp()-interval '60 seconds' FROM samples;
+~~~
+
+Observed true, false, false. No DB mutation. The live query reads clock_timestamp() and the portable candidate provides no controllable poll clock. Exact end-to-end WSS equality is unverified. CallChannel.resume is a different local recovery deadline, requires reconciliation and never replays cached events. Its existing inclusive 60 s test is preserved.
+
+### Integration boundary
+
+Keep IncomingCallHost in the retained owner of one authenticated generation. Supply the current generation, occupancy check and CallController::incoming. Pass only a verified dispatched incoming DirectCall created with CallLifecycleCoordinator.policyTimer(). Use foreground on resume/pause, destroy(true) for rotation, destroy(false) for final disposal and close on session or authority loss. RINGING maps to the existing INCOMING state. CONNECTED is the native active state. Local busy uses existing REJECT without creating a new BUSY wire operation. No microphone or camera is enabled by this host.
+
+GroupCallPort.MediaBinding is a local interface only. A new admission and generation must be verified for reconnect. Retire the old binding before joining, route descriptions and ICE with its generation, remove tracks on participant retirement and close on self-removal, logout or disband. TV3 LiveKit control probes are not a deployed Android transport. No SFU endpoint, UI change or public activation.
+
+### Executable observations
+
+* p2Logout PASS. With 155/148 decoded tone buffers and 5/5 remote frames, A logged out during active VIDEO. Native peers ended and released at 102/218 ms from starting logout. A retired locally following the logout response, the original JWT returned 401 and its WSS closed. B used explicit denial of a scoped lease to retire locally, not a pushed retirement. A second 404 after the five-second throttle and a sync.error for fresh ICE confirmed the loss of signaling rights. Fresh A login rechecked authority and history without resurrection. The final assertion runs later than resource release.
+* p2Pages PASS. On a fresh fixture C sent two authorized requests to A and B. Two independent C sessions fetched the first page on 36444 and continued the cursor on 36445. The combined page matched limit 50 exactly. A received 404 for the foreign cursor and detail. After logout the retired session received 401 and the other session retained access. C is the sender here. The earlier p2Http test uses C as outsider. This is keyset traversal with unchanged rows, not a snapshot guarantee during concurrent writes.
+* p2RealQr PASS on Android. A verified a B token then waited 301 seconds without DB changes. Expired verification returned 404 both before and after new login. Rotation invalidated the old token and revocation invalidated the replacement. A/B were already friends via setup. The QR adapter performs no relationship or DIRECT mutation. Set host runner timeout above 310 seconds. The host wrapper timed out at 300 seconds, Android continued and recorded QR expiry ms=301451 and TestRunner 1 test, 0 failed, 0 ignored.
+* p2Accepted PASS. A created the invitation, B accepted. Two owner cancellations returned 409 and both Inbox refetches retained the same B membership period. Wrong period and post-disband owner actions returned 404.
+
+Tests ran on one AVD with synthetic PCM and I420. Background permission RECORD_AUDIO was not retained. The five targeted scenarios above include p2Network and exclude setup. JVM 39 focused and 881 full passed, debug and androidTest APK plus release Java compilation succeeded. The existing WebRTC engine, Premium transport and UI were not replaced.
+Six Android regression classes passed 23/23 separately from the five isolated scenarios.

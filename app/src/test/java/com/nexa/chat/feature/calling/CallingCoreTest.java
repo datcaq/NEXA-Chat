@@ -453,7 +453,10 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         var port=new GroupCallPort(){
             public void close(){}
             public Binding join(CallAdmission target,UUID op,UUID generation){
-                return new Binding(){
+                return new MediaBinding(){
+                    public void description(boolean offer,String sdp){trace.add(sdp);}
+                    public void candidate(IceCandidateQueue.Candidate value){trace.add("ICE");}
+                    public void removeTracks(UUID participant){trace.add("REMOVE");}
                     public CallSession session(){
                         return new CallSession(){
                             public UUID id(){return group.id;}
@@ -474,13 +477,73 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
                 };
             }
         };
-        assertTrue(room.join(port,group,randomUUID(),randomUUID()));
+        UUID gen=randomUUID();
+        assertTrue(room.join(port,group,gen,randomUUID()));
+        assertFalse(room.description(group,randomUUID(),true,"stale"));
+        assertTrue(room.description(group,gen,true,"offer"));
+        assertTrue(room.candidate(group,gen,ice));
         assertTrue(room.subscribe(other,true,false));
         assertFalse(room.subscribe(randomUUID(),true,false));
+        room.removed(group,gen,other);
+        room.removed(group,gen,other);
+        assertFalse(room.subscribe(other,true,false));
+        assertEquals(Arrays.asList("offer","ICE","REMOVE"),trace);
         owner=null;
         assertFalse(room.subscribe(other,true,false));
         room.retire(group);
         assertEquals(1,closed);
     }
 
+    @Test public void incomingHostBindsRotationAndGeneration(){
+        open(false,true,true);
+        assertTrue(event(INVITE));
+        UUID[] current={randomUUID()};
+        var host=new IncomingCallHost(current[0],()->current[0],()->false,next->next==call);
+        host.foreground(true);
+        assertEquals(IncomingCallHost.Result.RINGING,host.invite(current[0],call));
+        assertEquals(IncomingCallHost.Result.DUPLICATE,host.invite(current[0],call));
+        host.destroy(true);
+        assertFalse(host.accept(admission));
+        host.foreground(true);
+        assertTrue(host.accept(admission));
+        assertEquals(CONNECTING,host.state());
+        assertTrue(call.muted());assertFalse(call.videoEnabled());
+        current[0]=randomUUID();
+        assertEquals(ENDED,host.state());
+        assertFalse(host.accept(admission));
+        host.destroy(false);
+        assertEquals(1,closed);
+    }
+    @Test public void incomingHostBusyIsLocalAndRejectsOnce(){
+        open(false,false,true);assertTrue(event(INVITE));
+        UUID gen=randomUUID();
+        var host=new IncomingCallHost(gen,()->gen,()->true,next->{fail();return false;});
+        host.foreground(true);
+        assertEquals(IncomingCallHost.Result.BUSY,host.invite(gen,call));
+        assertEquals(IncomingCallHost.Result.DUPLICATE,host.invite(gen,call));
+        assertEquals(Collections.singletonList("REJECT"),trace);
+    }
+    @Test public void incomingHostTimeoutCannotAccept(){
+        open(false,false,true);assertTrue(event(INVITE));
+        UUID gen=randomUUID();
+        var host=new IncomingCallHost(gen,()->gen,()->false,next->true);
+        host.foreground(true);
+        assertEquals(IncomingCallHost.Result.RINGING,host.invite(gen,call));
+        assertEquals(30000,CallChannel.RING_MS);
+        deadlines.get(0).run();
+        assertEquals(FAILED,host.state());
+        assertFalse(host.accept(admission));assertFalse(host.reject(admission));
+        assertEquals(Collections.singletonList("REJECT"),trace);
+    }
+    @Test public void incomingHostExplicitDecline(){
+        open(false,false,true);assertTrue(event(INVITE));
+        UUID gen=randomUUID();
+        var host=new IncomingCallHost(gen,()->gen,()->false,next->true);
+        host.foreground(true);
+        host.invite(gen,call);
+        assertTrue(host.reject(admission));
+        assertFalse(host.reject(admission));
+        assertEquals(ENDED,host.state());
+        assertEquals(Collections.singletonList("REJECT"),trace);
+    }
 }
