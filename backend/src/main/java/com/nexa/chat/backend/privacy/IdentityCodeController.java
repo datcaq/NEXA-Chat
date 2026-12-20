@@ -26,7 +26,7 @@ class IdentityCodeController {
       org.springframework.core.env.Environment env) {
     this.db=db; this.directory=directory; this.contacts=contacts;
     ttl=env.getRequiredProperty("nexa.package2.qr.ttl-seconds",Integer.class);
-    if(ttl<=0) throw new IllegalArgumentException("Positive QR TTL required");
+    if(ttl!=300) throw new IllegalArgumentException("QR TTL must be 300 seconds");
   }
 
   static String opaque() {
@@ -56,10 +56,10 @@ class IdentityCodeController {
     db.update("update p2_identity_codes set retired_at=clock_timestamp() where issuer=? and retired_at is null",a.userId());
     String code=opaque();
     var expiry=db.queryForObject("""
-        insert into p2_identity_codes(digest,issuer,expires_at)
-        values(?,?,statement_timestamp()+make_interval(secs=>?))
+        insert into p2_identity_codes(digest,issuer,issuing_session,expires_at)
+        values(?,?,?,statement_timestamp()+make_interval(secs=>?))
         returning floor(extract(epoch from expires_at)*1000)::bigint
-        """,Long.class,digest(code),a.userId(),ttl);
+        """,Long.class,digest(code),a.userId(),a.sessionId(),ttl);
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("opaque",code,"expiresAt",expiry));
   }
 
@@ -73,11 +73,26 @@ class IdentityCodeController {
         .stream().findFirst().orElseThrow(NOT_FOUND::error);
     contacts.verifyQrViewer(a,peer);
     var expiry=db.queryForList("""
-        select floor(extract(epoch from expires_at)*1000)::bigint from p2_identity_codes
+        select floor(extract(epoch from expires_at)*1000)::bigint from p2_identity_codes q
         where digest=? and issuer=? and retired_at is null and issued_at<=clock_timestamp()
-        and expires_at>greatest(transaction_timestamp(),clock_timestamp()) for share
+        and expires_at>greatest(transaction_timestamp(),clock_timestamp())
+        and exists(select 1 from nexa_auth_candidate.sessions s
+          join nexa_auth_candidate.accounts a using(user_id)
+          where s.id=q.issuing_session and s.user_id=q.issuer and a.enabled
+            and s.revoked_at is null and s.absolute_expires_at>clock_timestamp())
+        for share of q
         """,Long.class,key,peer).stream().findFirst().orElseThrow(NOT_FOUND::error);
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("peer",peer,"expiresAt",expiry));
+  }
+
+  @Transactional
+  @DeleteMapping
+  public ResponseEntity<Void> revoke(Authentication auth) {
+    var a=actor(auth);
+    directory.requireExistingUser(a.userId(),a.sessionId());
+    db.queryForObject("select id from users where id=? for update",UUID.class,a.userId());
+    db.update("update p2_identity_codes set retired_at=clock_timestamp() where issuer=? and retired_at is null",a.userId());
+    return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
   }
 
   @ExceptionHandler(Problem.class)

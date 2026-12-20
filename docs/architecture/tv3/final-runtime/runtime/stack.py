@@ -59,7 +59,7 @@ if serving:
         flags=svc["environment"]
         if key!="legacy" and "--premium" in sys.argv:
             if "--package2" in sys.argv:
-                flags.update(NEXA_PACKAGE2_ISOLATED="true",NEXA_PACKAGE2_GROUPS_ENABLED="true",
+                flags.update(NEXA_PACKAGE2_ISOLATED="true",NEXA_PACKAGE2_REQUESTS_ENABLED="true",NEXA_PACKAGE2_GROUPS_ENABLED="true",
                              NEXA_PACKAGE2_QR_ENABLED="true",NEXA_PACKAGE2_QR_TTLSECONDS="300",
                              NEXA_PACKAGE2_QR_TTL_SECONDS="300")
             flags.update(NEXA_PREMIUM_SERVING_ENABLED="true",NEXA_PREMIUM_SERVING_BUDGET="40000000,80000000,33554432,3,12,200000000,20000000",NEXA_PREMIUM_SERVING_TTL="900",NEXA_PREMIUM_SERVING_MAXBYTES="2000000",NEXA_PREMIUM_SERVING_MAXMILLIS="60000")
