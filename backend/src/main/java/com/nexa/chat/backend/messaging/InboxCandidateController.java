@@ -85,6 +85,10 @@ final class InboxCandidateController {
     if (enabled(env,"premium.serving")) {
       if (!receipts) throw new IllegalStateException("Serving scope required");
       flags.put("premium-wss.v1",true);
+      if (env.acceptsProfiles(org.springframework.core.env.Profiles.of(
+          "serving-candidate & !direct-disposable-test & !prod & !production"))) {
+        flags.put("reaction.v1",true);
+      }
     }
     return Map.copyOf(flags);
   }

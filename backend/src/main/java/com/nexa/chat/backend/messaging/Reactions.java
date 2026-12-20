@@ -34,6 +34,39 @@ final class Reactions {
     });
   }
 
+  // Only compare server-side witnesses. Never send a peer revision, actor or roster.
+  record Witness(long own, long peer, long summary) {
+    boolean changedFrom(Witness previous) {
+      return previous.own()!=own || previous.peer()!=peer;
+    }
+  }
+  Witness witness(UUID actor, InboxProjection.Row row) {
+    String peers="DIRECT".equals(row.type()) ? """
+          select coalesce(sum(r.revision),0) from candidate_reaction r
+          join visible v on v.id=r.message_id
+            join direct_text_messages m on m.id=r.message_id and m.conversation_id=r.conversation_id
+            join nexa_relationship_candidate.direct_authority_grants g on g.id=r.lineage
+              and g.lifecycle='ACTIVE' and g.conversation_id=r.conversation_id
+            join nexa_relationship_candidate.relationship_pairs p on p.id=g.pair_id
+              and r.actor=case when g.actor_is_low then p.account_low else p.account_high end
+            join nexa_relationship_candidate.direct_disclosure_policies d on d.pair_id=g.pair_id
+              and d.actor_is_low=g.actor_is_low and d.history_revision=r.visibility and d.history_visible and d.metadata_visible
+            where r.actor<>:actor and r.conversation_id=:conversation
+              and exists(select 1 from nexa_relationship_candidate.direct_history_intervals i
+                where i.pair_id=g.pair_id and i.actor_is_low=g.actor_is_low and i.closed_revision is null
+                and i.conversation_id=:conversation and m.server_sequence between i.first_sequence and i.last_sequence)
+          """ : "select 0";
+    String sql="with visible as ("+RecipientProgress.visible(row)+") select "+"""
+        (select coalesce(sum(r.revision),0) from candidate_reaction r join visible v on v.id=r.message_id
+         where r.conversation_id=:conversation and r.actor=:actor and r.lineage=:lineage and r.visibility=:visibility),
+        (PEER_SQL),
+        coalesce((select revision from premium_read_cursor where actor_id=:actor and conversation_id=:conversation
+          and conversation_type=:type and authority_lineage_id=:lineage and visibility_revision=:visibility),1)
+        """.replace("PEER_SQL",peers);
+    return db.queryForObject(sql,RecipientProgress.params(actor,row),
+        (rs,n)->new Witness(rs.getLong(1),rs.getLong(2),rs.getLong(3)));
+  }
+
   private View read(MapSqlParameterSource p) {
     return db.query("select emoji,revision from candidate_reaction where "+KEY,p,
         (rs,n)->new View(rs.getString(1),rs.getLong(2))).stream().findFirst().orElse(new View(null,0));

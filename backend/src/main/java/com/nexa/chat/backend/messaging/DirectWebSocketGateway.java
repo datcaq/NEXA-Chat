@@ -584,7 +584,9 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     final UUID id;
     long after;
     final java.util.concurrent.atomic.AtomicBoolean queued=new java.util.concurrent.atomic.AtomicBoolean();
+    Reactions.Witness reactions;
     LiveCursor(PremiumLab.Start start,UUID id) {
+      this.reactions=start.reactions();
       this.scope=start.scope();
       this.id=id;
       this.after=start.watermark();
@@ -724,6 +726,15 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
             if (seq<=live.after) continue;
             if (!Boolean.TRUE.equals(row.get("own"))) write(live.frame(generation,row));
             live.after=seq;
+          }
+        }
+        if (live.reactions!=null) {
+          requirePremiumBinding(live.scope,live.id);
+          var update=premium.getObject().refresh((Authentication)socket.getPrincipal(),live.scope,live.reactions);
+          synchronized(this) {
+            if (!isCurrent() || timelines.get(room)!=live || !live.id.equals(subscription(room))) return;
+            if (update.frame()!=null) write(update.frame());
+            live.reactions=update.next();
           }
         }
       } catch (DirectRestErrors.Failure denied) {

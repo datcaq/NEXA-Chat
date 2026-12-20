@@ -91,8 +91,20 @@ def run(grouped,tx,rx,author,viewer):
             evidence=tx.request("GET",base+"/receipt",200,author,headers=sh)
             require(evidence["messageId"]==reply["messageId"] and evidence["deliveredAt"] and evidence["readAt"] is None,"delivered")
             rx.request("GET",base+"/receipt",404,viewer,headers=rh)
+        event_ids=set()
+        def invalidated():
+            event=json.loads(ws.recv())
+            require(set(event)=={"eventId","kind","conversationType","conversationId","lineage","visibilityRevision","revision","payload"}
+                    and event["payload"]=={} and event["kind"]=="SUMMARY_CHANGED"
+                    and event["conversationId"]==conversation and event["conversationType"]==("GROUP" if grouped else "DIRECT")
+                    and event["lineage"]==rh.get("X-Membership-Period",rh.get("X-Direct-Authority"))
+                    and event["visibilityRevision"]==rh["X-Visibility-Revision"]
+                    and event["revision"].isdigit() and event["eventId"] not in event_ids,"reaction invalidation")
+            event_ids.add(event["eventId"])
+            return event
         mutation={"operationId":str(uuid4()),"expectedRevision":"0","emoji":"👍"}
         state=rx.request("PUT",base+"/reactions",200,viewer,mutation,rh)
+        invalidated()
         require(tx.request("GET",base+"/reactions",200,viewer,headers=rh)==state,"reaction reconciliation")
         rx.request("GET",base+"/reactions",404,c,headers=rh)
         require(tx.request("PUT",base+"/reactions",200,viewer,mutation,rh)==state,"reaction replay")
@@ -101,6 +113,7 @@ def run(grouped,tx,rx,author,viewer):
         for emoji in ("❤️","😆","😮","😢","😡",None):
             mutation=dict(operationId=str(uuid4()),expectedRevision=state["revision"],emoji=emoji)
             state=tx.request("PUT",base+"/reactions",200,viewer,mutation,rh)
+            invalidated()
             peer=rx.request("GET",base+"/reactions",200,author,headers=sh)
             require(state["mine"]==emoji and peer["counts"]==({} if grouped or emoji is None else {emoji:"1"}),"reaction audience")
         point=post("/typed/"+str(uuid4())+"/LOCATION",{"consent":True,"point":{"latitude":0,"longitude":0}})
@@ -141,6 +154,17 @@ def run(grouped,tx,rx,author,viewer):
             require(files==[{"attachmentId":file,"mimeType":"application/pdf","sizeBytes":len(pdf),
                            "checksum":hashlib.sha256(pdf).hexdigest()}],"metadata")
             require(blob(rx,path+"/"+file,viewer,rh)==pdf,"stream")
+        # Peer changes must refresh DIRECT at unchanged viewer revision. A following
+        # timeline.live sentinel detects any forbidden GROUP peer invalidation.
+        prior=state["revision"]
+        for emoji,revision in [("👍","0"),(None,"1")]:
+            tx.request("PUT",base+"/reactions",200,author,
+                dict(operationId=str(uuid4()),expectedRevision=revision,emoji=emoji),sh)
+            if not grouped:
+                vector("refresh-"+str(tx.origin.port),invalidated())
+            view=rx.request("GET",base+"/reactions",200,viewer,headers=rh)
+            require(view["revision"]==prior and view["counts"]==({} if grouped or emoji is None else {emoji:"1"}),"peer refresh")
+        print("PASS authorized reaction invalidation",len(event_ids),grouped)
         # A sentinel verifies that no duplicate of the last accepted media remains queued.
         end=post("/reply",{"clientMessageId":str(uuid4()),"body":"end","replyToMessageId":reply["messageId"]})
         verify(end["messageId"],"TEXT",reply["messageId"])

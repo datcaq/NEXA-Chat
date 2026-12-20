@@ -6442,6 +6442,10 @@
               "password-change.v1": {
                 "type": "boolean"
               },
+              "reaction.v1": {
+                "type": "boolean",
+                "description": "Scoped GET and PUT. Refetch visible reactions after SUMMARY_CHANGED even at unchanged actor revision. Empty payload. Reconcile on every resubscribe."
+              },
               "premium-wss.v1": {
                 "type": "boolean"
               }
@@ -7910,7 +7914,7 @@
     }
   },
   "x-premium-registry": {
-    "status": "Only read-receipt.v1 and premium-wss.v1 in the Premium profile. Legacy 36443 and default serving omit Premium WSS. Missing or false = unavailable. Diagnostic subresources below do not enable client features.",
+    "status": "Only read-receipt.v1, reaction.v1 and premium-wss.v1 in the Premium profile. Legacy 36443 and default serving omit Premium WSS. Missing or false = unavailable. Diagnostic subresources below do not enable client features.",
     "keys": {
       "read-receipt.v1": "DIRECT",
       "premium-wss.v1": "DIRECT/GROUP",

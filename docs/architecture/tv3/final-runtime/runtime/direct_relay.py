@@ -37,7 +37,19 @@ for tx,rx in ((one,two),(two,one)):
             file=upload(rx)
             body=dict(clientMessageId=str(uuid4()),type="MEDIA",body="",attachmentIds=[file],replyToMessageId=None)
             start=time.monotonic()
-            result=tx.request("POST",messages,201,a,body,auth)
+            try:
+                result=tx.request("POST",messages,201,a,body,auth)
+            except RuntimeError:
+                # The server snapshot precedes rollback. Capture the external view before retry.
+                tag=hashlib.sha256(body["clientMessageId"].encode()).hexdigest()[:16]
+                print("FAILED settlement",tag,sql(f"""select clock_timestamp(),created_at,upload_expires_at,
+                    message_id is not null,storage_purged_at is not null,conversation_id='{conv}',
+                    grant_id='{left["directAuthorityId"]}',grant_generation,owner_id='{UUID(ids[0])}'
+                    from media_candidate_uploads where id='{UUID(file)}'"""),flush=True)
+                for line in docker("logs","--no-color","--tail","150","app","replica").decode().splitlines():
+                    if "MEDIA_DENIED " in line and "request="+tag in line:
+                        print("MEDIA_DENIED",line.split("MEDIA_DENIED ",1)[1])
+                raise
             observe(result["message"],start,"REST MEDIA")
             require(rx.request("POST",messages,200,a,body,auth)==result,"replay")
             def send(i):

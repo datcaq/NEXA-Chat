@@ -51,7 +51,20 @@ abstract class PremiumRuntime {
   final boolean wireTrial;
   static final String TRIAL = "nexa.premium.v1";
 
-  record Start(Target scope,long watermark) {}
+  record Start(Target scope,long watermark,Reactions.Witness reactions) {
+    Start(Target scope,long watermark) { this(scope,watermark,null); }
+  }
+
+  record Refresh(Reactions.Witness next,Frame frame) {}
+  Refresh refresh(Authentication auth, Target scope, Reactions.Witness previous) {
+    return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      var next=reactions.witness(actor,row);
+      if (!next.changedFrom(previous)) return new Refresh(next,null);
+      // Invalidate only. Same read revision can represent a new aggregate. Reconnect uses REST.
+      return new Refresh(next,new Frame(UUID.randomUUID(),"SUMMARY_CHANGED",row.type(),scope.conversation(),
+          scope.lineage(),Long.toString(scope.visibility()),Long.toString(next.summary()),Map.of()));
+    });
+  }
   Start start(Authentication auth, UUID conversation) {
     if (!wireTrial) throw NOT_FOUND.failure();
     return host.admitted(auth,InboxPages.Filter.ALL,(actor,scopes)->{
@@ -60,7 +73,8 @@ abstract class PremiumRuntime {
       var rows=new InboxProjection(host.storage(),true).load(actor,candidates);
       if (rows.size()!=1) throw NOT_FOUND.failure();
       var row=rows.getFirst();
-      return new Start(new Target(conversation,row.lineage(),row.visibilityRevision()),candidates.getFirst().watermark());
+      return new Start(new Target(conversation,row.lineage(),row.visibilityRevision()),candidates.getFirst().watermark(),
+          serving ? reactions.witness(actor.userId(),row) : null);
     });
   }
 
