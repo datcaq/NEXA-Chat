@@ -238,6 +238,9 @@ public final class DirectRealtimeClient implements AutoCloseable {
                                 if (text.length() > 65536 || trialFrames.size() >= MAX_CATCH_UP) recover();
                                 else trialFrames.addLast(text);
                             }
+                        } else if (servingPremium && negotiated && "timeline.live".equals(frame.optString("type"))) {
+                            // Metadata has no classic schemaVersion. Only the authorized message stream supplies rows.
+                            return;
                         } else if (!frame.has("type") && frame.has("kind")) {
                             if (labEcho && state == State.READY) tools.event(text);
                             else if (negotiated && state == State.READY) observer.onPremiumEvent(text);

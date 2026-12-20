@@ -35,6 +35,7 @@ public class GroupIntegrationTest implements GroupPresentation.View {
                 sockets.add(receive);
                 return new GroupIntegration.Socket() {
                     public boolean labEcho() { return echo; }
+                    public boolean premium() { return negotiatedServing; }
                     public boolean send(String text) {
                         if (rejectDispatch) throw new IllegalStateException("Socket closed");
                         return writes.add(text);
@@ -100,9 +101,44 @@ public class GroupIntegrationTest implements GroupPresentation.View {
         var items = new JsonArray(); items.add(row(5)); items.add(row(4));
         reply(200,object("items",items,"nextCursor",cursor));
     }
+    boolean negotiatedServing;
+
+    @Test public void timelineMetadataCannotTerminateOrPopulateClassicSubscription() {
+        negotiatedServing = true;
+        start();
+        var before = new java.util.ArrayList<>(rows);
+        frame(object("type","timeline.live","conversationId",group,"connectionGeneration",generation,
+                "subscriptionId",sub,"payload",object("kind","TEXT")));
+        assertTrue(allowed);
+        assertEquals(before, rows);
+        assertEquals(1, sockets.size());
+        frame(live(6));
+        assertEquals(before.size() + 1, rows.size());
+    }
+
     void start() {
         host.open(render); ready(); subscribed(); history(JsonNull.INSTANCE); reply(200,authority());
         assertTrue(allowed);
+    }
+
+    @Test public void timelineHintRefreshesOnlyAuthorizedHistoryOnce() {
+        negotiatedServing = true;
+        start();
+        var hint = object("type","timeline.live","conversationId",group,"connectionGeneration",generation,
+                "subscriptionId",sub,"lineage",period,"visibilityRevision","3",
+                "payload",object("messageId",new UUID(1,6),"serverSequence","6"));
+        frame(hint);
+        frame(hint);
+        assertEquals(1, requests.size());
+        assertEquals(2, rows.size());
+        var items = new JsonArray();
+        items.add(row(6)); items.add(row(5)); items.add(row(4));
+        reply(200,object("items",items,"nextCursor",JsonNull.INSTANCE));
+        assertEquals(2, rows.size());
+        reply(200,authority());
+        assertTrue(requests.isEmpty());
+        assertTrue(allowed);
+        assertEquals(3, rows.size());
     }
 
     @Test public void labUsesSingleSocketAndOnlyWritesAfterEchoAndHistory() throws Exception {

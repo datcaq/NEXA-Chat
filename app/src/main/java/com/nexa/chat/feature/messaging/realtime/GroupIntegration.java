@@ -152,6 +152,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
 
     private final class Run {
         final UUID group;
+        long timelineHint;
         final Map<Long, UUID> persisted = new TreeMap<>();
         final GroupHostAdapter.Request request;
         final Delivery delivery;
@@ -298,6 +299,24 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                         && reader != null && reader.tools() != null && reader.tools().acceptsTimelinePage()) {
                     if (loading) queue(text);
                     else if (admitted()) reader.tools().event(text);
+                    return;
+                }
+                if (socket != null && socket.premium() && frame.has("type") && "timeline.live".equals(string(frame,"type"))) {
+                    // A hint never supplies content or advances the read cursor. Reuse the fenced
+                    // history path, including its fresh authority check before redraw.
+                    if (generation == null || !frame.has("lineage") || !generation.equals(uuid(frame,"connectionGeneration"))
+                            || !group.equals(uuid(frame,"conversationId"))
+                            || !authority.period.equals(uuid(frame,"lineage"))
+                            || !Long.toString(authority.revision).equals(string(frame,"visibilityRevision"))) return;
+                    if (binding == null || loading) { queue(text); return; }
+                    if (!admitted() || !id.equals(uuid(frame,"subscriptionId")) || authority.history != GroupMembership.HistoryState.AVAILABLE) return;
+                    var payload = frame.getAsJsonObject("payload");
+                    uuid(payload,"messageId");
+                    long sequence = Long.parseLong(string(payload,"serverSequence"));
+                    if (sequence > timelineHint) {
+                        timelineHint = sequence;
+                        refreshHistory();
+                    }
                     return;
                 }
                 if (!frame.has("type") && frame.has("kind")) {
