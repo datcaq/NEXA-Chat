@@ -58,6 +58,10 @@ if serving:
         svc["volumes"].append("./metrics-token:/run/secrets/tv3_metrics:ro")
         flags=svc["environment"]
         if key!="legacy" and "--premium" in sys.argv:
+            if "--package2" in sys.argv:
+                flags.update(NEXA_PACKAGE2_ISOLATED="true",NEXA_PACKAGE2_GROUPS_ENABLED="true",
+                             NEXA_PACKAGE2_QR_ENABLED="true",NEXA_PACKAGE2_QR_TTLSECONDS="300",
+                             NEXA_PACKAGE2_QR_TTL_SECONDS="300")
             flags.update(NEXA_PREMIUM_SERVING_ENABLED="true",NEXA_PREMIUM_SERVING_BUDGET="40000000,80000000,33554432,3,12,200000000,20000000",NEXA_PREMIUM_SERVING_TTL="900",NEXA_PREMIUM_SERVING_MAXBYTES="2000000",NEXA_PREMIUM_SERVING_MAXMILLIS="60000")
         if key!="legacy" and "--receipts" in sys.argv:
             flags["NEXA_PREMIUM_READ_RECEIPT_ENABLED"]="true"

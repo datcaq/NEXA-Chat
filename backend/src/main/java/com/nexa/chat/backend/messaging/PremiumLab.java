@@ -131,6 +131,14 @@ abstract class PremiumRuntime {
       if (!"nexa_day7_android_disposable".equals(db) || !Boolean.TRUE.equals(host.storage().queryForObject("select to_regclass('public.premium_lab_opt_in') is not null",Boolean.class))) throw new IllegalStateException("Dedicated database required");
       migrations.migrate();
     }
+    if(serving && env.getProperty("nexa.package2.isolated",Boolean.class,false)) {
+      var package2=org.flywaydb.core.Flyway.configure().dataSource(host.storage().getDataSource())
+          .locations("classpath:package2").table("package2_history")
+          .baselineVersion("0").baselineOnMigrate(true).load();
+      package2.migrate();
+      package2.validate();
+      if(package2.info().pending().length!=0) throw new IllegalStateException("Incomplete Package 2 schema");
+    }
     migrations.validate();
     if (migrations.info().pending().length!=0) throw new IllegalStateException("Uninstalled lab schema");
     host.storage().queryForList("select * from premium_read_cursor where false");

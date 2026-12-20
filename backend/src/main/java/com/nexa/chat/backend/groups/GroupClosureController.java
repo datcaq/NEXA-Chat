@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @RestController
 @org.springframework.context.annotation.Profile("serving-candidate & !production & !prod")
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="nexa.package2.groups.enabled",havingValue="true")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name={"nexa.premium.serving.enabled","nexa.package2.isolated","nexa.package2.groups.enabled"},havingValue="true")
 @RequestMapping("/api/v1/groups/{group}")
 class GroupClosureController {
   private final JdbcTemplate db;
