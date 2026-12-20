@@ -5,6 +5,12 @@ exec(src.split("caps=")[0])
 require(config["services"]["app"]["environment"].get("NEXA_PACKAGE2_REQUESTS_ENABLED")=="true"
         and config["services"]["app"]["environment"].get("NEXA_PACKAGE2_ISOLATED")=="true"
         and not config["services"]["db"].get("ports"),"isolated only")
+if "--alternate" in sys.argv:
+    # A second, unused pair on a disposable lab, never reset previous request rows.
+    a,b=b,a
+    ids[0],ids[1]=ids[1],ids[0]
+    sql(f"""insert into nexa_relationship_candidate.user_discovery_settings(user_id,discoverable)
+        values('{ids[1]}',true) on conflict(user_id) do update set discoverable=true""")
 base="/api/v1/message-requests"
 def submit():
     return dict(operationId=str(uuid4()),recipientId=ids[1])
@@ -38,11 +44,11 @@ assert sql(f"select expires_at-created_at=interval '7 days' from p2_message_requ
 sql(f"""update p2_message_requests set created_at=created_at-interval '24 hours',expires_at=expires_at-interval '24 hours',
     decided_at=decided_at-interval '24 hours' where request_id='{first['id']}'""")
 second=two.request("POST",base,200,c,submit())
-sql(f"update p2_message_requests set created_at=created_at-interval '7 days',expires_at=expires_at-interval '7 days' where request_id='{second['id']}'")
+sql(f"update p2_message_requests set created_at=created_at-interval '7 days',expires_at=expires_at-interval '7 days',decided_at=decided_at-interval '7 days' where request_id in ('{first['id']}','{second['id']}')")
 assert one.request("GET",base+"/"+second["id"],200,b)["status"]=="EXPIRED"
 one.request("POST",base+"/"+second["id"]+"/accept",409,b,decision())
 one.request("POST",base,409,c,submit())
-sql(f"update p2_message_requests set created_at=created_at-interval '1 day',expires_at=expires_at-interval '1 day' where request_id='{second['id']}'")
+sql(f"update p2_message_requests set created_at=created_at-interval '1 day',expires_at=expires_at-interval '1 day',decided_at=decided_at-interval '1 day' where request_id in ('{first['id']}','{second['id']}')")
 third=one.request("POST",base,200,c,submit())
 page=base+"?direction=INCOMING&limit=1"
 result=two.request("GET",page,200,b)

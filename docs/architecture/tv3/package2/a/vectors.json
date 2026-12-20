@@ -1,5 +1,5 @@
 {
-  "availability": "OFF",
+  "availability": "isolated only",
   "send": {
     "operationId": "10000000-0000-4000-8000-000000000001",
     "recipientId": "20000000-0000-4000-8000-000000000002"
@@ -8,12 +8,11 @@
     "operationId": "30000000-0000-4000-8000-000000000003",
     "expectedRevision": 1
   },
-  "pending": [
-    "TTL",
-    "cooldown",
-    "reverse",
-    "unread",
-    "reject/refuse",
-    "consent scope"
-  ]
+  "ttlSeconds": 604800,
+  "cooldownSeconds": 86400,
+  "reverseStatus": 409,
+  "reject": {
+    "operationId": "30000000-0000-4000-8000-000000000003",
+    "expectedRevision": 1
+  }
 }

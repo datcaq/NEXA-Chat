@@ -1,27 +1,27 @@
 {
   "status": "PACKAGE2_PARTIAL",
   "C1": "EXECUTABLE_VERIFIED isolated TEXT ACK",
-  "jar": "36d1d3f4eb466256b53cdccc1dec5f47999440cb7053168fa0a20e5f448dd019",
-  "zip": "01ae67c99a419e899796a633c2434ef010c97a68ed75567ea4f3ddda645271fe",
-  "testedSource": "4f72c3817ca0137e028a5ea145c103a137bd3dd6",
+  "jar": "0d7c0ede1a5ab8535ccf7716f4c1c9cfbf370db359650d259d171f27c877a18d",
+  "zip": "d5a722f640f178bf887e00abd8054a653fab81c3f8f88d9a6b212493d69a175b",
+  "testedSource": "1e5ff2961eb3ce50943132adc9a438945527ad1f",
   "logs": {
-    "cz3-start.log": {
-      "sha256": "606edb98fa2c7475afd743397563d0910a135436298aef4b1e15ee2a816d220b",
+    "fz-start.log": {
+      "sha256": "27966fd506b984dafe754ef84cd917b0679224227fa2b7a3223f98a34cb222c9",
       "exit": 0,
       "checks": [
         "PASS three independent logins without pre-authorized pairs"
       ]
     },
-    "cz3-cross.log": {
-      "sha256": "89e0143014f6743ac5051814fb79f8d593abf1e131e5853b6fae22b768ed02e6",
+    "fz-cross.log": {
+      "sha256": "3099b29b1e51cd610be690e0dcdeb097520ec52f98846eb91444cf49bce82302",
       "exit": 0,
       "checks": [
         "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
-        "PASS reconnect denied 2026-12-20T10:05:37.541536+00:00",
+        "PASS reconnect denied 2026-12-20T11:09:05.360379+00:00",
         "PASS retired period LEFT duplicate 204, stale REST 404",
         "PASS commit, node 2 history before LIVE 6",
         "PASS G14 new period, gap hidden, first LIVE and single history row 6",
-        "PASS reconnect denied 2026-12-20T10:05:44.842844+00:00",
+        "PASS reconnect denied 2026-12-20T11:09:12.601739+00:00",
         "PASS retired period REMOVED duplicate 204, stale REST 404",
         "PASS transfer retry, conflict and reverse ownership",
         "PASS cross-node burst B>A ['7', '8', '9', '10']",
@@ -30,24 +30,24 @@
         "PASS restart, history reconciliation, new generation LIVE"
       ]
     },
-    "cz3-identity.log": {
-      "sha256": "f6356c63f8150424a673eeab55834959efea6bcf7df79797f2104e2f1b30b603",
+    "fz-identity.log": {
+      "sha256": "a888232a66ee288f00f67c19b02b1cb2d42a745578e00ce2428a9e6288c3965f",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
         "PASS QR current DISCOVER, cross-node, self, tamper, purpose, replace, expiry, legacy disabled"
       ]
     },
-    "cz3-closure.log": {
-      "sha256": "5a4accb75fdc20dadcdfcbf6c04ebd6d3edf736f122748c7e46d942bb7505e70",
+    "fz-closure.log": {
+      "sha256": "dbc81b185174e53b2ed7c9837a299b1fd36af6c9594d05bc45152c7d74019323",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
         "PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial"
       ]
     },
-    "cz3-off.log": {
-      "sha256": "d18df7ea52b6048f83f74c96d616301b6e6b4d807c83604c5e5ddaf13c7f77dc",
+    "fz-off.log": {
+      "sha256": "b234875c8fda7f17176d07f56c820c680cea5cb03330789cafa5ef5d0b4ee770",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
@@ -55,8 +55,8 @@
         "PASS gated modules absent 36445"
       ]
     },
-    "cz3-race.log": {
-      "sha256": "5219570d52cdf3b6a8ecc48c947a13d96b3d4218281d11bd07a301bfab6fad9c",
+    "fz-race.log": {
+      "sha256": "a2ef64fc4a24b1806a135816c1ad1e7feec58604777e6ef3c98e9f34b52fcd5b",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
@@ -65,43 +65,66 @@
         "PASS cancel/accept and disband/send database consistency"
       ]
     },
-    "cz3-send.log": {
-      "sha256": "4be2bb42499e5802e8181024b7101b681ba2ec1b62eaa8a9f0f9794b179cf472",
+    "fz-send.log": {
+      "sha256": "8e8e5169706ea0967aa86f131e7fd07caee91f2f9cc84982f2add60e37b4e0c5",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "waiter 58 blocking chain root 400 any",
-        "waiter 53 blocking chain root 58 exact",
-        "waiter 53 blocking chain root 393 any",
-        "waiter 58 blocking chain root 53 exact",
+        "waiter 56 blocking chain root 610 any",
+        "waiter 63 blocking chain root 56 exact",
+        "waiter 63 blocking chain root 602 any",
+        "waiter 56 blocking chain root 63 exact",
         "independent committed snapshot before closure 1|1|0",
         "HTTP 204 201 durable state 1|1|1",
         "WITNESS send retry concealed, no duplicate, subscription retired"
       ]
     },
-    "cz3-close.log": {
-      "sha256": "ad5f4c9717add6d37636ada584434e83ec062a66ea8271a79bb082d3f11532c0",
+    "fz-close.log": {
+      "sha256": "e24594af878d084bb0d5df57099f7e700d36c8a1e00e4c40367b04e37a88bd57",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "waiter 53 blocking chain root 463 any",
-        "waiter 58 blocking chain root 53 any",
+        "waiter 63 blocking chain root 668 any",
+        "waiter 56 blocking chain root 63 any",
         "HTTP 204 404 durable state 0|0|1",
         "WITNESS close retry concealed, no duplicate, subscription retired"
       ]
     },
-    "cz3-revoke.log": {
-      "sha256": "ec17aead956ffb16c4f54c03b9cf171d7d8ac3212b3b85b9b0f52dafc69675dd",
+    "fz-revoke.log": {
+      "sha256": "5561b8fe960d988fa171b293867204db2a7eda147b4d060ee2e1f034358101f7",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
-        "waiter 58 blocking chain root 534 any",
-        "waiter 53 blocking chain root 58 exact",
-        "waiter 53 blocking chain root 527 any",
-        "waiter 58 blocking chain root 53 exact",
+        "waiter 56 blocking chain root 746 any",
+        "waiter 64 blocking chain root 56 exact",
+        "waiter 64 blocking chain root 739 any",
+        "waiter 56 blocking chain root 64 exact",
         "independent committed snapshot before closure 1|1|0",
         "HTTP 204 401 durable state 1|1|1",
         "WITNESS revoke retry concealed, no duplicate, subscription retired"
+      ]
+    },
+    "fz-session.log": {
+      "sha256": "00ea1abf501c05ed397492d5d9742c26426957099228291c324197f514b7d2f2",
+      "exit": 0,
+      "checks": [
+        "PASS 300 seconds, parallel rotation, repeated scan, explicit revoke and issuing-session logout"
+      ]
+    },
+    "fz-requests.log": {
+      "sha256": "cd69a375d233bdd4ce04a74af29ed6d8d7455f3d72ba36e26a8b35966d2035d6",
+      "exit": 0,
+      "checks": [
+        "PASS pending isolation, reverse conflict, rejection, TTL, cooldown, actor/direction cursor, unread",
+        "PASS explicit initiator OPEN without reciprocal OPEN or SEND"
+      ]
+    },
+    "fz-former.log": {
+      "sha256": "26656258f118d46898425124824689891536faedffb760d1fec888c161c3c480",
+      "exit": 0,
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS current OWNER cancels former OWNER invitation, cross-node retry, stale and accepted denial"
       ]
     }
   }

@@ -94,8 +94,8 @@ left=legacy.request("POST",DIRECT+"/direct",200,a,{"peerUserId":ids[1]})
 right=legacy.request("POST",DIRECT+"/direct",200,b,{"peerUserId":ids[0]})
 cid=left["id"]
 require(cid==right["id"],"canonical DIRECT")
-require(sql("select count(*) from nexa_relationship_candidate.direct_disclosure_policies where friendship_request is not null")=="2","accepted A/B policies")
-require(sql("select count(*) from nexa_relationship_candidate.direct_history_intervals where closed_revision is null")=="2","authorized intervals")
+require(sql(f"select count(*) from nexa_relationship_candidate.direct_disclosure_policies where friendship_request is not null and pair_id in (select pair_id from nexa_relationship_candidate.direct_history_intervals where conversation_id='{cid}')")=="2","accepted A/B policies")
+require(sql(f"select count(*) from nexa_relationship_candidate.direct_history_intervals where closed_revision is null and conversation_id='{cid}'")=="2","authorized intervals")
 print("PASS fresh A/B derived disclosure and history without policy seed")
 messages=DIRECT+"/"+cid+"/messages"
 legacy.request("GET",messages,404,c)
