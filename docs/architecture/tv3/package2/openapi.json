@@ -592,6 +592,147 @@
           }
         }
       }
+    },
+    "/api/v1/groups/{group}/messages": {
+      "post": {
+        "operationId": "sendGroupText",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Package 2 TEXT variant only. See the serving OpenAPI for other types. Current session required after commit. ACK grants no disclosure.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "membershipPeriodId",
+                  "clientMessageId",
+                  "messageType",
+                  "body"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "membershipPeriodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "clientMessageId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "messageType": {
+                    "type": "string",
+                    "enum": [
+                      "TEXT"
+                    ]
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Exact fresh commit including subsequent disband",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "messageId",
+                    "clientMessageId",
+                    "serverSequence",
+                    "persisted"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "clientMessageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "serverSequence": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "persisted": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Currently authorized retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "messageId",
+                    "clientMessageId",
+                    "serverSequence",
+                    "persisted"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "clientMessageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "serverSequence": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "persisted": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session invalid"
+          },
+          "404": {
+            "description": "Denied before commit or retired retry"
+          },
+          "409": {
+            "description": "Conflicting retry"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
     }
   },
   "components": {

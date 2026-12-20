@@ -1,48 +1,162 @@
-p2-before.log PASS populated Pre-V4 10 digests
-p2-after.log PASS six migrations, ten populated table digests unchanged
-p2upgrade-seed.log PASS fresh A/B derived disclosure and history without policy seed
-p2upgrade-seed.log PASS self-reference concealed, different visible earlier reply target conflicts
-p2upgrade-seed.log PASS authorized reaction invalidation 9 False
-p2upgrade-seed.log PASS unsolicited DIRECT 36444 36445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]
-p2upgrade-seed.log PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
-p2upgrade-seed.log PASS self-reference concealed, different visible earlier reply target conflicts
-p2upgrade-seed.log PASS authorized reaction invalidation 9 False
-p2upgrade-seed.log PASS unsolicited DIRECT 36445 36444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]
-p2upgrade-seed.log PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
-p2upgrade-seed.log PASS self-reference concealed, different visible earlier reply target conflicts
-p2upgrade-seed.log PASS authorized reaction invalidation 7 True
-p2upgrade-seed.log PASS unsolicited GROUP 36444 36445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]
-p2upgrade-seed.log PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
-p2upgrade-seed.log PASS self-reference concealed, different visible earlier reply target conflicts
-p2upgrade-seed.log PASS authorized reaction invalidation 7 True
-p2upgrade-seed.log PASS unsolicited GROUP 36445 36444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]
-p2upgrade-seed.log PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
-p2-final-closure.log PASS fresh A/B derived disclosure and history without policy seed
-p2-final-closure.log PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial
-p2-final-cross_node.log PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections
-p2-final-cross_node.log RuntimeError: unread one
-p2-final-identity.log PASS fresh A/B derived disclosure and history without policy seed
-p2-final-identity.log PASS QR current DISCOVER, cross-node, self, tamper, purpose, replace, expiry, legacy disabled
-p2-final-off.log PASS fresh A/B derived disclosure and history without policy seed
-p2-final-off.log PASS gated modules absent 36444
-p2-final-off.log PASS gated modules absent 36445
-p2-final-public_receipts.log PASS fresh A/B derived disclosure and history without policy seed
-p2-final-public_receipts.log PASS UNKNOWN, explicit delivery, owner and C denial, cross-node replay
-p2-final-public_receipts.log PASS SEEN before delivery, scoped sender HISTORY
-p2-final-public_receipts.log PASS sender HISTORY after replica restart
-p2-final-race.log PASS fresh A/B derived disclosure and history without policy seed
-p2-final-race.log cancel/accept (204, 409) CANCELLED
-p2-final-race.log disband/send (204, 404) 1
-p2-final-race.log AssertionError
-p2-final-receipt_retire.log PASS fresh A/B derived disclosure and history without policy seed
-p2-final-receipt_retire.log PASS logout rejects ACK, block retires remote subscription and conceals evidence
-p2-final-restore.log PASS pg_dump and pg_restore 20 tables
-p2-final-restore.log PASS clone DDL rollback
-p2-final-serving_files.log PASS fresh A/B derived disclosure and history without policy seed
-p2-final-serving_files.log PASS GROUP 8 ordered PNG JPEG PDF MP4, cross-node concurrent replay, conflict and authorized streaming
-p2-final-serving_restore.log PASS restored 13 table digests including Flyway lineage on isolated clone
-p2-final-serving_restore.log PASS clone GROUP and VOICE byte checksums with linkage
-p2-final-serving_restore.log PASS populated typed data rejected by migration precondition on restored clone
-p2-final-serving_sync.log PASS fresh A/B derived disclosure and history without policy seed
-p2-final-serving_sync.log PASS 36444 negotiated receipt, read and summary reconciliation, repeat deduplication
-p2-final-serving_sync.log PASS 36445 negotiated receipt, read and summary reconciliation, repeat deduplication
+cc-up-before.log	PASS populated Pre-V4 10 digests
+cc-after.log	PASS six migrations, ten populated table digests unchanged
+c1-ice-test.log	PASS host ICE two local peers, 128 bytes each direction
+c1-ice-test.log	PASS TURN TLS relay-only two local peers, 128 bytes each direction
+c1-ice-test.log	Expired lease produced no candidates
+cc2-send.log	PASS fresh A/B derived disclosure and history without policy seed
+cc2-send.log	waiter 4396 blocked by 5201
+cc2-send.log	waiter 4545 blocked by 4396
+cc2-send.log	waiter 4545 blocked by 5194
+cc2-send.log	waiter 4396 blocked by 4545
+cc2-send.log	independent committed snapshot before closure 1|1|0
+cc2-send.log	HTTP 204 404 durable state 1|1|1
+cc2-send.log	WITNESS send retry concealed, no duplicate, subscription retired
+cc2-close.log	PASS fresh A/B derived disclosure and history without policy seed
+cc2-close.log	waiter 4545 blocked by 5257
+cc2-close.log	waiter 4396 blocked by 4545
+cc2-close.log	HTTP 204 404 durable state 0|0|1
+cc2-close.log	WITNESS close retry concealed, no duplicate, subscription retired
+cx-accept.log	PASS fresh A/B derived disclosure and history without policy seed
+cx-accept.log	waiter 1588 blocked by 2117
+cx-accept.log	waiter 1641 blocked by 1588
+cx-accept.log	HTTP 204 INVITATION_PROCESSED durable state 0|0|1
+cx-accept.log	WITNESS accept retry concealed, no duplicate, subscription retired
+cx-close.log	PASS fresh A/B derived disclosure and history without policy seed
+cx-close.log	waiter 1590 blocked by 1905
+cx-close.log	waiter 1641 blocked by 1590
+cx-close.log	HTTP 204 404 durable state 0|0|1
+cx-close.log	WITNESS close retry concealed, no duplicate, subscription retired
+cx-media.log	PASS fresh A/B derived disclosure and history without policy seed
+cx-media.log	waiter 1590 blocked by 2188
+cx-media.log	waiter 1641 blocked by 1590
+cx-media.log	HTTP 204 NOT_FOUND durable state 0|0|1
+cx-media.log	WITNESS media retry concealed, no duplicate, subscription retired
+cx-revoke.log	PASS fresh A/B derived disclosure and history without policy seed
+cx-revoke.log	waiter 1641 blocked by 1983
+cx-revoke.log	waiter 1588 blocked by 1641
+cx-revoke.log	waiter 1588 blocked by 1976
+cx-revoke.log	waiter 1641 blocked by 1588
+cx-revoke.log	independent committed snapshot before closure 1|1|0
+cx-revoke.log	HTTP 204 401 durable state 1|1|1
+cx-revoke.log	WITNESS revoke retry concealed, no duplicate, subscription retired
+cx-send.log	PASS fresh A/B derived disclosure and history without policy seed
+cx-send.log	waiter 1641 blocked by 1849
+cx-send.log	waiter 1588 blocked by 1641
+cx-send.log	waiter 1588 blocked by 1835
+cx-send.log	waiter 1641 blocked by 1588
+cx-send.log	independent committed snapshot before closure 1|1|0
+cx-send.log	HTTP 204 201 durable state 1|1|1
+cx-send.log	WITNESS send retry concealed, no duplicate, subscription retired
+cx-transfer.log	PASS fresh A/B derived disclosure and history without policy seed
+cx-transfer.log	waiter 1588 blocked by 2047
+cx-transfer.log	waiter 1641 blocked by 1588
+cx-transfer.log	HTTP 204 NOT_FOUND durable state 0|0|1
+cx-transfer.log	WITNESS transfer retry concealed, no duplicate, subscription retired
+ccfinal-closure.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-closure.log	PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial
+ccfinal-identity.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-identity.log	PASS QR current DISCOVER, cross-node, self, tamper, purpose, replace, expiry, legacy disabled
+ccfinal-media_retire.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-media_retire.log	PASS retained linkage, retired download denied to owner and member, retry concealed
+ccfinal-off.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-off.log	PASS gated modules absent 36444
+ccfinal-off.log	PASS gated modules absent 36445
+ccfinal-public_receipts.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-public_receipts.log	PASS UNKNOWN, explicit delivery, owner and C denial, cross-node replay
+ccfinal-public_receipts.log	PASS SEEN before delivery, scoped sender HISTORY
+ccfinal-public_receipts.log	PASS sender HISTORY after replica restart
+ccfinal-race.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-race.log	cancel/accept (204, 409) CANCELLED
+ccfinal-race.log	disband/send (204, 404) 0
+ccfinal-race.log	PASS cancel/accept and disband/send database consistency
+ccfinal-receipt_retire.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-receipt_retire.log	PASS logout rejects ACK, block retires remote subscription and conceals evidence
+ccfinal-restore.log	PASS pg_dump and pg_restore 20 tables
+ccfinal-restore.log	PASS clone DDL rollback
+ccfinal-revoke.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-revoke.log	PASS QR unrelated viewer, no grant, current block, A isolation
+ccfinal-serving_files.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-serving_files.log	PASS GROUP 8 ordered PNG JPEG PDF MP4, cross-node concurrent replay, conflict and authorized streaming
+ccfinal-serving_premium.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-serving_premium.log	PASS self-reference concealed, different visible earlier reply target conflicts
+ccfinal-serving_premium.log	PASS authorized reaction invalidation 9 False
+ccfinal-serving_premium.log	PASS unsolicited DIRECT 36444 36445 [('TEXT', '15'), ('LOCATION', '16'), ('VOICE', '17'), ('MEDIA', '18'), ('TEXT', '19')]
+ccfinal-serving_premium.log	PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
+ccfinal-serving_premium.log	PASS self-reference concealed, different visible earlier reply target conflicts
+ccfinal-serving_premium.log	PASS authorized reaction invalidation 9 False
+ccfinal-serving_premium.log	PASS unsolicited DIRECT 36445 36444 [('TEXT', '20'), ('LOCATION', '21'), ('VOICE', '22'), ('MEDIA', '23'), ('TEXT', '24')]
+ccfinal-serving_premium.log	PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
+ccfinal-serving_premium.log	PASS self-reference concealed, different visible earlier reply target conflicts
+ccfinal-serving_premium.log	PASS authorized reaction invalidation 7 True
+ccfinal-serving_premium.log	PASS unsolicited GROUP 36444 36445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]
+ccfinal-serving_premium.log	PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
+ccfinal-serving_premium.log	PASS self-reference concealed, different visible earlier reply target conflicts
+ccfinal-serving_premium.log	PASS authorized reaction invalidation 7 True
+ccfinal-serving_premium.log	PASS unsolicited GROUP 36445 36444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]
+ccfinal-serving_premium.log	PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
+ccfinal-serving_restore.log	PASS restored 13 table digests including Flyway lineage on isolated clone
+ccfinal-serving_restore.log	PASS clone GROUP and VOICE byte checksums with linkage
+ccfinal-serving_restore.log	PASS populated typed data rejected by migration precondition on restored clone
+ccfinal-serving_sync.log	PASS fresh A/B derived disclosure and history without policy seed
+ccfinal-serving_sync.log	PASS 36444 negotiated receipt, read and summary reconciliation, repeat deduplication
+ccfinal-serving_sync.log	PASS 36445 negotiated receipt, read and summary reconciliation, repeat deduplication
+ccfinal-unread.log	baseline None unrelated 2 unknown 2
+ccfinal-unread.log	global None expected None room delta 0
+ccfinal-unread.log	global None expected None room delta 1
+ccfinal-unread.log	global None expected None room delta 1
+ccfinal-unread.log	global None expected None room delta 0
+ccfinal-unread.log	global None expected None room delta 0
+ccfinal-unread.log	global None expected None room delta 0
+ccfinal-unread.log	PASS populated global, per-room, archive, work, retirement and unrelated cursors
+cz-revoke.log	FAIL initial portable barrier, status not captured
+cz-diag.log	waiter 55 blocking chain root 685 any
+cz-diag.log	waiter 54 blocking chain root 55 exact
+cz-diag.log	waiter 54 blocking chain root 678 any
+cz-diag.log	waiter 55 blocking chain root 54 exact
+cz-diag.log	independent committed snapshot before closure 1|1|0
+cz-diag.log	HTTP 204 401 durable state 1|1|1
+cz-diag.log	WITNESS revoke retry concealed, no duplicate, subscription retired
+cz-bound-close-97d73b.log	waiter 54 blocking chain root 981 any
+cz-bound-close-97d73b.log	waiter 55 blocking chain root 54 any
+cz-bound-close-97d73b.log	HTTP 204 404 durable state 0|0|1
+cz-bound-close-97d73b.log	WITNESS close retry concealed, no duplicate, subscription retired
+cz-bound-revoke-293014.log	waiter 55 blocking chain root 925 any
+cz-bound-revoke-293014.log	waiter 54 blocking chain root 55 exact
+cz-bound-revoke-293014.log	waiter 54 blocking chain root 911 any
+cz-bound-revoke-293014.log	waiter 55 blocking chain root 54 exact
+cz-bound-revoke-293014.log	independent committed snapshot before closure 1|1|0
+cz-bound-revoke-293014.log	HTTP 204 401 durable state 1|1|1
+cz-bound-revoke-293014.log	WITNESS revoke retry concealed, no duplicate, subscription retired
+cz-bound-revoke-b53385.log	waiter 55 blocking chain root 854 any
+cz-bound-revoke-b53385.log	waiter 54 blocking chain root 55 exact
+cz-bound-revoke-b53385.log	waiter 54 blocking chain root 847 any
+cz-bound-revoke-b53385.log	waiter 55 blocking chain root 54 exact
+cz-bound-revoke-b53385.log	independent committed snapshot before closure 1|1|0
+cz-bound-revoke-b53385.log	HTTP 204 401 durable state 1|1|1
+cz-bound-revoke-b53385.log	WITNESS revoke retry concealed, no duplicate, subscription retired
+cz-bound-send-311448.log	waiter 55 blocking chain root 784 any
+cz-bound-send-311448.log	waiter 54 blocking chain root 55 exact
+cz-bound-send-311448.log	waiter 54 blocking chain root 777 any
+cz-bound-send-311448.log	waiter 55 blocking chain root 54 exact
+cz-bound-send-311448.log	independent committed snapshot before closure 1|1|0
+cz-bound-send-311448.log	HTTP 204 201 durable state 1|1|1
+cz-bound-send-311448.log	WITNESS send retry concealed, no duplicate, subscription retired
+cz2-send.log	FAIL recursive graph selected indirect waiter 52 instead of direct closure writer 57
+cx3-close.log	waiter 57 blocking chain root 637 any
+cx3-close.log	waiter 52 blocking chain root 57 any
+cx3-close.log	HTTP 204 404 durable state 0|0|1
+cx3-close.log	WITNESS close retry concealed, no duplicate, subscription retired
+cx3-revoke.log	waiter 52 blocking chain root 581 any
+cx3-revoke.log	waiter 57 blocking chain root 52 exact
+cx3-revoke.log	waiter 57 blocking chain root 574 any
+cx3-revoke.log	waiter 52 blocking chain root 57 exact
+cx3-revoke.log	independent committed snapshot before closure 1|1|0
+cx3-revoke.log	HTTP 204 401 durable state 1|1|1
+cx3-revoke.log	WITNESS revoke retry concealed, no duplicate, subscription retired
+cx3-send.log	waiter 52 blocking chain root 511 any
+cx3-send.log	waiter 60 blocking chain root 52 exact
+cx3-send.log	waiter 60 blocking chain root 504 any
+cx3-send.log	waiter 52 blocking chain root 60 exact
+cx3-send.log	independent committed snapshot before closure 1|1|0
+cx3-send.log	HTTP 204 201 durable state 1|1|1
+cx3-send.log	WITNESS send retry concealed, no duplicate, subscription retired

@@ -1,27 +1,27 @@
 {
-  "status": "PARTIAL",
-  "jar": "a77edb33a3318bedefc47bc0bbd11c9c85440499bca6bd6e484a0453a41a3368",
-  "zip": "55ac68b8b9ba96e6b6e965e8512bddd81334418e86391560e2d810e15888bd3b",
-  "testedSource": "4a152c4f7d41c87ac86985422f9140a67d4ac78e",
-  "openIssue": "C1 disband/send race failed on populated upgrade. GroupSendCandidateController checks requireDelivery after send. Commit order unverified. Original assertion retained.",
+  "status": "PACKAGE2_PARTIAL",
+  "C1": "EXECUTABLE_VERIFIED isolated TEXT ACK",
+  "jar": "36d1d3f4eb466256b53cdccc1dec5f47999440cb7053168fa0a20e5f448dd019",
+  "zip": "01ae67c99a419e899796a633c2434ef010c97a68ed75567ea4f3ddda645271fe",
+  "testedSource": "4f72c3817ca0137e028a5ea145c103a137bd3dd6",
   "logs": {
-    "p2-zip-start.log": {
-      "sha256": "4c95702a8873554b7b218509bb688a8b6b794dff29efcbb9ab65f48ec7337551",
+    "cz3-start.log": {
+      "sha256": "606edb98fa2c7475afd743397563d0910a135436298aef4b1e15ee2a816d220b",
       "exit": 0,
       "checks": [
         "PASS three independent logins without pre-authorized pairs"
       ]
     },
-    "p2-zip-cross.log": {
-      "sha256": "3340405c124f20e50e157a4a642952bc1ccb97fb99778a0f852edd8468ed923d",
+    "cz3-cross.log": {
+      "sha256": "89e0143014f6743ac5051814fb79f8d593abf1e131e5853b6fae22b768ed02e6",
       "exit": 0,
       "checks": [
         "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
-        "PASS reconnect denied 2026-12-20T08:27:02.664318+00:00",
+        "PASS reconnect denied 2026-12-20T10:05:37.541536+00:00",
         "PASS retired period LEFT duplicate 204, stale REST 404",
         "PASS commit, node 2 history before LIVE 6",
         "PASS G14 new period, gap hidden, first LIVE and single history row 6",
-        "PASS reconnect denied 2026-12-20T08:27:09.949598+00:00",
+        "PASS reconnect denied 2026-12-20T10:05:44.842844+00:00",
         "PASS retired period REMOVED duplicate 204, stale REST 404",
         "PASS transfer retry, conflict and reverse ownership",
         "PASS cross-node burst B>A ['7', '8', '9', '10']",
@@ -30,29 +30,78 @@
         "PASS restart, history reconciliation, new generation LIVE"
       ]
     },
-    "p2-zip-identity.log": {
-      "sha256": "d70ddaf94f897571c6eb2ad71ba08c6546857d149e8b1ef8373cc6c389647a28",
+    "cz3-identity.log": {
+      "sha256": "f6356c63f8150424a673eeab55834959efea6bcf7df79797f2104e2f1b30b603",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
         "PASS QR current DISCOVER, cross-node, self, tamper, purpose, replace, expiry, legacy disabled"
       ]
     },
-    "p2-zip-closure.log": {
-      "sha256": "b495d3dc82f783077196d6fbf85fafe9cc559d24e04f0986a0bde499fafae167",
+    "cz3-closure.log": {
+      "sha256": "5a4accb75fdc20dadcdfcbf6c04ebd6d3edf736f122748c7e46d942bb7505e70",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
         "PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial"
       ]
     },
-    "p2-zip-off.log": {
-      "sha256": "07eed0ac4825ea061477c8a281a864521fd8596d958292d979e1d1225f02114e",
+    "cz3-off.log": {
+      "sha256": "d18df7ea52b6048f83f74c96d616301b6e6b4d807c83604c5e5ddaf13c7f77dc",
       "exit": 0,
       "checks": [
         "PASS fresh A/B derived disclosure and history without policy seed",
         "PASS gated modules absent 36444",
         "PASS gated modules absent 36445"
+      ]
+    },
+    "cz3-race.log": {
+      "sha256": "5219570d52cdf3b6a8ecc48c947a13d96b3d4218281d11bd07a301bfab6fad9c",
+      "exit": 0,
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "cancel/accept (204, 409) CANCELLED",
+        "disband/send (204, 404) 0",
+        "PASS cancel/accept and disband/send database consistency"
+      ]
+    },
+    "cz3-send.log": {
+      "sha256": "4be2bb42499e5802e8181024b7101b681ba2ec1b62eaa8a9f0f9794b179cf472",
+      "exit": 0,
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "waiter 58 blocking chain root 400 any",
+        "waiter 53 blocking chain root 58 exact",
+        "waiter 53 blocking chain root 393 any",
+        "waiter 58 blocking chain root 53 exact",
+        "independent committed snapshot before closure 1|1|0",
+        "HTTP 204 201 durable state 1|1|1",
+        "WITNESS send retry concealed, no duplicate, subscription retired"
+      ]
+    },
+    "cz3-close.log": {
+      "sha256": "ad5f4c9717add6d37636ada584434e83ec062a66ea8271a79bb082d3f11532c0",
+      "exit": 0,
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "waiter 53 blocking chain root 463 any",
+        "waiter 58 blocking chain root 53 any",
+        "HTTP 204 404 durable state 0|0|1",
+        "WITNESS close retry concealed, no duplicate, subscription retired"
+      ]
+    },
+    "cz3-revoke.log": {
+      "sha256": "ec17aead956ffb16c4f54c03b9cf171d7d8ac3212b3b85b9b0f52dafc69675dd",
+      "exit": 0,
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "waiter 58 blocking chain root 534 any",
+        "waiter 53 blocking chain root 58 exact",
+        "waiter 53 blocking chain root 527 any",
+        "waiter 58 blocking chain root 53 exact",
+        "independent committed snapshot before closure 1|1|0",
+        "HTTP 204 401 durable state 1|1|1",
+        "WITNESS revoke retry concealed, no duplicate, subscription retired"
       ]
     }
   }
