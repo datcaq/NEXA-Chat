@@ -7,13 +7,13 @@ import java.util.*;
 import java.util.function.Supplier;
 import static com.nexa.chat.feature.messaging.v4.MessagingContract.*;
 
-/** Package 2 disabled proposal. No installed HTTP implementation. Use only on one serial worker. */
+/** Package 2 serial adapter. HTTP available in isolated debug only. Use only on one serial worker. */
 public final class RequestTransport implements MessagingContract, AutoCloseable {
     public enum Direction { INCOMING, OUTGOING }
     public static final Duration TTL=Duration.ofDays(7), COOLDOWN=Duration.ofHours(24);
     private static final String BASE="/api/v1/message-requests";
 
-    /** Local test boundary. No invented HTTP fields for timestamps or snapshots. */
+    /** Authenticated exchange boundary. No invented HTTP fields for timestamps or snapshots. */
     interface Exchange {
         JsonObject get(Scope owner,String path);
         JsonObject post(Scope owner,String path,JsonObject body);
@@ -23,7 +23,7 @@ public final class RequestTransport implements MessagingContract, AutoCloseable 
         public Denied(int status){super("Request status "+status);this.status=status;}
     }
 
-    /** Policy timestamps supplied out of band by fixtures. They are absent from the current DTO. */
+    /** Policy timestamps from detail headers or fixtures. */
     interface Timing {
         Instant created(UUID request);
         Instant rejected(UUID request);
@@ -76,7 +76,9 @@ public final class RequestTransport implements MessagingContract, AutoCloseable 
         return r;
     }
 
-    public List<Request> refresh(){
+    public List<Request> refresh(){ return refresh(20); }
+    public List<Request> refresh(int limit){
+        require(limit>=1 && limit<=50);
         long token=++generation;
         check(token);
         ready=false;
@@ -87,10 +89,10 @@ public final class RequestTransport implements MessagingContract, AutoCloseable 
             UUID cursor=null;
             do {
                 check(token);
-                String url=BASE+"?direction="+direction+"&limit=20"+(cursor==null?"":"&cursor="+cursor);
+                String url=BASE+"?direction="+direction+"&limit="+limit+(cursor==null?"":"&cursor="+cursor);
                 var page=exchange.get(owner,url);
                 check(token);
-                require(page.size()==2 && page.has("nextCursor") && page.getAsJsonArray("items").size()<=20);
+                require(page.size()==2 && page.has("nextCursor") && page.getAsJsonArray("items").size()<=limit);
                 for(var item:page.getAsJsonArray("items")){
                     var row=decode(item.getAsJsonObject());
                     boolean incoming=direction==Direction.INCOMING;
@@ -114,8 +116,9 @@ public final class RequestTransport implements MessagingContract, AutoCloseable 
             check(token);
             var row=decode(raw);
             require(id.equals(row.id));
+            rows.put(id,row);
             return row;
-        } catch(Denied failure){invalidate();throw failure;}
+        } catch(RuntimeException failure){invalidate();throw failure;}
     }
 
     public Integer unread(){
@@ -147,15 +150,17 @@ public final class RequestTransport implements MessagingContract, AutoCloseable 
             if(row==null || row.status!=Status.PENDING || !owner.account().equals(row.recipient)
                     || !Long.valueOf(row.revision).equals(cmd.expectedRevision)) return false;
             if(!withinTtl(timing.created(row.id),timing.now())) return false;
+            check(token);
             path+="/"+row.id+(cmd.action==Action.ACCEPT?"/accept":"/reject");
             body.addProperty("expectedRevision",cmd.expectedRevision);
         } else return false;
         try {
+            check(token);
             var result=exchange.post(owner,path,body);
             check(token);
             var row=decode(result);
             if(cmd.action==Action.REQUEST) require(row.status==Status.PENDING && row.sender.equals(owner.account()) && row.recipient.equals(cmd.target));
-            else require(row.id.equals(cmd.target) && row.status==(cmd.action==Action.ACCEPT?Status.ACCEPTED:Status.REJECTED));
+            else require(row.id.equals(cmd.target) && row.revision>cmd.expectedRevision && row.status==(cmd.action==Action.ACCEPT?Status.ACCEPTED:Status.REJECTED));
             return true;
         } finally { if(token==generation) invalidate(); }
     }

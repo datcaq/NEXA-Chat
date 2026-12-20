@@ -197,6 +197,47 @@ public class GroupLifecycleExecutableTest {
         try(Client a=new Client(same || reverse ? 36445 : 36444,client,cfg.getAsJsonObject("a"),release);
             Client b=new Client(reverse ? 36444 : 36445,client,cfg.getAsJsonObject("b"),release)){
             assertNotEquals(a.scope.account(),b.scope.account());
+            if("p2SeedExpiry".equals(mode)||"p2Expiry".equals(mode)){
+                assertEquals("71478c2d3ba91816d4e1255f7ac9f3e023ee7b5f49f83eab604fa5703a04540c",release);
+                try(Client c=new Client(36445,client,cfg.getAsJsonObject("c"),release);
+                    var x=new com.nexa.chat.feature.messaging.v4.Package2Http(a.scope,()->a.scope,a.origin,a.http);
+                    var z=new com.nexa.chat.feature.messaging.v4.Package2Http(c.scope,()->c.scope,c.origin,c.http)){
+                    com.nexa.chat.feature.messaging.v4.Package2Device.expiry(a.scope,c.scope,x,z,"p2SeedExpiry".equals(mode));
+                    c.request("POST","/api/v1/auth/logout",json("refreshToken",c.refresh),204);
+                    try{z.requests.refresh();fail();}catch(com.nexa.chat.feature.messaging.v4.RequestTransport.Denied e){assertEquals(401,e.status);}
+                    assertNull(z.requests.unread());
+                }
+                return;
+            }
+            if("p2Groups".equals(mode)){
+                assertEquals("71478c2d3ba91816d4e1255f7ac9f3e023ee7b5f49f83eab604fa5703a04540c",release);
+                try(var x=new com.nexa.chat.feature.messaging.v4.Package2Http(a.scope,()->a.scope,a.origin,a.http);
+                    var y=new com.nexa.chat.feature.messaging.v4.Package2Http(b.scope,()->b.scope,b.origin,b.http)){
+                    UUID room=create(a), period=id(inboxItem(a,room),"membershipPeriod");
+                    String path=GROUPS+"/"+room+"/invitations";
+                    UUID invite=id(a.request("POST",path,json("inviteeUserIds",Collections.singletonList(b.scope.account())),200)
+                            .getAsJsonArray().get(0).getAsJsonObject(),"id");
+                    x.cancel(room,period,invite);
+                    x.cancel(room,period,invite);
+                    b.request("POST","/api/v1/group-invitations/"+invite+"/accept",null,409);
+                    join(a,b,room);
+                    UUID other=id(inboxItem(b,room),"membershipPeriod"), op=randomUUID();
+                    try{y.disband(room,other,op);fail();}catch(com.nexa.chat.feature.messaging.v4.RequestTransport.Denied e){assertEquals(404,e.status);}
+                    try{x.disband(room,randomUUID(),op);fail();}catch(com.nexa.chat.feature.messaging.v4.RequestTransport.Denied e){assertEquals(404,e.status);}
+                    x.disband(room,period,op);
+                    x.disband(room,period,op);
+                    for(Client user:new Client[]{a,b}) for(var item:user.get("/api/v1/inbox?filter=GROUP").getAsJsonArray("items"))
+                        assertNotEquals(room,id(item.getAsJsonObject(),"conversationId"));
+                }
+                return;
+            }
+            if("p2Http".equals(mode)){
+                assertEquals("71478c2d3ba91816d4e1255f7ac9f3e023ee7b5f49f83eab604fa5703a04540c",release);
+                try(Client c=new Client(36444,client,cfg.getAsJsonObject("c"),release)){
+                    com.nexa.chat.feature.messaging.v4.Package2Device.run(a.scope,a.origin,a.http,b.scope,b.origin,b.http,c.scope,c.http);
+                }
+                return;
+            }
             if("setup".equals(mode)){
                 UUID op=randomUUID();
                 String path="/api/v1/contacts/friend-requests";
