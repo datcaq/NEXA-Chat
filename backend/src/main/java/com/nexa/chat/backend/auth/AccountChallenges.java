@@ -36,7 +36,7 @@ final class AccountChallenges {
     return phone != null && phone.matches("[+][1-9][0-9]{1,14}");
   }
 
-  private static byte[] digest(String value) {
+  static byte[] digest(String value) {
     try { return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)); }
     catch (NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
   }
@@ -80,15 +80,17 @@ final class AccountChallenges {
       if(reset){
         if(account==null || !phone.equals(account.phone())) return false;
       } else if(!authorized(account,user,password) || phone.equals(account.phone())) return false;
-      return db.update("""
+      boolean stored=db.update("""
         insert into p2_account_challenge as c(digest,actor,purpose,session_id,binding,expires_at)
         values(?,?,?,?,?,clock_timestamp()+?*interval '1 second')
         on conflict(actor,purpose) do update set digest=excluded.digest,session_id=excluded.session_id,
           created_at=excluded.created_at,binding=excluded.binding,expires_at=excluded.expires_at
         where c.expires_at<=clock_timestamp()
         """,digest(secret),actor,purpose,reset?null:user.sessionId(),account.bind(phone),lifetime)==1;
+      if(stored && provider instanceof PrivateDispatch)provider.enqueue(phone,purpose,secret);
+      return stored;
     }));
-    if(issued) {
+    if(issued && !(provider instanceof PrivateDispatch)) {
       try { provider.enqueue(phone,purpose,secret); }
       catch(RuntimeException unavailable) {
         // Invalidate only this dispatch, never a later challenge.
@@ -171,6 +173,18 @@ final class AccountChallenges {
   }
 
   // Private reauthentication only. Re-provisioning authority is a separate operation.
+  boolean cancelByPhone(String phone,UUID operation,String password) {
+    if(!canonical(phone)||operation==null||!PasswordProof.valid(password))return false;
+    return Boolean.TRUE.equals(rotation.tx().execute(status->{
+      var owner=db.queryForList("""
+          select a.user_id from nexa_auth_candidate.accounts a join p2_account_grace g on g.actor=a.user_id
+          where not a.enabled and a.phone_e164=? and g.operation=? and g.state='PENDING'
+          for update of a
+          """,UUID.class,phone,operation);
+      return owner.size()==1 && cancelGrace(owner.getFirst(),operation,password);
+    }));
+  }
+
   boolean cancelGrace(UUID actor,UUID operation,String password) {
     if(!PasswordProof.valid(password)) return false;
     return Boolean.TRUE.equals(rotation.tx().execute(status->{

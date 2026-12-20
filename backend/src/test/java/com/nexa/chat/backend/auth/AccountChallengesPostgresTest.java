@@ -40,7 +40,7 @@ class AccountChallengesPostgresTest {
     new ResourceDatabasePopulator(new ClassPathResource("auth-schema/schema-candidate.sql"),
         new ClassPathResource("v4-candidate/V20261219_401__account_preferences.sql"),new ClassPathResource("v4-candidate/V20261221_402__password_reauth.sql"),
         new ClassPathResource("package2/V20261222_502__accounts.sql")).execute(ds);
-    for(String file:List.of("504__identity","508__account_grace")){
+    for(String file:List.of("504__identity","508__account_grace","513__private_dispatch")){
       var resource=new ClassPathResource("package2/V20261222_"+file+".sql");
       db.execute(resource.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     }
@@ -215,5 +215,38 @@ class AccountChallengesPostgresTest {
     assertEquals("Verification unavailable",failure.getMessage());
     assertFalse(service.consume(null,secret,UUID.randomUUID().toString()));
     assertTrue(service.request(null,phone,null));
+  }
+
+  @Test void durablePrivateDispatch() {
+    var ds=db.getDataSource();
+    var tm=new DataSourceTransactionManager(ds);
+    var tx=new TransactionTemplate(tm);
+    byte[] key=new byte[32];new java.security.SecureRandom().nextBytes(key);
+    var outbox=new PrivateDispatch(db,tx,key);
+    var api=new AccountChallenges(db,tx,new PostgresAuthStore(ds,tm,Clock.systemUTC())::lockCurrentSession,outbox,120);
+    assertTrue(api.request(null,phone,null));
+    assertFalse(api.request(null,phone,null));
+    assertFalse(outbox.dispatchOne((target,purpose,value)->{throw new IllegalStateException();}));
+    assertFalse(outbox.dispatchOne((target,purpose,value)->fail()));
+    assertEquals(1,db.queryForObject("select attempts from p2_private_dispatch",Integer.class));
+    db.update("update p2_private_dispatch set available_at=clock_timestamp()");
+    assertThrows(IllegalStateException.class,()->new PrivateDispatch(db,tx,new byte[32]).dispatchOne((x,y,z)->fail()));
+    assertTrue(new PrivateDispatch(db,tx,key).dispatchOne((target,purpose,value)->{
+      assertEquals("RESET",purpose);assertTrue(phone.equals(target));secret=value;
+    }));
+    assertTrue(api.consume(null,secret,UUID.randomUUID().toString()));
+    assertFalse(api.consume(null,secret,UUID.randomUUID().toString()));
+    assertEquals(0,db.queryForObject("select count(*) from p2_private_dispatch",Integer.class));
+  }
+
+  @Test void cancelDisabledByPhoneOnlyWithProof(){
+    var operation=UUID.randomUUID();
+    assertTrue(service.beginGrace(user,password,operation,true));
+    assertFalse(service.cancelByPhone(phone,UUID.randomUUID(),password));
+    assertFalse(service.cancelByPhone(phone,operation,"wrong-password"));
+    assertTrue(service.cancelByPhone(phone,operation,password));
+    assertFalse(service.cancelByPhone(phone,operation,password));
+    assertFalse(db.queryForObject("select enabled from nexa_auth_candidate.accounts where user_id=?",Boolean.class,id));
+    assertEquals(0,db.queryForObject("select count(*) from nexa_auth_candidate.sessions where revoked_at is null",Integer.class));
   }
 }

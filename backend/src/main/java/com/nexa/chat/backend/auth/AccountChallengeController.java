@@ -54,6 +54,11 @@ final class AccountChallengeController {
     return response(202);
   }
 
+  @PostMapping("/auth/deletion/cancel")
+  ResponseEntity<Void> cancel(@RequestBody Input input) {
+    return response(service.cancelByPhone(input.phone(),input.operationId(),input.password())?204:400);
+  }
+
   @PostMapping("/auth/recovery/reset")
   ResponseEntity<Void> reset(@RequestBody Input input) {
     return response(service.consume(null,input.token(),input.password())?204:400);
