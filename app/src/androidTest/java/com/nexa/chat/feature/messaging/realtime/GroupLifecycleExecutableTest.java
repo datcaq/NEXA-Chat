@@ -204,6 +204,25 @@ public class GroupLifecycleExecutableTest {
                 b.request("POST",path+"/"+op+"/accept",null,200);
                 return;
             }
+            if("p2LocalMedia".equals(mode)){
+                assertEquals("36d1d3f4eb466256b53cdccc1dec5f47999440cb7053168fa0a20e5f448dd019",release);
+                String path="/api/v1/conversations/direct";
+                var left=Client.execute(a.http,new Request.Builder().url(a.origin.resolve(path))
+                        .post(body(json("peerUserId",b.scope.account()))).build(),200,201).getAsJsonObject();
+                var right=b.request("POST",path,json("peerUserId",a.scope.account()),200).getAsJsonObject();
+                UUID room=id(left,"id");
+                assertEquals(room,id(right,"id"));
+                var first=inboxItem(a,room);
+                var second=inboxItem(b,room);
+                assertEquals(id(left,"directAuthorityId"),id(first,"directAuthorityId"));
+                assertEquals(id(right,"directAuthorityId"),id(second,"directAuthorityId"));
+                com.nexa.chat.feature.calling.LocalMediaPair.run(
+                    new ChatAdmission(a.scope,Type.DIRECT,room,id(left,"directAuthorityId"),
+                            first.get("visibilityRevision").getAsLong()),
+                    new ChatAdmission(b.scope,Type.DIRECT,room,id(right,"directAuthorityId"),
+                            second.get("visibilityRevision").getAsLong()));
+                return;
+            }
             if("typed".equals(mode)){
                 try(Client outsider=new Client(36444,client,cfg.getAsJsonObject("c"),release)){
                     UUID foreign=typed(a,b,outsider,false,null);

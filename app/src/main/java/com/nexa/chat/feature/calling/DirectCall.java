@@ -10,7 +10,10 @@ import com.nexa.chat.feature.calling.IceCandidateQueue.Candidate;
 
 /** Serialized on the host thread. Reconnect is ICE recovery on the same authorized peer only. */
 public final class DirectCall implements CallSession, PeerConnectionOwner.Listener {
-    public interface Timer { Runnable schedule(Runnable timeout); }
+    public interface Timer {
+        Runnable schedule(Runnable timeout);
+        default Runnable schedule(State phase,Runnable task){return schedule(task);}
+    }
 
     final CallAdmission scope;
     private final CallStateMachine machine = new CallStateMachine();
@@ -23,7 +26,18 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
     private final IceCandidateQueue local = new IceCandidateQueue(), remote = new IceCandidateQueue();
     private final Set<UUID> events = new HashSet<>();
     private Runnable changed = () -> {};
-    enum EndReason { NORMAL, TIMEOUT, DECLINED, CANCELLED }
+    enum EndReason { NORMAL, TIMEOUT, DECLINED, CANCELLED, BUSY }
+    private boolean missed;
+    public CallHistory.Outcome outcome(){
+        if(!terminal()) throw new IllegalStateException();
+        if(missed) return CallHistory.Outcome.MISSED;
+        switch(reason){
+            case DECLINED: return CallHistory.Outcome.REJECTED;
+            case CANCELLED: return CallHistory.Outcome.CANCELLED;
+            case BUSY: return CallHistory.Outcome.BUSY;
+            default: return machine.state()==FAILED ? CallHistory.Outcome.FAILED : CallHistory.Outcome.ENDED;
+        }
+    }
     private EndReason reason = EndReason.NORMAL;
     EndReason endReason() { return reason; }
     private boolean micOn;
@@ -67,8 +81,9 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
         if (next == CONNECTED && connectedAt == 0) connectedAt = System.nanoTime();
         long token = ++deadline;
         cancel.run();
-        if (next != CONNECTED) cancel = timer.schedule(() -> {
+        if (next != CONNECTED) cancel = timer.schedule(next,() -> {
             if (token == deadline && active()) {
+                missed = next==INCOMING || next==OUTGOING;
                 reason = EndReason.TIMEOUT;
                 finish(FAILED, exitKind());
             }
@@ -128,6 +143,8 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
         if (events.size() >= 1024) { failed(); return false; }
         // Validate direction and phase before consuming the revision.
         switch (kind) {
+            case JOIN: case LEAVE: return false;
+            case BUSY: if(before!=OUTGOING) return false; break;
             case INVITE: if (scope.outgoing() || before != IDLE) return false; break;
             case ACCEPT:
             case REJECT: if (before != OUTGOING) return false; break;
@@ -161,6 +178,7 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
                         } catch (RuntimeException error) { failed(); }
                     });
                     break;
+                case BUSY: reason=EndReason.BUSY; close(); break;
                 case REJECT: reason = EndReason.DECLINED; close(); break;
                 case CANCEL: reason = EndReason.CANCELLED; close(); break;
                 default: close();
@@ -183,6 +201,12 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
     @Override public void disconnected() {
         connected = false;
         if (state() == CONNECTED && move(RECONNECTING)) stopMedia();
+    }
+
+    public void permissionsChanged() {
+        if(!started || !active()) return;
+        if(micOn && !micGranted.getAsBoolean() || videoOn && !cameraGranted.getAsBoolean())
+            stopMedia();
     }
 
     void foreground(boolean value) {
@@ -250,7 +274,13 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
         }
     }
 
-    @Override public void hangup() { finish(ENDED, exitKind()); }
+    @Override public void hangup() {
+        if(terminal()) return;
+        Kind kind=exitKind();
+        if(kind==CANCEL) reason=EndReason.CANCELLED;
+        if(kind==REJECT) reason=EndReason.DECLINED;
+        finish(ENDED,kind);
+    }
     @Override public void close() { finish(ENDED, null); }
     @Override public void failed() { finish(FAILED, null); }
 

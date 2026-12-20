@@ -32,6 +32,19 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
     private SurfaceTextureHelper texture;
     private boolean capturing, closed;
     private Consumer<String> gathering;
+    private Runnable releaseOwner=()->{};
+    private CallAdmission expected;
+    private TurnLease lease;
+    void bindOwner(CallAdmission owner,TurnLease lease,Runnable release) {
+        expected=owner; this.lease=lease; releaseOwner=release;
+    }
+    boolean released() { return closed; }
+    PeerConnection connectionForTest() { return pc; }
+    void injectForTest(VideoFrame frame) {
+        if(closed || !admission.valid() || capture!=null) throw new IllegalStateException();
+        video.setEnabled(true);
+        videoSource.getCapturerObserver().onFrameCaptured(frame);
+    }
 
     public RtcPeer(Context context, PeerConnectionFactory factory, RTCConfiguration config,
                    CameraVideoCapturer capture, EglBase.Context egl) {
@@ -44,7 +57,8 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
     }
 
     @Override public void start(CallAdmission scope, Listener listener) {
-        if (closed || pc != null || !scope.valid() || !scope.direct()) throw new IllegalStateException();
+        if (closed || pc != null || expected!=null && expected!=scope || !scope.valid() || !scope.direct()) throw new IllegalStateException();
+        if(lease!=null) lease.requireCurrent(scope,SystemClock.elapsedRealtime());
         this.listener = listener;
         admission = scope;
         pc = Objects.requireNonNull(factory.createPeerConnection(config, this));
@@ -116,6 +130,13 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
     }
     @Override public void onIceGatheringChange(IceGatheringState state) {
         if (state == IceGatheringState.COMPLETE) post(this::publish);
+    }
+    /** Signaling resubscription alone cannot imply ICE recovery. Check the live native peer. */
+    public boolean reconcileConnected() {
+        if(closed || pc==null || !admission.valid() || pc.connectionState()!=PeerConnectionState.CONNECTED)
+            return false;
+        listener.connected();
+        return true;
     }
     @Override public void onConnectionChange(PeerConnectionState state) {
         post(() -> {
@@ -275,6 +296,8 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
         if (audio != null) cleanup(audio::dispose);
         if (videoSource != null) cleanup(videoSource::dispose);
         if (audioSource != null) cleanup(audioSource::dispose);
+        lease=null;
+        releaseOwner.run();
     }
 
     @Override public void onSignalingChange(SignalingState state) {}
