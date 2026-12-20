@@ -72,6 +72,9 @@ class PackageCallsTest {
               ended_at timestamptz,visibility_revision bigint);
           create table conversation_members(user_id uuid,conversation_id uuid,status text);
           """);
+      db.execute("create table p2_group_closures(conversation_id uuid primary key)");
+      db.execute(new org.springframework.core.io.ClassPathResource("package2/V20261222_510__call_retirement.sql")
+          .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
       var ledger=new Ledger(db);
       for(boolean group:new boolean[]{false,true}) {
         var room=UUID.randomUUID();
@@ -114,6 +117,16 @@ class PackageCallsTest {
           db.update("update nexa_auth_candidate.sessions set revoked_at=now() where id=?",b.session());
           return ledger.signalScope(a,b,call.id());
         }));
+        if(group) {
+          tx.executeWithoutResult(status->{
+            db.update("insert into p2_group_closures values(?)",room);
+            assertEquals("ENDED",db.queryForObject("select state from p2_call where id=?",String.class,call.id()));
+            assertEquals(0,db.queryForObject("select count(*) from p2_participant where call_id=? and departed is null",Integer.class,call.id()));
+            assertThrows(DirectRestErrors.Failure.class,()->ledger.signalScope(a,b,call.id()));
+            status.setRollbackOnly();
+          });
+          assertNotNull(tx.execute(s->ledger.signalScope(a,b,call.id())));
+        }
         assertNotNull(active.answered());
         assertEquals(State.ACCEPTED,active.state());
         var stale=new Actor(b.user(),b.session(),new Binding(room,UUID.randomUUID(),2),group);
@@ -124,6 +137,14 @@ class PackageCallsTest {
         assertEquals(State.ENDED,end.state());
         assertThrows(DirectRestErrors.Failure.class,()->tx.execute(s->ledger.signalScope(a,b,call.id())));
         assertEquals(end,tx.execute(s->ledger.apply(b,accept,30)));
+        var cutoff=end.ended().plus(java.time.Duration.ofDays(90));
+        tx.executeWithoutResult(status->{
+          ledger.prune(java.time.Clock.fixed(cutoff.minusMillis(1),java.time.ZoneOffset.UTC));
+          assertEquals(1,db.queryForObject("select count(*) from p2_call where id=?",Integer.class,call.id()));
+          ledger.prune(java.time.Clock.fixed(cutoff,java.time.ZoneOffset.UTC));
+          assertEquals(0,db.queryForObject("select count(*) from p2_call where id=?",Integer.class,call.id()));
+          status.setRollbackOnly();
+        });
         assertTrue(tx.execute(s->ledger.history(a,end.started(),end.id(),10)).isEmpty());
         var other=tx.execute(s->ledger.apply(a,new Command(UUID.randomUUID(),null,Action.INVITE,Mode.VOICE),30));
         db.update("update p2_call set deadline=clock_timestamp() where id=?",other.id());

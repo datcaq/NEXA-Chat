@@ -15,7 +15,7 @@ import static com.nexa.chat.backend.messaging.DirectRestErrors.*;
 @Component
 @Profile("serving-candidate & !prod & !production")
 @ConditionalOnProperty(name="nexa.package2.calls.enabled",havingValue="true")
-final class PackageCalls {
+class PackageCalls {
   enum Action { INVITE, ACCEPT, REJECT, CANCEL, JOIN, LEAVE, HANGUP }
   enum Mode { VOICE, VIDEO }
   enum State { RINGING, ACCEPTED, REJECTED, CANCELLED, ENDED, MISSED, FAILED }
@@ -30,12 +30,15 @@ final class PackageCalls {
 
   PackageCalls(InboxCandidateController inbox, PlatformTransactionManager tx, TransactionSessionFence sessions,
       @org.springframework.beans.factory.annotation.Value("${nexa.package2.calls.ring-seconds}") int seconds) {
-    if(seconds<=0) throw new IllegalArgumentException();
+    if(seconds!=30) throw new IllegalArgumentException();
     ringSeconds=seconds;
     host=inbox.host();
     policy=new PersistentDirectRestPolicy(host.storage(),tx,sessions);
     ledger=new Ledger(host.storage());
   }
+
+  @org.springframework.transaction.annotation.Transactional
+  public int pruneTerminalBatch() { return ledger.prune(Clock.systemUTC()); }
 
   private <T> T admitted(Authentication auth,Binding binding,java.util.function.Function<Actor,T> work) {
     var principal=DirectVerifiedPrincipal.from(auth);
@@ -83,6 +86,21 @@ final class PackageCalls {
         rs.getLong("revision"),rs.getTimestamp("started").toInstant(),
         rs.getTimestamp("answered")==null?null:rs.getTimestamp("answered").toInstant(),
         rs.getTimestamp("ended")==null?null:rs.getTimestamp("ended").toInstant());
+
+    // Only terminal metadata. Row locks serialize parallel workers and prevent partial deletion.
+    int prune(Clock clock) {
+      if(!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+        throw new IllegalStateException();
+      var ids=db.queryForList("""
+          select id from p2_call where ended<=? order by ended,id limit 100 for update skip locked
+          """,UUID.class,java.sql.Timestamp.from(clock.instant().minus(Duration.ofDays(90))));
+      for(UUID id:ids) {
+        db.update("delete from p2_call_op where call_id=?",id);
+        db.update("delete from p2_participant where call_id=?",id);
+        db.update("delete from p2_call where id=? and ended is not null",id);
+      }
+      return ids.size();
+    }
 
     private void lock(UUID room) {
       if(!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
@@ -143,6 +161,7 @@ final class PackageCalls {
       return db.query("""
           select c.* from p2_call c where room=? and exists(
             select from p2_participant p where p.call_id=c.id and actor=? and lineage=? and visibility=?)
+          and (c.ended is null or c.ended>clock_timestamp()-interval '2160 hours')
           and (?::timestamp with time zone is null or (started,id)<(?,?))
           order by started desc,id desc limit ?
           """,READ,b.room(),actor.user(),b.lineage(),b.visibility(),before==null?null:java.sql.Timestamp.from(before),
@@ -154,6 +173,9 @@ final class PackageCalls {
       lock(b.room());
       if(cmd.operation()==null || cmd.mode()==null || cmd.action()==null ||
           (cmd.action()==Action.INVITE)!=(cmd.call()==null)) throw INVALID_REQUEST.failure();
+      if(actor.group() && Boolean.TRUE.equals(db.queryForObject(
+          "select exists(select from p2_group_closures where conversation_id=?)",Boolean.class,b.room())))
+        throw NOT_FOUND.failure();
       var replay=db.query("""
           select c.* from p2_call_op o join p2_call c on c.id=o.call_id
           where o.actor=? and o.operation=? and o.binding=? and o.visibility=? and o.session_id=?
@@ -199,8 +221,8 @@ final class PackageCalls {
           db.update("update p2_participant set departed=clock_timestamp() where call_id=? and actor=?",id,actor.user());
       }
       if(Set.of(Action.INVITE,Action.JOIN,Action.ACCEPT).contains(cmd.action()))
-        db.update("insert into p2_participant(call_id,actor,session_id,lineage,visibility) values(?,?,?,?,?)",
-            id,actor.user(),actor.session(),b.lineage(),b.visibility());
+        if(db.update("insert into p2_participant(call_id,actor,session_id,lineage,visibility) values(?,?,?,?,?) on conflict do nothing",
+            id,actor.user(),actor.session(),b.lineage(),b.visibility())!=1) throw REVISION_CONFLICT.failure();
       db.update("insert into p2_call_op(actor,operation,call_id,binding,session_id,visibility,action) values(?,?,?,?,?,?,?)",
           actor.user(),cmd.operation(),id,b.lineage(),actor.session(),b.visibility(),cmd.action().name());
       return db.queryForObject("select * from p2_call where id=?",READ,id);
