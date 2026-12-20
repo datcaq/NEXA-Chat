@@ -29,6 +29,8 @@ final class DirectMessagingController {
   private final Operations operations;
   @org.springframework.beans.factory.annotation.Autowired(required=false)
   private MediaSettlement media;
+  @org.springframework.beans.factory.annotation.Autowired(required=false)
+  private ServingReceipts receipts;
 
   DirectMessagingController(Operations operations) {
     this.operations = operations;
@@ -86,15 +88,17 @@ final class DirectMessagingController {
   }
 
   @GetMapping("/{conversationId}/messages")
-  ResponseEntity<Page<TextMessage>> history(@CurrentSecurityContext(expression = "authentication")
+  ResponseEntity<?> history(@CurrentSecurityContext(expression = "authentication")
       Authentication authentication, @PathVariable String conversationId,
-      @RequestParam MultiValueMap<String, String> query,
+      @RequestParam MultiValueMap<String, String> query, HttpServletRequest request,
       @RequestBody(required = false) byte[] content) {
     var principal = DirectVerifiedPrincipal.from(authentication);
     requireNoBody(content);
     UUID conversation = DirectRestContracts.canonicalUuid(conversationId, INVALID_REQUEST);
-    return response(200,
-        operations.history(principal, conversation, DirectRestContracts.page(query, false)));
+    var page=operations.history(principal, conversation, DirectRestContracts.page(query, false));
+    if (receipts==null || request.getHeader("X-Visibility-Revision")==null) return response(200,page);
+    var target=ServingReceipts.scope(request,conversationId);
+    return response(200, receipts.events.project(authentication,target,page));
   }
 
   @ExceptionHandler(DirectRestErrors.Failure.class)

@@ -37,4 +37,14 @@ class PublicPremiumBoundaryTest {
     assertThrows(IllegalStateException.class,()->cursor.advance(9));
     assertEquals(10,cursor.after());
   }
+  @Test void senderReceiptUsesOnlyPersistedEvidence() {
+    var id=java.util.UUID.randomUUID();
+    var at=java.time.Instant.EPOCH;
+    var read=new PremiumEvents.Fact("READ",at);
+    var delivered=new PremiumEvents.Fact("DELIVERED",at.plusSeconds(1));
+    assertEquals(PremiumEvents.Status.UNKNOWN,PremiumEvents.summarize(id,List.of()).status());
+    assertEquals(PremiumEvents.Status.DELIVERED,PremiumEvents.summarize(id,List.of(delivered)).status());
+    assertNull(PremiumEvents.summarize(id,List.of(read)).deliveredAt());
+    assertEquals(PremiumEvents.Status.SEEN,PremiumEvents.summarize(id,List.of(read,delivered)).status());
+  }
 }

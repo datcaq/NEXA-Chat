@@ -82,8 +82,12 @@ final class PremiumEvents {
   }
 
   Evidence evidence(Authentication auth, Target scope, UUID message) {
+    return summarize(message,facts(auth,scope,message));
+  }
+
+  static Evidence summarize(UUID message,List<Fact> facts) {
     java.time.Instant delivered = null, read = null;
-    for (var fact : facts(auth, scope, message)) {
+    for (var fact : facts) {
       if ("READ".equals(fact.kind())) read = fact.at();
       if ("DELIVERED".equals(fact.kind())) delivered = fact.at();
     }
@@ -96,6 +100,11 @@ final class PremiumEvents {
   }
   List<Fact> facts(Authentication auth,Target scope,UUID message) {
     return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      return facts(actor,row,message);
+    });
+  }
+
+  private List<Fact> facts(UUID actor,InboxProjection.Row row,UUID message) {
       if (!row.type().equals("DIRECT")) throw NOT_FOUND.failure();
       // Never collapse a concealed message into an authorized UNKNOWN response.
       var params = RecipientProgress.params(actor,row).addValue("message",message);
@@ -121,6 +130,19 @@ final class PremiumEvents {
               and c.visibility_revision=r.visibility_revision and c.read_through_sequence>=v.server_sequence))
           order by r.kind
           """,RecipientProgress.params(actor,row).addValue("message",message),(rs,n)->new Fact(rs.getString(1),rs.getTimestamp(2).toInstant()));
+  }
+
+  record HistoryEntry(@com.fasterxml.jackson.annotation.JsonUnwrapped DirectRestContracts.TextMessage message,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      Evidence receipt) {}
+
+  DirectRestContracts.Page<HistoryEntry> project(Authentication auth,Target scope,
+      DirectRestContracts.Page<DirectRestContracts.TextMessage> page) {
+    return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
+      if (!row.type().equals("DIRECT")) throw NOT_FOUND.failure();
+      return new DirectRestContracts.Page<>(page.items().stream().map(item ->
+          new HistoryEntry(item,actor.equals(item.senderId()) ?
+              summarize(item.messageId(),facts(actor,row,item.messageId())) : null)).toList(),page.nextCursor());
     });
   }
 }
