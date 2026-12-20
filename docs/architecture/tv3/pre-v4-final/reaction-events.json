@@ -1,0 +1,22 @@
+[
+  {
+    "conversationId": "d5419a0f-9324-4570-8190-490329bec4d4",
+    "conversationType": "DIRECT",
+    "eventId": "e2a3d9b7-a2c7-4e7b-8579-178db1aa066f",
+    "kind": "SUMMARY_CHANGED",
+    "lineage": "20b62476-b7d3-481b-a727-b43e362472d1",
+    "payload": {},
+    "revision": "1",
+    "visibilityRevision": "1"
+  },
+  {
+    "conversationId": "d5419a0f-9324-4570-8190-490329bec4d4",
+    "conversationType": "DIRECT",
+    "eventId": "f54c4ba7-0d65-40d4-8334-690d2d17e1e6",
+    "kind": "SUMMARY_CHANGED",
+    "lineage": "aeed89bb-0c9e-447a-9184-fe6c0eca33ef",
+    "payload": {},
+    "revision": "1",
+    "visibilityRevision": "1"
+  }
+]

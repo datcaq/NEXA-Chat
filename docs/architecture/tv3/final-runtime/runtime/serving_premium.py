@@ -10,6 +10,9 @@ src=Path(__file__).with_name("probe.py").read_text()
 exec(src[src.index('groups="/api/v1/groups"'):src.index('period=group(one,a)')])
 one.request("POST",room+"/messages",201,a,{"membershipPeriodId":group(one,a)["membershipPeriod"],
             "clientMessageId":str(uuid4()),"messageType":"TEXT","body":"first"})
+one.request("POST",messages,201,a,dict(type="TEXT",clientMessageId=str(uuid4()),body="start",replyToMessageId=None,attachmentIds=[]),{"X-Direct-Authority":left["directAuthorityId"]})
+one.request("POST",room+"/messages",201,a,{"membershipPeriodId":group(one,a)["membershipPeriod"],
+            "clientMessageId":str(uuid4()),"messageType":"TEXT","body":"first"})
 pdf=b"%PDF-1.7\n"+b"hello"*100+b"\n%%EOF\n"
 out=io.BytesIO()
 with wave.open(out,"wb") as f:
@@ -57,6 +60,7 @@ def run(grouped,tx,rx,author,viewer):
             history=rx.request("GET",root_url+"/messages",200,viewer,headers=rh)["items"]
             matches=[x for x in history if x["messageId"]==mid]
             require(len(matches)==1 and matches[0]["serverSequence"]==payload["serverSequence"],"history identity")
+            require(matches[0]["replyToMessageId"]==parent,"history reply target")
             require(not observed or int(payload["serverSequence"])>int(observed[-1]["payload"]["serverSequence"]),"order")
             observed.append(event)
         def post(path,body):
@@ -75,6 +79,11 @@ def run(grouped,tx,rx,author,viewer):
         def rejected(fields,kind,status,user=author):
             tx.request("POST",root_url+"/messages",status,user,
                 {**fields,("messageType" if grouped else "type"):kind},sh)
+        rejected(dict(op,replyToMessageId=reply["messageId"]),"TEXT",404)
+        prior_rows=tx.request("GET",root_url+"/messages",200,author,headers=sh)["items"]
+        alternate=next(x["messageId"] for x in prior_rows if x["messageId"] not in {reply["messageId"],before})
+        rejected(dict(op,replyToMessageId=alternate),"TEXT",409)
+        print("PASS self-reference concealed, different visible earlier reply target conflicts")
         rejected(dict(op,clientMessageId=str(uuid4()),replyToMessageId=str(uuid4())),"TEXT",404)
         rejected(dict(op,clientMessageId=str(uuid4())),"TEXT",404,c)
         rejected(dict(clientMessageId=str(uuid4()),consent=False,point=dict(latitude=0,longitude=0)),"LOCATION",400)

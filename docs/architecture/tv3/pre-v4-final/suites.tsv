@@ -29,6 +29,7 @@ com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest	34	0	0	0
 com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest	4	0	0	0
 com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest	7	0	0	0
 com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest	7	0	0	0
+com.nexa.chat.backend.messaging.ServingSignalTest	2	0	0	0
 com.nexa.chat.backend.messaging.TranslationProviderTest	1	0	0	0
 com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest	34	0	0	0
 com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest	1	0	0	0

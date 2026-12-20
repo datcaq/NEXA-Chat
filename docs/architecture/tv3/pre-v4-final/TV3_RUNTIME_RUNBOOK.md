@@ -8,6 +8,8 @@ $tools = "docs/architecture/tv3/final-runtime/runtime"
 python "$tools/cross_node.py" $rt
 python "$tools/public_settlement.py" $rt
 if ($LASTEXITCODE) { throw "Public rollback regression failed" }
+python "$tools/media_clock.py" $rt
+if ($LASTEXITCODE) { throw "Clock guard failed" }
 python "$tools/direct_relay.py" $rt
 if ($LASTEXITCODE) { throw "Relay failed" }
 python "$tools/public_receipts.py" $rt
@@ -30,7 +32,7 @@ $PSNativeCommandUseErrorActionPreference=$true
 $rt=Join-Path $env:LOCALAPPDATA ("nexa-"+[guid]::NewGuid())
 ./launch.ps1 -Premium -Directory $rt
 $tools="docs/architecture/tv3/final-runtime/runtime"
-foreach ($case in "cross_node","serving_premium","public_receipts","serving_sync","serving_files","serving_restore","receipt_retire") {
+foreach ($case in "cross_node","serving_premium","reaction_disabled","public_receipts","serving_sync","serving_files","serving_restore","receipt_retire") {
     python "$tools/$case.py" $rt
 }
 ./launch.ps1 -Stop -Directory $rt

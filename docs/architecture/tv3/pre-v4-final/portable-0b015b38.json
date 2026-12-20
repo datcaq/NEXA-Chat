@@ -1,0 +1,119 @@
+{
+  "source": "0b015b38eead8e6c86584104c1ed9b92d08044f1",
+  "zip": "c0a76fdf5fc40215ac01035ffab8bc0f5e4855f7e6fa217b68fd4bb1981b7815",
+  "jar": "c618cbfee8350a0b0e76d1aa3f872f20c191aa93f259230a7898baa418c79edf",
+  "exit": 0,
+  "historicalMedia404": "ROOT_CAUSE_UNRESOLVED",
+  "logs": {
+    "p14-direct_relay.log": {
+      "sha256": "e07c33d314ce85729dbb1ae6795314321024d96667eca06f46a8d5de7c6b6f42",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS DIRECT 36444 36445 round 0 WSS TEXT LIVE ms 493",
+        "PASS DIRECT 36444 36445 round 0 REST MEDIA LIVE ms 820",
+        "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 777",
+        "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 793",
+        "PASS DIRECT 36444 36445 round 1 WSS TEXT LIVE ms 480",
+        "PASS DIRECT 36444 36445 round 1 REST MEDIA LIVE ms 797",
+        "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 837",
+        "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 862",
+        "PASS DIRECT 36445 36444 round 0 WSS TEXT LIVE ms 439",
+        "PASS DIRECT 36445 36444 round 0 REST MEDIA LIVE ms 778",
+        "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 750",
+        "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 760",
+        "PASS DIRECT 36445 36444 round 1 WSS TEXT LIVE ms 458",
+        "PASS DIRECT 36445 36444 round 1 REST MEDIA LIVE ms 751",
+        "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 845",
+        "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 860"
+      ]
+    },
+    "p14-down.log": {
+      "sha256": "a1fd1cd574706e1da6f87834c119e5fd2657465f5a38d19efc264b1ff0782465",
+      "checks": []
+    },
+    "p14-legacy.log": {
+      "sha256": "53edff5d90bed891776477a671e3b9d605ee9f4defff346705e00960603c6203",
+      "checks": [
+        "PASS three independent logins without pre-authorized pairs"
+      ]
+    },
+    "p14-media_clock.log": {
+      "sha256": "cdb974fb054886aa1e0b7efb98aa3f2b5a3d0c9159d6b857bcc41805cebb332b",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS simulated backward clock concealed, no sequence change phase=LOCK request=35265b78b6868bc4 session=042dc8ce309aa125 authority=18f1cd6d6185187c generation=1 file=1719f512b2464633 jvm=2026-12-20T05:35:33.049520053Z facts={observed=2026-12-20 05:35:33.048831, tx_start=2026-12-20 05:35:33.023016, stmt_start=2026-12-20 05:35:33.048827, xid=1031, pid=123, snapshot=1031:1031:, visible=true, same_owner=true, same_room=true, same_grant=true, same_generation=true, linked=false, purged=false, created_at=2026-12-20 05:40:32.329877, upload_expires_at=2026-12-21 05:35:31.412525, future_creation=true, expired=false}",
+        "PASS original clock restored, 201 and 200 on identical operation"
+      ]
+    },
+    "p14-public_receipts.log": {
+      "sha256": "64c05b54a6caa7a588bd3ca21b7621f605ac268af12eb7965604cf4365f02741",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS UNKNOWN, explicit delivery, owner and C denial, cross-node replay",
+        "PASS SEEN before delivery, scoped sender HISTORY",
+        "PASS sender HISTORY after replica restart"
+      ]
+    },
+    "p14-public_settlement.log": {
+      "sha256": "008423daa2dc7978cd9446c524b00b8b4c4c05081ebaefde4fe6a247932137d9",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS 36444 36445 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
+        "PASS 36445 36444 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
+        "PASS 36444 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY",
+        "PASS 36445 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY"
+      ]
+    },
+    "p14-reaction_disabled.log": {
+      "sha256": "815976c1a62342b9d1ee05986e2d7e71edff0f521afab84439a47ce1cde1e62a",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS disabled GET and PUT, unchanged DIRECT_VISIBLE",
+        "PASS disabled GET and PUT, unchanged SELF_ONLY"
+      ]
+    },
+    "p14-serving_premium.log": {
+      "sha256": "ff739fbc24e877931494dcc94b3408ec6bd6b8c4db851d287929cd315693865f",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 9 False",
+        "PASS unsolicited DIRECT 36444 36445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 9 False",
+        "PASS unsolicited DIRECT 36445 36444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 7 True",
+        "PASS unsolicited GROUP 36444 36445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 7 True",
+        "PASS unsolicited GROUP 36445 36444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C"
+      ]
+    },
+    "p14-serving_sync.log": {
+      "sha256": "50530a3c88acc7914e1db4421ca77095dfba10794ead8015bf122f0f823a1fe9",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS 36444 negotiated receipt, read and summary reconciliation, repeat deduplication",
+        "PASS 36445 negotiated receipt, read and summary reconciliation, repeat deduplication"
+      ]
+    },
+    "p14-start.log": {
+      "sha256": "18e787e973e4a0c16f65d427d2f5dab76ea2488bf3b5a6580ddf83c7aaf40b31",
+      "checks": [
+        "PASS three independent logins without pre-authorized pairs"
+      ]
+    },
+    "p14-stop.log": {
+      "sha256": "455db676578e4cbb0c5c9d4919c263a7ab3e0b84a1c3996eb9d74788062138fd",
+      "checks": []
+    }
+  }
+}

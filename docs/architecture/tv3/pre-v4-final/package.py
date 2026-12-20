@@ -12,7 +12,7 @@ if digest(data) != json.loads((here/"results.json").read_text())["sha256"]:
     raise ValueError("Unverified artifact")
 files = {"nexa-tv3-v4.jar":data}
 for base, patterns in [
-    (here, ["README.md","results.json","contract-vectors.json","public-vectors.json","premium-live.json","TV3_*.md","SOURCE.sha256","EVIDENCE.sha256","launch.ps1","suites.tsv"]),
+    (here, ["README.md","results.json","contract-vectors.json","public-vectors.json","premium-live.json","reaction-events.json","TV3_*.md","SOURCE.sha256","EVIDENCE.sha256","launch.ps1","suites.tsv"]),
     (runtime, ["serving-openapi.json","runtime/start.ps1","runtime/stack.py","runtime/serving_probe.py","runtime/lifecycle.py","runtime/lifecycle_races.py","runtime/cross_node.py","runtime/direct_reliability.py","events.schema.json","openapi.json","runtime/probe.py","runtime/relay_load.py","runtime/live_push.py","runtime/public_settlement.py","runtime/serving_sync.py","runtime/serving_files.py","runtime/serving_restore.py","runtime/serving_premium.py","runtime/direct_relay.py","runtime/media_clock.py","runtime/reaction_disabled.py","runtime/public_receipts.py","runtime/receipt_retire.py","trial-openapi.json"]),
     (Path("backend/staging"),["compose.yaml","compose.closure.yaml","verify.py","init-db.sh","verify-correlation.sql"]),
     (Path("backend"),["scripts/day7-android-fixtures.sql","src/main/resources/premium-unified/V20261219_2__canonical.sql","deploy-review/serving-overlay.sql",

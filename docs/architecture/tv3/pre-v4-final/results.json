@@ -1,12 +1,12 @@
 {
-  "base": "fde56317ff054e09a5b2524947c3c5842e2a2136",
-  "tested": "ea9ba8ee7db6e2ffdeff1030f09989273db33596",
-  "tree": "41afc69697f8d1fe9da615dbdf4c402cf0d97361",
-  "backend": "e020f4e7a08024485f5cb025ef68d4b8fa7c5634",
-  "sha256": "04043e106d0bb4d1c20398aee62a70f234497a0c2a5852112f8a5264444a5248",
-  "size": 61742996,
+  "base": "b29fab9c5b146a451410c123f750f60ef8cfbecf",
+  "tested": "0b015b38eead8e6c86584104c1ed9b92d08044f1",
+  "tree": "049fdeef7ea6bd34072da379a062dc43b2cdc167",
+  "backend": "fd9d3e00c64872f89aa6e04104c9e7757a6bf711",
+  "sha256": "c618cbfee8350a0b0e76d1aa3f872f20c191aa93f259230a7898baa418c79edf",
+  "size": 61750234,
   "maven": {
-    "passed": 387,
+    "passed": 389,
     "failed": 0,
     "errors": 0,
     "skipped": 0,
@@ -17,24 +17,30 @@
   "mediaCause": "ROOT_CAUSE_UNRESOLVED",
   "tv2": "43692fb3ee3aa9bbb86daddbf18e46a8ad386c2f",
   "logs": {
-    "Verify.log": "2792fe5b7e435b1e9b3b5e2031295f19060d615f3127f1a9ddb9cc48f3b2b9d2",
-    "n12-start.log": "f8aa799b96ff24a7d909f1f6eb0c3e0a0b3485d11a88bc1bb0f07848a692de76",
-    "n12-cross_node.log": "d137f2984afe11204e0ce86f41f6dca7b10778d19eb25b6b8370b804e17b3c7e",
-    "n12-serving_premium.log": "8911e7d44667d8a9195958fb852b76e40c8479315245335986d5c83c7f20f9a9",
-    "n12-serving_restore.log": "a4d5dccb8ca237bb97eb4583c5a7cc331f24d27f52f5176861221534d68b084a",
-    "n12-public_receipts.log": "6164d55a79a01e2d9b29715b9080929ae5a38e5db448eec55c9046c37f2801ef",
-    "n12-serving_sync.log": "7159a8200be5bf0553c418480a0cadeedff6b80fcec01b6f1bc6a9d53b5f4369",
-    "n12-serving_files.log": "ed31d14597eed09a00f034a7dcff551383e2e76deb66a07eef3ca28e7054eb67",
-    "n12-receipt_retire.log": "deed018304496d57a2d44c64e719d0273ca98a80cbd24d948862b1f7cf7ef603"
+    "Verify.log": "aca9f01b26cb92efedb71949608f0bb774b060193d6f71c6b7fd1d2e275024ff",
+    "n14-start.log": "4769bf89930a2220bf9fd25a2c3ef9228ca5ba5931cd4b57bb135d8ee5b5d992",
+    "n14-reaction_disabled.log": "8d142e465ac00f4f74882670eb2fb419f9e5ce4d9bedd7a120cc1dbf0a198e7d",
+    "n14-cross_node.log": "e0742cbe9615b99481bf92d835e5abc130e908eb5a8181c4ea1ee9d03a99f1c7",
+    "n14-serving_premium.log": "e25462f73f0e97985cdf1aa5cdc9338e2f89f0b8ee187b1e366ae37e11f22dc5",
+    "n14-serving_restore.log": "87b9e2bb76689ac8c207c9d3bd837064766042f028184897dabf70b935c108a9",
+    "n14-public_receipts.log": "07316d547d942d3f880df0687077e9c31b5b0d150997eb56c3f598f1e4381b33",
+    "n14-serving_sync.log": "1389c8bf7222b52a2ff2cefba90b7cd078f7a2ff2a6c6857fea8b9230b6c9c6b",
+    "n14-serving_files.log": "a043a9a821eea7247905dc95fced2755e7d7d5643f695847218b8f8d603d1b2c",
+    "n14-receipt_retire.log": "f08e9ea17f236d164e8b682880feda5c193a081f97b2277cdb52b5fff5774384"
   },
   "results": {
-    "n12-cross_node.log": [
+    "n14-reaction_disabled.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS disabled GET and PUT, unchanged DIRECT_VISIBLE",
+      "PASS disabled GET and PUT, unchanged SELF_ONLY"
+    ],
+    "n14-cross_node.log": [
       "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
-      "PASS reconnect denied 2026-12-20T04:38:58.059217+00:00",
+      "PASS reconnect denied 2026-12-20T05:24:25.323526+00:00",
       "PASS retired period LEFT duplicate 204, stale REST 404",
       "PASS commit, node 2 history before LIVE 6",
       "PASS G14 new period, gap hidden, first LIVE and single history row 6",
-      "PASS reconnect denied 2026-12-20T04:39:03.555128+00:00",
+      "PASS reconnect denied 2026-12-20T05:24:32.748033+00:00",
       "PASS retired period REMOVED duplicate 204, stale REST 404",
       "PASS transfer retry, conflict and reverse ownership",
       "PASS cross-node burst B>A ['7', '8', '9', '10']",
@@ -42,40 +48,64 @@
       "PASS concurrent two-publisher order ['15', '16']",
       "PASS restart, history reconciliation, new generation LIVE"
     ],
-    "n12-serving_premium.log": [
+    "n14-serving_premium.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
-      "PASS unsolicited DIRECT 36444 36445 [('TEXT', '2'), ('LOCATION', '3'), ('VOICE', '4'), ('MEDIA', '5'), ('TEXT', '6')]",
+      "PASS self-reference concealed, different visible earlier reply target conflicts",
+      "PASS authorized reaction invalidation 9 False",
+      "PASS unsolicited DIRECT 36444 36445 [('TEXT', '5'), ('LOCATION', '6'), ('VOICE', '7'), ('MEDIA', '8'), ('TEXT', '9')]",
       "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
-      "PASS unsolicited DIRECT 36445 36444 [('TEXT', '7'), ('LOCATION', '8'), ('VOICE', '9'), ('MEDIA', '10'), ('TEXT', '11')]",
+      "PASS self-reference concealed, different visible earlier reply target conflicts",
+      "PASS authorized reaction invalidation 9 False",
+      "PASS unsolicited DIRECT 36445 36444 [('TEXT', '10'), ('LOCATION', '11'), ('VOICE', '12'), ('MEDIA', '13'), ('TEXT', '14')]",
       "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
-      "PASS unsolicited GROUP 36444 36445 [('TEXT', '2'), ('LOCATION', '3'), ('VOICE', '4'), ('MEDIA', '5'), ('TEXT', '6')]",
+      "PASS self-reference concealed, different visible earlier reply target conflicts",
+      "PASS authorized reaction invalidation 7 True",
+      "PASS unsolicited GROUP 36444 36445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]",
       "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
-      "PASS unsolicited GROUP 36445 36444 [('TEXT', '7'), ('LOCATION', '8'), ('VOICE', '9'), ('MEDIA', '10'), ('TEXT', '11')]",
+      "PASS self-reference concealed, different visible earlier reply target conflicts",
+      "PASS authorized reaction invalidation 7 True",
+      "PASS unsolicited GROUP 36445 36444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]",
       "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C"
     ],
-    "n12-serving_restore.log": [
+    "n14-serving_restore.log": [
       "PASS restored 13 table digests including Flyway lineage on isolated clone",
       "PASS clone GROUP and VOICE byte checksums with linkage",
       "PASS populated typed data rejected by migration precondition on restored clone"
     ],
-    "n12-public_receipts.log": [
+    "n14-public_receipts.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
       "PASS UNKNOWN, explicit delivery, owner and C denial, cross-node replay",
       "PASS SEEN before delivery, scoped sender HISTORY",
       "PASS sender HISTORY after replica restart"
     ],
-    "n12-serving_sync.log": [
+    "n14-serving_sync.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
       "PASS 36444 negotiated receipt, read and summary reconciliation, repeat deduplication",
       "PASS 36445 negotiated receipt, read and summary reconciliation, repeat deduplication"
     ],
-    "n12-serving_files.log": [
+    "n14-serving_files.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
       "PASS GROUP 8 ordered PNG JPEG PDF MP4, cross-node concurrent replay, conflict and authorized streaming"
     ],
-    "n12-receipt_retire.log": [
+    "n14-receipt_retire.log": [
       "PASS fresh A/B derived disclosure and history without policy seed",
       "PASS logout rejects ACK, block retires remote subscription and conceals evidence"
     ]
+  },
+  "firstProbe": {
+    "exit": 1,
+    "sha256": "b5f41e8bac9a5d7d0e2dcfa448eeb0c1ebb240f463ce552df57abedb816417b2",
+    "detail": "Fixture changed parent to the message itself. Self-reference is concealed 404. Separate valid older target returns 409. Both cases retained."
+  },
+  "reactionEvents": {
+    "DIRECT": [
+      9,
+      9
+    ],
+    "GROUP": [
+      7,
+      7
+    ],
+    "transport": "SUMMARY_CHANGED"
   }
 }
