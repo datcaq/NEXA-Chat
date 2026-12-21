@@ -1,14 +1,43 @@
-# Package 2 two-blocker retest • PARTIAL_BLOCKERS_OPEN
+# TV3 Package 2 backend candidate
 
-TV2 reported clean time gates, 420 x 3 and native cases on a6ec7170. Keep those results scoped to the original diagnostic. No new JAR. After approved Docker startup, preflight and postflight failed (3 and 6 issues respectively). No runtime certification here.
+**BACKEND_BLOCKERS_CLOSED_ANDROID_ACCEPTANCE_PENDING**
 
-A. Probable fixture isolation defect (5). Package2Device.java:61 at ae7243bc expects B to see A. The history fixture opts B in only. MessageRequests:120 DISCOVER checks the target before conflict, :196 conceals detail and :238 filters the list. Missing settings default false. C/B explicitly opts C in. Preserve hidden A as a 404 negative control. For the 409 Android case opt both synthetic peers into discovery before sending in a fresh lab. Check neither direction blocked and no earlier consent. Collect sanitized role, discovery, block, direction, revision, request age and status without identifiers. Exact failing device database snapshot unavailable. No policy change.
+Tested Git HEAD f5160a192a858a7872539ad69ca526bd8dc622c1. The publication commit changes evidence only. The original diagnostic release and files embedded in its ZIP are historical. Use the external two-blocker-results.json and SHA256SUMS.txt attached to this candidate.
 
-B. A 15 s fixed-delay session check permits a close later than the 12.5 s Android lost flag check. The Android callbacks also check socket identity. HTTP 401 alone cannot locate the delay. Package 2 app/replica now poll every 3 s. Legacy unchanged. No guarantee under scheduler stalls. Capture Android elapsed time from confirm through onClosing/onClosed/onFailure and socket equality. The Python client records an upper bound to observing CLOSE 1008 for both sessions from the same confirm response, not callback timing.
+The portable archive was assembled at c91f1a4fc7a42a3b172d453d9ef3e749d951e7b3. Only the two handoff files changed between that revision and the tested HEAD. The pinned backend binary is unchanged. All entries of each of three Maven JARs matched the portable JAR by name and decompressed bytes. The distributed file hashes are:
 
-Use the fresh retest.zip built from c91f1a4fc7a42a3b172d453d9ef3e749d951e7b3 with the original JAR. Do not overlay scripts on the earlier ZIP. Its launcher correctly rejected mismatched checksums. Verify the new ZIP hash in two-blocker-results.json. Use existing private launcher flags including NEXA_LOCAL_ACCOUNT_PROBE=1 and -Package2. Verify generated heartbeat settings 3/3/15. Use separate new private directories per scenario and repetition. Stop only each owned lab with launch.ps1 -Stop -Directory $rt.
+- retest.zip `bfab97a300d98ac0dc0db57de0a58fb3db5fd548220eb371885f6cc75725a445`
+- nexa-tv3-v4.jar `7665a78d358f85970e52aa0223a73d1f889f6126434960bf71b840113204f9cb`
 
-From extraction root with $p="docs/architecture/tv3/package2" run python "$p/a/visibility.py" $rt on the first fresh lab and python "$p/b/proof_runner.py" $rt retirement on the second. Collect exit and sanitized timings. Repeat each ten times on independent labs. Run clock_preflight.py with unique output paths before, during and after, stop certification on any issue. Recheck Android on both ports. Require stale refresh/reconnect, generation replay, concurrent outbound fencing, restart, media regression and three clean verifies before closing. No public activation.
+## Evidence scope
 
+Three independent offline Maven clean verify runs on PostgreSQL 16.16 returned 420/420 each, exit 0. All 1260 Surefire cases passed with zero failures, errors or skips. Ten isolated projects each ran both probes in order. All 185 local evidence hashes matched. The external JSON contains hashes and sanitized results only.
 
-One diagnostic run on an untrusted clock, not certification. Both probes exited 0 in sequence on one fresh isolated stack. A/B and C/B both yielded concealed 404, authorized reverse 409 and blocked 404. Two existing sessions observed WSS 1008 after PHONE within 1994 and 2940 ms respectively (sequential upper bounds). This does not prove the original Android callback timing. The private stack was removed. The TV2 retest above still requires ten independent fixtures per scenario, clock gates before, during and after, and Android evidence. Keep public and production OFF.
+Windows Time was enabled and resynchronized. Six sets of 48 PostgreSQL samples before, during and after regression produced zero reversals and zero reported issues. Windows still reported **not synchronized**. This evidence covers the measurement window only. Repeat clock checks on every acceptance host.
+
+- Message Requests 10/10. The default fixture only opts B into discovery. DISCOVER precedes conflict and filters refetch. A/B and C/B both yielded concealed 404, visible reverse 409 after opt-in, then blocked 404. Pending and stale revision checks preserved. The failing Android database snapshot was unavailable.
+- PHONE retirement 10/10. A 15-second session poll could exceed Android's 12.5-second budget. App and replica now poll every 3 seconds. Legacy remains 15. Both sessions closed with 1008 on all ten runs. Python observed 20 closes in 868–3772 ms, mean 2022.05 ms, with a shared deadline from the successful confirm response. Sequential observation times are upper bounds. Android callback timing remains unverified.
+
+## TV2 independent acceptance
+
+Verify SHA256SUMS.txt and extract the attached ZIP into a new directory. Keep its internal SHA256SUMS intact. Do not overlay scripts. Use a private Docker Desktop lab with PowerShell 7, Python, PyYAML, cryptography and websocket-client. From the extraction root run the following in a fresh shell. Use a new lab per repetition and stop only its own directory.
+
+~~~powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$p = 'docs/architecture/tv3/package2'
+$rt = Join-Path $env:TEMP ('p2-' + [guid]::NewGuid())
+foreach ($flag in 'CALL','ACCOUNT','SFU','TURN','RECONNECT') { Set-Item "env:NEXA_LOCAL_${flag}_PROBE" 1 }
+python "$p/clock_preflight.py" "$rt-before.json"
+./launch.ps1 -Package2 -Directory $rt
+try {
+    python "$p/a/visibility.py" $rt
+    python "$p/clock_preflight.py" "$rt-mid.json"
+    python "$p/b/proof_runner.py" $rt retirement
+} finally {
+    ./launch.ps1 -Stop -Directory $rt
+}
+python "$p/clock_preflight.py" "$rt-after.json"
+~~~
+
+For Android use separate pristine fixtures, never the mutated probe accounts. Retain the hidden control and explicitly opt both peers into discovery for the 409 case. Verify INCOMING/OUTGOING refetch after reconnect, accept/reject and stale revision. Confirm PHONE on both nodes with multiple sessions. Record monotonic callback timing and socket identity under the unchanged 12.5 s limit. Verify stale refresh, reconnect, generation replay, concurrent delivery fencing, QR and proof invalidation, restart and new-number login. Check native media independently on the exact pin. Return Android HEAD, APK hashes, clock gates and sanitized outcomes. No Combined Acceptance, public activation or production rollout.

@@ -1,1030 +1,359 @@
 {
-  "source": "c91f1a4fc7a42a3b172d453d9ef3e749d951e7b3",
-  "diagnosticExit": {
-    "visibility": 0,
-    "retirement": 0,
-    "pre": 1,
-    "post": 1
+  "head": "f5160a192a858a7872539ad69ca526bd8dc622c1",
+  "clock": {
+    "before": 48,
+    "mid3": 48,
+    "mid6": 48,
+    "mid9": 48,
+    "after": 48,
+    "final": 48
   },
-  "sha256": {
-    "retest.zip": "bfab97a300d98ac0dc0db57de0a58fb3db5fd548220eb371885f6cc75725a445",
-    "nexa-tv3-v4.jar": "7665a78d358f85970e52aa0223a73d1f889f6126434960bf71b840113204f9cb",
-    "a.log": "36cd1793ad1c36721e67c4f90361bfe0984f16a30cd749c5802f1d3f544aaa05",
-    "b.log": "343e7a0ecfe9d7622edcbefd2b52a1b3a288673334878775ed77112e9d4c5894",
-    "stop.log": "f075171905a77dbf9d98895730d6ecbd11fce97abb4b2e820dd3a0703c9cea88",
-    "clock-approved1.json": "2631c7af6c9e8dbbfc706652ceb01e3411f90de76f9fae1774093726fb0a4550",
-    "post.json": "5257df96ef5f91d2a940702dff36c06fc352a97c355af1bb6463e32d6f5d02e5"
-  },
-  "clocks": [
+  "maven": [
     {
-      "units": "microseconds",
-      "samples": [
-        {
-          "epoch": 0,
-          "host": 1797869432931118,
-          "end": 1797869433135975,
-          "mono": 26967610852,
-          "tx": 1797869433111566,
-          "statement": 1797869433111566,
-          "wall": 1797869433113873,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869433135988,
-          "end": 1797869433351841,
-          "mono": 26967815716,
-          "tx": 1797869427838654,
-          "statement": 1797869427838654,
-          "wall": 1797869427840517,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869433351849,
-          "end": 1797869433544585,
-          "mono": 26968031575,
-          "tx": 1797869428033198,
-          "statement": 1797869428033198,
-          "wall": 1797869428034724,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869433544595,
-          "end": 1797869433767909,
-          "mono": 26968224321,
-          "tx": 1797869428251937,
-          "statement": 1797869428251937,
-          "wall": 1797869428253783,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869433767916,
-          "end": 1797869433967548,
-          "mono": 26968447643,
-          "tx": 1797869428453187,
-          "statement": 1797869428453187,
-          "wall": 1797869428456227,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869433967557,
-          "end": 1797869434185453,
-          "mono": 26968647283,
-          "tx": 1797869428674755,
-          "statement": 1797869428674755,
-          "wall": 1797869428676221,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869434185460,
-          "end": 1797869434377529,
-          "mono": 26968865186,
-          "tx": 1797869428867782,
-          "statement": 1797869428867782,
-          "wall": 1797869428869213,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869434377535,
-          "end": 1797869434571887,
-          "mono": 26969057262,
-          "tx": 1797869429057950,
-          "statement": 1797869429057950,
-          "wall": 1797869429059723,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869434571895,
-          "end": 1797869434776184,
-          "mono": 26969251621,
-          "tx": 1797869429265952,
-          "statement": 1797869429265952,
-          "wall": 1797869429267344,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869434776191,
-          "end": 1797869434974608,
-          "mono": 26969455918,
-          "tx": 1797869429456193,
-          "statement": 1797869429456193,
-          "wall": 1797869429457950,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869434974616,
-          "end": 1797869435158804,
-          "mono": 26969654343,
-          "tx": 1797869429650455,
-          "statement": 1797869429650455,
-          "wall": 1797869429652151,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869435158810,
-          "end": 1797869435358576,
-          "mono": 26969838537,
-          "tx": 1797869429839102,
-          "statement": 1797869429839102,
-          "wall": 1797869429840594,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869435358584,
-          "end": 1797869435573906,
-          "mono": 26970038310,
-          "tx": 1797869430061821,
-          "statement": 1797869430061821,
-          "wall": 1797869430063135,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869435573912,
-          "end": 1797869435752642,
-          "mono": 26970253639,
-          "tx": 1797869430243012,
-          "statement": 1797869430243012,
-          "wall": 1797869430244312,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869435752648,
-          "end": 1797869435937186,
-          "mono": 26970432374,
-          "tx": 1797869430424675,
-          "statement": 1797869430424675,
-          "wall": 1797869430425962,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869435937194,
-          "end": 1797869436146159,
-          "mono": 26970616920,
-          "tx": 1797869430631764,
-          "statement": 1797869430631764,
-          "wall": 1797869430633318,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869436146167,
-          "end": 1797869436354751,
-          "mono": 26970825893,
-          "tx": 1797869430844085,
-          "statement": 1797869430844085,
-          "wall": 1797869430845586,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869436354787,
-          "end": 1797869436556784,
-          "mono": 26971034513,
-          "tx": 1797869431044586,
-          "statement": 1797869431044586,
-          "wall": 1797869431046848,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869436556791,
-          "end": 1797869436735837,
-          "mono": 26971236518,
-          "tx": 1797869431224713,
-          "statement": 1797869431224713,
-          "wall": 1797869431227440,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869436735844,
-          "end": 1797869436959333,
-          "mono": 26971415570,
-          "tx": 1797869431446084,
-          "statement": 1797869431446084,
-          "wall": 1797869431447638,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869436959341,
-          "end": 1797869437177197,
-          "mono": 26971639067,
-          "tx": 1797869431663697,
-          "statement": 1797869431663697,
-          "wall": 1797869431666167,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869437177204,
-          "end": 1797869437426569,
-          "mono": 26971856931,
-          "tx": 1797869431908274,
-          "statement": 1797869431908274,
-          "wall": 1797869431909686,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869437426578,
-          "end": 1797869437619202,
-          "mono": 26972106305,
-          "tx": 1797869432108980,
-          "statement": 1797869432108980,
-          "wall": 1797869432110980,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 0,
-          "host": 1797869437619209,
-          "end": 1797869437836674,
-          "mono": 26972298935,
-          "tx": 1797869432322875,
-          "statement": 1797869432322875,
-          "wall": 1797869432324348,
-          "started": 1797869426866601
-        },
-        {
-          "epoch": 1,
-          "host": 1797869438484721,
-          "end": 1797869438700608,
-          "mono": 26973164449,
-          "tx": 1797869433180197,
-          "statement": 1797869433180197,
-          "wall": 1797869433182747,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869438700617,
-          "end": 1797869438905511,
-          "mono": 26973380343,
-          "tx": 1797869433391592,
-          "statement": 1797869433391592,
-          "wall": 1797869433392969,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869438905520,
-          "end": 1797869439111041,
-          "mono": 26973585248,
-          "tx": 1797869433599997,
-          "statement": 1797869433599997,
-          "wall": 1797869433601357,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869439111047,
-          "end": 1797869439302399,
-          "mono": 26973790773,
-          "tx": 1797869433789902,
-          "statement": 1797869433789902,
-          "wall": 1797869433791757,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869439302405,
-          "end": 1797869439492044,
-          "mono": 26973982131,
-          "tx": 1797869433982124,
-          "statement": 1797869433982124,
-          "wall": 1797869433983476,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869439492078,
-          "end": 1797869439712335,
-          "mono": 26974171805,
-          "tx": 1797869434200387,
-          "statement": 1797869434200387,
-          "wall": 1797869434201769,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869439712345,
-          "end": 1797869439913043,
-          "mono": 26974392071,
-          "tx": 1797869434404342,
-          "statement": 1797869434404342,
-          "wall": 1797869434405544,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869439913049,
-          "end": 1797869440096556,
-          "mono": 26974592775,
-          "tx": 1797869434585912,
-          "statement": 1797869434585912,
-          "wall": 1797869434587722,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869440096562,
-          "end": 1797869440310061,
-          "mono": 26974776288,
-          "tx": 1797869434800804,
-          "statement": 1797869434800804,
-          "wall": 1797869434802181,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869440310067,
-          "end": 1797869440493195,
-          "mono": 26974989794,
-          "tx": 1797869434985012,
-          "statement": 1797869434985012,
-          "wall": 1797869434986329,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869440493203,
-          "end": 1797869440709289,
-          "mono": 26975172929,
-          "tx": 1797869435200374,
-          "statement": 1797869435200374,
-          "wall": 1797869435201760,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869440709295,
-          "end": 1797869440891867,
-          "mono": 26975389021,
-          "tx": 1797869435377775,
-          "statement": 1797869435377775,
-          "wall": 1797869435379236,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869440891874,
-          "end": 1797869441089899,
-          "mono": 26975571599,
-          "tx": 1797869435576975,
-          "statement": 1797869435576975,
-          "wall": 1797869435578265,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869441089908,
-          "end": 1797869441290969,
-          "mono": 26975769634,
-          "tx": 1797869435780458,
-          "statement": 1797869435780458,
-          "wall": 1797869435782200,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869441290976,
-          "end": 1797869441505533,
-          "mono": 26975970702,
-          "tx": 1797869435987293,
-          "statement": 1797869435987293,
-          "wall": 1797869435989225,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869441505541,
-          "end": 1797869441762006,
-          "mono": 26976185268,
-          "tx": 1797869436238891,
-          "statement": 1797869436238891,
-          "wall": 1797869436240672,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869441762014,
-          "end": 1797869441952779,
-          "mono": 26976441740,
-          "tx": 1797869436444762,
-          "statement": 1797869436444762,
-          "wall": 1797869436446161,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869441952786,
-          "end": 1797869442110216,
-          "mono": 26976632512,
-          "tx": 1797869436601643,
-          "statement": 1797869436601643,
-          "wall": 1797869436602881,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869442110222,
-          "end": 1797869442294405,
-          "mono": 26976789948,
-          "tx": 1797869436770891,
-          "statement": 1797869436770891,
-          "wall": 1797869436772174,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869442294410,
-          "end": 1797869442496019,
-          "mono": 26976974136,
-          "tx": 1797869436970295,
-          "statement": 1797869436970295,
-          "wall": 1797869436971698,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869442496025,
-          "end": 1797869442678825,
-          "mono": 26977175750,
-          "tx": 1797869437170683,
-          "statement": 1797869437170683,
-          "wall": 1797869437172077,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869442678831,
-          "end": 1797869442854492,
-          "mono": 26977358557,
-          "tx": 1797869437346425,
-          "statement": 1797869437346425,
-          "wall": 1797869437347722,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869442854498,
-          "end": 1797869443041533,
-          "mono": 26977534224,
-          "tx": 1797869443019390,
-          "statement": 1797869443019390,
-          "wall": 1797869443020982,
-          "started": 1797869432800040
-        },
-        {
-          "epoch": 1,
-          "host": 1797869443041539,
-          "end": 1797869443214017,
-          "mono": 26977721265,
-          "tx": 1797869443193553,
-          "statement": 1797869443193553,
-          "wall": 1797869443194803,
-          "started": 1797869432800040
-        }
-      ],
-      "issues": [
-        [
-          1,
-          "database reversal"
-        ],
-        [
-          1,
-          "offset discontinuity"
-        ],
-        [
-          46,
-          "offset discontinuity"
-        ]
+      "Suite": "Verify",
+      "Head": "f5160a192a858a7872539ad69ca526bd8dc622c1",
+      "DatabaseVersion": "16.16",
+      "Tests": 420,
+      "Pass": 420,
+      "Fail": 0,
+      "Error": 0,
+      "Skipped": 0,
+      "ExitCode": 0,
+      "Status": "PASS",
+      "StartedUtc": "2026-12-21T16:18:03.8770385Z",
+      "FinishedUtc": "2026-12-21T16:26:17.7991569Z"
+    },
+    {
+      "Suite": "Verify",
+      "Head": "f5160a192a858a7872539ad69ca526bd8dc622c1",
+      "DatabaseVersion": "16.16",
+      "Tests": 420,
+      "Pass": 420,
+      "Fail": 0,
+      "Error": 0,
+      "Skipped": 0,
+      "ExitCode": 0,
+      "Status": "PASS",
+      "StartedUtc": "2026-12-21T16:26:37.8329640Z",
+      "FinishedUtc": "2026-12-21T16:34:06.3993031Z"
+    },
+    {
+      "Suite": "Verify",
+      "Head": "f5160a192a858a7872539ad69ca526bd8dc622c1",
+      "DatabaseVersion": "16.16",
+      "Tests": 420,
+      "Pass": 420,
+      "Fail": 0,
+      "Error": 0,
+      "Skipped": 0,
+      "ExitCode": 0,
+      "Status": "PASS",
+      "StartedUtc": "2026-12-21T16:34:18.7376220Z",
+      "FinishedUtc": "2026-12-21T16:40:45.7531688Z"
+    }
+  ],
+  "probes": [
+    {
+      "run": 1,
+      "AB": true,
+      "CB": true,
+      "close1008ms": [
+        1162,
+        1897
       ]
     },
     {
-      "units": "microseconds",
-      "samples": [
-        {
-          "epoch": 0,
-          "host": 1797869634511404,
-          "end": 1797869634734524,
-          "mono": 27169191132,
-          "tx": 1797869629218221,
-          "statement": 1797869629218221,
-          "wall": 1797869629220894,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869634734535,
-          "end": 1797869634994413,
-          "mono": 27169414262,
-          "tx": 1797869629484622,
-          "statement": 1797869629484622,
-          "wall": 1797869629485856,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869634994424,
-          "end": 1797869635263393,
-          "mono": 27169674150,
-          "tx": 1797869629745246,
-          "statement": 1797869629745246,
-          "wall": 1797869629746566,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869635263399,
-          "end": 1797869635498976,
-          "mono": 27169943125,
-          "tx": 1797869629993444,
-          "statement": 1797869629993444,
-          "wall": 1797869629994714,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869635498982,
-          "end": 1797869635703158,
-          "mono": 27170178708,
-          "tx": 1797869630195602,
-          "statement": 1797869630195602,
-          "wall": 1797869630197020,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869635703163,
-          "end": 1797869635897806,
-          "mono": 27170382889,
-          "tx": 1797869630392849,
-          "statement": 1797869630392849,
-          "wall": 1797869630394209,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869635897815,
-          "end": 1797869636072740,
-          "mono": 27170577541,
-          "tx": 1797869630567428,
-          "statement": 1797869630567428,
-          "wall": 1797869630568743,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869636072746,
-          "end": 1797869636304862,
-          "mono": 27170752471,
-          "tx": 1797869630764151,
-          "statement": 1797869630764151,
-          "wall": 1797869630765747,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869636304871,
-          "end": 1797869636535034,
-          "mono": 27170984597,
-          "tx": 1797869631028584,
-          "statement": 1797869631028584,
-          "wall": 1797869631030000,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869636535040,
-          "end": 1797869636725461,
-          "mono": 27171214766,
-          "tx": 1797869631217219,
-          "statement": 1797869631217219,
-          "wall": 1797869631218525,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869636725469,
-          "end": 1797869636951434,
-          "mono": 27171405195,
-          "tx": 1797869631443553,
-          "statement": 1797869631443553,
-          "wall": 1797869631444924,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869636951439,
-          "end": 1797869637148464,
-          "mono": 27171631165,
-          "tx": 1797869631640890,
-          "statement": 1797869631640890,
-          "wall": 1797869631642201,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869637148471,
-          "end": 1797869637304957,
-          "mono": 27171828197,
-          "tx": 1797869631793738,
-          "statement": 1797869631793738,
-          "wall": 1797869631795040,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869637304964,
-          "end": 1797869637493047,
-          "mono": 27171984689,
-          "tx": 1797869631979459,
-          "statement": 1797869631979459,
-          "wall": 1797869631980806,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869637493053,
-          "end": 1797869637704833,
-          "mono": 27172172778,
-          "tx": 1797869632185312,
-          "statement": 1797869632185312,
-          "wall": 1797869632186783,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869637704840,
-          "end": 1797869637932642,
-          "mono": 27172384565,
-          "tx": 1797869632416844,
-          "statement": 1797869632416844,
-          "wall": 1797869632418146,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869637932647,
-          "end": 1797869638119500,
-          "mono": 27172612373,
-          "tx": 1797869632608049,
-          "statement": 1797869632608049,
-          "wall": 1797869632609338,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869638119507,
-          "end": 1797869638352131,
-          "mono": 27172799232,
-          "tx": 1797869632842883,
-          "statement": 1797869632842883,
-          "wall": 1797869632844289,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869638352138,
-          "end": 1797869638616027,
-          "mono": 27173031864,
-          "tx": 1797869638559985,
-          "statement": 1797869638559985,
-          "wall": 1797869638561267,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869638616033,
-          "end": 1797869638821089,
-          "mono": 27173295759,
-          "tx": 1797869633317668,
-          "statement": 1797869633317668,
-          "wall": 1797869633318996,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869638821093,
-          "end": 1797869639015568,
-          "mono": 27173500818,
-          "tx": 1797869633506222,
-          "statement": 1797869633506222,
-          "wall": 1797869633507581,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869639015573,
-          "end": 1797869639218706,
-          "mono": 27173695299,
-          "tx": 1797869633708146,
-          "statement": 1797869633708146,
-          "wall": 1797869633709383,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869639218712,
-          "end": 1797869639411877,
-          "mono": 27173898438,
-          "tx": 1797869633900857,
-          "statement": 1797869633900857,
-          "wall": 1797869633902236,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 0,
-          "host": 1797869639411885,
-          "end": 1797869639644590,
-          "mono": 27174091611,
-          "tx": 1797869634138240,
-          "statement": 1797869634138240,
-          "wall": 1797869634139602,
-          "started": 1797869628637295
-        },
-        {
-          "epoch": 1,
-          "host": 1797869640189780,
-          "end": 1797869640369564,
-          "mono": 27174869509,
-          "tx": 1797869634853298,
-          "statement": 1797869634853298,
-          "wall": 1797869634855074,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869640369570,
-          "end": 1797869640561341,
-          "mono": 27175049296,
-          "tx": 1797869635054206,
-          "statement": 1797869635054206,
-          "wall": 1797869635055832,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869640561347,
-          "end": 1797869640768406,
-          "mono": 27175241074,
-          "tx": 1797869635259896,
-          "statement": 1797869635259896,
-          "wall": 1797869635261154,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869640768412,
-          "end": 1797869640963602,
-          "mono": 27175448138,
-          "tx": 1797869635455840,
-          "statement": 1797869635455840,
-          "wall": 1797869635457190,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869640963609,
-          "end": 1797869641144846,
-          "mono": 27175643335,
-          "tx": 1797869635631573,
-          "statement": 1797869635631573,
-          "wall": 1797869635632829,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869641144853,
-          "end": 1797869641354762,
-          "mono": 27175824579,
-          "tx": 1797869635847533,
-          "statement": 1797869635847533,
-          "wall": 1797869635849488,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869641354769,
-          "end": 1797869641533183,
-          "mono": 27176034495,
-          "tx": 1797869636023488,
-          "statement": 1797869636023488,
-          "wall": 1797869636024897,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869641533190,
-          "end": 1797869641729797,
-          "mono": 27176212916,
-          "tx": 1797869636212849,
-          "statement": 1797869636212849,
-          "wall": 1797869636214451,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869641729805,
-          "end": 1797869641904406,
-          "mono": 27176409531,
-          "tx": 1797869636396335,
-          "statement": 1797869636396335,
-          "wall": 1797869636397589,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869641904419,
-          "end": 1797869642137811,
-          "mono": 27176584146,
-          "tx": 1797869636624811,
-          "statement": 1797869636624811,
-          "wall": 1797869636626221,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869642137817,
-          "end": 1797869642335642,
-          "mono": 27176817543,
-          "tx": 1797869636826685,
-          "statement": 1797869636826685,
-          "wall": 1797869636828026,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869642335648,
-          "end": 1797869642544073,
-          "mono": 27177015374,
-          "tx": 1797869637019299,
-          "statement": 1797869637019299,
-          "wall": 1797869637020505,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869642544082,
-          "end": 1797869642744060,
-          "mono": 27177223809,
-          "tx": 1797869637230061,
-          "statement": 1797869637230061,
-          "wall": 1797869637231713,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869642744069,
-          "end": 1797869642923866,
-          "mono": 27177423795,
-          "tx": 1797869637410111,
-          "statement": 1797869637410111,
-          "wall": 1797869637411414,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869642923871,
-          "end": 1797869643107208,
-          "mono": 27177603597,
-          "tx": 1797869637600678,
-          "statement": 1797869637600678,
-          "wall": 1797869637602090,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869643107213,
-          "end": 1797869643289476,
-          "mono": 27177786938,
-          "tx": 1797869637780970,
-          "statement": 1797869637780970,
-          "wall": 1797869637782236,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869643289481,
-          "end": 1797869643501789,
-          "mono": 27177969207,
-          "tx": 1797869643476107,
-          "statement": 1797869643476107,
-          "wall": 1797869643477328,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869643501796,
-          "end": 1797869643750242,
-          "mono": 27178181522,
-          "tx": 1797869638223424,
-          "statement": 1797869638223424,
-          "wall": 1797869638224834,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869643750248,
-          "end": 1797869643906750,
-          "mono": 27178429974,
-          "tx": 1797869638392732,
-          "statement": 1797869638392732,
-          "wall": 1797869638394020,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869643906756,
-          "end": 1797869644073641,
-          "mono": 27178586482,
-          "tx": 1797869638559565,
-          "statement": 1797869638559565,
-          "wall": 1797869638560850,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869644073648,
-          "end": 1797869644232409,
-          "mono": 27178753374,
-          "tx": 1797869638716963,
-          "statement": 1797869638716963,
-          "wall": 1797869638718341,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869644232416,
-          "end": 1797869644402589,
-          "mono": 27178912142,
-          "tx": 1797869638889532,
-          "statement": 1797869638889532,
-          "wall": 1797869638890795,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869644402594,
-          "end": 1797869644641287,
-          "mono": 27179082320,
-          "tx": 1797869639117119,
-          "statement": 1797869639117119,
-          "wall": 1797869639118386,
-          "started": 1797869634499621
-        },
-        {
-          "epoch": 1,
-          "host": 1797869644641293,
-          "end": 1797869644833801,
-          "mono": 27179321019,
-          "tx": 1797869639314268,
-          "statement": 1797869639314268,
-          "wall": 1797869639315708,
-          "started": 1797869634499621
-        }
-      ],
-      "issues": [
-        [
-          18,
-          "offset discontinuity"
-        ],
-        [
-          19,
-          "database reversal"
-        ],
-        [
-          19,
-          "offset discontinuity"
-        ],
-        [
-          40,
-          "offset discontinuity"
-        ],
-        [
-          41,
-          "database reversal"
-        ],
-        [
-          41,
-          "offset discontinuity"
-        ]
+      "run": 2,
+      "AB": true,
+      "CB": true,
+      "close1008ms": [
+        1007,
+        2992
+      ]
+    },
+    {
+      "run": 3,
+      "AB": true,
+      "CB": true,
+      "close1008ms": [
+        1180,
+        2792
+      ]
+    },
+    {
+      "run": 4,
+      "AB": true,
+      "CB": true,
+      "close1008ms": [
+        2862,
+        3577
+      ]
+    },
+    {
+      "run": 5,
+      "AB": true,
+      "CB": true,
+      "close1008ms": [
+        1344,
+        3012
+      ]
+    },
+    {
+      "run": 6,
+      "AB": true,
+      "CB": true,
+      "close1008ms": [
+        2855,
+        3772
+      ]
+    },
+    {
+      "run": 7,
+      "AB": true,
+      "CB": true,
+      "close1008ms": [
+        1021,
+        1706
+      ]
+    },
+    {
+      "run": 8,
+      "AB": true,
+      "CB": true,
+      "close1008ms": [
+        987,
+        2784
+      ]
+    },
+    {
+      "run": 9,
+      "AB": true,
+      "CB": true,
+      "close1008ms": [
+        877,
+        2027
+      ]
+    },
+    {
+      "run": 10,
+      "AB": true,
+      "CB": true,
+      "close1008ms": [
+        868,
+        1719
       ]
     }
-  ]
+  ],
+  "sha256": {
+    "before.json": "2a995bc62e01f054bb6a3c314a0253ee87670c9511f8732c16fc0616363ba61f",
+    "mid3.json": "b94c48807db09174185c67fd04e79f5327afffe347ccfa80b71a0f6ec73d9db7",
+    "mid6.json": "c3b35c46cc629da430a5006497f4834bdf5602bae0325fa2d423941abf1dd5e6",
+    "mid9.json": "88f83b2c25cab4afa8bbbfa24b6c5ad72e9eb1b8c22a76f934c29b1e0e40043f",
+    "after.json": "d6f458983e1467051ce0d60b17cb775f1b61b98740986637def0192bd208fda7",
+    "final.json": "116fa6f958176f4b5f327c5d83b9d59dffd3cc4e062b0713400df49681937e3e",
+    "clean1\\Verify.result.json": "36fc01b69e4e0a8edbf2630e8eb2f68a625c583fa3b84ef3663a375f85638cf9",
+    "clean1\\Verify.log": "d98666c8c2468856b205823d5a9624f07e88e9e155174932bfd137183b78c6e9",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AccessTokensTest.xml": "5c33ec7060200e44cf93104c4f05dc57186e16c95c1a935fcb6d58c88fefda1f",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": "0206808640f06bed8e68e50f8929189483cf9072b89b47ae50c639ea577d0875",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AccountPasswordCheckTest.xml": "9a59df0ba34d6d8ad3d9b25b0467394760317815675a9acb1eec44d623a5700e",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AuthRestContractTest.xml": "d6abd65d0626c8e15386f2ac144b3afdb91fb119d286a1b3c4f5dfcba07cb513",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AuthRestUnavailableTest.xml": "b3548af40a3f48b76d44545baa60aea59936898e5c5de46221cd58fa3189aad1",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AvatarMultipartTest.xml": "a3b2ade7f02571e4b901849fac8874bdf78150dafac63c174285e858f3d8ec09",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.auth.PasswordVerificationTest.xml": "513a47a622702677a036a9d568a430cc942cf040f335c96aea184b6e970699cd",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.auth.PostgresAuthCandidateTest.xml": "cd3399f584125ece96bece4114866c7aaaae58c68b2fa77e2d2cdda185beef94",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.auth.SessionLifecycleTest.xml": "72a98e571a5d03395a5ec70a5e76035902f5b6a1b4761021a509872ae1bb90ac",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.groups.CommittedGroupAckTest.xml": "31e764927572538eda3493f67292b91947b6fed7bfa90932e333b58923c99b3b",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupClosureTest.xml": "dcc0aaa2d7c990054cd193d6f62fde9416f7af6bc4f91f209021979e2550fbe9",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupPostgresTest.xml": "3d7f29e99827331549553c06eb7ad8361dc5ae1027ab9f6e4c03ad73158cd32a",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupResourceJwtTest.xml": "b115128f85f7743c3d2b412483fe2544d4ca35ea9790f24d95cac021b89b5e5a",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupServiceTest.xml": "d34ccce26d9c4407aec209e07b20a54ce21fe0ee8fc50ac7d95f1f65b74214f4",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.media.LocalMediaStagingTest.xml": "cc59fd4cc9e9953a9d3553c7c0756f47b0db4cef2ecf2e83372032b502f95fb5",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": "bb313ea5f00d745ca47879061c1f4190c3602e382c4ff4e92a602792c56e039f",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.ContactsHttpPostgresTest.xml": "bce6945b11490a62570317d20f715b317934ae97b8e1cb7201eb9d699ac29714",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest.xml": "a0a2149b1bebc9f6937ec1e652ff19e72bca009d25f14203a77d0829446b2455",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.Day8FeatureFlagTest.xml": "bbce6b246200447367df8106a9bc0c5daba49355799ecf91cb054afb33a8d719",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectAttachmentFingerprintProposalTest.xml": "7584d9d4311913f3a1d18aabaa9d90a39031641446ad471698959d4804f5705b",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml": "ca87abc699ad5d221b0895d4cad77209f68704fdaae65be9e6ef94d1a0551f50",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectMessagingControllerTest.xml": "897f78b4c181b4c96389e13e364d0e93ef3174f4ad41f0289232b05e85e676f6",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectPostgresTest.xml": "05f0d9d18dbc0332eea9d2918b07e87b86c80bb02750dd680b3ecea02dab2ae6",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest.xml": "ef043c02d54f03de28592da82d05f36067784555873ff5ad3a4d4453f5b46c79",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": "952724fc50e504f319b998cb8c64e3b7ceb6cea738b82e7da911dcc256bff1f1",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRestCursorTest.xml": "c904095eb8665375a1b0a5460f9f0d930f5af1869ac932d7295910a80b039c97",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest.xml": "cf49fec3c899d079e1d29fa1f0cc98f798b7f253b68668846245017b27d0ce08",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRestRegistrationTest.xml": "c01c977212508ea8aa3ab1b329d43c23b55bcf8dd91eb2b2d67cd3a03544760e",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml": "0aed6d2244d8aa91b6caf908bc94cdf0f51d367a5dd61b7696e16f93c85de584",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml": "1a17fdea5300a9a8baea964483a9eb4bf681fdad13ceaac9ac6699fc6e8ef7a4",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.LeaseWindowTest.xml": "0b3e1aaa5efbbc4f1768100b4cc6df5d3ed953b1243149a3e6c93b278fe817a3",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest.xml": "9bf9ebe72c8a32263f69dbc20e791127aeac79c112390e436514e4db5946bba0",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.PackageCallsTest.xml": "10a719b3800a5ade1321c1442130a9c0aee0072fd4d621e2eaa6f19bc03df6cf",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest.xml": "4b98f7e375e2ebe3d4e556d0110e25eb676ae4adb7c14620afcab06b3f606b9e",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest.xml": "fe1b1f924369a14b84662bc7c290e0f6645e4ac0b21d7f822ed3331da431fd96",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.ServingSignalTest.xml": "0612a4ce8d6636f3ae3242df52c73ac0f0b1407fe97482ccd4cbdb71ef948200",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.TranslationProviderTest.xml": "8c8a026d9269d28bd63c93b6853f3d9757f9fb2e77c77c2d4ee08ac145066c4e",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.TurnLeaseTest.xml": "27be664ce9d9ab18b2cf8531119b8b79c9126ecc254f3e9ae865fbac5fa1a07b",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.IdentityCodeTest.xml": "ed23adbbf383f2f73fbf2f152d2c020f57309f65d0906dbd9f371aeef6929b6e",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.MessageRequestsTest.xml": "9298e8191530f2c1dfef05dbe5aac20cbeaf9d6c49eda80bb105ad467e05828c",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest.xml": "9d52e83221143dc5d8f97ce9673e3cc6ef893e6cb17db225620c57f884890775",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest.xml": "b3f37ffd20476a9912da6940bd5e3e33353de26cf225c43a8497e6d217072612",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityTest.xml": "c69f5791369af573e0fbe2997cd284cd02c272524372fb40f9b8b314a2696132",
+    "clean1\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.RelationshipPrivacyTest.xml": "c65e0b3bc3359f29a475d0a96a07363555acf1f6f20b960b1addabba30af4484",
+    "clean2\\Verify.result.json": "721b886b60b0c43e7ca8ae341d54d757279332d7af5dd455c12da74f38f79e15",
+    "clean2\\Verify.log": "eb1e42029bc0ed19bfd562c559b22de7beeb56ed57f4f6c731bbf749b84d535a",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AccessTokensTest.xml": "9146d34db9e9c00bc7414f696985afec200c59502f3029e68b275be3bb8f4a4c",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": "00d15e40b039c1b0bad7146f4d468c5772db98e817e61030009b3d1ddfddc17e",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AccountPasswordCheckTest.xml": "806c8ed58166c4068139f24a1a5d8076d0d49b27f7984f687bd0fe1ed250ee54",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AuthRestContractTest.xml": "c92bd3ed744db57d7deca4ba40754c71376a89d1994f3ae6028be6290ad3bcff",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AuthRestUnavailableTest.xml": "3a087aa49471ceab4f91536d3dab9ef2d6e4e93f71c25e7e7371dcb293adbab9",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AvatarMultipartTest.xml": "fec424f960360220045b5f4a1f7db7e332c5a54b98b00466cd3c82ca26281935",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.auth.PasswordVerificationTest.xml": "9f0847518051b2c0465254559341455c73854e2198e6dac9751a7d6c36b60476",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.auth.PostgresAuthCandidateTest.xml": "a064d767ce03358fd49f077cae452885acbb3c41425a79652db86dac2cd9506e",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.auth.SessionLifecycleTest.xml": "6fe50f5c1622686ef9c30300600bbe6cb81b248b33095fcfc5fe540f5e73e162",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.groups.CommittedGroupAckTest.xml": "9a2cdfbd80d70634fa3d4a755798b595d018c6243f839444a657d4a6acdacdee",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupClosureTest.xml": "477401df8fa700b9f8e57218c562b9c43accc1bc0539ff2916c4104ce28467a0",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupPostgresTest.xml": "181ce7b49ee60bd2b2ab0e9a52273884fce657a192c3a97df6df77fd12d469d8",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupResourceJwtTest.xml": "fa444da716e949ab25986e628d00c690e58671c220c3a21e953b064160936ad4",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupServiceTest.xml": "a226d252dafcb69f34b1dc6b0adbb8ec8739f5a8129c6101a1e4e5b7fda136f0",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.media.LocalMediaStagingTest.xml": "e640a1b5f30e730ced76f84e93c5b04cb7b1d3c953c7732d2aabb4a829189ca6",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": "fe9bd4d171a88417d6ba616019d6fb006a8a5c5ffa6650619fd17982b643298c",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.ContactsHttpPostgresTest.xml": "859f2a6c5c12cd2745a1d159f89084ab51e4634db24a285f1c3fafd72c23b065",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest.xml": "5667c4b068706466a9d93b90166fe391afaef93e2fe5f217fa81887001821979",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.Day8FeatureFlagTest.xml": "6465ab5798ba295597869b0f52d815cfebc1cedd7b680437105f383d54a21d4e",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectAttachmentFingerprintProposalTest.xml": "5132ad733e3320b028d913ca044bf4bc73a6e251034c5e538cf3d580bd75d6f6",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml": "e610d17b32829faac028577ce4878dce249b6caf59d1eecbd76bb7767f4546ba",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectMessagingControllerTest.xml": "af02b5af76aee5406de3a9fb9a3b6434477c85acd85fbbb675729b646ea0312f",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectPostgresTest.xml": "94688699ea52d5b0be90010f23de930f816072d91a73197747c104568637e235",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest.xml": "e9042b43cac9a80543b2a9ed03f355a2ee0c627e158916f568718a71bcabc328",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": "164e7822a489161dcbb292328ef260fd20ea4ef9165cda58d4acde1897f20ce4",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRestCursorTest.xml": "5b204378efb6b24321e198b0801587dabb09a6c1060f82b4f843a2e130625d36",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest.xml": "f2a316e96708f171c156172f945e5d2886162da296472d15292ce7eddad0d567",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRestRegistrationTest.xml": "5e3843cd25ac384aac7177285ada16f625e883f856ccd2e73b0e44511d310fe1",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml": "acac7d663f2eb26840aeaee1f75a46b6bb947e781369085b156922f372a893ba",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml": "46f46d9e344e5153dfce972386d4f5431dbbe81c74a4fdc96f2185b27b695a0a",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.LeaseWindowTest.xml": "9f06344c4cd01b69adf91dd05eefa6be4e5a7e0d2461a7e9cf136947b084c842",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest.xml": "0a3b1e347b639ce5087332f8b9b85b1e29fe2ba4b013cd65eb09a9009896a5db",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.PackageCallsTest.xml": "c7b79219c8fcd737a560d3641aae0fa3f6066f6c6589370a11faad01599e7c7b",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest.xml": "f5df338f9620e49bc6d2cd944bae60a240f2c8dd56a94146d5ce272be52fa617",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest.xml": "9dcc8e29ddea1c3e3fef55672285c09b7d40c00b0167365626ba683662969ccc",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.ServingSignalTest.xml": "e2ed369f15e7af5e9ff185150b29d0b30ce1653446107d0fafbf98d3fb2ab6b4",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.TranslationProviderTest.xml": "91b30f15d126257b76c3a6ff1f28a679f41bbc223c28f4f1d2d0a0baaa507870",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.TurnLeaseTest.xml": "89bf26f6997d79194ebef2bbf367d94df89cd41092904d55817312aa773434f1",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.IdentityCodeTest.xml": "b18cc1a0ff042f2d6fca69b9735cc36b1fe1ff4df2c1c79a5c55f750545df8f2",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.MessageRequestsTest.xml": "8537c5efbaacd15ac2636e76937f100a26a5e7c9395f8f55a76ec03974b1bba8",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest.xml": "6cd159d06d97c7d21937aa499957b546ef93cdc47148b7435c9304353347e558",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest.xml": "8f746cb8c1bb0ee1dc0949b3070a443dbec0dd99eae2e9ee0b997b9f9b783e4c",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityTest.xml": "b799241daa3a92e4bd467e2797ee850cb9173dbaf81e476f93d52dc70d581614",
+    "clean2\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.RelationshipPrivacyTest.xml": "0848679388a4f8ee82221071aa23dab130b44e8af8b944ca5aa482296c5fae8c",
+    "clean3\\Verify.result.json": "6a95005aac9eedf501629356395fb1bf2db388ed263887d6a6f2a443b1bcbaaf",
+    "clean3\\Verify.log": "0e4ec30c03a9903bef6bdd82d3e28a3462fdea4dafec02114c466bdc89176880",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AccessTokensTest.xml": "ebe12982d154145225475267edeb4689869a79d76ec713ed98aaf4a075d23ef1",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": "79d2063a118288e2df2db2f6a0f4d54a9a3e2b9d1888408042ccdf05674539bc",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AccountPasswordCheckTest.xml": "9398fb34b3df174375a730ddf57f4c9a421b324b656f88583523ef8de97bac9f",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AuthRestContractTest.xml": "45b9472a22192e30d8e8b58e2000b780a8354999ae31a81599ac3893450975d8",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AuthRestUnavailableTest.xml": "83c8f9af466f14630008c3e85902aab6a44dd248d774cb0782f70ba6fe17f64f",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.auth.AvatarMultipartTest.xml": "27ccfb745d710400bc1ec3352b07b5f6d1f34e2aacba5c31db75da531b87dfd3",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.auth.PasswordVerificationTest.xml": "7597a0fde5e513843b661e72a04e49767a756afbb3db97b8a6abd2c3bf5ff940",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.auth.PostgresAuthCandidateTest.xml": "2a3361ab97304faa96ce48e3944f6221d7ca8aa30f4a4229403841f2350b405d",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.auth.SessionLifecycleTest.xml": "1e383c30678cba88d3840d7a7517e817f02e76d54d6c47f8cd88299d76027b02",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.groups.CommittedGroupAckTest.xml": "85284ef1d98d35fcae06b3e740c0837ccadb8e66e25609ede4605aa77fe609ea",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupClosureTest.xml": "0745af1ac08ef430e91f7b19a87585d79cda9411873aadf3bde24e36daa76b6f",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupPostgresTest.xml": "7cc9d6da9fda21159b2eae493ba2efdeed70abaf61bc85ed73923dbb6a4d59d6",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupResourceJwtTest.xml": "71b362a4e89e30b4f52158a264d031f2a96eda58e415c7eb49d2277f936335e2",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.groups.GroupServiceTest.xml": "7933fe3047487776e7e88b7c06eb62ccb9657d6828ce85b3bf06282d64f7c6ff",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.media.LocalMediaStagingTest.xml": "d83b9a3014eb062c5c1816c42cbdd4031c92d86ecd2166d2e0fbd2c905302ec2",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": "579e98c121a34f110d4c137d166b55b795390c938ba45932b6c4fdf7b3f104c5",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.ContactsHttpPostgresTest.xml": "9e44277ce65249bbb1772d17cd7d46261fe455f596ac6a8280f84929315ef56f",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest.xml": "90846c7fcd053be26ddc05a7bcf7e15de68293233885e2b797b971ab23bd58f3",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.Day8FeatureFlagTest.xml": "543c92f7d57d8525c0f58c58512a9660b23c1801f2ec644b288f18056a35dba9",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectAttachmentFingerprintProposalTest.xml": "e5b193c6b24e69f6dfb38ee8cb246522c10430c594992ae5c21d10dd3115ee06",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml": "8aaf19d37ac2495deff93e4fb353a7cd0ab3e64a4e55c41fda8d192e1a1b4373",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectMessagingControllerTest.xml": "16b6e996462e9dfbc73456aea149b56167116b63d4a0240bb7f7843f4595d35d",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectPostgresTest.xml": "e2ab704f6e64a9917b958f72414dc5e8724098452ea70a1988265661455c3e75",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest.xml": "fe1dcd5db8910230145552a8795cb874b5111f1004d4b994967953edbdc20b44",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": "5eaeb7892c6d3c9f486032aeeaeaa7289f4d15004f46927642f06a3a204d5c32",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRestCursorTest.xml": "350459d61dbbdb30488ae830d2f6dc8d78ebfc4fb70eac45dafd334041f43d2d",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest.xml": "5ceb9403ee970a146ac6457d305b314e0c754e881f6e1c7becab9e74f8a2ce03",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.DirectRestRegistrationTest.xml": "d2bbb8ec0252b75d8b50caeefe2be729c581effc8c66610fe51c2e9ab3518bec",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml": "410fc65249e4cf11451768d472f042bb4096a7d809c96bffeb546c7b1182660b",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml": "bcf2da5daf6fac1b17e1a90931b83aa6918326105acab18e415f40f26c26576c",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.LeaseWindowTest.xml": "7a71f2059f7b334ad08aab35c0bc7de105c26f7a12ebc32aba15719fe567fba3",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest.xml": "ce8f7d361afe396b131cfcbc969eafa40b8fe797b4f6fce25ae726141f25b72b",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.PackageCallsTest.xml": "cdea987e3164f4c73155a96e59b32e96c56b0a7bd4680ce77c79bd748269f5e7",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest.xml": "fae77c9e694a05f800e11be1447a741f3999f019a330bab1b000e6ae0576fc70",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest.xml": "5f23161fd3cfd067e5b6d55136a6cf3b5c86e47c198734924ce4951fea750357",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.ServingSignalTest.xml": "a5daa4dfc1fa8efc442e85fdd1eb7c0104f53a6740dd2ba98e315ef1d2a77d96",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.TranslationProviderTest.xml": "b0dda9362b5c69f723fd7308f293e8b9e485075196f4f8899a9e824672e980d8",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.messaging.TurnLeaseTest.xml": "eccb8d2f4c68bed632f0e43c6199b503a21c8f03fcd01461770ecc3eab86ca8c",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.IdentityCodeTest.xml": "48c1bfe8d98975bacd28f54caccc494e2aa59a33855d4667c25fdc93d64a0e29",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.MessageRequestsTest.xml": "6d5d7e038f1970e97d01cb6a51315bee6954c6bc2fa8f47f39d53f1f22f13614",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest.xml": "e1a31bef75a7995bf2ed68d7b99117aa6548a29cb191bc46e51e51702ddd5a09",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest.xml": "ad1fb8beb9d48b22258fd0f12e93c7db5e6299fd521abeb31eee8116392cf545",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityTest.xml": "3dc01dd9fcfc2520814b6c2dc31b2d4882e3ef2ebde310f76a46365e1755cb41",
+    "clean3\\Verify-xml\\TEST-com.nexa.chat.backend.privacy.RelationshipPrivacyTest.xml": "ff91160c8151a222338fd7397aaecedc7ea18bb14cd653d3bfe6f1dfa36e20fa",
+    "results.txt": "daece56433b5c7ab582b02d2fd043739e5c4bd57a1460ab0866452e945cb8729",
+    "a1.log": "e16dab74fdbfa71dd21304652345c4e2c357f62df703261a67103b114d0ff2a6",
+    "b1.log": "a83eb914ce23bb8e06ad2a5244bea397a06627fae2ecae4e1066fdfa73e24a27",
+    "start1.log": "1d9a74c0bdca75795fc6eef3c99bbba183d83183511bcfe689cd08d7e1a8bc85",
+    "stop1.log": "a18bded43e2bcf130aac49f55896ffa21c60f4d5063103253da82af45659db18",
+    "a2.log": "250ac1630e1dc811b395abe51eafa9dba2af835e991be95f30436cba356ec9f1",
+    "b2.log": "8fba9d211d2040530b487ff8d8bf2aafc05203cc96b13f5065867f4a4416b958",
+    "start2.log": "d9d497bb53f579e7633ad70bf84bc97348879181f06ef3c564e4c66cb42eef17",
+    "stop2.log": "43eda7a8c7d7f08d9f97eacbe2a7f674d605869f84945b7871f593cdc2a10a87",
+    "a3.log": "24088f908ab54026100ee77868df505b0e867d35acf541a13f0622beb13fe61f",
+    "b3.log": "35b90bb9cf5fa55975aae9effdcc25769d0e3cf5e2ce342b109406982097b60c",
+    "start3.log": "ad64e45bae3dd64bddca93f38578193bd5421172cafa18d5294e8b59b59fcdee",
+    "stop3.log": "d241cb96ace859d3fba82640396591282b8b93256cb5bd4d00ebbaa93e664665",
+    "a4.log": "5b1da65e66807818c00d5f134deeaddfc9131033637b352d80271c14e8fd7da8",
+    "b4.log": "f3ef785aa1ddebf0cd2458a14ca553ac014ea92c26669feb00fd4cabe3f47403",
+    "start4.log": "c1aedbfb0553df0a6f2f3c7d368d476a73e0df1471fe51c28a73e93e1da37900",
+    "stop4.log": "afb2f40f34d38b9a6c5c9bed988bad167f071ed0d15214b35f78c688ac970ab8",
+    "a5.log": "80adb3fa3e863e92ab43a33dfe51af0864faf07c2ab6b0069ff00c69695258ee",
+    "b5.log": "4161a52ae6a32a3464b120f1133f0058cfe4c962340590b74345e4b3bc83217c",
+    "start5.log": "21f936978ca0dfd196cdf05ca1bd658eaecdc6c0d1f3441152ca2be1608ec6d5",
+    "stop5.log": "f3c44814d7a7c38660212518be901f83c518ea4407a622c1ed721e8f38b2e813",
+    "a6.log": "648a89575b62e55c3dc31425a3b6ff3b19d4b83bbd7bc80f600185f0c36077e6",
+    "b6.log": "61c71daa8dd7461fe7444e29110720590883b5110679a7adde73ccf076488d65",
+    "start6.log": "6c6df8c4f7a1dfae01eee10abbb96c7cefba35b3d62f2c375ff1fd6fcba79af8",
+    "stop6.log": "3d2dd1e5fdd84d837614a8308a4d30f4b65887b4ffc28c00c95e206167542dab",
+    "a7.log": "fd3693e56c8abc7a161deb692bf3234adc3c6402abd08001a9f04761f71d103d",
+    "b7.log": "d92a40a0321ed5d3a3a44e5e27a8788f9234f4f0746c2d2b898f1d3731204a00",
+    "start7.log": "0782fe6e2bbcec078119b3836d8f5bc4aa1672f4baec8b3e1f7c79c858f786c7",
+    "stop7.log": "3ebc2aa49e1ca11efb8f0f04f3ec5e0d44dce3f0663a9bf509af1ec9fb4c07cc",
+    "a8.log": "8a5763c7718ec59050fafec55d2eae7488249fd3f54b551621523b7537b4ebab",
+    "b8.log": "40ac392edf21166f60538ab4f452e494220bfce75f3d9881166d4a1a3755bb42",
+    "start8.log": "92de7f4eb80edf361f4a545c45b0e97b806e549838f4e643622a0421a6119100",
+    "stop8.log": "a8459092743b4b9c0b25e5a46466f57d444598967d8cb5f979386b6279792ca9",
+    "a9.log": "46876751ca29f1b0bb4b0d24c3f0bf5d7f68ad39cc06274b9da40ade529f6999",
+    "b9.log": "3f597c3ec85ecbc8766ae8a3ace579028d4137351519fd364f69e0234d52b88d",
+    "start9.log": "175be10b5b7e5753f5a8451b2d3f50765ee4612e52b79e711f409a023d09d22f",
+    "stop9.log": "efafa5918262a477c8fa0aed02175f211bc0d90c10c75b481eb78a3c34d33e76",
+    "a10.log": "4cc412e80f0ce2acf6f937e8e3c375e8a2c92ea6726c763ea6e883ac326b2d2d",
+    "b10.log": "ec9f9581194bc3bb42666dfbed94e8333a74e8b88dbd990cccb2c4b2bd01a6ec",
+    "start10.log": "5dd043fa3ac09305810e6bd1682218356ba29c32c934f755b8cda488390f4935",
+    "stop10.log": "8cc1a0e9e0c1d5517a657fa38874e6531a0dba0bde288ff93500ee70f6d9cb9e"
+  },
+  "verdict": "BACKEND_BLOCKERS_CLOSED_ANDROID_ACCEPTANCE_PENDING",
+  "tree": "b95d2c87a0cab67cf93094cf97a18b6cd1702254",
+  "windows": "not synchronized",
+  "clockScope": "288 samples in regression window only. Zero reversals or reported issues.",
+  "artifacts": {
+    "retest.zip": "bfab97a300d98ac0dc0db57de0a58fb3db5fd548220eb371885f6cc75725a445",
+    "nexa-tv3-v4.jar": "7665a78d358f85970e52aa0223a73d1f889f6126434960bf71b840113204f9cb",
+    "verified.json": "06c5fb36cb21c150825f13562ee5cbbcc3b98073568c70bd65297fdf55bd437b"
+  },
+  "portable": {
+    "launch.ps1": "fdb106a22b358c6bc3015c175631374d8b05aaeec5cebaa288af028347f7dbc3",
+    "SHA256SUMS": "0aba3252f30c33298416d54e0da3ceda134b301bd03071fb8bd1c90d452e8821",
+    "docs/architecture/tv3/final-runtime/runtime/start.ps1": "f5c8bba5a18a1224178665a8df441b8e96dac8d9e904bb29f479620248ef3a4a",
+    "docs/architecture/tv3/final-runtime/runtime/stack.py": "1533437c7fa93cbb1f9e0a0d9b83c9fa33ad78f0f0e1cc5e1b062025c9c399bf",
+    "docs/architecture/tv3/package2/a/visibility.py": "4f6ac65670a494ab37e7ed60c38ff09826867bf55a4a34dcc8f0fe4cedddb572",
+    "docs/architecture/tv3/package2/b/proof_runner.py": "3a30aec0719bd63b2be96aed096c2efc1c5ed017dc4309b38c8bb6145667746f"
+  },
+  "runtime": {
+    "appHeartbeatSeconds": 3,
+    "replicaHeartbeatSeconds": 3,
+    "legacyHeartbeatSeconds": 15,
+    "isolated": true,
+    "public": false,
+    "production": false
+  }
 }
