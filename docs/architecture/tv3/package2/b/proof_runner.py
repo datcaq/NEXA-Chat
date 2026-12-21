@@ -99,7 +99,7 @@ def denied(*args):
     except TimeoutError:return
     raise AssertionError()
 
-def accept():
+def accept(retirement_only=False):
     global step
     from types import SimpleNamespace
     import websocket
@@ -113,39 +113,47 @@ def accept():
         data=two.request("POST",api+"auth/login",status,body={"phoneE164":number,"password":password})
         if status==200:values.extend([data["accessToken"],data["refreshToken"]])
         return data
-    def observe(user):
+    def observe(user,node):
         check(one.request("GET",api+"users/me",200,user)["id"]==actor)
-        ws=websocket.create_connection("wss://"+two.origin.netloc+"/realtime",socket=two.tls(),timeout=16,
+        ws=websocket.create_connection("wss://"+node.origin.netloc+"/realtime",socket=node.tls(),timeout=16,
               subprotocols=["nexa.premium.v1"],suppress_origin=True,header={"Authorization":"Bearer "+user})
-        two.frame(ws,"connection.ready")
+        node.frame(ws,"connection.ready")
         return ws,one.request("POST",api+"identity-codes",200,user)["opaque"]
-    def retired(user,witness):
+    def retired(user,witness,deadline=None):
         nonlocal one
         ws,opaque=witness
         one.request("GET",api+"users/me",401,user)
         check(sql(f"select count(*) from nexa_auth_candidate.sessions where user_id='{actor}' and revoked_at is null")=="0")
         check(sql("select retired_at is not null from p2_identity_codes where digest=decode('"+hashlib.sha256(opaque.encode()).hexdigest()+"','hex')")=="t")
         # The preconnected TLS socket retains its own HTTP timeout.
-        ws.settimeout(32)
+        budget=32 if deadline is None else deadline-time.monotonic()
+        check(budget>0)
+        ws.settimeout(budget)
+        ws.sock.settimeout(budget)
         opcode,data=ws.recv_data()
         check(opcode==websocket.ABNF.OPCODE_CLOSE and int.from_bytes(data[:2],"big")==1008)
+        if deadline is not None:
+            elapsed=time.monotonic()-deadline+12.5
+            print("PHONE close 1008 observed ms",round(elapsed*1000))
+            check(elapsed<=12.5)
         ws.close()
     step="expiry"
-    since=arm("RESET")
     def request():one.request("POST",api+"auth/recovery/request",202,body=dict(phone=old))
-    request()
-    expired=proof("RESET",since)
-    values.append(expired)
-    check(sql(f"update p2_account_challenge set expires_at=clock_timestamp()-interval '1 second' where actor='{actor}' and purpose='RESET' returning 1")=="1")
-    denied("RESET",since)
-    two.request("POST",api+"auth/recovery/reset",400,body=dict(token=expired,password=pw))
-    end=time.monotonic()+24
-    while sql("select count(*) from p2_recovery_intake")!="0":
-        check(time.monotonic()<end)
-        time.sleep(.3)
+    if not retirement_only:
+        since=arm("RESET")
+        request()
+        expired=proof("RESET",since)
+        values.append(expired)
+        check(sql(f"update p2_account_challenge set expires_at=clock_timestamp()-interval '1 second' where actor='{actor}' and purpose='RESET' returning 1")=="1")
+        denied("RESET",since)
+        two.request("POST",api+"auth/recovery/reset",400,body=dict(token=expired,password=pw))
+        end=time.monotonic()+24
+        while sql("select count(*) from p2_recovery_intake")!="0":
+            check(time.monotonic()<end)
+            time.sleep(.3)
     step="reset"
     user=login(old,credentials[old])["accessToken"]
-    witness=observe(user)
+    witness=observe(user,two)
     since=arm("RESET")
     request()
     code=proof("RESET",since)
@@ -159,16 +167,20 @@ def accept():
     step="phone"
     current=login(old,pw)
     user=current["accessToken"]
-    witness=observe(user)
+    witness=observe(user,two)
+    peer=login(old,pw)["accessToken"]
+    local=observe(peer,one)
     since=arm("PHONE")
     one.request("POST",api+"users/me/phone/request",202,user,dict(phone=new,password=pw))
     denied("PHONE",since,str(uuid.uuid4()))
     code=proof("PHONE",since,current["sessionId"])
     values.append(code)
     two.request("POST",api+"users/me/phone/confirm",204,user,dict(phone=new,token=code))
+    deadline=time.monotonic()+12.5
     denied("PHONE",since,current["sessionId"])
     step="phone retirement"
-    retired(user,witness)
+    retired(user,witness,deadline)
+    retired(peer,local,deadline)
     login(old,pw,401)
     user=login(new,pw)["accessToken"]
     check(one.request("GET",api+"users/me",200,user)["id"]==actor)
@@ -179,7 +191,7 @@ def accept():
     step="log scan"
     logs=run(*docker,"logs","--no-color","app","replica","legacy")
     check(not any(value.encode() in logs for value in values))
-    print("PASS expiry reset replay wrong session change phone UUID old login rejection QR sessions WSS and JVM secret scan")
+    print("PASS", "natural retirement" if retirement_only else "expiry", "reset replay wrong session change phone UUID old login rejection QR sessions WSS and JVM secret scan")
 
 if __name__=="__main__":
     step="isolated binding"
@@ -187,6 +199,7 @@ if __name__=="__main__":
         check(__debug__)
         bind()
         if sys.argv[2:]==["accept"]:accept()
+        elif sys.argv[2:]==["retirement"]:accept(True)
         elif sys.argv[2]=="android":android(*sys.argv[3:])
         else:raise ValueError()
     except Exception as exc:

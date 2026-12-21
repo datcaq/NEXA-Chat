@@ -59,6 +59,11 @@ if serving:
         flags=svc["environment"]
         if key!="legacy" and "--premium" in sys.argv:
             if "--package2" in sys.argv:
+                # Session revalidation must fit the 12.5 s client observation budget.
+                old = "--nexa.messaging.direct-wss.heartbeat-seconds=15"
+                if len(svc["command"]) != 1 or svc["command"][0].count(old) != 1:
+                    raise RuntimeError("Unexpected Package 2 heartbeat configuration")
+                svc["command"][0] = svc["command"][0].replace(old, old[:-2]+"3")
                 if __import__("os").environ.get("NEXA_LOCAL_ACCOUNT_PROBE")=="1":
                     if key=="app":
                         (root/"dispatch-key").write_bytes(secrets.token_bytes(32))
