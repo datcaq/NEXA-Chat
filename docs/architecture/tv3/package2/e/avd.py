@@ -8,7 +8,7 @@ assert __debug__ and re.fullmatch(r"emulator-\d+",serial)
 assert not any(os.environ.get(k) for k in ("ADB_SERVER_SOCKET","ANDROID_ADB_SERVER_ADDRESS","DOCKER_HOST"))
 cfg=yaml.safe_load((root/"compose.yaml").read_text())
 assert cfg["name"].startswith("nexa-day7-p0serv-")
-assert cfg["services"]["sfu"]["ports"]==["127.0.0.1:37881:37881/tcp"]
+assert cfg["services"]["sfu"]["ports"]==["127.0.0.1:37881:37881/tcp","127.0.0.1:37882:37882/udp"]
 assert "127.0.0.1:446:447" in cfg["services"]["proxy"]["ports"]
 adb=["adb","-s",serial]
 def shell(*args):

@@ -14,6 +14,11 @@ $evidence=$runtime
 New-Item -ItemType Directory -Path "$runtime/public/.well-known","$runtime/tls" | Out-Null
 Copy-Item -LiteralPath $Artifact -Destination "$runtime/backend.jar"
 $san='DNS:nexa-stage.test,DNS:localhost,IP:127.0.0.1,IP:10.0.2.2'
+# TV2 native WebRTC also checks the emulator host literal as a DNS name.
+# Keep the IP SAN and normal CA verification on both client paths.
+if ($Package2 -and $env:NEXA_LOCAL_AVD_PROBE -eq '1' -and $env:NEXA_LOCAL_TURN_PROBE -eq '1') {
+    $san += ',DNS:10.0.2.2'
+}
   @('[req]','distinguished_name=req_dn','[req_dn]') | Set-Content -Encoding ascii "$runtime/tls/openssl.cnf"
   & openssl req -config "$runtime/tls/openssl.cnf" -x509 -newkey rsa:2048 -nodes -days 7 -subj '/CN=NEXA Day 7 Disposable CA' `
      -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' `

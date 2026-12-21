@@ -141,10 +141,10 @@ if serving and "--package2" in sys.argv and __import__("os").environ.get("NEXA_L
     caddy+="https://nexa-stage.test:446 {\n tls /run/tls/cert.pem /run/tls/key.pem\n reverse_proxy sfu:7880\n}\n"
     if __import__("os").environ.get("NEXA_LOCAL_AVD_PROBE")=="1":
         # The SFU has only one IPv4 interface. Its private ICE address is also
-        # Android Emulator's host alias. Forward ICE TCP on loopback.
+        # Android Emulator's host alias. Forward ICE TCP and UDP on loopback.
         config["networks"]["avdmedia"]={"ipam":{"config":[{"subnet":"10.0.2.0/29"}]}}
         services["sfu"]["networks"]={"avdmedia":{"ipv4_address":"10.0.2.2"}}
-        services["sfu"]["ports"]=["127.0.0.1:37881:37881/tcp"]
+        services["sfu"]["ports"]=["127.0.0.1:37881:37881/tcp","127.0.0.1:37882:37882/udp"]
         proxy["networks"]["avdmedia"]={}
         proxy["ports"].append("127.0.0.1:446:447")
         service=yaml.safe_load((root/"service.yaml").read_text())
