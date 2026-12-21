@@ -37,6 +37,10 @@ python "$p/e/avd.py" $rt emulator-5582 "$rt/avdpeer" --video --logout
 
 The probe builder adds TCP4 to the default UDP4 Pion network list in a temporary hash-checked SDK copy. Allow UDP and TCP candidates. TCP-only previously worked with Pion but did not deliver Android remote media. The native probe is a standalone Linux amd64 process inside the AVD. Its two peers receive scoped tokens via stdin and use the per-run CA. It checks synthetic RTP reception, cutoff and room shutdown. TV2 must still bind GroupSfuHttp to a native Android LiveKit client using the trusted run CA for both signaling and validation. Do not disable TLS checks. Retire the client locally on authority loss. Verify actual APK rendering, microphone, camera, reconnect and track cleanup separately. See ../b/PROOF-HANDOFF.md before consuming fixture C. The host acceptance probe and TV2 proof harness each require a separate fresh C account.
 
+## Clock gate
+
+Run `python docs/architecture/tv3/package2/clock_preflight.py NEW_REPORT_PATH` from the extracted root before and after acceptance. Use a new path each time. This checks an isolated PostgreSQL 16.16 instance over a restart. A nonzero status blocks stable certification. Continue only private diagnostics. Do not change host or shared VM time to pass. Preserve every failure. Use an exclusive synchronized Docker host for acceptance. Do not interpret a clean short sample as a guarantee against later clock reversal.
+
 ## Native Android acceptance on TV2 ae7243bcb9e9893be30d02e7093a5ecf577a5d39
 
 Use a fresh disposable run with the five opt-in variables above. Use an exclusive Windows AVD on 5582. No other apps or tests should use this proxy. The finalRelay harness intentionally restarts only this run's Caddy on CUT_PROXY_NOW. It verifies the JAR digest on both replicas and the installed APK digests. Build the two APKs in a separate unmodified TV2 checkout with JDK 21 and the Android SDK.

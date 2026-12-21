@@ -2,6 +2,7 @@
 import os,re,time,json,subprocess as sp,sys,threading,hashlib
 from pathlib import Path
 import yaml
+from datetime import datetime, timezone
 assert __debug__ and not any(os.getenv(k) for k in ['DOCKER_HOST','ADB_SERVER_SOCKET','ANDROID_ADB_SERVER_ADDRESS'])
 root=Path(sys.argv[1])
 mode=sys.argv[2]
@@ -67,7 +68,9 @@ def interrupt():
    run(['docker','restart','-t','0',project+'-proxy-1'])
    return
   stop.wait(.35)
-start=int(time.time())
+# Anchor the marker to device time; host time can differ after resume.
+start=int(run(adb+['shell','date','+%s']).strip())
+print('host UTC',datetime.now(timezone.utc).isoformat(),'device epoch',start,flush=True)
 if mode=='finalRelay':threading.Thread(target=interrupt,daemon=True).start()
 try:
  cmd=['shell','am','instrument','-w','-r','-e','class','com.nexa.chat.feature.messaging.realtime.GroupLifecycleExecutableTest#twoClientsAppAndReplica','-e','tv2GroupCandidate','true','-e','tv2Mode',mode,'com.nexa.chat.test/androidx.test.runner.AndroidJUnitRunner']
@@ -81,9 +84,10 @@ try:
     print(m)
   if 'New selected connection' in line:
    print('pair',re.findall(r'(?:host|relay|prflx|srflx):(?:tcp|udp)',line))
- for token in ('candidate error 701','received ICE rev=13','received ICE rev=14','New selected connection','DTLS handshake complete','CUT_PROXY_NOW','CA and IP SAN verified','checking issued certificate','37881','P2Relay','NativeGroup','TCP connect failed','Connection refused','SSL handshake failed'):
+ for token in ('Renewed lease','remote disconnected and sinks stopped','candidate error 701','received ICE rev=13','received ICE rev=14','New selected connection','DTLS handshake complete','CUT_PROXY_NOW','CA and IP SAN verified','checking issued certificate','37881','P2Relay','NativeGroup','TCP connect failed','Connection refused','SSL handshake failed'):
   print(token,log.count(token))
  if mode=='finalRelay':
+  assert log.count('Renewed lease')>=2
   assert 'CA and IP SAN verified' in log and 'CUT_PROXY_NOW' in log
  else:
   assert 'decoded ms=' in log and 'remote disconnected and sinks stopped' in log

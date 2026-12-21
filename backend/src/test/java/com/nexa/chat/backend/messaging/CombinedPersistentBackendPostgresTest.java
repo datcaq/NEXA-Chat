@@ -2054,6 +2054,28 @@ class CombinedPersistentBackendPostgresTest extends DirectRestPostgresTest {
     return http.postForEntity(messagesPath(ab),new HttpEntity<>(json,h),JsonNode.class);
   }
 
+  @Test void settlementClockReversalAndExpiryNeverSpendSequence() throws Exception {
+    Actor a=login("+12025552391"),b=login("+12025552392");
+    var ab=wireOpen(a,b);
+    UUID key=UUID.randomUUID();
+    UUID future=mediaUpload(a,ab,"ahead"),expired=mediaUpload(a,ab,"past");
+    // Only these two new disposable fixtures. Leave their deadlines untouched after denial.
+    assertEquals(1,jdbc.update("update media_candidate_uploads set created_at=clock_timestamp()+interval '5 minutes' where id=?",future));
+    assertEquals(1,jdbc.update("update media_candidate_uploads set created_at=clock_timestamp()-interval '25 hours', upload_expires_at=clock_timestamp()-interval '1 hour' where id=?",expired));
+    for(UUID id:java.util.List.of(future,expired)){
+      assertEquals(404,sendMedia(a,ab,key,id).getStatusCode().value());
+      assertEquals(0,storage.watermark(ab.conversation()));
+      assertEquals(0,messages(ab));
+      assertEquals(1,jdbc.queryForObject("select count(*) from media_candidate_uploads where id=? and message_id is null",Integer.class,id));
+    }
+    UUID valid=mediaUpload(a,ab,"normal");
+    var first=sendMedia(a,ab,key,valid);
+    assertEquals(201,first.getStatusCode().value());
+    assertEquals(first.getBody(),ok(sendMedia(a,ab,key,valid)));
+    assertEquals(1,storage.watermark(ab.conversation()));
+    assertEquals(1,messages(ab));
+  }
+
   @Test void settlementReplayLiveAndHistory() throws Exception {
     Actor a=login("+12025552301"),b=login("+12025552302");
     var ab=wireOpen(a,b);

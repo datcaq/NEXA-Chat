@@ -60,6 +60,14 @@ class AccountChallengesPostgresTest {
     assertNotNull(user);
   }
 
+  @Test void recoveryCannotConsumeFutureProof() {
+    assertTrue(service.request(null,phone,null));
+    assertEquals(1,db.update("update p2_account_challenge set created_at=clock_timestamp()+interval '30 seconds' where actor=?",id));
+    assertFalse(service.consume(null,secret,UUID.randomUUID().toString()));
+    assertTrue(db.queryForObject("select revoked_at is null from nexa_auth_candidate.sessions",Boolean.class));
+    assertEquals(1,db.queryForObject("select count(*) from p2_account_challenge where actor=?",Integer.class,id));
+  }
+
   @Test void recoveryRace() throws Exception {
     assertFalse(service.request(null,"+12025550159",null));
     assertTrue(service.request(null,phone,null));

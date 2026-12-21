@@ -375,6 +375,9 @@ class DirectResponseAdmissionPostgresTest {
           where a.datname = current_database()
             and ? = any(pg_blocking_pids(a.pid)) and a.wait_event_type = 'Lock'
             and l.locktype = 'advisory' and not l.granted
+            -- Activity text and the lock manager are separate snapshots. Require
+            -- the same wait and lock statement in one poll, within the original deadline.
+            and position('pg_advisory_xact_lock' in a.query)>0
             and l.classid::bigint = ? and l.objid::bigint = ?
           """, (rs, row) -> new Blocked(rs.getInt(1), rs.getString(2)),
           holder.pid(), PAIR_LOCK_NAMESPACE, key);
