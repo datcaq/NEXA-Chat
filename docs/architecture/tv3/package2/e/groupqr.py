@@ -3,6 +3,22 @@ from pathlib import Path
 from threading import Barrier
 assert __debug__
 src=Path("docs/architecture/tv3/final-runtime/runtime/serving_probe.py").read_text()
+import sys
+if "--after-block" in sys.argv:
+    exec(src.split('caps="/api/v1/capabilities"')[0])
+    assert not config["services"]["db"].get("ports")
+    pending=sql(f"""select q.opaque from p2_group_qr q join group_invitations i on i.id=q.invitation_id
+      where i.inviter_user_id='{ids[0]}' and i.invitee_user_id='{ids[1]}' and i.status='PENDING'
+      and not q.retired and q.issued_at+interval '300 seconds'>clock_timestamp()
+      order by q.issued_at desc limit 1""")
+    assert pending
+    for node,action in [(one,"preview"),(two,"confirm")]:
+        node.request("POST","/api/v1/group-invitations/qr/"+action,404,b,{"opaque":pending})
+    assert sql(f"""select count(*) from p2_group_qr q join group_invitations i on i.id=q.invitation_id
+      where q.opaque='{pending}' and i.status='PENDING' and not q.retired
+      and q.issued_at+interval '300 seconds'>clock_timestamp()""")=="1"
+    print("PASS live pending QR denied after relationship block")
+    sys.exit(0)
 exec(src.split("first=row(legacy)")[0])
 assert not config["services"]["db"].get("ports")
 assert config["services"]["app"]["environment"]["NEXA_PACKAGE2_GROUP_QR_ENABLED"]=="true"
@@ -83,3 +99,7 @@ with ThreadPoolExecutor(2) as pool:
     outcome=list(pool.map(compete,[True,False]))
 assert (outcome,count()) in [([204,404],0),([404,200],1)]
 print("PASS revoke/confirm serialized",outcome)
+if "--before-block" in sys.argv:
+    pending=prepare()
+    assert one.request("POST",scan+"preview",200,b,pending)["groupId"]==gid
+    print("PASS pending QR authorized before block")
