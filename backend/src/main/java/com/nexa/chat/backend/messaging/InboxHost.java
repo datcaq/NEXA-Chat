@@ -78,12 +78,10 @@ final class InboxHost {
       }
       var page = pages.page(actor, scopes, filter, limit, token,
           enabled ? new RecipientProgress(this) : null, states, partition);
-      var titles = new HashMap<UUID,String>();
-      scopes.forEach(scope -> titles.put(scope.conversation(), scope.title()));
       return new Result(page.items().stream().map(row -> {
         var state = states.get(row.conversation());
         return new Item(row.conversation(), row.type(),
-          titles.get(row.conversation()), row.visibleUpdatedAt(), row.lineage(), row.visibilityRevision(),
+          row.admittedTitle(), row.visibleUpdatedAt(), row.lineage(), row.visibilityRevision(),
           row.last(), null, state == null ? null : state.unread(), state == null ? null : state.sequence());
       }).toList(), page.next(), page.snapshotRevision());
     });

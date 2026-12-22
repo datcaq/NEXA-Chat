@@ -22,7 +22,7 @@ final class InboxProjection {
     @Override public String toString() { return "Preview[redacted]"; }
   }
   record Row(UUID conversation, String type, UUID lineage, long visibilityRevision,
-             Instant visibleUpdatedAt, Preview last) {}
+             Instant visibleUpdatedAt, Preview last, String admittedTitle) {}
 
   private final JdbcTemplate jdbc;
 
@@ -41,6 +41,8 @@ final class InboxProjection {
     String statement=unified?SQL.replace("revision,message,seq,own,kind,excerpt,",
         "revision,message,seq,own,coalesce(k.kind,s.kind) kind,case when k.kind is null then excerpt end excerpt,")
         .replace("from summaries","from summaries s left join premium_kinds k on k.mid=s.message"):SQL;
+    var titles = new java.util.HashMap<UUID, String>();
+    scopes.forEach(scope -> titles.put(scope.conversation(), scope.title()));
     var rows = jdbc.query(statement, ps -> {
       var connection = ps.getConnection();
       ps.setObject(1, actor.userId());
@@ -53,7 +55,8 @@ final class InboxProjection {
       return new Row(rs.getObject("conversation_id", UUID.class), rs.getString("type"),
           rs.getObject("lineage", UUID.class), rs.getLong("revision"),
           rs.getTimestamp("visible_at").toInstant(), message == null ? null :
-              new Preview(message, rs.getLong("seq"), rs.getBoolean("own"), rs.getString("kind"), rs.getString("excerpt")));
+              new Preview(message, rs.getLong("seq"), rs.getBoolean("own"), rs.getString("kind"), rs.getString("excerpt")),
+          titles.get(rs.getObject("conversation_id", UUID.class)));
     });
     if (!actor.withinTokenLifetime()) throw new IllegalStateException("Expired admission");
     return List.copyOf(rows);

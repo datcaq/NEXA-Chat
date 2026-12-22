@@ -28,6 +28,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 /** Adapts the approved owner components under the locks held by DIRECT R1. */
 final class PersistentDirectRestPolicy implements Policy {
   private final TransactionSessionFence sessions;
+  private final JdbcTemplate jdbc;
   private final DirectMessageStore store;
   private final PostgresRelationshipReader reader;
   private final RelationshipAuthority authority;
@@ -49,6 +50,7 @@ final class PersistentDirectRestPolicy implements Policy {
                              AtomicOriginalDisclosure disclosure, PostgresHistoryVisibility history,
                              PostgresDirectAdmission finalAdmission) {
     this.sessions = sessions;
+    this.jdbc = jdbc;
     this.store = new DirectMessageStore(jdbc);
     this.reader = reader;
     this.authority = authority;
@@ -151,7 +153,19 @@ final class PersistentDirectRestPolicy implements Policy {
   public Optional<Metadata> metadata(DirectVerifiedPrincipal actor, AccountPair pair, UUID conversation) {
     if (!mayDisclose(actor, actor.userId(), pair)) return Optional.empty();
     return activeGrant(actor, pair).flatMap(grant -> store.directRow(conversation)
-        .map(row -> new Metadata(grant.id(), null, row.createdAt())));
+        .filter(row -> row.pair().equals(pair))
+        .flatMap(row -> {
+          UUID peer = pair.low().equals(actor.userId()) ? pair.high() : pair.low();
+          // Same account as Contacts. Never substitute phone, bio or the owner's private avatar.
+          return jdbc.query("""
+              select nullif(btrim(display_name),'') from nexa_auth_candidate.accounts
+              where user_id=? and enabled
+              """, (rs, n) -> {
+                String name = rs.getString(1);
+                if (name != null && (name.isBlank() || name.codePointCount(0, name.length()) > 120)) name = null;
+                return new Metadata(grant.id(), name, row.createdAt());
+              }, peer).stream().findFirst();
+        }));
   }
 
   @Override

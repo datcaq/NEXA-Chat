@@ -14,6 +14,14 @@ class ServingSignalTest {
     assertFalse(before.changedFrom(before));
   }
 
+  @Test void profileRefreshInvalidatesWithoutSendingPreviousTitle() {
+    var before = new Reactions.Witness(1, 1, 1, "Original");
+    assertTrue(new Reactions.Witness(1, 1, 1, "Updated").changedFrom(before));
+    assertTrue(new Reactions.Witness(1, 1, 1, null).changedFrom(before));
+    assertFalse(before.changedFrom(before));
+    assertFalse(before.toString().contains("Original"));
+  }
+
   @Test void denialTraceNeverRendersClientContentOrSession() {
     var send = new DirectMessagingService.Send(UUID.randomUUID(), UUID.randomUUID(),
         UUID.randomUUID(), "private", List.of(UUID.randomUUID()));

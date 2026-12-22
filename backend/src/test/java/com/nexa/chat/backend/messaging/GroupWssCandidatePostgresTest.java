@@ -1337,6 +1337,41 @@ class GroupWssCandidatePostgresTest {
   }
 
   @Test
+  void directProfileRefreshHonorsCurrentDisclosure() {
+    Actor a = actor(), b = actor(), outsider = actor();
+    group(a, b);
+    var pair = DirectMessagingService.AccountPair.of(a.id(), b.id());
+    for (var actor : List.of(a, b)) {
+      relationships.setDisclosure(pair, actor.id(), new PostgresRelationshipWriter.Disclosure(true,true,true,true));
+      relationships.grantConsent(pair, actor.id());
+      relationships.setFreshOriginalPermission(pair, actor.id(), true);
+    }
+    String base = "/api/v1/conversations";
+    String inbox = "/api/v1/inbox";
+    String update = "update nexa_auth_candidate.accounts set display_name=?,profile_version=profile_version+1 where user_id=?";
+    assertEquals(1, jdbc.update(update, "  First Name  ", b.id()));
+    var opened = request(HttpMethod.POST, base + "/direct", a, Map.of("peerUserId", b.id()));
+    assertEquals(201, opened.getStatusCode().value());
+    assertEquals("First Name", opened.getBody().required("title").asText());
+    String id = opened.getBody().required("id").asText();
+    var before = request(HttpMethod.GET, inbox + "?limit=1", a, null).getBody();
+    assertTrue(before.required("nextCursor").isTextual());
+    assertEquals(1, jdbc.update(update, "Updated Name", b.id()));
+    var after = request(HttpMethod.GET, inbox, a, null).getBody();
+    assertNotEquals(before.required("snapshotRevision"), after.required("snapshotRevision"));
+    assertEquals(409, request(HttpMethod.GET, inbox + "?limit=1&cursor=" + before.get("nextCursor").asText(), a, null).getStatusCode().value());
+    assertEquals("Updated Name", request(HttpMethod.GET, base + "/" + id, a, null).getBody().required("title").asText());
+    assertEquals("Updated Name", request(HttpMethod.GET, base + "?type=DIRECT", a, null).getBody().required("items").get(0).required("title").asText());
+    assertTrue(after.toString().contains("Updated Name"));
+    assertFalse(after.toString().contains("First Name"));
+    assertEquals(404, request(HttpMethod.GET, base + "/" + id, outsider, null).getStatusCode().value());
+    relationships.block(pair, b.id());
+    assertEquals(404, request(HttpMethod.GET, base + "/" + id, a, null).getStatusCode().value());
+    assertFalse(request(HttpMethod.GET, inbox, a, null).getBody().toString().contains(id));
+    assertTrue(request(HttpMethod.GET, base + "?type=DIRECT", a, null).getBody().required("items").isEmpty());
+  }
+
+  @Test
   void inboxProjectionFiltersBeforeChoosingLatestAndRequiresCurrentLineage(
       @Autowired com.nexa.chat.backend.privacy.PostgresHistoryVisibility visibility,
       @Autowired com.nexa.chat.backend.security.TransactionSessionFence sessions,
