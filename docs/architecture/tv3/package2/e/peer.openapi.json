@@ -1,0 +1,26 @@
+{
+ "paths": {
+  "/api/v1/contacts/avatars/{avatarRef}": {
+   "get": {
+    "summary":"Read authorized peer image under current session, metadata, friendship and active DIRECT grant",
+    "parameters":[
+     {"name":"avatarRef","in":"path","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9_-]{64}$"}},
+     {"name":"X-Nexa-Peer-Avatar","in":"header","required":true,"schema":{"type":"string","enum":["1"]}}
+    ],
+    "responses":{
+     "200":{"description":"Canonical image bytes. Cache-Control no-store.","content":{"image/jpeg":{"schema":{"type":"string","format":"binary"}},"image/png":{"schema":{"type":"string","format":"binary"}}}},
+     "401":{"description":"Unauthenticated or retired session"},
+     "404":{"description":"Concealed, missing, stale or unauthorized"},
+     "503":{"description":"Authority unavailable"}
+    }
+   }
+  }
+ },
+ "x-projection": {
+   "optIn":"X-Nexa-Peer-Avatar: 1",
+   "avatarRef":"Opaque nullable string. Always present in Inbox. Absent when null in DIRECT list/details and Contacts friends. No self URL. Compare only for equality.",
+   "legacy":"No header or disabled environment keeps avatarRef null in Inbox and omitted elsewhere.",
+   "scope":"Only current active friends with a current metadata-visible DIRECT grant, both accounts eligible, neither direction blocked.",
+   "revision":"Replace on any token change. Refetch on SUMMARY_CHANGED for subscribed DIRECT, reconnect, return to foreground and permission changes. Purge on logout, block, 401, 404, null, missing row, lineage change or retirement. Do not reuse across sessions. Do not persist private bitmaps."
+ }
+}

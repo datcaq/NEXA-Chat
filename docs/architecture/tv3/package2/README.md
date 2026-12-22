@@ -1,20 +1,55 @@
-# OFFICIAL-FINAL integration candidate · 743b6161
+# OFFICIAL-FINAL integration candidate
 
-Tested backend and artifact hashes are in results.json. The reference clients are TV1 5ca030ea84552bb09a55c37e330e3619e93ac585 and TV2 5a93152695fe42536707273d670bc75e0c229dd4. Production, public Package 2 flags, external SMS and destructive erasure stay off. Earlier evidence and native_trace.py refer to prior builds. Do not reuse their APK/JAR pins.
+Tested backend and artifact hashes are in results.json. The reference clients are TV1 2e4d265538ab5f5a0b9ff35663293f4b91e7f5f2 and TV2 5a93152695fe42536707273d670bc75e0c229dd4. Production, public Package 2 flags, external SMS and destructive erasure stay off. Earlier evidence and native_trace.py refer to prior builds. Do not reuse their APK/JAR pins.
+
+## Verified scope
+
+See [combined evidence](combined-evidence.json) for the 46 Surefire suites, SHA-256 digests and HTTPS/WSS probes. The baseline had 44 suites and 423 tests. The integrated build has 426 passing, zero failed, errored or skipped. Run e/check_contracts.py with jsonschema and install the Python prerequisites below before the runtime probes. The canonical source tree, JAR hash and Maven command are in results.json. Use the GitHub release for the publication commit and ZIP hash.
+
+Both progress nodes used the same JAR as the control. The QR probe restarted the replica and confirmed exactly one membership during concurrent requests. PostgreSQL fixture tests cover expiry and issuer role loss. Runtime tests covered live block, disband, two-node confirm, rotation and revoke. QR authority today means owner only. It does not allow arbitrary self-enrollment. The independent SMS comparison does not attest to actual carrier delivery. Calling media was outside this delta. The legacy compatibility checks used HTTP clients and did not run Android instrumentation.
+
+## Private Android compatibility check
+
+Read [the QR exchange](e/groupqr.md), [peer resource and projection rules](e/peer.openapi.json), [the combined API](isolated.openapi.json) and [the SMS evaluation](SMS.md). No SMS provider is connected. Keep the existing authenticated socket and refetch after SUMMARY_CHANGED. Treat the avatar reference as opaque. Send X-Nexa-Peer-Avatar with value 1 on GET friends, DIRECT detail/list, Inbox and the authenticated image request. Require active friendship, a current DIRECT grant and metadata authority. Missing or null means clear the prior image. Use the replacement reference as a revision, invalidate on scope changes, and clear in-memory images on logout, denial or account change. Never persist private bitmaps. Backend revocation cannot erase a device cache.
+
+The QR probe restarts the disposable replica. The peer denial test uses two additional friendships and removes disclosure or friendship in the private database only. These negative fixtures test reads, not a public unfriend API. Run all probes in order within the pending QR lifetime.
+
+Open docs/architecture/tv3/package2/README.md in the ZIP for relative links. Use a fresh directory and the disposable demo commands below. Before launching set both variables in that PowerShell process.
+
+```powershell
+$env:NEXA_LOCAL_PEER_PROBE="1"
+$env:NEXA_LOCAL_GROUP_QR_PROBE="1"
+```
+
+On this stack replace the four historical calling probes with the following commands. Run only on disposable accounts. Each script changes user state.
+
+```powershell
+python -u "$p/e/groupqr.py" $rt --restart --before-block
+if ($LASTEXITCODE) { throw "QR failed" }
+python -u "$p/e/peer_avatar.py" $rt --block
+if ($LASTEXITCODE) { throw "Avatar failed" }
+python -u "$p/e/groupqr.py" $rt --after-block
+if ($LASTEXITCODE) { throw "Block check failed" }
+python -u "$p/e/peer_denial.py" $rt
+```
+
+The files below are relative to docs/architecture/tv3/package2 in the ZIP. The registry describes local configuration separately from GET /api/v1/capabilities. Neither change adds a public discovery key. TV1 2e4d265 and the TV2 compatibility patch a752032a need parser and scanner integration. Keep opt-in off for older clients. TV1 should bind the confirmed profile to the UI. TV2 should validate the transport against the same pinned JAR, including logout, account switching and reconnect. No Android or physical media acceptance is implied.
+
+A QR points to an existing invitation for one recipient. Treat the opaque value as sensitive. Never log it or embed credentials. Scanning may open a preview only. Require explicit confirmation before joining. Never retry a failed confirmation by creating a membership client-side. A reusable link for different invitees would require a separate owner decision.
 
 ## Combined foreground handoff
 
-Backend 743b6161287ad904897b992e214843b6f2894e76 uses the existing authenticated Premium socket. Android compatibility reference a752032a1de94739a507aebd84edd71958130de4 on TV1 5ca030ea. No Android edits are included. No public feature switch was added. Apply the private launcher profile only. Migration 518 adds transient session presence and permits a null peer subscription until authenticated binding. Do not point earlier binaries at this lab. Existing migrations are unmodified.
+Since 743b6161 the backend uses the existing authenticated Premium socket. Android compatibility reference a752032a1de94739a507aebd84edd71958130de4 on TV1 5ca030ea. No Android edits are included. No public feature switch was added. Apply the private launcher profile only. Migration 518 adds transient session presence and permits a null peer subscription until authenticated binding. Do not point earlier binaries at this lab. Existing migrations are unmodified.
 
 1. Keep one TLS-validated, authenticated /realtime connection with nexa.premium.v1 across navigation. Store the generation in connection.ready. A matching registered call channel still receives normal call.signal only. Without one, a live eligible recipient receives call.incoming before subscription. This requires a current grant on both sides, not an automatic grant, a second socket, or device polling. With multiple foreground sessions and no matching channel the most recently connected eligible session is selected. This is single-session routing in the private candidate, not multi-device ringing.
 2. Validate e/signaling.schema.json, generation, recipient authority and expiresAt (the server ringing deadline in UTC). Route by callId, deduplicate eventId, and handle CANCEL without resurrecting an expired prompt. Discard state on session retirement. An unbound invitation can be reconciled by the same session on a fresh connection with the same eventId and a new generation while ringing. No offline delivery guarantee.
 3. Before accepting or rejecting, obtain current DIRECT metadata, subscribe via POST /realtime/subscriptions with X-Realtime-Connection on that socket, then call.sync and wait for call.ready. Use call.history to confirm the same call is still RINGING under the same authority. The original event is not reissued as a duplicate invitation on this socket. TV2 must handle the pre-binding event separately from CandidateCalls.route. Never create a synthetic subscription ID. Existing signaling and TURN rules continue after binding.
 4. GROUP ledger cleanup runs before acquiring occupied slots and in background reconciliation, including calls without SFU leases. A retired initiator ends the call. Other retired participants leave individually. A live participant continues to block competing calls. Existing external SFU cleanup remains independent.
-5. Peer avatar is blocked pending agreement. Current contract is required-null avatarRef on Inbox, no peer download via users/me, and no unrestricted peer URL. Self-service accepts PNG/JPEG with versioning. TV1/TV2 need to approve grants versus friends, a versioned opaque reference, cache retirement and a compatible parser. No photo change signal is promised to legacy peers.
+5. Legacy clients must omit X-Nexa-Peer-Avatar. Never use the self avatar URL for a peer. Follow the opt-in instructions above.
 
 ### Evidence scope
 
-Use the exact results.json and combined-evidence.json for this build. Older reports are historical. On a disposable stack run e/group_retirement.py first and e/incoming.py next. Use e/avatar_legacy.py for self-image and profile isolation. Run e/incoming_edges.py last because it creates an additional B/C relationship and blocks A/B. Never use these probes for shared staging. The API and socket URLs below are loopback demo values. An Android .invalid release configuration cannot use them until the Android owners set a dedicated acceptance build and trust only the generated CA.
+The following historical instructions apply only on a separate fresh stack without the new flags. Do not rerun them on the QR lab. On a disposable stack run e/group_retirement.py first and e/incoming.py next. Use e/avatar_legacy.py for self-image and profile isolation. Run e/incoming_edges.py last because it creates an additional B/C relationship and blocks A/B. Never use these probes for shared staging. The API and socket URLs below are loopback demo values. An Android .invalid release configuration cannot use them until the Android owners set a dedicated acceptance build and trust only the generated CA.
 
 ## Disposable demo
 
@@ -40,7 +75,7 @@ Use authenticated GET /api/v1/capabilities on both progress nodes. registry.json
 
 ## Names and invalidation
 
-With current metadata permission and active grant, DIRECT open, detail, list and Inbox use the peer's current trimmed account name. Without a usable name the Inbox title stays null and DIRECT retains its neutral fallback. The peer owner URL /api/v1/users/me/avatar must never be used. TV1 PremiumInboxWire rejects non-null avatarRef. A joint peer-avatar read policy and parser are still needed. On SUMMARY_CHANGED discard the cached row and old pagination and refetch with the current session. Do not infer a title or a read revision change from an empty payload. Refetch after reconnect. A retired scope cannot restore a row.
+With current metadata permission and active grant, DIRECT open, detail, list and Inbox use the peer's current trimmed account name. Without a usable name the Inbox title stays null and DIRECT retains its neutral fallback. The peer owner URL /api/v1/users/me/avatar must never be used. TV1 PremiumInboxWire rejects non-null avatarRef. Only a compatible parser may opt in on the isolated profile. On SUMMARY_CHANGED discard the cached row and old pagination and refetch with the current session. Do not infer a title or a read revision change from an empty payload. Refetch after reconnect. A retired scope cannot restore a row.
 
 ## Calling contract
 
@@ -151,7 +186,7 @@ Policy is approved. Final APK remains frozen. Use the authenticated isolated pro
 | E3 | 30-second ringing, 90-day terminal batch, disband retirement | Android reconnect and participant media |
 | E4 | TLS TURN and local SFU experiments | Android relay and infrastructure |
 
-Migration inventory: 501 requests, 502 account challenges, 503 group closure, 504 QR, 505 calls, 506 closed owner invariant, 507 request consent origin, 508 account grace, 509 QR issuing session, 510 call retirement, 511 isolated signaling, 512 admission order for new calls. Migration 509 retires earlier unbound QR tokens. Use disposable local data only. See b/README.md and e/ICE.md before integration.
+Migration inventory: 501 requests, 502 account challenges, 503 group closure, 504 QR, 505 calls, 506 closed owner invariant, 507 request consent origin, 508 account grace, 509 QR issuing session, 510 call retirement, 511 isolated signaling, 512 admission order for new calls, 513 private dispatch, 514 disconnect, 515 SFU admission, 516 recovery intake, 517 fresh call binding, 518 foreground calls, 519 addressed QR. Migration 509 retires earlier unbound QR tokens. Use disposable local data only. See b/README.md and e/ICE.md before integration.
 
 ## TV2 transport check
 

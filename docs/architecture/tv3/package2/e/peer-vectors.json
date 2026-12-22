@@ -1,0 +1,18 @@
+{
+  "synthetic": true,
+  "legacyInbox": {
+    "avatarRef": null
+  },
+  "initial": {
+    "avatarRef": "AQEBAQEBAQEBAQEBAQEBAS-Gki2_AJ_mSJpVSxf-M2fnGK_d3MgBHZtwcirWHEce"
+  },
+  "replacement": {
+    "avatarRef": "AgICAgICAgICAgICAgICAuAtsHLAxynb6dObSoS_w6nZO9rOJ48yq5aAl3YkQlQf"
+  },
+  "expected": {
+    "priorAfterReplacement": 404,
+    "unrelated": 404,
+    "retiredSession": 401,
+    "opaqueLocatorOnly": 404
+  }
+}

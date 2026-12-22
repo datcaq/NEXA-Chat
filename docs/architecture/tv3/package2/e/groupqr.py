@@ -22,6 +22,15 @@ if "--after-block" in sys.argv:
 exec(src.split("first=row(legacy)")[0])
 assert not config["services"]["db"].get("ports")
 assert config["services"]["app"]["environment"]["NEXA_PACKAGE2_GROUP_QR_ENABLED"]=="true"
+registry=json.loads(Path(__file__).parents[1].joinpath("registry.json").read_text())
+for node in (legacy,one,two):
+    assert node.request("GET",caps,200,a)["capabilities"]==registry["discovered"][node.origin.netloc]
+for flag in ("NEXA_PACKAGE2_GROUP_QR_ENABLED","NEXA_PACKAGE2_AVATARS_ENABLED"):
+    for service in ("app","replica"):
+        assert config["services"][service]["environment"][flag]=="true"
+    assert flag not in config["services"]["legacy"]["environment"]
+assert sql("select count(*) from package2_history where version like '%519' and success")=="1"
+print("PASS discovery unchanged, isolated runtime flags and migration 519")
 setup=src[src.index('groups="/api/v1/groups"'):src.index('\njoin()')]
 scan="/api/v1/group-invitations/qr/"
 def issue():

@@ -59,6 +59,11 @@ if serving:
         flags=svc["environment"]
         if key!="legacy" and "--premium" in sys.argv:
             if "--package2" in sys.argv:
+                # Explicit private Android integration probes on progress nodes only.
+                for probe, flag in (("PEER", "NEXA_PACKAGE2_AVATARS_ENABLED"),
+                                    ("GROUP_QR", "NEXA_PACKAGE2_GROUP_QR_ENABLED")):
+                    if __import__("os").environ.get("NEXA_LOCAL_" + probe + "_PROBE") == "1":
+                        flags[flag] = "true"
                 # Session revalidation must fit the 12.5 s client observation budget.
                 old = "--nexa.messaging.direct-wss.heartbeat-seconds=15"
                 if len(svc["command"]) != 1 or svc["command"][0].count(old) != 1:

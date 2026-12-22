@@ -76,7 +76,9 @@
       "NEXA_LOCAL_TURN_PROBE": "coturn TLS private relay",
       "NEXA_LOCAL_AVD_PROBE": "only with SFU probe, loopback TLS 446 and ICE TCP 37881 and UDP 37882",
       "NEXA_LOCAL_SFU_PROBE": "LiveKit backend-managed control",
-      "NEXA_LOCAL_ACCOUNT_PROBE": "encrypted disposable provider"
+      "NEXA_LOCAL_ACCOUNT_PROBE": "encrypted disposable provider",
+      "NEXA_LOCAL_PEER_PROBE": "NEXA_PACKAGE2_AVATARS_ENABLED on progress nodes; client must opt in",
+      "NEXA_LOCAL_GROUP_QR_PROBE": "NEXA_PACKAGE2_GROUP_QR_ENABLED on progress nodes; addressed invitation only"
     },
     "publicPackage2": false,
     "groupInvitation": {
@@ -128,6 +130,21 @@
       "erasure": false,
       "androidCombined": false,
       "production": false
+    },
+    "peerAvatar": {
+      "public": false,
+      "androidAccepted": false,
+      "header": "X-Nexa-Peer-Avatar: 1",
+      "legacyInboxRef": null,
+      "contract": "e/peer.openapi.json"
+    },
+    "groupInvitationQr": {
+      "public": false,
+      "androidAccepted": false,
+      "ttlSeconds": 300,
+      "target": "existing invitee only",
+      "autoJoin": false,
+      "contract": "e/groupqr.openapi.json"
     }
   }
 }
