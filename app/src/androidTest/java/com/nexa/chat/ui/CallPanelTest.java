@@ -61,6 +61,26 @@ public class CallPanelTest {
         }
     }
 
+    @Test public void groupInvitationWithBlankTitleRetiresOnScopeLoss() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            var scope = new Scope();
+            scope.displayed = State.INCOMING;
+            scenario.onActivity(host -> new CallPanel(host, new LinearLayout(host), scope, true));
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(
+                    org.hamcrest.Matchers.startsWith(androidx.test.platform.app.InstrumentationRegistry
+                            .getInstrumentation().getTargetContext().getString(com.nexa.chat.R.string.projection_group))))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                            androidx.test.espresso.matcher.ViewMatchers.isDisplayed()));
+            scenario.onActivity(host -> {
+                scope.current = false;
+                scope.update.run();
+                assertEquals(1, scope.disposed);
+                assertEquals(0, scope.dispatched);
+            });
+        }
+    }
+
     static final class Scope implements CallPanel.Port {
         boolean current = true, capability;
         int dispatched, disposed;
@@ -71,7 +91,8 @@ public class CallPanelTest {
         public boolean muted() { return false; }
         public boolean speaker() { return false; }
         public boolean cameraOn() { return false; }
-        public State state() { return null; }
+        State displayed;
+        public State state() { return displayed; }
         public String identity() { return ""; }
         public long connectedElapsedRealtime() { return 0; }
         public java.util.List<View> tiles() { return java.util.Collections.emptyList(); }

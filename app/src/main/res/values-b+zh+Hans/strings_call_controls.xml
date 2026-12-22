@@ -6,4 +6,6 @@
     <string name="call_permission">请允许使用麦克风或摄像头以使用此功能。</string>
     <string name="call_local_video">我的视频</string>
     <string name="call_remote_video">对方视频</string>
+    <string name="call_missed">未接来电</string>
+    <string name="call_peer_busy">对方忙线</string>
 </resources>

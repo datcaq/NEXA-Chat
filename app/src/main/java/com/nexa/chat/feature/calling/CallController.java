@@ -89,7 +89,10 @@ public final class CallController implements AutoCloseable {
             public Object admission() { return call == null ? this : call; }
             public int statusLabel() {
                 if (call == null) return 0;
+                if (call.terminal() && call.outcome() == CallHistory.Outcome.MISSED)
+                    return R.string.call_missed;
                 switch (call.endReason()) {
+                    case BUSY: return R.string.call_peer_busy;
                     case TIMEOUT: return R.string.call_timeout;
                     case DECLINED: return R.string.call_declined;
                     case CANCELLED: return R.string.call_cancelled;

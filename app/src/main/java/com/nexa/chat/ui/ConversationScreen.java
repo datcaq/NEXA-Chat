@@ -356,7 +356,7 @@ public final class ConversationScreen {
     /** Rebind only to the current conversation owner. */
     public void bindCalls(CallPanel.Port port) {
         if (calls != null) calls.close();
-        calls = port == null || !isShowing() ? null : new CallPanel(host, callHeader, port);
+        calls = port == null || !isShowing() ? null : new CallPanel(host, callHeader, port, group);
     }
 
     public void clearTitle() {

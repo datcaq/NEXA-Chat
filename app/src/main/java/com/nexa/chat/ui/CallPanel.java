@@ -56,7 +56,14 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
     private Chronometer timer;
     private long renderId;
 
+    private final boolean group;
+
     CallPanel(AppCompatActivity activity, LinearLayout header, Port scoped) {
+        this(activity, header, scoped, false);
+    }
+
+    CallPanel(AppCompatActivity activity, LinearLayout header, Port scoped, boolean group) {
+        this.group = group;
         host = activity;
         port = scoped;
         slot = new LinearLayout(host);
@@ -220,12 +227,16 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
         TextView heading = new TextView(host);
         heading.setTextAppearance(R.style.NexaSection);
         heading.setGravity(Gravity.CENTER);
-        heading.setCompoundDrawablesWithIntrinsicBounds(0,R.drawable.ic_home_profile,0,0);
+        heading.setCompoundDrawablesWithIntrinsicBounds(0,group ? R.drawable.ic_home_groups : R.drawable.ic_home_profile,0,0);
         int label = port.statusLabel();
         heading.setMaxLines(3);
         heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
         heading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        heading.setText(port.identity()+"\n"+host.getString(label == 0 ? state.label : label));
+        String title = port.identity();
+        if (title == null || title.trim().isEmpty())
+            title = host.getString(group ? R.string.projection_group : R.string.projection_user);
+        heading.setText(title+"\n"+host.getString(port.video() ? R.string.v4_video : R.string.v4_voice)
+                +" · "+host.getString(label == 0 ? state.label : label));
         content.addView(heading);
         if (state == State.CONNECTED && port.connectedElapsedRealtime() > 0) {
             timer = new Chronometer(host);

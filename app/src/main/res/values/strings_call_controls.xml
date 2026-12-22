@@ -6,4 +6,6 @@
     <string name="call_permission">Allow access to the microphone or camera to use this feature.</string>
     <string name="call_local_video">Your video</string>
     <string name="call_remote_video">Remote video</string>
+    <string name="call_missed">Missed call</string>
+    <string name="call_peer_busy">Line busy</string>
 </resources>
