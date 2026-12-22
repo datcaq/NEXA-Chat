@@ -406,10 +406,87 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
         button(line,Action.END,terminal ? android.R.string.ok : R.string.v4_end);
         button(line,Action.LEAVE,R.string.v4_leave);
         if (!port.video()) button(line,Action.MUTE,port.muted()?R.string.v4_unmute:R.string.v4_mute);
-        if (port.video()) button(line,Action.SPEAKER,port.speaker()?R.string.v4_ear:R.string.v4_speaker);
-        button(line,Action.FLIP,R.string.v4_flip);
+        boolean overlay = !group && port.video() && state==State.CONNECTED;
+        if (overlay && port.allowed(Action.SPEAKER)) {
+            var extra=new LinearLayout(host);
+            extra.setGravity(Gravity.CENTER);
+            extra.setOrientation(LinearLayout.VERTICAL);
+            var dots=new TextView(host);
+            dots.setGravity(Gravity.CENTER);
+            dots.setText("•••");
+            dots.setTextSize(19);
+            dots.setTextColor(0xffffffff);
+            dots.setBackground(disk(0x99081427));
+            extra.addView(dots,dp(54),dp(54));
+            var more=new TextView(host);
+            more.setText(R.string.nexa_call_more);
+            more.setTextSize(12);
+            more.setTextColor(0xffffffff);
+            more.setPadding(0,dp(5),0,0);
+            extra.addView(more);
+            long version=renderId;
+            extra.setOnClickListener(v -> {
+                if(version!=renderId || !permitted(Action.SPEAKER))return;
+                var menu=new PopupMenu(host,v);
+                menu.getMenu().add(port.speaker()?R.string.v4_ear:R.string.v4_speaker);
+                menu.setOnMenuItemClickListener(item -> {
+                    if(version==renderId) act(Action.SPEAKER);
+                    return true;
+                });
+                menu.show();
+            });
+            line.addView(extra,new LinearLayout.LayoutParams(dp(56),-2,1f));
+        } else if (!overlay && port.video()) {
+            button(line,Action.SPEAKER,port.speaker()?R.string.v4_ear:R.string.v4_speaker);
+        }
+        if(!overlay) button(line,Action.FLIP,R.string.v4_flip);
         content.addView(scroll);
-        dialog.setContentView(content);
+        if (overlay) {
+            content.removeView(stage);
+            content.removeView(scroll);
+            var backdrop=content.getBackground();
+            content.setBackground(null);
+            var full=new FrameLayout(host);
+            full.setBackground(backdrop);
+            full.addView(stage,-1,-1);
+            var top=new FrameLayout(host);
+            top.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xd0001026,0x00001026}));
+            top.addView(content,-1,-2);
+            heading.setPadding(dp(56),dp(8),dp(56),dp(2));
+            heading.setMaxLines(2);
+            if(port.allowed(Action.FLIP)) {
+                var flip=new ImageButton(host);
+                flip.setBackground(disk(0x88001026));
+                flip.setImageResource(R.drawable.call_rotate);
+                flip.setContentDescription(host.getString(R.string.v4_flip));
+                long version=renderId;
+                flip.setOnClickListener(v->{if(version==renderId) act(Action.FLIP);});
+                var lp=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.END);
+                lp.setMargins(0,dp(6),dp(10),0);
+                top.addView(flip,lp);
+            }
+            full.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+            scroll.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                    new int[]{0xeb001026,0x00001026}));
+            full.addView(scroll,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content,null);
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(full,(v,insets)->{
+                var safe=insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                        | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+                v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+                return insets;
+            });
+            top.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                for(int i=0;i<stage.getChildCount();i++){
+                    var tile=stage.getChildAt(i);
+                    if(tile.getLayoutParams().width>0)tile.setTranslationY(b-t);
+                }
+            });
+            dialog.setContentView(full);
+        } else dialog.setContentView(content);
         dialog.setCancelable(terminal);
         long ticket = renderId;
         if (terminal) dialog.setOnCancelListener(d -> {
