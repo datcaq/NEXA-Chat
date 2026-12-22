@@ -752,4 +752,28 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         assertFalse(host.accept(previous));
         assertTrue(host.accept(admission));
     }
+    @Test public void failedIceBeforeSocketLossRetainsEstablishedCallOnlyUntilDeadline() {
+        open(true,true,true);
+        assertTrue(call.start());
+        assertTrue(event(ACCEPT));
+        created.accept("local");
+        assertTrue(event(ANSWER));
+        applied.run();
+        call.connected();
+        assertEquals(CONNECTED,call.state());
+        call.transportFailed();
+        call.transportFailed();
+        assertEquals(RECONNECTING,call.state());
+        assertTrue(muted && cameraOff);
+        deadlines.get(deadlines.size()-1).run();
+        assertTrue(call.terminal());
+    }
+
+    @Test public void initialIceFailureStillFailsClosed() {
+        open(true,true,true);
+        assertTrue(call.start());
+        assertTrue(event(ACCEPT));
+        call.transportFailed();
+        assertEquals(FAILED,call.state());
+    }
 }

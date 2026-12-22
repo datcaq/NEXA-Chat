@@ -257,6 +257,13 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
         }
     }
     @Override public void connected() { if (started && active()) { connected = true; checkConnected(); } }
+    // Established ICE can fail before the authenticated socket reports the same outage.
+    // Stop capture immediately and retain only eligibility for bounded signaling recovery.
+    @Override public void transportFailed() {
+        if (state() == CONNECTED) disconnected();
+        else if (state() != RECONNECTING) failed();
+    }
+
     @Override public void disconnected() {
         connected = false;
         if (state() == CONNECTED && move(RECONNECTING)) stopMedia();

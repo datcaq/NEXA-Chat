@@ -319,7 +319,9 @@ public final class CallProvider implements ConversationCalls {
     }
 
     @Override public void disconnected(boolean recoverable) {
-        if (recoverable && recovery == null && active != null && active.call.state() == CallStateMachine.State.CONNECTED) {
+        if (recoverable && recovery == null && active != null
+                && (active.call.state() == CallStateMachine.State.CONNECTED
+                || active.call.state() == CallStateMachine.State.RECONNECTING)) {
             if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "retiring disconnected peer");
             Recovery pending = new Recovery(active);
             recovery = pending;
