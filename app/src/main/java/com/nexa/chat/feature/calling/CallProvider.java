@@ -44,11 +44,14 @@ public final class CallProvider implements ConversationCalls {
         final HttpUrl origin;
         final BooleanSupplier current;
         final Predicate<String> send;
+        final LongSupplier serverTime;
+        final IncomingCallHost incoming;
         String ready;
         volatile boolean live = true;
 
         Room(ChatAdmission chat, UUID generation, UUID subscription, OkHttpClient http,
-             HttpUrl origin, BooleanSupplier current, Predicate<String> send) {
+             HttpUrl origin, BooleanSupplier current, Predicate<String> send,
+             LongSupplier serverTime, CallController controller) {
             this.chat = chat;
             this.generation = generation;
             this.subscription = subscription;
@@ -56,6 +59,9 @@ public final class CallProvider implements ConversationCalls {
             this.origin = origin;
             this.current = current;
             this.send = send;
+            this.serverTime = serverTime;
+            incoming = new IncomingCallHost(generation, () -> live && current.getAsBoolean() ? generation : null,
+                    controller::occupied, controller::incoming);
         }
 
         String sync() {
@@ -94,9 +100,10 @@ public final class CallProvider implements ConversationCalls {
     }
 
     @Override public void connected(ChatAdmission chat, UUID gen, UUID sub, OkHttpClient http,
-                                    HttpUrl origin, BooleanSupplier current, Predicate<String> send) {
+                                    HttpUrl origin, BooleanSupplier current, Predicate<String> send, LongSupplier serverTime) {
         if (room != null) disconnected(false);
-        room = new Room(chat, gen, sub, http, origin, current, send);
+        if (controller == null) return;
+        room = new Room(chat, gen, sub, http, origin, current, send, serverTime, controller);
         if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "subscribed recovery=" + (recovery != null));
         if (!current.getAsBoolean() || !send.test(room.sync())) { disconnected(false); return; }
         Room start = room;
@@ -129,6 +136,7 @@ public final class CallProvider implements ConversationCalls {
         final CandidateCalls codec;
         final RealtimeCalling wire;
         final DirectCall call;
+        boolean awaitingHistory;
         volatile boolean live = true;
 
         Active(UUID id, UUID caller, boolean video, long deadline) {
@@ -223,6 +231,19 @@ public final class CallProvider implements ConversationCalls {
             }
             if (room.ready == null) return;
             if ("call.history".equals(type)) {
+                if (active != null && active.awaitingHistory) {
+                    active.awaitingHistory = false;
+                    if (active.call.terminal() || !active.wire.route(raw) || !controller.foreground()) {
+                        discard();
+                        return;
+                    }
+                    long until = SystemClock.elapsedRealtime() + active.codec.remainingRingMillis(room.serverTime.getAsLong());
+                    room.incoming.foreground(true);
+                    if (!active.call.confirmIncoming(() -> until - SystemClock.elapsedRealtime(), CallLifecycleCoordinator::timeout)
+                            || room.incoming.invite(room.generation, active.call) != IncomingCallHost.Result.RINGING)
+                        discard();
+                    return;
+                }
                 if (active == null || recovery == null) return;
                 if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "history received");
                 if (!recovery.matches(room) || !active.wire.route(raw) || !active.codec.reconciledHistory()
@@ -245,14 +266,14 @@ public final class CallProvider implements ConversationCalls {
                     || !room.chat.conversation.toString().equals(event.get("conversationId").getAsString())
                     || !room.chat.lineage.toString().equals(event.get("authorityId").getAsString())) return;
             String mode = event.get("mode").getAsString();
-            if (!mode.matches("VOICE|VIDEO") || !available(mode.equals("VIDEO"))) return;
+            if (!mode.matches("VOICE|VIDEO") || !available(mode.equals("VIDEO")) || !controller.foreground()) return;
             discard();
             active = new Active(id, peer, mode.equals("VIDEO"), 0);
             active.call.captureOnConnect();
-            if (!active.wire.route(raw) || !controller.incoming(active.call)) {
-                active.call.hangup();
-                discard();
-            }
+            // A signal has no deadline. Recheck this call on the same authorized binding
+            // before exposing it. CANCEL may already be queued ahead of the history response.
+            active.awaitingHistory = true;
+            if (!active.wire.route(raw) || !room.send.test(active.codec.history())) discard();
         } catch (RuntimeException | LinkageError invalid) {
             disconnected(false);
         }
@@ -273,7 +294,10 @@ public final class CallProvider implements ConversationCalls {
             controller.recovering(this::cancelRecovery);
             main.postDelayed(() -> { if (recovery == pending) cancelRecovery(); }, CallChannel.REPLAY_MS);
         } else if (!recoverable) cancelRecovery();
-        if (room != null) room.live = false;
+        if (room != null) {
+            room.live = false;
+            room.incoming.close();
+        }
         room = null;
         discard();
         if (controller != null) controller.availabilityChanged();

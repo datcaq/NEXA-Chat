@@ -107,6 +107,15 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
         return raw;
     }
     private boolean accepted,freshRequested,reconciled;
+    private long ringingSince;
+
+    // Only history carries TV3's start time. A delayed INVITE cannot start a new 30 s window.
+    long remainingRingMillis(long serverNow) {
+        if (!ready || retired || terminal || !owner.valid() || owner.outgoing()
+                || ringingSince <= 0 || serverNow < ringingSince) return 0;
+        return Math.max(0, CallChannel.RING_MS - (serverNow - ringingSince));
+    }
+
     public boolean beginReconciled(DirectCall call){
         if(!freshRequested||reconciled||!ready||!accepted||terminal||retired||!owner.valid()||call.scope!=owner)return false;
         accepted=false;
@@ -138,6 +147,7 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
             require(o.size()==4&&a.chat.conversation.equals(uuid(o,"conversationId")));
             var rows=o.getAsJsonArray("items");require(rows.size()<=50);
             accepted=false;
+            ringingSince=0;
             boolean active=false;
             int matches=0;
             for(var item:rows){
@@ -146,8 +156,10 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
                     text(row,"state").matches("RINGING|ACCEPTED|CANCELLED|REJECTED|FAILED|ENDED|MISSED"));
                 if(owner.id.equals(uuid(row,"callId"))){
                     require(++matches==1);
-                    active=text(row,"state").equals("ACCEPTED")&&row.get("ended").isJsonNull()
-                        &&text(row,"mode").equals(owner.video?"VIDEO":"VOICE");
+                    boolean current=row.get("ended").isJsonNull()&&text(row,"mode").equals(owner.video?"VIDEO":"VOICE");
+                    active=current&&text(row,"state").equals("ACCEPTED");
+                    if(current&&text(row,"state").equals("RINGING"))
+                        ringingSince=java.time.OffsetDateTime.parse(text(row,"started")).toInstant().toEpochMilli();
                 }
                 text(row,"started");if(!row.get("ended").isJsonNull())text(row,"ended");
             }
