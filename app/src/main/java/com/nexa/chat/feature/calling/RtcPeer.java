@@ -41,6 +41,13 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
     private SSLCertificateVerifier turnTrust;
     private Consumer<Consumer<TurnLease>> beforeOffer;
 
+    static boolean physicalUsb() {
+        return com.nexa.chat.BuildConfig.DEBUG && com.nexa.chat.BuildConfig.STAGE_CALLING
+                && "com.nexa.chat.physical2585".equals(com.nexa.chat.BuildConfig.APPLICATION_ID)
+                && "https://127.0.0.1:36444".equals(com.nexa.chat.BuildConfig.AUTH_BASE_URL);
+    }
+    private static String relayHost() { return physicalUsb() ? "127.0.0.1" : "10.0.2.2"; }
+
     void requireRelay(Consumer<Consumer<TurnLease>> acquire, boolean emulatorRelay) {
         if (emulatorRelay) {
             if (!com.nexa.chat.BuildConfig.DEBUG) throw new IllegalStateException();
@@ -66,7 +73,7 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
         acquire.accept(fresh -> post(() -> {
             if (fresh == null) { listener.failed(); return; }
             fresh.requireCurrent(admission, SystemClock.elapsedRealtime());
-            if (turnTrust != null && !"turns:10.0.2.2:5349".equals(fresh.turns))
+            if (turnTrust != null && !("turns:"+relayHost()+":5349").equals(fresh.turns))
                 throw new IllegalArgumentException("Unexpected emulator relay");
             String uri = fresh.turns.contains("?") ? fresh.turns : fresh.turns + "?transport=tcp";
             config.iceServers = Collections.singletonList(IceServer.builder(uri)
@@ -101,10 +108,10 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
                 // Android selects the approved debug CA by host. Never fall back to an unscoped
                 // trust manager when domain validation fails. The IP SAN is mandatory below.
                 if (domainScoped) new android.net.http.X509TrustManagerExtensions(trust)
-                        .checkServerTrusted(chain, algorithm, "10.0.2.2");
+                        .checkServerTrusted(chain, algorithm, relayHost());
                 else trust.checkServerTrusted(chain, algorithm);
                 for(var san:leaf.getSubjectAlternativeNames())
-                    if(Integer.valueOf(7).equals(san.get(0))&&"10.0.2.2".equals(san.get(1))){
+                    if(Integer.valueOf(7).equals(san.get(0))&&relayHost().equals(san.get(1))){
                         android.util.Log.i("P2Relay","CA and IP SAN verified");return true;
                     }
             }catch(Exception denied){android.util.Log.i("P2Relay","denied "+denied.getClass().getSimpleName());return false;}
@@ -265,6 +272,7 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
     }
     @Override public void onConnectionChange(PeerConnectionState state) {
         post(() -> {
+            if (physicalUsb()) android.util.Log.i("PhysicalRtc","peer "+state);
             switch (state) {
                 case CONNECTED: listener.connected(); break;
                 case DISCONNECTED: listener.disconnected(); break;
