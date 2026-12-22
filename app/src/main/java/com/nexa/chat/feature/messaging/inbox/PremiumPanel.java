@@ -208,10 +208,13 @@ final class PremiumPanel implements DefaultLifecycleObserver {
         boolean gps = service.isProviderEnabled(LocationManager.GPS_PROVIDER);
         boolean precise = host.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
-        String provider = precise && gps ? LocationManager.GPS_PROVIDER
-                : Build.VERSION.SDK_INT >= 31 && service.isProviderEnabled(LocationManager.FUSED_PROVIDER)
-                ? LocationManager.FUSED_PROVIDER : LocationManager.NETWORK_PROVIDER;
-        if (!service.isProviderEnabled(provider)) { unavailableFix(gps && !precise); return; }
+        var providers = new java.util.LinkedHashSet<String>();
+        if (precise && gps) providers.add(LocationManager.GPS_PROVIDER);
+        if (Build.VERSION.SDK_INT >= 31 && service.isProviderEnabled(LocationManager.FUSED_PROVIDER))
+            providers.add(LocationManager.FUSED_PROVIDER);
+        if (service.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+            providers.add(LocationManager.NETWORK_PROVIDER);
+        if (providers.isEmpty()) { unavailableFix(gps && !precise); return; }
         listener=new LocationListener(){
             public void onLocationChanged(Location l){
                 if(listener!=this)return;
@@ -239,30 +242,48 @@ final class PremiumPanel implements DefaultLifecycleObserver {
             public void onStatusChanged(String p,int s,Bundle extras){}
             public void onProviderEnabled(String p){}
             public void onProviderDisabled(String p){
-                if (listener != this) return;
+                if (listener != this || !providers.remove(p) || !providers.isEmpty()) return;
                 stopFix();
-                unavailableFix(false);
+                unavailableFix(gps && !precise);
             }
         };
         var attempt = listener;
         show(new AlertDialog.Builder(host).setMessage(R.string.fix_wait)
-                .setNegativeButton(android.R.string.cancel,(d,i)->{ if(listener==attempt) stopFix(); })
-                .setOnCancelListener(d->{ if(listener==attempt) stopFix(); }));
-        try {
-            // A cached first callback may be too old. Keep listening only until the first usable fix.
-            service.requestLocationUpdates(provider, 1000L, 0f, attempt, Looper.getMainLooper());
-            fixTimer.postDelayed(()->{
-                if(listener==attempt){
-                    stopFix();
-                    unavailableFix(gps && !precise);
-                }
-            },20000);
-        } catch (SecurityException | IllegalArgumentException denied) {
-            stopFix();
-            unavailableFix(false);
+                .setNegativeButton(android.R.string.cancel,(d,i)->{if(listener==attempt)stopFix();})
+                .setOnCancelListener(d->{if(listener==attempt)stopFix();}));
+        // A network fix may be the only usable source indoors. Keep the same
+        // freshness, mock, permission and explicit confirmation gates for all fixes.
+        Location best = null;
+        for (var it = providers.iterator(); it.hasNext();) {
+            String provider = it.next();
+            try {
+                service.requestLocationUpdates(provider, 1000L, 0f, attempt, Looper.getMainLooper());
+            } catch (SecurityException | IllegalArgumentException denied) {
+                it.remove();
+                continue;
+            }
+            try {
+                Location cached = service.getLastKnownLocation(provider);
+                if (cached != null && MapTarget.fresh(SystemClock.elapsedRealtimeNanos(),
+                        cached.getElapsedRealtimeNanos(), cached.isFromMockProvider())
+                        && (best == null || cached.getElapsedRealtimeNanos() > best.getElapsedRealtimeNanos()))
+                    best = cached;
+            } catch (SecurityException | IllegalArgumentException ignored) {
+                // The active request can still deliver a new fix.
+            }
         }
+        if (providers.isEmpty()) {
+            stopFix();
+            unavailableFix(gps && !precise);
+            return;
+        }
+        if (best != null) attempt.onLocationChanged(best);
+        if (listener == attempt) fixTimer.postDelayed(()->{
+            if (listener != attempt) return;
+            stopFix();
+            unavailableFix(gps && !precise);
+        },20000);
     }
-    // Coarse first. Only offer one GPS fix after a failed approximate lookup and explicit opt-in.
     private void unavailableFix(boolean mayRequestGps) {
         if (!active()) return;
         if (!mayRequestGps) { note(host.getString(R.string.fix_missing)); return; }
