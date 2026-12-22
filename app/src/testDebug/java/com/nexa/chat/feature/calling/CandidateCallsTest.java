@@ -39,6 +39,22 @@ public class CandidateCallsTest {
         assertThrows(IllegalArgumentException.class,next::history);
         assertFalse(next.authorized(a,gen,"nexa.premium.v1"));
     }
+    @Test public void historyRequiresMatchingTerminalRow(){
+        assertTrue(wire.route(ready().toString(),gen,a,sink));
+        var event=JsonParser.parseString(wire.history()).getAsJsonObject();
+        event.remove("authorityId");event.remove("subscriptionId");
+        var rows=new JsonArray();event.add("items",rows);
+        var row=new JsonObject();rows.add(row);
+        row.addProperty("callId",a.id.toString());row.addProperty("mode","VIDEO");
+        row.addProperty("state","MISSED");row.addProperty("started","2026-12-20T10:00:00Z");
+        row.add("ended",JsonNull.INSTANCE);
+        assertTrue(wire.route(event.toString(),gen,a,sink));assertNull(wire.terminalHistory());
+        row.addProperty("ended","2026-12-20T10:00:30Z");
+        assertTrue(wire.route(event.toString(),gen,a,sink));
+        assertEquals(CallHistory.Outcome.MISSED,wire.terminalHistory());
+        row.addProperty("callId",randomUUID().toString());
+        assertTrue(wire.route(event.toString(),gen,a,sink));assertNull(wire.terminalHistory());
+    }
     @Test public void handshake(){
         assertFalse(wire.authorized(a,gen,"nexa.premium.lab.v1"));
         assertFalse(wire.authorized(a,randomUUID(),"nexa.premium.v1"));

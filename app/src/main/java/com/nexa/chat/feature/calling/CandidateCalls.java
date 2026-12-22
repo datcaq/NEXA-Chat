@@ -15,6 +15,8 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
     private volatile long renewal;
     long nextLeaseAt(){return renewal;}
     void inheritDeadline(long deadline){renewal=Math.max(renewal,deadline);}
+    private CallHistory.Outcome lastTerminal;
+    CallHistory.Outcome terminalHistory() { return lastTerminal; }
     boolean reconciledHistory(){return freshRequested&&ready&&accepted&&!retired&&!terminal&&owner.valid();}
     private volatile boolean retired;
     public void retire(){ retired=true;terminal=true; }
@@ -122,6 +124,8 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
         }
         require(ready);
         if(type.equals("call.history")){
+            lastTerminal=null;
+            CallHistory.Outcome result=null;
             require(o.size()==4&&a.chat.conversation.equals(uuid(o,"conversationId")));
             var rows=o.getAsJsonArray("items");require(rows.size()<=50);
             accepted=false;
@@ -133,18 +137,25 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
                     text(row,"state").matches("RINGING|ACCEPTED|CANCELLED|REJECTED|FAILED|ENDED|MISSED"));
                 if(owner.id.equals(uuid(row,"callId"))){
                     require(++matches==1);
+                    if (!row.get("ended").isJsonNull() && text(row,"mode").equals(owner.video?"VIDEO":"VOICE")
+                            && text(row,"state").matches("CANCELLED|REJECTED|FAILED|ENDED|MISSED"))
+                        result=CallHistory.Outcome.valueOf(text(row,"state"));
                     active=text(row,"state").equals("ACCEPTED")&&row.get("ended").isJsonNull()
                         &&text(row,"mode").equals(owner.video?"VIDEO":"VOICE");
                 }
                 text(row,"started");if(!row.get("ended").isJsonNull())text(row,"ended");
             }
             accepted=active;
+            lastTerminal=result;
             return true;
         }
         require(a.id.equals(uuid(o,"callId")));
         UUID op=uuid(o,"operationId");
         if(type.equals("call.busy")){
-            require(o.size()==4&&sent.get(op)==Kind.INVITE);terminal=true;sink.close();return true;
+            require(o.size()==4);
+            if (terminal || sent.get(op)!=Kind.INVITE) return true;
+            if (sink.serverBusy(a)) terminal=true;
+            return true;
         }
         require(o.get("revision").toString().matches("[1-9][0-9]*"));
         long rev=Long.parseLong(o.get("revision").toString());

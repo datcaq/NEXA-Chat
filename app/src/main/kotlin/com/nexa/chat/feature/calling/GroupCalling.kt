@@ -63,11 +63,28 @@ class GroupCalling internal constructor(context: Context, private val api: Group
     private suspend fun change(action: GroupSfuHttp.Action, call: UUID?) =
         withContext(Dispatchers.IO) { api.mutate(action, mode, UUID.randomUUID(), call) }
 
+    private var revision = 0L
+
+    suspend fun currentCall(): GroupSfuHttp.Current = serial.withLock {
+        authorized()
+        val value = withContext(Dispatchers.IO) { api.currentCall() }
+        authorized()
+        if (id != null) {
+            check(value.call == id && value.mode == mode && value.revision >= revision)
+            check(!accepted || value.state == "ACCEPTED")
+            revision = value.revision
+            accepted = value.state == "ACCEPTED"
+        }
+        value
+    }
+
     suspend fun invite(): UUID = serial.withLock {
         authorized()
         check(id == null)
         val result = change(GroupSfuHttp.Action.INVITE, null)
         authorized()
+        check(result.state == "RINGING")
+        revision = result.revision
         host = true
         id = result.call
         result.call
@@ -77,7 +94,10 @@ class GroupCalling internal constructor(context: Context, private val api: Group
         authorized()
         check(id == null)
         val result = change(GroupSfuHttp.Action.JOIN, call)
+        authorized()
         check(result.state == "ACCEPTED")
+        accepted = true
+        revision = result.revision
         id = result.call
         connect()
     }
@@ -88,6 +108,12 @@ class GroupCalling internal constructor(context: Context, private val api: Group
     private suspend fun connect(): Room {
         authorized()
         val call = checkNotNull(id)
+        val snapshot = withContext(Dispatchers.IO) { api.currentCall() }
+        authorized()
+        check(snapshot.call == call && snapshot.mode == mode && snapshot.state == "ACCEPTED"
+            && snapshot.revision >= revision)
+        revision = snapshot.revision
+        accepted = true
         releaseRoom()
         val lease = withContext(Dispatchers.IO) { api.admission(call) }
         accepted = true

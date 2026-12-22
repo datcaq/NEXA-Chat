@@ -90,6 +90,9 @@ public final class ReadCursorClient implements AutoCloseable {
     public com.nexa.chat.feature.messaging.advanced.ChatTools tools() { return tools; }
     public void refreshSummary() { if (active()) committed.run(); }
 
+    private Runnable summaryInvalidated = () -> {};
+    private boolean registeredOnce;
+    public void onSummaryInvalidated(Runnable callback) { summaryInvalidated = callback; }
     private Runnable badge = () -> {};
 
     public void onUnreadInvalidated(Runnable callback) { badge = callback; }
@@ -261,7 +264,11 @@ public final class ReadCursorClient implements AutoCloseable {
 
     public void negotiatedServing() {
         echoed = premiumSocket();
-        if (echoed) suspendedGroup = false;
+        if (echoed) {
+            suspendedGroup = false;
+            if (registeredOnce && active()) summaryInvalidated.run();
+            registeredOnce = true;
+        }
         if (serving != null && echoed) serving.connected();
         if (group && echoed) groupQuotes.lookup();
         resumeComposer();
@@ -279,7 +286,10 @@ public final class ReadCursorClient implements AutoCloseable {
             return;
         }
         String kind = frame.get("kind").getAsString();
-        if (serving != null && "SUMMARY_CHANGED".equals(kind)) serving.refresh();
+        if ("SUMMARY_CHANGED".equals(kind)) {
+            if (serving != null) serving.refresh();
+            summaryInvalidated.run();
+        }
         // WSS invalidates cached evidence only. The authenticated sender history owns the state.
         if (!group && echoed && capabilities.receipt
                 && ("DELIVERY_CONFIRMED".equals(kind) || "READ_ADVANCED".equals(kind))) typedCommit.run();
@@ -515,6 +525,7 @@ public final class ReadCursorClient implements AutoCloseable {
         if (bound != null) bound.close();
         invalidate = ignored -> {};
         refreshRetired = () -> {};
+        summaryInvalidated = () -> {};
         badge = () -> {};
         committed = () -> {};
         if (pending != null) pending.cancel();

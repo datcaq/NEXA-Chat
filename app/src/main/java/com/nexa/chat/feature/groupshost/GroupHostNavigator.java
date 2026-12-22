@@ -40,6 +40,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
     private final BooleanSupplier sendScope;
     private java.util.function.Predicate<ChatAdmission> verified = ignored -> false;
     private java.util.function.Supplier<String> selfName = () -> null;
+    private ForegroundAuthSession callAuth;
+    private OkHttpClient callTemplate;
     private Window window;
     private boolean closed;
     // Only unsent text can cross GroupsActivity recreation within this navigator.
@@ -78,6 +80,8 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
     public GroupHostNavigator(GroupsAccountScope scope, ForegroundAuthSession auth,
                               OkHttpClient template, HttpUrl origin, BooleanSupplier exclusive) {
         this.scope = scope;
+        callAuth = auth;
+        callTemplate = template;
         verified = admission -> admission.type == com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Type.GROUP
                 && scope.userId().equals(admission.session.account()) && scope.epoch().equals(admission.session.epoch())
                 && auth.serverSessionId(scope.userId(), scope.epoch()).filter(admission.session.sessionId()::equals).isPresent();
@@ -173,6 +177,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
         boolean opened;
         ChatMembers members;
         UUID rosterPeriod;
+        final String callTitle;
 
         final Runnable onDismiss;
         final MessageDecorations extras;
@@ -187,6 +192,7 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
         Window(AppCompatActivity activity, UUID group, UUID expectedPeriod, Runnable onDismiss,
                 ReadCursorClient reader, MessageActions actions, GroupMediaTransfer transfer, String title) {
             this.reader = reader;
+            callTitle = title;
             this.expectedPeriod = expectedPeriod;
             this.onDismiss = onDismiss;
             this.activity = activity;
@@ -469,7 +475,13 @@ public final class GroupHostNavigator implements GroupsIntegration.ChatNavigator
                 var calls = new com.nexa.chat.feature.calling.CallController(
                         () -> window == this && period.equals(session.period().orElse(null)),
                         ignored -> false, null, null);
-                screen.bindCalls(calls.bind(activity, null));
+                var port = reader != null && period.equals(expectedPeriod) && reader.admission() != null
+                        && verified.test(reader.admission()) && group.equals(reader.admission().conversation)
+                        && period.equals(reader.admission().lineage)
+                        ? com.nexa.chat.feature.calling.GroupCallPanel.create(activity, reader, callAuth, callTemplate,
+                            () -> window == this && installed() && period.equals(session.period().orElse(null)), callTitle)
+                        : null;
+                screen.bindCalls(port != null ? port : calls.bind(activity, null));
                 members = new ChatMembers(screen,group.toString(),selfName.get(),
                         () -> current() && period.equals(session.period().orElse(null)), () -> {
                             if (!current() || !period.equals(session.period().orElse(null))) return;

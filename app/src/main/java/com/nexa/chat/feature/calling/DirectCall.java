@@ -28,8 +28,23 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
     private Runnable changed = () -> {};
     enum EndReason { NORMAL, TIMEOUT, DECLINED, CANCELLED, BUSY }
     private boolean missed;
+    private Runnable requestHistory;
+    private CallHistory.Outcome confirmed;
+    void onTerminal(Runnable request) { requestHistory = request; }
+    void reconcile(CallHistory.Outcome value) {
+        if (value == null || !terminal() || !scope.valid() || reason == EndReason.BUSY) return;
+        confirmed = value;
+        switch (value) {
+            case CANCELLED: reason = EndReason.CANCELLED; break;
+            case REJECTED: reason = EndReason.DECLINED; break;
+            case ENDED: reason = EndReason.NORMAL; break;
+            default: break;
+        }
+        changed.run();
+    }
     public CallHistory.Outcome outcome(){
         if(!terminal()) throw new IllegalStateException();
+        if(confirmed != null) return confirmed;
         if(missed) return CallHistory.Outcome.MISSED;
         switch(reason){
             case DECLINED: return CallHistory.Outcome.REJECTED;
@@ -87,9 +102,9 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
         cancel.run();
         if (next != CONNECTED) cancel = timer.schedule(next,() -> {
             if (token == deadline && active()) {
-                missed = next==INCOMING || next==OUTGOING;
+                missed = requestHistory == null && (next==INCOMING || next==OUTGOING);
                 reason = EndReason.TIMEOUT;
-                finish(FAILED, exitKind());
+                finish(FAILED, requestHistory == null ? exitKind() : null);
             }
         });
         changed.run();
@@ -103,6 +118,13 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
         } catch (RuntimeException unavailable) { /* fail closed */ }
         failed();
         return false;
+    }
+
+    boolean serverBusy() {
+        if (!scope.outgoing() || !scope.valid() || machine.state() != OUTGOING) return false;
+        reason = EndReason.BUSY;
+        close();
+        return true;
     }
 
     @Override public boolean start() {
@@ -321,7 +343,10 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
                     try { if (started) audio.releaseRoute(); }
                     finally {
                         try { peer.close(); }
-                        finally { changed.run(); }
+                        finally {
+                            changed.run();
+                            if (requestHistory != null && reason != EndReason.BUSY) requestHistory.run();
+                        }
                     }
                 }
             }

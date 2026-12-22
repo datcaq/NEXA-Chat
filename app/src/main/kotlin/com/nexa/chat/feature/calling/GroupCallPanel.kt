@@ -1,0 +1,256 @@
+package com.nexa.chat.feature.calling
+
+import android.os.SystemClock
+import android.view.View
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
+import com.nexa.chat.BuildConfig
+import com.nexa.chat.R
+import com.nexa.chat.feature.auth.session.ForegroundAuthSession
+import com.nexa.chat.feature.messaging.inbox.ReadCursorClient
+import com.nexa.chat.ui.CallPanel
+import com.nexa.chat.ui.CallPanel.Action
+import com.nexa.chat.ui.CallPanel.State
+import io.livekit.android.room.Room
+import io.livekit.android.room.track.VideoTrack
+import io.livekit.android.renderer.SurfaceViewRenderer
+import kotlinx.coroutines.*
+import okhttp3.OkHttpClient
+import java.util.UUID
+import java.util.function.BooleanSupplier
+
+/** Foreground-only REST reconciliation. A snapshot is never a push or consent to publish. */
+class GroupCallPanel private constructor(
+    private val host: AppCompatActivity, private val reader: ReadCursorClient,
+    private val auth: ForegroundAuthSession, private val template: OkHttpClient,
+    private val valid: BooleanSupplier, private val title: String?
+) : CallPanel.Port {
+    companion object {
+        @JvmStatic fun create(host: AppCompatActivity, reader: ReadCursorClient?,
+            auth: ForegroundAuthSession?, template: OkHttpClient?, valid: BooleanSupplier,
+            title: String?): CallPanel.Port? {
+            // Only a build explicitly opted into the TV3 private AVD profile.
+            if (!BuildConfig.DEBUG || !BuildConfig.STAGE_CALLING ||
+                BuildConfig.CALL_SFU != GroupSfuHttp.URL ||
+                BuildConfig.AUTH_BASE_URL !in setOf("https://127.0.0.1:36444","https://10.0.2.2:36444","https://10.0.2.2:36445") ||
+                reader == null || auth == null || template == null || !reader.premiumSocket() ||
+                reader.admission() == null) return null
+            return GroupCallPanel(host,reader,auth,template,valid,title)
+        }
+    }
+    private val owner = requireNotNull(reader.admission())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var refresh: Runnable? = null
+    private var state: State? = null
+    private var session: GroupCalling? = null
+    private var room: Room? = null
+    private var mode = GroupSfuHttp.Mode.VOICE
+    private var invitation: UUID? = null
+    private var initiator = false
+    private var working = false
+    private var busy = false
+    private var since = 0L
+    private var mic = false
+    private var camera = false
+    private var watcher: Job? = null
+    private val surfaces = mutableListOf<Pair<VideoTrack, SurfaceViewRenderer>>()
+
+    override fun current() = scope.isActive && valid.asBoolean && reader.currentAdmission() === owner &&
+        auth.serverSessionId(owner.session.account(),owner.session.epoch()).orElse(null) == owner.session.sessionId()
+    override fun admission(): Any = invitation ?: owner
+    override fun state() = state
+    override fun video() = mode == GroupSfuHttp.Mode.VIDEO
+    override fun muted() = !mic
+    override fun cameraOn() = camera
+    override fun speaker() = false
+    override fun connectedElapsedRealtime() = since
+    override fun statusLabel() = if (busy) R.string.call_peer_busy else 0
+    override fun identity() = (title ?: host.getString(R.string.projection_group)) +
+        (room?.let { " · " + (1 + it.remoteParticipants.size) } ?: "")
+    override fun allowed(a: Action): Boolean = when(state) {
+        null -> a == Action.VOICE || a == Action.VIDEO
+        State.INCOMING -> a == Action.JOIN || a == Action.DECLINE
+        State.OUTGOING -> a == Action.CANCEL
+        State.CONNECTED, State.RECONNECTING -> a == (if (initiator) Action.END else Action.LEAVE) ||
+            (state == State.CONNECTED && (a == Action.MUTE || video() &&
+                (a == Action.CAMERA || camera && a == Action.FLIP)))
+        State.FAILED, State.ENDED -> a == Action.END
+        else -> false
+    }
+    override fun available(a: Action) = !working && current() && allowed(a)
+    private fun bind() = checkNotNull(GroupCalling.bind(host, reader, auth, template, mode))
+    private fun repaint() { refresh?.run() }
+    private fun ensureLive() {
+        check(current() && host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+
+    override fun observe(listener: Runnable) {
+        refresh = listener
+        runAction {
+            val probe = bind()
+            try {
+                val found = probe.currentCall()
+                ensureLive()
+                invitation = found.call
+                mode = found.mode
+                state = State.INCOMING
+            } catch (denied: GroupSfuHttp.Denied) {
+                if (denied.status != 404) throw denied
+                // No visible call. Retire this probe. A user-initiated INVITE gets a fresh binding.
+            } finally { probe.close() }
+        }
+    }
+
+    private fun runAction(block: suspend () -> Unit) {
+        working = true
+        scope.launch {
+            try {
+                ensureLive()
+                block()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                busy = failure is GroupSfuHttp.Denied && failure.status == 409
+                release()
+                state = State.FAILED
+            } finally {
+                working = false
+                repaint()
+            }
+        }
+    }
+
+    override fun dispatch(a: Action) {
+        if (!available(a)) return
+        runAction {
+            when(a) {
+                Action.VOICE, Action.VIDEO -> {
+                    initiator = true
+                    mode = if (a == Action.VIDEO) GroupSfuHttp.Mode.VIDEO else GroupSfuHttp.Mode.VOICE
+                    val call = bind()
+                    session = call
+                    invitation = call.invite()
+                    state = State.OUTGOING
+                    watch(call)
+                }
+                Action.JOIN -> {
+                    val call = bind()
+                    session = call
+                    state = State.CONNECTING
+                    repaint()
+                    connected(call, call.accept(checkNotNull(invitation)))
+                    watch(call)
+                }
+                Action.DECLINE -> reset()
+                Action.CANCEL, Action.END, Action.LEAVE -> {
+                    watcher?.cancel()
+                    releaseTiles()
+                    session?.end()
+                    reset()
+                }
+                Action.MUTE -> { check(session!!.microphone(!mic)); mic = !mic }
+                Action.CAMERA -> { check(session!!.camera(!camera)); camera = !camera }
+                Action.FLIP -> session!!.flip()
+                else -> Unit
+            }
+        }
+    }
+
+    private suspend fun connected(call: GroupCalling, live: Room) {
+        ensureLive()
+        room = live
+        mic = call.microphone(true)
+        ensureLive()
+        camera = video() && call.camera(true)
+        since = SystemClock.elapsedRealtime()
+        state = State.CONNECTED
+    }
+
+    private fun watch(call: GroupCalling) {
+        watcher = scope.launch {
+            var tracks = emptyList<VideoTrack>()
+            var count = 0
+            try {
+                while (isActive && session === call) {
+                    delay(2000)
+                    if (working) continue
+                    ensureLive()
+                    val row = call.currentCall()
+                    ensureLive()
+                    if (working || session !== call) continue
+                    if (state == State.OUTGOING && row.state == "ACCEPTED") {
+                        state = State.CONNECTING
+                        repaint()
+                        connected(call, call.enter())
+                        repaint()
+                    }
+                    val live = room ?: continue
+                    val next = when (live.state) {
+                        Room.State.CONNECTED -> State.CONNECTED
+                        Room.State.RECONNECTING -> State.RECONNECTING
+                        else -> error("Disconnected")
+                    }
+                    val visible = videos()
+                    if (state != next || visible != tracks || count != live.remoteParticipants.size) {
+                        state = next
+                        count = live.remoteParticipants.size
+                        tracks = visible
+                        repaint()
+                    }
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                if (session === call) {
+                    release()
+                    state = State.FAILED
+                    repaint()
+                }
+            }
+        }
+    }
+    private fun videos(): List<VideoTrack> {
+        val live = room ?: return emptyList()
+        return (listOf(live.localParticipant) + live.remoteParticipants.values)
+            .flatMap { it.trackPublications.values }.filterNot { it.muted }
+            .mapNotNull { it.track as? VideoTrack }
+    }
+    override fun tiles(): List<View> {
+        releaseTiles()
+        val live = room ?: return emptyList()
+        if (!current()) return emptyList()
+        return videos().map { track ->
+            val view = SurfaceViewRenderer(host)
+            live.initVideoRenderer(view)
+            track.addRenderer(view)
+            surfaces.add(track to view)
+            view
+        }
+    }
+    override fun releaseTiles() {
+        surfaces.forEach { (track, view) -> track.removeRenderer(view); view.release() }
+        surfaces.clear()
+    }
+    private fun release() {
+        watcher?.cancel()
+        watcher = null
+        releaseTiles()
+        room = null
+        session?.close()
+        session = null
+        mic = false
+        camera = false
+    }
+    private fun reset() {
+        release()
+        state = null
+        invitation = null
+        initiator = false
+        busy = false
+    }
+    override fun detach() {
+        refresh = null
+        scope.cancel()
+        release()
+    }
+}

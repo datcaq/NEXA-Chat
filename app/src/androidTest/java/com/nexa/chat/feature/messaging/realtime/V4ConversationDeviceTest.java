@@ -250,7 +250,8 @@ public class V4ConversationDeviceTest {
     @Test public void pairedRoom() throws Exception {
         assumeTrue("paired".equals(InstrumentationRegistry.getArguments().getString("tv2V4")));
         assertTrue(BuildConfig.STAGE_CALLING && BuildConfig.STAGE_MEDIA);
-        assertEquals("https://10.0.2.2:36444", BuildConfig.AUTH_BASE_URL);
+        assertTrue("https://10.0.2.2:36444".equals(BuildConfig.AUTH_BASE_URL)
+                || "https://127.0.0.1:36444".equals(BuildConfig.AUTH_BASE_URL));
         cache = InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir();
         File input = new File(cache,"v4-input");
         com.google.gson.JsonObject cfg;
@@ -264,9 +265,14 @@ public class V4ConversationDeviceTest {
             scenario.onActivity(a -> host = a);
             var auth = (ForegroundAuthSession) read(host,"auth");
             await("auth ready", () -> !auth.restoring());
-            var login = new CompletableFuture<ForegroundAuthSession.Result>();
-            ui(() -> auth.login(cfg.get("phone").getAsString(),cfg.get("password").getAsString(),login::complete));
-            assertEquals(ForegroundAuthSession.Result.SUCCESS,login.get(30,TimeUnit.SECONDS));
+            var restored = auth.sessions().currentSnapshot().getCurrentUserId();
+            if (restored == null) {
+                var login = new CompletableFuture<ForegroundAuthSession.Result>();
+                ui(() -> auth.login(cfg.get("phone").getAsString(),cfg.get("password").getAsString(),login::complete));
+                assertEquals(ForegroundAuthSession.Result.SUCCESS,login.get(30,TimeUnit.SECONDS));
+            } else {
+                assertEquals(UUID.fromString(cfg.get("self").getAsString()), restored);
+            }
             await("home", () -> read(host,"mountedScope") != null);
             ui(() -> {
                 try {

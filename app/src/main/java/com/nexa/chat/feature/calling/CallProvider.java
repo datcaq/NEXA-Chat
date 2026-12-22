@@ -131,6 +131,7 @@ public final class CallProvider implements ConversationCalls {
         final DirectCall call;
         volatile boolean live = true;
 
+        boolean waitingHistory;
         Active(UUID id, UUID caller, boolean video, long deadline) {
             binding = room;
             scope = new CallAdmission(binding.chat, () -> live && binding.live ? binding.chat : null,
@@ -144,7 +145,14 @@ public final class CallProvider implements ConversationCalls {
             var engine = new RtcEngine(context);
             try {
                 call = engine.createCall(scope, wire.dispatcher(), null, false, video ? camera() : null);
-                engine.ownedPeer().requireRelay(this::lease, BuildConfig.DEBUG && "10.0.2.2".equals(binding.origin.host()));
+                call.onTerminal(() -> main.postDelayed(() -> {
+                    if (active != this || !live || room != binding || !binding.live || !scope.valid()
+                            || !binding.current.getAsBoolean() || recovery != null) return;
+                    try { waitingHistory = binding.send.test(codec.history()); }
+                    catch (RuntimeException retired) { waitingHistory = false; }
+                }, call.endReason() == DirectCall.EndReason.TIMEOUT ? 1200 : 100));
+                engine.ownedPeer().requireRelay(this::lease, BuildConfig.DEBUG && ("10.0.2.2".equals(binding.origin.host())
+                        || ("127.0.0.1".equals(binding.origin.host()) && binding.origin.port() == 36444)));
                 if (recovery != null && scope.outgoing()) engine.ownedPeer().awaitFreshAnswer();
             } catch (RuntimeException | LinkageError failure) {
                 engine.close();
@@ -223,7 +231,13 @@ public final class CallProvider implements ConversationCalls {
             }
             if (room.ready == null) return;
             if ("call.history".equals(type)) {
-                if (active == null || recovery == null) return;
+                if (active == null) return;
+                if (recovery == null) {
+                    if (!active.waitingHistory || active.binding != room || !active.call.terminal()) return;
+                    active.waitingHistory = false;
+                    if (active.wire.route(raw)) active.call.reconcile(active.codec.terminalHistory());
+                    return;
+                }
                 if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "history received");
                 if (!recovery.matches(room) || !active.wire.route(raw) || !active.codec.reconciledHistory()
                         || !active.codec.beginReconciled(active.call) || !controller.resume(active.call)) {

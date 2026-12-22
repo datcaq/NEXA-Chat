@@ -88,7 +88,7 @@ public final class GroupSfuHttp implements AutoCloseable {
     private Response execute(HttpUrl url,RequestBody body)throws IOException{
         check();
         Request req=new Request.Builder().url(url).header("X-Membership-Period",owner.lineage.toString())
-                .header("X-Visibility-Revision",Long.toString(owner.visibility)).post(body).build();
+                .header("X-Visibility-Revision",Long.toString(owner.visibility)).method(body == null ? "GET" : "POST", body).build();
         Response response=client.newCall(req).execute();
         if(response.code()!=200){
             response.close();
@@ -97,6 +97,30 @@ public final class GroupSfuHttp implements AutoCloseable {
         }
         return response;
     }
+    public static final class Current {
+        public final UUID call;
+        public final String state;
+        public final Mode mode;
+        public final long revision;
+        Current(JsonObject o) {
+            require(o.size()==4);
+            call=id(o,"callId");
+            state=text(o,"state");
+            require(state.equals("RINGING") || state.equals("ACCEPTED"));
+            mode=Mode.valueOf(text(o,"mode"));
+            revision=number(o,"revision");
+            require(revision>0);
+        }
+    }
+
+    public Current currentCall() throws IOException {
+        try (var response=execute(base,null)) {
+            Current value=new Current(JsonParser.parseString(response.body().string()).getAsJsonObject());
+            check();
+            return value;
+        }
+    }
+
     public Result mutate(Action action,Mode mode,UUID operation,UUID call)throws IOException{
         require((action==Action.INVITE)==(call==null));
         var o=new JsonObject();o.addProperty("action",action.name());o.addProperty("mode",mode.name());

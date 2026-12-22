@@ -413,6 +413,12 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 if (reader != null) {
                     reader.onUnreadInvalidated(this::refreshGlobalUnread);
                     var bound = reader;
+                    reader.onSummaryInvalidated(() -> {
+                        if (reader != bound || closed || !active()) return;
+                        // Retain the current chat grant. Drop the entire old page chain.
+                        if (foreground && visible) rest.refresh(selected, extensions.archivePartition());
+                        else rest.invalidate();
+                    });
                     reader.onMembershipRetired(() -> {
                         if (reader == bound) groupChanged(conversation,lineage);
                     });
