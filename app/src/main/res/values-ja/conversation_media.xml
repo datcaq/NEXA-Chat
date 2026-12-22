@@ -16,4 +16,9 @@
     <string name="media_place">位置情報</string>
     <string name="media_gps_prompt">おおよその位置を取得できません。GPS を一度使いますか？</string>
     <string name="media_gps_once">GPS を試す</string>
+    <string name="fix_wait">現在地を取得中…</string>
+    <string name="fix_confirm">この位置情報を送信しますか？</string>
+    <string name="fix_missing">位置情報を取得できません。再試行してください。</string>
+    <string name="fix_off">位置情報サービスがオフです</string>
+    <string name="fix_denied">権限がありません</string>
 </resources>

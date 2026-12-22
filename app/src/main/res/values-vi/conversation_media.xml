@@ -16,4 +16,9 @@
     <string name="media_place">Vị trí</string>
     <string name="media_gps_prompt">Không tìm được vị trí gần đúng. Thử GPS một lần?</string>
     <string name="media_gps_once">Thử GPS</string>
+    <string name="fix_wait">Đang tìm vị trí…</string>
+    <string name="fix_confirm">Gửi vị trí này?</string>
+    <string name="fix_missing">Không lấy được vị trí. Hãy thử lại.</string>
+    <string name="fix_off">Dịch vụ vị trí đang tắt</string>
+    <string name="fix_denied">Chưa được cấp quyền</string>
 </resources>

@@ -16,4 +16,9 @@
     <string name="media_place">Ubicación</string>
     <string name="media_gps_prompt">Ubicación aproximada no disponible. ¿Probar el GPS una vez?</string>
     <string name="media_gps_once">Probar GPS</string>
+    <string name="fix_wait">Buscando tu ubicación…</string>
+    <string name="fix_confirm">¿Enviar esta ubicación?</string>
+    <string name="fix_missing">Ubicación no disponible. Inténtalo de nuevo.</string>
+    <string name="fix_off">Servicios de ubicación desactivados</string>
+    <string name="fix_denied">Permiso denegado</string>
 </resources>

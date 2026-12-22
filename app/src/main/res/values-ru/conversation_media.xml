@@ -16,4 +16,9 @@
     <string name="media_place">Место</string>
     <string name="media_gps_prompt">Примерное местоположение недоступно. Попробовать GPS один раз?</string>
     <string name="media_gps_once">Попробовать GPS</string>
+    <string name="fix_wait">Определение местоположения…</string>
+    <string name="fix_confirm">Отправить эту геопозицию?</string>
+    <string name="fix_missing">Геопозиция недоступна. Повторите попытку.</string>
+    <string name="fix_off">Геолокация отключена</string>
+    <string name="fix_denied">Доступ запрещён</string>
 </resources>

@@ -16,4 +16,9 @@
     <string name="media_place">Location</string>
     <string name="media_gps_prompt">Approximate location unavailable. Try a single GPS fix?</string>
     <string name="media_gps_once">Try GPS</string>
+    <string name="fix_wait">Finding your location…</string>
+    <string name="fix_confirm">Send this location?</string>
+    <string name="fix_missing">Location unavailable. Try again.</string>
+    <string name="fix_off">Location services are off</string>
+    <string name="fix_denied">Permission denied</string>
 </resources>

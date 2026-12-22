@@ -1,6 +1,7 @@
 package com.nexa.chat.feature.messaging.inbox;
 
 import android.Manifest;
+import com.nexa.chat.R;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -44,6 +45,16 @@ final class PremiumPanel implements DefaultLifecycleObserver {
     private AlertDialog dialog;
     private AudioTrack track;
     private LocationListener listener;
+    private final Handler fixTimer = new Handler(Looper.getMainLooper());
+    private void stopFix() {
+        fixTimer.removeCallbacksAndMessages(null);
+        LocationListener old = listener;
+        listener = null;
+        if (old == null) return;
+        if (dialog != null) dialog.dismiss();
+        try { host.getSystemService(LocationManager.class).removeUpdates(old); }
+        catch (SecurityException revoked) { /* Permission was withdrawn. */ }
+    }
     private byte[] export;
     private Runnable returning, afterPermission;
     private void resumed(Runnable result) {
@@ -79,12 +90,12 @@ final class PremiumPanel implements DefaultLifecycleObserver {
             Runnable next = afterPermission;
             afterPermission = null;
             if (ok && next != null) resumed(next);
-            else if (!ok) resumed(() -> note(t("Chưa được cấp quyền","Permission denied")));
+            else if (!ok) resumed(() -> note(host.getString(R.string.fix_denied)));
         });
         precision=registry.register(key+"gps",new ActivityResultContracts.RequestMultiplePermissions(),result->
                 resumed(()->{
                     if (Boolean.TRUE.equals(result.get(Manifest.permission.ACCESS_FINE_LOCATION))) locate();
-                    else note(t("Không có vị trí chính xác","Precise location unavailable"));
+                    else note(host.getString(R.string.fix_missing));
                 }));
         picker=registry.register(key+"f",new ActivityResultContracts.OpenDocument(),uri->menuFile(uri));
         photo=registry.register(key+"i",new ActivityResultContracts.PickVisualMedia(),uri->menuFile(uri));
@@ -185,9 +196,9 @@ final class PremiumPanel implements DefaultLifecycleObserver {
         if (!service.isProviderEnabled(LocationManager.GPS_PROVIDER)
                 && !service.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
                 && (Build.VERSION.SDK_INT < 31 || !service.isProviderEnabled(LocationManager.FUSED_PROVIDER))) {
-            show(new AlertDialog.Builder(host).setMessage(t("Dịch vụ vị trí đang tắt","Location services are off"))
+            show(new AlertDialog.Builder(host).setMessage(R.string.fix_off)
                     .setNegativeButton(android.R.string.cancel,null)
-                    .setPositiveButton(t("Cài đặt","Settings"),(d,i)->{
+                    .setPositiveButton(R.string.nav_settings,(d,i)->{
                         if (!active()) return;
                         try { host.startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)); }
                         catch (android.content.ActivityNotFoundException | SecurityException missing) { unavailableFix(false); }
@@ -204,42 +215,57 @@ final class PremiumPanel implements DefaultLifecycleObserver {
         listener=new LocationListener(){
             public void onLocationChanged(Location l){
                 if(listener!=this)return;
-                service.removeUpdates(this);listener=null;
-                long age = SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos();
-                if (!active() || l.isFromMockProvider() || age < 0 || age > 60000000000L
-                        || !Double.isFinite(l.getLatitude()) || !Double.isFinite(l.getLongitude())
-                        || Math.abs(l.getLatitude()) > 90 || Math.abs(l.getLongitude()) > 180) {
-                    note(t("Không có vị trí hiện tại","Current location unavailable"));return;
-                }
-                var point=api.preview(l.getLatitude(),l.getLongitude());
-                show(new AlertDialog.Builder(host).setTitle(t("Gửi vị trí này?","Send this location?"))
-                        .setMessage(point.latitude+", "+point.longitude).setNegativeButton(android.R.string.cancel,null)
-                        .setPositiveButton(t("Gửi","Send"),(d,i)->work(()->api.send(api.location(UUID.randomUUID(),point,true)),PremiumPanel.this::confirmed)));
+                if (!active()) { stopFix(); return; }
+                long measured = l.getElapsedRealtimeNanos();
+                if (!MapTarget.fresh(SystemClock.elapsedRealtimeNanos(), measured, l.isFromMockProvider())) return;
+                final MapTarget target;
+                try { target = new MapTarget(l.getLatitude(), l.getLongitude()); }
+                catch (IllegalArgumentException invalid) { return; }
+                stopFix();
+                var point = api.preview(l.getLatitude(), l.getLongitude());
+                show(new AlertDialog.Builder(host).setTitle(R.string.fix_confirm)
+                        .setMessage(target.point).setNegativeButton(android.R.string.cancel,null)
+                        .setPositiveButton(R.string.messaging_send,(d,i)->{
+                            if (!active()) return;
+                            if (!MapTarget.fresh(SystemClock.elapsedRealtimeNanos(), measured, false)
+                                    || host.checkSelfPermission(precise ? Manifest.permission.ACCESS_FINE_LOCATION
+                                    : Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                                unavailableFix(false);
+                                return;
+                            }
+                            work(()->api.send(api.location(UUID.randomUUID(),point,true)),PremiumPanel.this::confirmed);
+                        }));
             }
             public void onStatusChanged(String p,int s,Bundle extras){}
             public void onProviderEnabled(String p){}
             public void onProviderDisabled(String p){
                 if (listener != this) return;
-                listener = null;
-                service.removeUpdates(this);
+                stopFix();
                 unavailableFix(false);
             }
         };
-        try{
-            var attempt=listener;
-            service.requestSingleUpdate(provider,attempt,Looper.getMainLooper());
-            menu.postDelayed(()->{
+        var attempt = listener;
+        show(new AlertDialog.Builder(host).setMessage(R.string.fix_wait)
+                .setNegativeButton(android.R.string.cancel,(d,i)->{ if(listener==attempt) stopFix(); })
+                .setOnCancelListener(d->{ if(listener==attempt) stopFix(); }));
+        try {
+            // A cached first callback may be too old. Keep listening only until the first usable fix.
+            service.requestLocationUpdates(provider, 1000L, 0f, attempt, Looper.getMainLooper());
+            fixTimer.postDelayed(()->{
                 if(listener==attempt){
-                    service.removeUpdates(attempt);listener=null;
+                    stopFix();
                     unavailableFix(gps && !precise);
                 }
             },20000);
-        }catch(RuntimeException denied){listener=null;note(t("Không có vị trí","Location unavailable"));}
+        } catch (SecurityException | IllegalArgumentException denied) {
+            stopFix();
+            unavailableFix(false);
+        }
     }
     // Coarse first. Only offer one GPS fix after a failed approximate lookup and explicit opt-in.
     private void unavailableFix(boolean mayRequestGps) {
         if (!active()) return;
-        if (!mayRequestGps) { note(t("Không tìm được vị trí","No location fix")); return; }
+        if (!mayRequestGps) { note(host.getString(R.string.fix_missing)); return; }
         show(new AlertDialog.Builder(host).setTitle(com.nexa.chat.R.string.media_gps_prompt)
                 .setNegativeButton(android.R.string.cancel,null)
                 .setPositiveButton(com.nexa.chat.R.string.media_gps_once,(d,i)->{
@@ -460,7 +486,7 @@ final class PremiumPanel implements DefaultLifecycleObserver {
     @Override public void onPause(LifecycleOwner owner){
         turn++;uploadPhase.compareAndSet(1,3);if(progress!=null)progress.dismiss();recording=false;stopPlayback();
         if(dialog!=null)dialog.dismiss();
-        if(listener!=null){host.getSystemService(LocationManager.class).removeUpdates(listener);listener=null;}
+        stopFix();
     }
     @Override public void onDestroy(LifecycleOwner owner){close();}
     void close(){

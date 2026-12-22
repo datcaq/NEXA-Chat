@@ -16,4 +16,9 @@
     <string name="media_place">位置</string>
     <string name="media_gps_prompt">無法取得大概位置。要嘗試使用一次 GPS 嗎？</string>
     <string name="media_gps_once">嘗試 GPS</string>
+    <string name="fix_wait">正在定位…</string>
+    <string name="fix_confirm">傳送此位置？</string>
+    <string name="fix_missing">無法定位，請重試。</string>
+    <string name="fix_off">定位服務已關閉</string>
+    <string name="fix_denied">權限遭拒</string>
 </resources>

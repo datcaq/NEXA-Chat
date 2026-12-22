@@ -16,4 +16,9 @@
     <string name="media_place">Lokasi</string>
     <string name="media_gps_prompt">Lokasi perkiraan tidak tersedia. Coba GPS sekali?</string>
     <string name="media_gps_once">Coba GPS</string>
+    <string name="fix_wait">Mencari lokasi…</string>
+    <string name="fix_confirm">Kirim lokasi ini?</string>
+    <string name="fix_missing">Lokasi tidak tersedia. Coba lagi.</string>
+    <string name="fix_off">Layanan lokasi nonaktif</string>
+    <string name="fix_denied">Izin ditolak</string>
 </resources>

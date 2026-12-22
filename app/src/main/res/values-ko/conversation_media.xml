@@ -16,4 +16,9 @@
     <string name="media_place">위치</string>
     <string name="media_gps_prompt">대략적인 위치를 찾지 못했습니다. GPS를 한 번 사용할까요?</string>
     <string name="media_gps_once">GPS 시도</string>
+    <string name="fix_wait">위치 확인 중…</string>
+    <string name="fix_confirm">이 위치를 보내시겠어요?</string>
+    <string name="fix_missing">위치를 확인할 수 없습니다. 다시 시도하세요.</string>
+    <string name="fix_off">위치 서비스가 꺼져 있습니다</string>
+    <string name="fix_denied">권한이 거부되었습니다</string>
 </resources>

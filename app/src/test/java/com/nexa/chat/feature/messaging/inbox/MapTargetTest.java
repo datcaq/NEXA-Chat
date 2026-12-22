@@ -3,6 +3,16 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class MapTargetTest {
+    @Test public void cachedFixCanBeReplacedButConsentExpires() {
+        long now = 120_000_000_000L;
+        assertFalse(MapTarget.fresh(now, 0, false));
+        assertFalse(MapTarget.fresh(now, now+1, false));
+        assertFalse(MapTarget.fresh(now, now, true));
+        assertFalse(MapTarget.fresh(now, now-60_000_000_001L, false));
+        assertTrue(MapTarget.fresh(now, now-60_000_000_000L, false));
+        assertTrue(MapTarget.fresh(now, now, false));
+        assertFalse(MapTarget.fresh(now+60_000_000_001L, now, false));
+    }
     @Test public void linkUsesLatitudeFirstAndEscapedSeparator() {
         MapTarget link = new MapTarget(-12.75, 0.000001);
         assertEquals("-12.75,0.000001", link.point);

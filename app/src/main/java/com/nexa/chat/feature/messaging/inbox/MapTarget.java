@@ -12,6 +12,10 @@ final class MapTarget {
                 : BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 
+    static boolean fresh(long now, long measured, boolean mock) {
+        return !mock && measured > 0 && measured <= now && now - measured <= 60_000_000_000L;
+    }
+
     MapTarget(double lat, double lon) {
         if (!Double.isFinite(lat) || !Double.isFinite(lon) || Math.abs(lat)>90 || Math.abs(lon)>180)
             throw new IllegalArgumentException("Invalid coordinates");

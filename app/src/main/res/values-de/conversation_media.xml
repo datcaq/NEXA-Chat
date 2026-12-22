@@ -16,4 +16,9 @@
     <string name="media_place">Standort</string>
     <string name="media_gps_prompt">Ungefährer Standort nicht verfügbar. GPS einmal versuchen?</string>
     <string name="media_gps_once">GPS versuchen</string>
+    <string name="fix_wait">Standort wird ermittelt…</string>
+    <string name="fix_confirm">Diesen Standort senden?</string>
+    <string name="fix_missing">Standort nicht verfügbar. Erneut versuchen.</string>
+    <string name="fix_off">Standortdienste sind deaktiviert</string>
+    <string name="fix_denied">Berechtigung verweigert</string>
 </resources>

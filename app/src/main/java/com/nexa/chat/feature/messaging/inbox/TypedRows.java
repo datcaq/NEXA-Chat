@@ -220,18 +220,17 @@ public final class TypedRows implements AutoCloseable, DefaultLifecycleObserver 
         int dp(int v){return Math.round(v*host.getResources().getDisplayMetrics().density);}
         View location(JsonObject dto){
             double lat=dto.get("latitude").getAsDouble(),lon=dto.get("longitude").getAsDouble();
-            if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw new IllegalArgumentException();
-            String point=Double.toString(lat)+","+Double.toString(lon);
+            MapTarget target = new MapTarget(lat,lon);
             var card=new LinearLayout(host);card.setOrientation(LinearLayout.VERTICAL);
             card.setBackgroundResource(R.drawable.nx_entry);card.setPadding(dp(10),dp(8),dp(10),dp(4));
             var coords=new TextView(host);coords.setTextColor(host.getColor(R.color.home_text));
-            coords.setText(point);coords.setTextDirection(View.TEXT_DIRECTION_LTR);coords.setSaveEnabled(false);
+            coords.setText(target.point);coords.setTextDirection(View.TEXT_DIRECTION_LTR);coords.setSaveEnabled(false);
             card.addView(coords);
             var map=new Button(host);com.nexa.chat.ui.ChatStyle.action(map,R.drawable.nx_location,false);
             map.setText(R.string.media_open_map);
             map.setOnClickListener(v->{
                 if(!valid()||!v.isShown()||!v.hasWindowFocus())return;
-                MapLauncher.open(host, new MapTarget(lat,lon));
+                MapLauncher.open(host, target);
             });
             card.addView(map);return card;
         }

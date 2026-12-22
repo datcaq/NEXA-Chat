@@ -16,4 +16,9 @@
     <string name="media_place">ตำแหน่ง</string>
     <string name="media_gps_prompt">ไม่พบตำแหน่งโดยประมาณ ต้องการลองใช้ GPS หนึ่งครั้งไหม</string>
     <string name="media_gps_once">ลองใช้ GPS</string>
+    <string name="fix_wait">กำลังค้นหาตำแหน่ง…</string>
+    <string name="fix_confirm">ส่งตำแหน่งนี้ไหม</string>
+    <string name="fix_missing">ไม่พบตำแหน่ง โปรดลองอีกครั้ง</string>
+    <string name="fix_off">บริการตำแหน่งปิดอยู่</string>
+    <string name="fix_denied">ไม่ได้รับอนุญาต</string>
 </resources>
