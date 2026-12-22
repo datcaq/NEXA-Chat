@@ -210,7 +210,32 @@ class PackageCalls {
               and (s.revoked_at is not null or s.absolute_expires_at<=clock_timestamp()))
           """;
 
+    // Leases are optional. Retire ledger participants even before the first SFU admission.
+    void retireGroup(UUID room, UUID user) {
+      record Slot(UUID call, boolean host, Actor actor) {}
+      var slots=db.query("""
+          select c.id,p.actor=c.initiator,c.room,p.actor,p.session_id,p.lineage,p.visibility
+          from p2_call c join p2_participant p on p.call_id=c.id
+          where c.lane='GROUP' and c.ended is null and p.departed is null
+            and (c.room=? or c.id in (select call_id from p2_participant where actor=? and departed is null))
+          order by c.id,p.actor=c.initiator desc,p.actor for update of c
+          """,(rs,i)->new Slot(rs.getObject(1,UUID.class),rs.getBoolean(2),
+          new Actor(rs.getObject(4,UUID.class),rs.getObject(5,UUID.class),
+              new Binding(rs.getObject(3,UUID.class),rs.getObject(6,UUID.class),rs.getLong(7)),true)),room,user);
+      for(var slot:slots) {
+        if(current(slot.actor()))continue;
+        if(slot.host())db.update("""
+            update p2_call set state='ENDED',ended=greatest(started,answered,clock_timestamp()),revision=revision+1
+            where id=? and ended is null
+            """,slot.call());
+        else if(db.update("update p2_participant set departed=clock_timestamp() where call_id=? and actor=? and departed is null",
+            slot.call(),slot.actor().user())==1)
+          db.update("update p2_call set revision=revision+1 where id=? and ended is null",slot.call());
+      }
+    }
+
     void releaseInvalidDirect(UUID user) {
+      retireGroup(null,user);
       db.update("""
           update p2_call c set state='FAILED', revision=revision+1,
             ended=greatest(clock_timestamp(), c.started, c.answered)
@@ -274,6 +299,7 @@ class PackageCalls {
           Boolean.class,actor.user(),cmd.operation()))) throw IDEMPOTENCY_CONFLICT.failure();
       if (actor.group() && (cmd.action()==Action.INVITE || cmd.action()==Action.JOIN))
         releaseInvalidDirect(actor.user());
+      if (actor.group()) retireGroup(b.room(),null);
       UUID id=cmd.call();
       if(cmd.action()==Action.INVITE) {
         if(id==null) id=UUID.randomUUID();

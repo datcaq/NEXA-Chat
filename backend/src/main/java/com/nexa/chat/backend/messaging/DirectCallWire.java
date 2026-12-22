@@ -1,6 +1,9 @@
 package com.nexa.chat.backend.messaging;
 
 import com.fasterxml.jackson.databind.*;
+import com.nexa.chat.backend.privacy.PostgresRelationshipReader;
+import com.nexa.chat.backend.privacy.RelationshipAuthority;
+import com.nexa.chat.backend.privacy.RelationshipPrivacy;
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
@@ -76,6 +79,91 @@ final class DirectCallWire {
       rs.getObject("generation",UUID.class),rs.getObject("subscription",UUID.class)),rs.getObject("actor",UUID.class),
       rs.getObject("sid",UUID.class)),room);
   }
+  // Only resolve the other endpoint of the already fenced pair. No grant is issued here.
+  private Listener foreground(Listener me, UUID call) {
+    var room=me.channel().binding().room();
+    if (!listeners(room).contains(me)) throw NOT_FOUND.failure();
+    if (call!=null) {
+      // A caller can cancel during a recipient network handoff, even without a live socket.
+      var reserved=db.query("""
+          select peer,peer_sid,peer_grant,peer_rev,peer_gen from p2_call_route
+          where call_id=? and caller=? and caller_gen=? and caller_sub=? and peer_sub is null
+          """,(rs,i)->new Listener(new Channel(new Binding(room,rs.getObject(3,UUID.class),rs.getLong(4)),
+              rs.getObject(5,UUID.class),null),rs.getObject(1,UUID.class),rs.getObject(2,UUID.class)),
+          call,me.user(),me.channel().gen(),me.channel().sub()).stream().findFirst().orElseThrow(NOT_FOUND::failure);
+      if (!calls.ledger().current(actor(reserved))) throw NOT_FOUND.failure();
+      return reserved;
+    }
+    var pair=new DirectMessageStore(db).findPair(room).orElseThrow(NOT_FOUND::failure);
+    UUID user=me.user().equals(pair.low()) ? pair.high() : pair.low();
+    var facts=new PostgresRelationshipReader(db).read(user,new RelationshipAuthority.Query(
+        pair,RelationshipAuthority.Purpose.METADATA,null,null)).orElseThrow(NOT_FOUND::failure);
+    if (!facts.metadataVisible() || !facts.historyVisible() || !(facts.activeFriendship() || facts.directionalConsent())
+        || !RelationshipPrivacy.mayInteractDirect(facts.pair(),facts.lifecycle()==RelationshipAuthority.Lifecycle.ACTIVE))
+      throw NOT_FOUND.failure();
+    var grant=facts.grant().id();
+    var target=db.query("""
+        select f.sid,f.generation,d.history_revision from p2_foreground f
+        join nexa_auth_candidate.sessions s on s.id=f.sid and s.user_id=f.actor
+        join nexa_relationship_candidate.direct_authority_grants g on g.id=? and g.conversation_id=?
+        join nexa_relationship_candidate.direct_disclosure_policies d on d.pair_id=g.pair_id and d.actor_is_low=g.actor_is_low
+        where f.actor=? and f.expires_at>clock_timestamp() and f.touched>clock_timestamp()-interval '10 seconds'
+          and s.revoked_at is null and s.absolute_expires_at>clock_timestamp()
+        order by f.connected desc,f.generation limit 1
+        """,(rs,i)->new Listener(new Channel(new Binding(room,grant,rs.getLong(3)),rs.getObject(2,UUID.class),null),
+            user,rs.getObject(1,UUID.class)),grant,room,user)
+        .stream().findFirst().orElseThrow(NOT_FOUND::failure);
+    if(!calls.ledger().current(actor(target)))throw NOT_FOUND.failure();
+    return target;
+  }
+
+  void incoming(Authentication auth, UUID gen, Set<UUID> delivered, java.util.function.Consumer<Object> emit) {
+    var principal=DirectVerifiedPrincipal.from(auth);
+    if(db.update("update p2_foreground set touched=clock_timestamp() where generation=? and sid=? and actor=?",
+        gen,principal.sessionId(),principal.userId())!=1)throw UNAUTHENTICATED.failure();
+    var pending=db.queryForList("""
+        select c.id,c.room,r.peer_grant,r.peer_rev from p2_call_route r join p2_call c on c.id=r.call_id
+        where r.peer=? and r.peer_sid=? and r.peer_sub is null
+        and (c.state='RINGING' or (c.state='CANCELLED' and c.ended>clock_timestamp()-interval '30 seconds'))
+        """,principal.userId(),principal.sessionId());
+    for (var p:pending) {
+      var b=new Binding((UUID)p.get("room"),(UUID)p.get("peer_grant"),(Long)p.get("peer_rev"));
+      try {
+        calls.admitted(auth,b,a->{
+          calls.ledger().lock(b.room());
+          expire(b.room());
+          var rows=db.queryForList("""
+              select e.event_id,e.operation,e.kind,e.seq,c.mode,c.initiator,c.deadline from p2_call_route r
+              join p2_call c on c.id=r.call_id join p2_call_event e on e.call_id=c.id
+              join p2_foreground f on f.sid=r.peer_sid and f.actor=r.peer
+              where c.id=? and c.room=? and r.peer=? and r.peer_sid=? and f.generation=?
+                and f.expires_at>clock_timestamp() and r.peer_sub is null
+                and ((e.kind='INVITE' and c.state='RINGING' and c.deadline>clock_timestamp())
+                  or (e.kind='CANCEL' and c.state='CANCELLED'))
+              for share of f
+              """,p.get("id"),b.room(),a.user(),a.session(),gen);
+          for(var r:rows){
+            UUID event=(UUID)r.get("event_id");
+            if(delivered.contains(event))continue;
+            if("INVITE".equals(r.get("kind")))calls.ledger().requireInitiator(a,(UUID)p.get("id"));
+            var message=new LinkedHashMap<String,Object>(Map.of("type","call.incoming","kind",r.get("kind"),
+                "mode",r.get("mode"),"callId",p.get("id"),"eventId",event,"operationId",r.get("operation"),
+                "conversationId",b.room(),"authorityId",b.lineage(),"connectionGeneration",gen,"sender",r.get("initiator")));
+            message.put("expiresAt",((java.sql.Timestamp)r.get("deadline")).toInstant().toString());
+            message.put("revision",r.get("seq"));
+            emit.accept(message);
+            delivered.add(event);
+          }
+          return null;
+        });
+      } catch(DirectMessagingService.Rejected rejected) {
+        if(rejected.failure()!=DirectMessagingService.Failure.DENIED) throw rejected;
+      } catch(DirectRestErrors.Failure denied) {
+        if(denied.error()!=NOT_FOUND && denied.error()!=MEMBERSHIP_CHANGED)throw denied;
+      }
+    }
+  }
+
   private Listener peer(Listener me,UUID call){
     var list=listeners(me.channel().binding().room());
     if(list.size()!=2 || !list.contains(me))throw NOT_FOUND.failure();
@@ -90,7 +178,16 @@ final class DirectCallWire {
       throw NOT_FOUND.failure();
     return other;
   }
+  void online(DirectVerifiedPrincipal p,UUID gen) {
+    db.update("""
+        insert into p2_foreground(actor,sid,generation,expires_at) values(?,?,?,?)
+        on conflict(sid) do update set generation=excluded.generation,expires_at=excluded.expires_at,
+          touched=clock_timestamp(),connected=clock_timestamp() where p2_foreground.actor=excluded.actor
+        """,p.userId(),p.sessionId(),gen,java.sql.Timestamp.from(p.expiresAt()));
+  }
+
   void disconnected(UUID gen){
+    db.update("delete from p2_foreground where generation=?",gen);
     db.update("""
         update p2_call_channel set disconnected_at=clock_timestamp()
         where generation=? and disconnected_at is null
@@ -176,6 +273,13 @@ final class DirectCallWire {
     if(fresh&&!enableFresh)throw INVALID_REQUEST.failure();
     return calls.admitted(auth,ch.binding(),a->{
       var me=source(a,ch);var b=a.binding();calls.ledger().lock(b.room());
+      if (!Boolean.TRUE.equals(db.queryForObject("""
+          select exists(select from p2_foreground where actor=? and sid=? and generation=?)
+          and not exists(select from p2_call_route r join p2_call c on c.id=r.call_id
+            where c.room=? and c.state='RINGING' and r.peer=? and r.peer_sub is null
+            and (r.peer_sid<>? or r.peer_grant<>? or r.peer_rev<>?))
+          """,Boolean.class,a.user(),a.session(),ch.gen(),b.room(),a.user(),a.session(),b.lineage(),b.visibility())))
+        throw NOT_FOUND.failure();
       UUID resumed=fresh?freshBinding(a,ch):null;
       if(resumed==null)resumed=resume(a,ch);
       db.update("""
@@ -183,12 +287,25 @@ final class DirectCallWire {
         on conflict(room,actor) do update set sid=excluded.sid,lineage=excluded.lineage,visibility=excluded.visibility,
         generation=excluded.generation,subscription=excluded.subscription,touched=clock_timestamp(),disconnected_at=null,fresh=excluded.fresh,resumed_call=?
         """,b.room(),me.user(),me.session(),b.lineage(),b.visibility(),ch.gen(),ch.sub(),fresh,resumed);
+      db.update("""
+          update p2_call_route r set peer_gen=?,peer_sub=? from p2_call c
+          where c.id=r.call_id and c.room=? and c.state='RINGING' and r.peer_sub is null
+            and r.peer=? and r.peer_sid=? and r.peer_grant=? and r.peer_rev=?
+            and exists(select from p2_foreground f where f.sid=r.peer_sid and f.generation=?)
+          """,ch.gen(),ch.sub(),b.room(),a.user(),a.session(),b.lineage(),b.visibility(),ch.gen());
       expire(b.room());
       return Map.of("type","call.ready","connectionGeneration",ch.gen(),"subscriptionId",ch.sub());
     });
   }
   // Also release abandoned slots when neither client is connected.
   void sweep(){
+    for(UUID room:db.queryForList("select room from p2_call where lane='GROUP' and ended is null",UUID.class)){
+      tx.executeWithoutResult(status->{
+        calls.ledger().lock(room);
+        calls.ledger().retireGroup(room,null);
+      });
+    }
+    db.update("delete from p2_foreground where expires_at<=clock_timestamp() or touched<clock_timestamp()-interval '60 seconds'");
     db.update("delete from p2_signal_payload where expires<=clock_timestamp()");
     db.update("delete from p2_call_channel where touched<clock_timestamp()-interval '60 seconds'");
     for(UUID room:db.queryForList("""
@@ -211,7 +328,10 @@ final class DirectCallWire {
                 (select count(*) from p2_call_channel j where j.room=c.room and j.fresh)=2))
                 and h.disconnected_at between clock_timestamp()-interval '60 seconds' and clock_timestamp()))
           and ((h.generation=r.caller_gen and h.subscription=r.caller_sub)
-            or (h.generation=r.peer_gen and h.subscription=r.peer_sub)))<2 or
+            or (h.generation=r.peer_gen and h.subscription=r.peer_sub)))<
+            case when r.peer_sub is null and c.state='RINGING' then 1 else 2 end or
+            (r.peer_sub is null and not exists(select from nexa_auth_candidate.sessions s where s.id=r.peer_sid
+              and s.user_id=r.peer and s.revoked_at is null and s.absolute_expires_at>clock_timestamp())) or
       """ + PackageCalls.Ledger.INVALID_DIRECT_SESSION + ")",room);
     for(var l:listeners(room)){
       if(!calls.ledger().current(actor(l)))db.update("""
@@ -261,9 +381,16 @@ final class DirectCallWire {
     byte[] hash=digest(body);
     return calls.admitted(auth,ch.binding(),a->{
       var me=source(a,ch);var b=a.binding();calls.ledger().lock(b.room());
+      if (!Boolean.TRUE.equals(db.queryForObject("select exists(select from p2_foreground where actor=? and sid=? and generation=?)",
+          Boolean.class,a.user(),a.session(),ch.gen()))) throw NOT_FOUND.failure();
       var prior=db.queryForList("select * from p2_call_event where sender=? and operation=?",a.user(),op);
       var invite=kind.equals("INVITE")&&prior.isEmpty();
-      var other=peer(me,invite?null:call);
+      boolean waiting=Boolean.TRUE.equals(db.queryForObject("""
+          select exists(select from p2_call_route where call_id=? and peer_sub is null and caller=?)
+          """,Boolean.class,call,a.user()));
+      var other = invite && listeners(b.room()).size()==1 ? foreground(me,null)
+          : waiting && (kind.equals("CANCEL") || !prior.isEmpty()) ? foreground(me,call)
+          : peer(me,invite?null:call);
       if(!prior.isEmpty()){
         var old=prior.getFirst();
         if(Boolean.TRUE.equals(db.queryForObject("select replay_floor>=? from p2_call_route where call_id=?",Boolean.class,old.get("seq"),call)))

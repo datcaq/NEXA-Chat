@@ -268,6 +268,9 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       }
       for (var connection : connections.values()) {
         try {
+          if(connection.trialSocket() && callProvider!=null && callProvider.getIfAvailable()!=null
+              && connection.checkIncoming.compareAndSet(false,true))
+            connection.offer(new Output(Incoming.POLL,null,null,false));
           connection.channels.values().forEach(ch->{
             if(connection.pending.add(ch))connection.offer(new Output(new DirectCallWire.Poll(ch),null,null,false));
           });
@@ -366,6 +369,8 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         connection.queue.add(new Output(Map.of("type", "connection.ready", "schemaVersion", 1,
             "connectionGeneration", connection.generation, "authenticatedUserId", connection.actor.userId(),
             "serverTime", Instant.now().toString()), null, null, false));
+        if(connection.trialSocket() && callProvider!=null)
+          callProvider.ifAvailable(w->w.online(connection.actor,connection.generation));
         connections.put(connection.generation, connection);
         connection.schedule();
         if (!socket.isOpen()) connection.close(CloseStatus.NORMAL);
@@ -759,7 +764,9 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   }
 
   record CallResult(DirectCallWire.Channel channel,Object value){}
+  private enum Incoming { POLL }
   private final class Connection {
+    final java.util.concurrent.atomic.AtomicBoolean checkIncoming=new java.util.concurrent.atomic.AtomicBoolean();
     final Map<UUID,DirectCallWire.Channel> channels=new java.util.concurrent.ConcurrentHashMap<>();
     final Set<DirectCallWire.Channel> pending=java.util.concurrent.ConcurrentHashMap.newKeySet();
     final java.util.LinkedHashSet<UUID> delivered=new java.util.LinkedHashSet<>();
@@ -994,6 +1001,19 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         Output item;
         while (isCurrent() && (item = queue.poll()) != null) {
           try {
+            if(item.frame()==Incoming.POLL){
+              try {
+                requireSocketSession(actor);
+                callProvider.getObject().incoming((Authentication)socket.getPrincipal(),generation,delivered,frame->{
+                  synchronized(this){
+                    if(!isCurrent())throw NOT_FOUND.failure();
+                    try { write(frame); } catch(IOException failure){throw new java.io.UncheckedIOException(failure);}
+                  }
+                });
+                if(delivered.size()>8192)close(CAPACITY);
+              } finally { checkIncoming.set(false); }
+              continue;
+            }
             if(item.frame() instanceof DirectCallWire.Poll || item.frame() instanceof CallResult){
               var ch=item.frame() instanceof DirectCallWire.Poll tick?tick.channel():((CallResult)item.frame()).channel();
               var room=ch.binding().room();
@@ -1125,7 +1145,7 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
 
     void close(CloseStatus status) {
       if (!closed.compareAndSet(false, true)) return;
-      if(!channels.isEmpty() && current.get(key())==this) {
+      if(trialSocket() && callProvider!=null && current.get(key())==this) {
         try {callProvider.ifAvailable(w->w.disconnected(generation));}
         catch(RuntimeException unavailable){ /* The lease sweeper fails closed. */ }
       }
