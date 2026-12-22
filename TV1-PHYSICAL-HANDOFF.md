@@ -1,0 +1,22 @@
+# TV1 | Android physical acceptance follow-up
+
+Baseline 6ef03cbe193dfa744f572bca97a252db1da5dde7. TV2 ea922126f16df7df52da27b86dd9c0abdd61172c. TV3 2585baa979dfd27da0cc38bc88c0eb023800c61b, JAR SHA-256 91027e06b00d538e0f13b57793191ba70b3ccbd9e4322fc567260504470909e8.
+
+TV3 reported two real phones on the baseline. Friendship, open-room realtime messaging, reply/reaction, persisted receipts and incoming signaling passed. Passive Inbox, background alerts and two-way DIRECT media failed. The following changes require a fresh physical run.
+
+## Inbox and socket ownership
+TV1 retains ForegroundSocket. Only the current authenticated connection after connection.ready and premium negotiation may invalidate. SUMMARY_CHANGED / READ_ADVANCED are hints. Never render a payload, advance a read cursor or derive the global count from local rows. TV2 should supply a session and connection generation scoped invalidation callback for the whole Inbox, including new conversations, removals and preference changes. On reconnect request a full authenticated snapshot. Bind it at ForegroundSocket.changed and remove the temporary timed reconciliation when the server reliably invalidates idle clients. No second WebSocket. Keep the TV1 call subscription owner and active room routing.
+
+## Lifecycle
+Enable notifications under Menu → Notifications. Separate Android message and incoming-call channels. Only opaque one-shot immutable intents. A tap must match a live in-memory route and fresh conversation authority. Content is generic because the server does not disclose a lock-screen preview preference. Process recreation cancels stale alerts. An idle connection has at most a 30-second handover on stop and one best-effort reconciliation after 12 seconds. Android may suspend it sooner. No service, wake lock, battery exemption or full-screen intent. Incoming alerts open the app for normal admission and accept or decline. Do not infer lock-screen, process death or force-stop support.
+
+TV3 needs an approved push transport before persistent background delivery can be tested. Register rotated installation tokens only for a current authenticated account and server session. Retire mappings at logout, revocation and account change. Send opaque expiring invalidations with deduplication, authenticate refetch and recheck current grant before displaying. No service credentials in clients. User force-stop requires explicit relaunch. No provider was provisioned.
+
+## Physical media
+USB reverse carries the authenticated API on TCP 36444. It cannot forward UDP. TV2 should verify lease origin and trust selection in RtcPeer, CallProvider, CandidateCalls and GroupSfuHttp. GroupCalling.kt has a combined984 emulator-only DNS adapter. TV3 runtime stack.py uses emulator endpoints when AVD mode is selected. Do not route physical clients through that profile. TV3 must supply approved private DNS, SAN chain, reachable STUN/TURNS, relay routes and LiveKit WSS/ICE. Keep TURN peer policy, authorization and TLS verification intact.
+Record selected ICE pair type, TURN allocation, DTLS state, increasing sent and received RTP counters, audible two-way speech, remote frames rendered on both phones, join/leave cleanup and messaging after hangup. Redact tokens, IPs, SDP, ICE credentials and account details. A connected signaling UI is insufficient.
+
+## TV1 device observations
+On two AVDs the sender committed a fresh preview while the idle recipient retained the old row. With the reconciliation enabled, the visible DIRECT and GROUP previews moved to the top without changing filters. An Android notification opened the DIRECT and disappeared. A second message arrived shortly after pressing Home and produced a notification before resume. This is bounded best effort, not persistent push. No sender or body is displayed.
+
+The authenticated API returned unknown unread for these rows. TV3 RecipientProgress.read returns null if no cursor matches a visible through-message. InboxHost.globalUnread also returns null for an unknown constituent. Verify the actual cursor and visibility on the affected accounts before attributing the null to a specific record. Do not seed a cursor on receipt. New-message alerts compare an increasing visible sequence for an existing grant with no known read, and suppress the initial snapshot. A new thread without a prior baseline may appear without an alert. System alerts expire after five minutes. Android 13+ users opt in via Menu → Notifications.

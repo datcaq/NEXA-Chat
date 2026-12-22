@@ -215,8 +215,18 @@ public final class HomeFragment extends Fragment {
     @Override public void onResume() {
         super.onResume();
         quick.resume();
+        refreshAlertStatus();
     }
 
+    private void refreshAlertStatus(){
+        if(getView()==null)return;
+        android.widget.TextView label=getView().findViewById(R.id.alert_summary);
+        if(label!=null)label.setText(com.nexa.chat.feature.messaging.realtime.SessionAlerts.status(requireContext()));
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==641)refreshAlertStatus();
+    }
     @Override public void onPause() {
         quick.pause();
         super.onPause();

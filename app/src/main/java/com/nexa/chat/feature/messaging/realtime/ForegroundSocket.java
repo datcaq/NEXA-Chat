@@ -35,6 +35,26 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
     private final Set<UUID> seen = new HashSet<>();
     private final Set<UUID> retired = new HashSet<>();
     private Ring ring;
+    private SessionAlerts alerts;
+    private Runnable invalidateInbox;
+    private final Runnable deliver = () -> {
+        if (current() && resumed && invalidateInbox != null) invalidateInbox.run();
+    };
+    private final Runnable expire = () -> {
+        if (!resumed && room == null) drop();
+    };
+    public void observeInbox(Runnable refresh) {
+        invalidateInbox = refresh;
+        alerts.observe(deliver);
+    }
+    public PremiumInboxState.Summary consume(String action) {
+        return alerts == null ? null : alerts.consume(action);
+    }
+    private void changed() {
+        if (alerts != null) alerts.changed();
+        main.removeCallbacks(deliver);
+        main.postDelayed(deliver,250);
+    }
     private long clockBase, clockStart;
 
     public static ForegroundSocket attach(AppCompatActivity host, ForegroundAuthSession owner,
@@ -51,6 +71,7 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
                     .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
         }
         h.activity=host;
+        if(h.alerts==null)h.alerts=new SessionAlerts(host,verified,h.http,url,h::current);
         instance=new WeakReference<>(h);
         host.getLifecycle().addObserver(h);
         return h;
@@ -62,6 +83,8 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
 
     public void detach(AppCompatActivity host,boolean rotation) {
         if(activity!=host)return;
+        invalidateInbox=null;
+        if(alerts!=null)alerts.foreground(false);
         host.getLifecycle().removeObserver(this);
         activity=null;
         resumed=false;
@@ -71,6 +94,9 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
     @Override protected void onCleared(){shutdown();}
     private void shutdown(){
         discovery++;
+        if(alerts!=null)alerts.close();
+        alerts=null;
+        invalidateInbox=null;
         main.removeCallbacksAndMessages(null);
         drop();
         approved=false;
@@ -83,12 +109,25 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
     @Override public void onResume(LifecycleOwner owner){
         if(activity!=owner)return;
         resumed=true;
+        main.removeCallbacks(expire);
+        if(alerts!=null){alerts.foreground(true);alerts.stopCall();alerts.changed();}
+        if(ring!=null && ring.pending!=null) {
+            var chat=ring.pending;
+            ring.pending=null;
+            if(ring.valid()&&ring.n.remaining(now())>0)ring.subscribe(chat);
+            else ring.close();
+        }
         if(ring!=null && ring.controller!=null && ring.panel==null)ring.mount();
         idle();
     }
     @Override public void onPause(LifecycleOwner owner){if(activity==owner)resumed=false;}
     @Override public void onStop(LifecycleOwner owner){
-        if(activity==owner && room==null && !activity.isChangingConfigurations())drop();
+        if(activity==owner && alerts!=null)alerts.foreground(false);
+        if(activity==owner && room==null && !activity.isChangingConfigurations()){
+            // Only a short handover for an already-open transport. Never reconnect while stopped.
+            main.removeCallbacks(expire);
+            main.postDelayed(expire,30000);
+        }
     }
     private void idle(){
         if(!resumed || !current() || socket!=null || room!=null)return;
@@ -132,6 +171,7 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
         } else if(!premium)h.drop();
         h.room=listener;
         h.roomId=direct;
+        if(h.alerts!=null)h.alerts.room(direct);
         if(h.socket==null)h.open(client,request);
         else {
             WebSocket live=h.socket;
@@ -152,6 +192,7 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
         var previous=socket;
         socket=null;
         if(ring!=null)ring.close();
+        if(alerts!=null)alerts.room(null);
         room=null;roomId=null;generation=null;ready=null;handshake=null;
         seen.clear();retired.clear();
         if(previous!=null)previous.cancel();
@@ -190,7 +231,15 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
                             }
                             generation=UUID.fromString(o.get("connectionGeneration").getAsString());
                             ready=text;
+                            if(alerts!=null)alerts.changed();
+                            main.removeCallbacks(deliver);
+                            main.postDelayed(deliver,250);
                             retries=0;
+                        }
+                        if(generation!=null && handshake!=null && PremiumEvents.negotiated(handshake)
+                                && o.has("kind") && o.get("kind").isJsonPrimitive()){
+                            String kind=o.get("kind").getAsString();
+                            if("SUMMARY_CHANGED".equals(kind)||"READ_ADVANCED".equals(kind))changed();
                         }
                         if("call.incoming".equals(type)){
                             var event=new IncomingNotice(o);
@@ -219,7 +268,7 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
             }
             return;
         }
-        if(!resumed||retired.contains(n.call)||n.remaining(now())==0||activity==null)return;
+        if(retired.contains(n.call)||n.remaining(now())==0||activity==null)return;
         if(new ViewModelProvider(activity).get(CallLifecycleCoordinator.class).session()!=null)return;
         if(ring!=null){
             if(ring.n.call.equals(n.call)||ring.occupied())return;
@@ -239,6 +288,7 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
         ConversationCalls calls;
         CallController controller;
         CallPanel panel;
+        ChatAdmission pending;
         UUID sub;
         boolean bound;
         Ring(IncomingNotice n,String raw){this.n=n;this.raw=raw;}
@@ -254,7 +304,14 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
                     if(!dto.id.equals(n.conversation)||!dto.authority.equals(n.authority))throw new IOException();
                     var chat=CallDiscovery.resolve(client,base,dto,owner);
                     if(chat==null)throw new IOException();
-                    main.post(()->{if(valid()&&resumed&&n.remaining(now())>0)subscribe(chat);});
+                    main.post(()->{
+                        if(!valid()||n.remaining(now())==0){close();return;}
+                        if(resumed)subscribe(chat);
+                        else {
+                            pending=chat;
+                            if(alerts!=null)alerts.incoming(n.call,n.remaining(now()));
+                        }
+                    });
                 }catch(IOException|RuntimeException denied){main.post(this::close);}
             });
         }
@@ -318,6 +375,7 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
             if(ring!=this)return;
             retired.add(n.call);
             ring=null;
+            if(alerts!=null)alerts.stopCall();
             unmount();
             if(controller!=null)controller.close();
             if(calls!=null)calls.disconnected(false);

@@ -161,8 +161,27 @@ public class MainActivity extends AppCompatActivity {
         ViewCompat.requestApplyInsets(content);
     }
 
+    private String notificationTap;
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        notificationTap=intent.getAction();
+        getWindow().getDecorView().post(this::routeNotification);
+    }
+    private void routeNotification(){
+        if(notificationTap==null || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))return;
+        String action=notificationTap;
+        notificationTap=null;
+        if(foregroundSocket==null || messages==null || chat!=null || bindingClosed)return;
+        var target=foregroundSocket.consume(action);
+        var nav=findViewById(R.id.home_tab_messages);
+        if(target==null||nav==null)return;
+        nav.performClick();
+        var list=messages;
+        nav.post(()->{if(messages==list && !bindingClosed)list.openAlert(target);});
+    }
     @Override protected void onPostResume() {
         super.onPostResume();
+        getWindow().getDecorView().post(this::routeNotification);
         if (auth != null) {
             auth.checkExpiry();
             renderSession();
@@ -327,6 +346,13 @@ public class MainActivity extends AppCompatActivity {
                                     com.nexa.chat.lab.ChatHost.attach(this, auth, list.readerFor(id, period)), list.titleFor(id, period));
                             if (navigator.hasWindow()) list.invalidateSnapshot();
                         });
+                if(foregroundSocket!=null)foregroundSocket.observeInbox(()->{
+                    if(messages==list && !handedOff && !bindingClosed
+                            && auth.isCurrentScope(account,localEpoch)){
+                        list.refreshGlobalUnread();
+                        list.refresh();
+                    }
+                });
                 privacy.observeInbox(list::refresh);
                 inboxSession = auth.sessions().observe(this::runOnUiThread, ignored -> {
                     if (messages == list && !auth.serverSessionId(account, localEpoch)

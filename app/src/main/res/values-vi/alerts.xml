@@ -1,0 +1,7 @@
+<resources>
+    <string name="alert_settings">Thông báo</string>
+    <string name="alert_state">Tin nhắn %1$s · Cuộc gọi %2$s</string>
+    <string name="alert_on">Bật</string>
+    <string name="alert_off">Tắt</string>
+    <string name="alert_new">Bạn có tin nhắn mới</string>
+</resources>

@@ -298,6 +298,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     }
 
     private void pauseInbox() {
+        tapped=null;
         clearBadge();
         extensions.pause();
         // A system picker or permission sheet pauses its owner before delivering a result.
@@ -332,6 +333,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                 legacy();
                 break;
             case FAILED:
+                tapped=null;
                 clearBadge();
                 retireReader();
                 status(R.string.messaging_direct_list_error, true);
@@ -372,6 +374,22 @@ public final class DirectConversationListView extends ScrollView implements Auto
                     status(!extensions.loadFailed() ? R.string.p1_archive_loading : R.string.p1_archive_error,
                             extensions.loadFailed());
                     return;
+                }
+                if(tapped!=null && foreground && visible && expected.equals(scope.get())){
+                    var target=tapped;
+                    tapped=null;
+                    for(var row:state.rows(Filter.ALL)){
+                        if(row.conversationId().equals(target.conversationId()) && row.type()==target.type()
+                                && SessionAlerts.grant(row).equals(SessionAlerts.grant(target))
+                                && extensions.includes(state,row)){
+                            owner.post(()->{
+                                if(!closed && foreground && visible && active() && expected.equals(scope.get())
+                                        && state.owns(expected,row) && extensions.includes(state,row))
+                                    openSnapshot(row.conversationId());
+                            });
+                            break;
+                        }
+                    }
                 }
                 int empty = extensions.archived() ? R.string.p1_archive_empty
                         : workOnly && !extensions.serverWork() ? R.string.quick_empty : R.string.inbox_none;
@@ -458,6 +476,15 @@ public final class DirectConversationListView extends ScrollView implements Auto
         return null;
     }
 
+    private PremiumInboxState.Summary tapped;
+    public void openAlert(PremiumInboxState.Summary target) {
+        if(closed || !foreground || !active() || rest==null || !expected.equals(scope.get()))return;
+        extensions.resetFilter();
+        workOnly=false;
+        selected=Filter.ALL;
+        tapped=target;
+        refresh();
+    }
     private void openSnapshot(UUID id) {
         var state = rest.projection();
         for (var row : state.rows(selected)) {

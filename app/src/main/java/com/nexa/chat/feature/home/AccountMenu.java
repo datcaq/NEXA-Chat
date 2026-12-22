@@ -97,6 +97,7 @@ final class AccountMenu {
             var summary = text(subtitle, 13, account ? R.color.home_accent : R.color.home_secondary);
             summary.setPadding(0, dp(2), 0, 0);
             if (title == R.string.nav_theme) summary.setId(R.id.menu_theme_summary);
+            if (title == R.string.alert_settings) summary.setId(R.id.alert_summary);
             labels.addView(summary);
         }
         line.addView(labels, new LinearLayout.LayoutParams(0,-2,1));
@@ -134,6 +135,17 @@ final class AccountMenu {
         if (unread != null) row(R.drawable.nx_quick_scan, R.string.v4_qr, context.getString(R.string.v4_off), () ->
                 Toast.makeText(context, R.string.v4_off, Toast.LENGTH_SHORT).show());
         section(R.string.nav_settings);
+        if (logout!=null) row(R.drawable.ic_home_messages,R.string.alert_settings,
+                com.nexa.chat.feature.messaging.realtime.SessionAlerts.status(context), () -> {
+            if(android.os.Build.VERSION.SDK_INT>=33 && context.checkSelfPermission(
+                    android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED
+                    && (!context.getSharedPreferences("alerts",Context.MODE_PRIVATE).getBoolean("asked",false)
+                    || host.shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS))){
+                context.getSharedPreferences("alerts",Context.MODE_PRIVATE).edit().putBoolean("asked",true).apply();
+                host.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},641);
+            } else context.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.getPackageName()));
+        });
         if (logout != null) row(R.drawable.nx_nav_privacy, R.string.v4_security, null,
                 () -> host.security(verified == null ? null : openProfile,
                         () -> profileSection.accept(R.id.privacy_action))).setId(R.id.menu_security);
