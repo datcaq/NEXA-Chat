@@ -68,7 +68,7 @@ public final class ContactsV1Wire implements RemoteFriendshipRepository.Friendsh
     }
 
     @Override public Call<JsonArray> inbox() { return api.inbox(); }
-    @Override public Call<JsonArray> friends() { return api.friends(); }
+    @Override public Call<JsonArray> friends() { return api.friends(com.nexa.chat.BuildConfig.STAGE_PEER_AVATAR ? "1" : null); }
 
     @Override public Call<JsonObject> respond(UUID id, FriendshipRepository.Response decision, UUID operation) {
         // Resolution is idempotent by recipient, invitation ID and decision.
@@ -107,7 +107,8 @@ public final class ContactsV1Wire implements RemoteFriendshipRepository.Friendsh
     }
 
     private static FriendshipRepository.Person person(JsonObject row) throws IOException {
-        return new FriendshipRepository.Person(uuid(row, "id"), text(row, "displayName"));
+        return new FriendshipRepository.Person(uuid(row, "id"), text(row, "displayName"),
+                com.nexa.chat.feature.messaging.v4.PeerAvatar.reference(row.get("avatarRef")));
     }
 
     private static UUID uuid(JsonObject row, String field) throws IOException {
@@ -145,6 +146,6 @@ public final class ContactsV1Wire implements RemoteFriendshipRepository.Friendsh
         @GET("/api/v1/contacts/friend-requests/incoming") Call<JsonArray> inbox();
         @POST("/api/v1/contacts/friend-requests/{id}/accept") Call<JsonObject> accept(@Path("id") UUID id);
         @POST("/api/v1/contacts/friend-requests/{id}/reject") Call<JsonObject> reject(@Path("id") UUID id);
-        @GET("/api/v1/contacts/friends") Call<JsonArray> friends();
+        @GET("/api/v1/contacts/friends") Call<JsonArray> friends(@retrofit2.http.Header("X-Nexa-Peer-Avatar") String optIn);
     }
 }

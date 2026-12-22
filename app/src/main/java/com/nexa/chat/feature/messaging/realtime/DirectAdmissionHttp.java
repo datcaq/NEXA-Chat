@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 
 final class DirectAdmissionHttp {
     final UUID id, authority;
+    final String avatarRef;
     static Request open(HttpUrl base, UUID peer) {
         return new Request.Builder().url(base.newBuilder().addPathSegments("api/v1/conversations/direct").build())
                 .post(RequestBody.create("{\"peerUserId\":\"" + peer + "\"}", MediaType.get("application/json"))).build();
@@ -21,8 +22,9 @@ final class DirectAdmissionHttp {
             if (!"DIRECT".equals(row.get("type").getAsString())
                     || !peer.toString().equalsIgnoreCase(row.get("peerUserId").getAsString()))
                 throw new IllegalArgumentException();
+            avatarRef = com.nexa.chat.feature.messaging.v4.PeerAvatar.reference(row.get("avatarRef"));
             id = UUID.fromString(row.get("id").getAsString());
             authority = UUID.fromString(row.get("directAuthorityId").getAsString());
-        } catch (RuntimeException invalid) { throw new IllegalArgumentException("Invalid DIRECT admission"); }
+        } catch (RuntimeException | java.io.IOException invalid) { throw new IllegalArgumentException("Invalid DIRECT admission"); }
     }
 }

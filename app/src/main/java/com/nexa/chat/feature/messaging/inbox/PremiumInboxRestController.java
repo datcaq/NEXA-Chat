@@ -227,7 +227,10 @@ public final class PremiumInboxRestController implements AutoCloseable,
     private static final class InvalidatedPage extends IOException {}
 
     private String request(long id, HttpUrl url) throws IOException {
-        return exchange(id, new okhttp3.Request.Builder().url(url).get()
+        var builder = new okhttp3.Request.Builder().url(url).get();
+        if (url.encodedPath().equals("/api/v1/inbox") && com.nexa.chat.BuildConfig.STAGE_PEER_AVATAR)
+            builder.header("X-Nexa-Peer-Avatar","1");
+        return exchange(id, builder
                 .header("Accept","application/json").header("Cache-Control","no-store").build());
     }
 

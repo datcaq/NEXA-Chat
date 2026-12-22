@@ -23,6 +23,14 @@ public class PremiumInboxWireTest {
         try { PremiumInboxWire.page(wire); fail("Invalid V3.1 response accepted"); }
         catch (IOException expected) { }
     }
+    @Test public void authorizedRefIsOpaqueAndLegacyNullClearsIt() throws Exception {
+        String ref = "AQEBAQEBAQEBAQEBAQEBAS-Gki2_AJ_mSJpVSxf-M2fnGK_d3MgBHZtwcirWHEce";
+        String row = ROW.replace("\"avatarRef\":null", "\"avatarRef\":\"" + ref + "\"");
+        assertEquals(ref,PremiumInboxWire.page(page(row)).rows.get(0).avatarRef());
+        assertNull(PremiumInboxWire.page(page(ROW)).rows.get(0).avatarRef());
+        invalid(page(row.replace(ref,ref.substring(1))));
+        invalid(page(row.replace(ref,"/" + ref.substring(1))));
+    }
     @Test public void parsesValidNullableTitleAndHmacRevision() throws Exception {
         PremiumInboxWire.Page p = PremiumInboxWire.page(page(ROW));
         assertEquals(1,p.rows.size());

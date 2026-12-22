@@ -14,6 +14,12 @@ public final class Conversation {
  this(id,type,title,avatarUrl,createdAt,updatedAt,peerUserId,null);}
  public Conversation(String id,ConversationType type,String title,String avatarUrl,String createdAt,String updatedAt,
                      String peerUserId,java.util.UUID directAuthorityId){
+ this(id,type,title,avatarUrl,createdAt,updatedAt,peerUserId,directAuthorityId,null);}
+ private final String avatarRef;
+ public String getAvatarRef(){return avatarRef;}
+ public Conversation(String id,ConversationType type,String title,String avatarUrl,String createdAt,String updatedAt,
+                     String peerUserId,java.util.UUID directAuthorityId,String avatarRef){
+ this.avatarRef=avatarRef;
  this.directAuthorityId=directAuthorityId;
  this.peerUserId=peerUserId;
  this.id=Message.requireId(id);this.type=Objects.requireNonNull(type);this.title=Objects.requireNonNull(title);

@@ -175,7 +175,8 @@ public final class PremiumInboxWire {
                 catch (IllegalArgumentException ex) { throw new IOException("Invalid type", ex); }
                 String title = nullableString(field(row,"title"));
                 JsonElement avatar = field(row,"avatarRef");
-                if (!avatar.isJsonNull()) throw new IOException("Avatar disclosure unavailable");
+                String ref = com.nexa.chat.feature.messaging.v4.PeerAvatar.reference(avatar);
+                if (ref != null && type != PremiumInboxState.Type.DIRECT) throw new IOException("Invalid avatar scope");
                 Instant updated = Instant.parse(string(field(row,"visibleUpdatedAt")));
                 String revision = decimal(field(row,"revision"));
                 String visibility = decimal(field(row,"visibilityRevision"));
@@ -194,7 +195,7 @@ public final class PremiumInboxWire {
                 }
                 String through = nullableString(field(row, "readThrough"));
                 if (through != null && bigint(through) == 0) throw new IOException("Invalid read threshold");
-                rows.add(new PremiumInboxState.Summary(id, type, title, null, updated,
+                rows.add(new PremiumInboxState.Summary(id, type, title, ref, updated,
                         revision, visibility, direct, member, last, unread, through));
             }
             return new Page(rev,cursor,rows);

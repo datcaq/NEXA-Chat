@@ -110,7 +110,10 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
                 .header("Sec-WebSocket-Protocol","nexa.premium.v1").build());
     }
     private static String get(OkHttpClient client,HttpUrl url) throws IOException {
-        try(Response response=client.newCall(new Request.Builder().url(url).build()).execute()){
+        var request = new Request.Builder().url(url);
+        if (com.nexa.chat.BuildConfig.STAGE_PEER_AVATAR && url.encodedPath().startsWith("/api/v1/conversations/"))
+            request.header("X-Nexa-Peer-Avatar","1").header("Cache-Control","no-store");
+        try(Response response=client.newCall(request.build()).execute()){
             if(response.code()!=200||response.body()==null)throw new IOException();
             return response.body().string();
         }

@@ -16,7 +16,10 @@ public interface FriendshipRepository extends ContactRepository {
         final UUID id;
         final String displayName;
 
-        public Person(UUID id, String displayName) {
+        public final String avatarRef;
+        public Person(UUID id, String displayName) { this(id, displayName, null); }
+        Person(UUID id, String displayName, String ref) {
+            this.avatarRef = ref;
             this.id = Objects.requireNonNull(id);
             this.displayName = Objects.requireNonNull(displayName);
         }
