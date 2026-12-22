@@ -227,6 +227,7 @@ public final class DirectChatDialog {
             @Override public void run() {
                 if (extras != null) extras.close();
                 if (tools != null) tools.close();
+                model.photoScreen(null);
                 model.releasePresentation(this);
                 if (media != null) media.close(); else attachments.close();
                 host.getLifecycle().removeObserver(this);
@@ -240,7 +241,9 @@ public final class DirectChatDialog {
                 screen.dismiss();
             }
 
+            @Override public void onPause(LifecycleOwner owner) { model.photoScreen(null); }
             @Override public void onResume(LifecycleOwner owner) {
+                if(active()) model.photoScreen(screen);
                 if (tools != null && !actions.current() && active()) model.refreshPresentation();
             }
             @Override public void onDestroy(LifecycleOwner owner) { run(); }
@@ -275,6 +278,7 @@ public final class DirectChatDialog {
         retry.setOnClickListener(ignored -> { if (binding.active()) model.retry(); });
         host.getLifecycle().addObserver(binding);
         screen.show();
+        if(host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) model.photoScreen(screen);
         screen.bindCalls(model.callPanel(host, title));
         model.changes().observe(host, observer);
         model.startIfNeeded();

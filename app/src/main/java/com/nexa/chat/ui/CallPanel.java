@@ -55,6 +55,18 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
     private String[] requested;
     private boolean resultReady, granted, closed;
     private Chronometer timer;
+    private ImageView portraitImage;
+    private android.graphics.Bitmap bitmap;
+    void peerImage(android.graphics.Bitmap next) {
+        bitmap=next;
+        if(portraitImage==null)return;
+        portraitImage.setImageDrawable(null);
+        if(next!=null) {
+            var photo=androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(host.getResources(),next);
+            photo.setCircular(true);
+            portraitImage.setImageDrawable(photo);
+        }
+    }
     private long renderId;
 
     private final boolean group;
@@ -250,6 +262,7 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
 
     private void clear() {
         renderId++;
+        portraitImage=null;
         slot.removeAllViews();
         if (timer != null) timer.stop();
         timer = null;
@@ -324,7 +337,12 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
             initials.setGravity(Gravity.CENTER);
             initials.setBackground(disk(0xffdceaff));
             initials.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            content.addView(initials,dp(116),dp(116));
+            var portraitBox=new FrameLayout(host);
+            portraitBox.addView(initials,-1,-1);
+            portraitImage=new ImageView(host);
+            portraitBox.addView(portraitImage,-1,-1);
+            peerImage(bitmap);
+            content.addView(portraitBox,dp(116),dp(116));
         }
         content.addView(heading);
         if (state == State.CONNECTED && port.connectedElapsedRealtime() > 0) {

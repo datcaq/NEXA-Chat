@@ -110,6 +110,12 @@ public final class GroupsViewModel extends ViewModel {
         && !scope.userId().toString().equals(person.id) && !onRoster(person.id);
   }
 
+  public UUID qrPeriod(Invitation invite) {
+    return !busy && "outgoing".equals(screen()) && invitations.contains(invite)
+        && "PENDING".equals(invite.status) && Objects.equals(groupId(),invite.conversationId)
+        && owner() ? authority.membershipPeriodId : null;
+  }
+
   public boolean owner() { return admitted() && "OWNER".equals(authority.role); }
 
   public boolean canLeave() { return admitted() && "MEMBER".equals(authority.role); }

@@ -352,6 +352,7 @@ public class MainActivity extends AppCompatActivity {
                 messages.bindRequests(home::openRequests);
                 home.bindInvitations(messages.invitations());
                 home.bindGroupScan(messages.projections(),messages::refresh);
+                contacts.bindProjections(messages.projections());
             }
             home.bindQuickActions(() -> !bindingClosed && mountedScope == admitted
                     && auth.isCurrentScope(account, localEpoch));
@@ -521,6 +522,10 @@ public class MainActivity extends AppCompatActivity {
                             }
                         }),
                 new GroupPeopleDirectory(retrofit, scope), groupHost, scope);
+        if (BuildConfig.STAGE_GROUP_QR) auth.serverSessionId(user,epoch).ifPresent(sid ->
+                groups.projections = new com.nexa.chat.feature.messaging.v4.ProjectionHost(
+                        auth,new Scope(user,epoch,sid),messagingHttp,origin,
+                        () -> !bindingClosed && !handedOff && scope.hasAccess()));
         GroupsIntegration.install(groups);
         return groups;
     }

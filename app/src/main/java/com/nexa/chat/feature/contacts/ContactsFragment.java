@@ -53,6 +53,11 @@ public final class ContactsFragment extends Fragment {
     private ContactsWorkflow workflow;
     private FriendshipWorkflow friendship;
     private FriendshipViews friendshipViews;
+    private com.nexa.chat.feature.messaging.v4.ProjectionHost images;
+    public void bindProjections(com.nexa.chat.feature.messaging.v4.ProjectionHost value) {
+        images=value;
+        if (friendshipViews!=null) friendshipViews.images=value;
+    }
     private com.nexa.chat.feature.privacy.PrivacyModel privacy;
 
     public void bindPrivacy(com.nexa.chat.feature.privacy.PrivacyModel model) {
@@ -123,6 +128,7 @@ public final class ContactsFragment extends Fragment {
             workflow = model.workflow;
             friendship = model.friends;
             friendshipViews = new FriendshipViews(view, friendship, messageFriend);
+            friendshipViews.images=images;
             model.friendshipUpdates.observe(getViewLifecycleOwner(), state -> showFriendships());
             if (privacy != null) {
                 friendshipViews.bindPrivacy(privacy, getViewLifecycleOwner());
@@ -299,6 +305,7 @@ public final class ContactsFragment extends Fragment {
 
     @Override public void onStop() {
         stopped = true;
+        if (friendshipViews!=null) friendshipViews.clearImages();
         super.onStop();
     }
 

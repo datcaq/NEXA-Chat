@@ -44,6 +44,53 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     private final Runnable reconnect = this::connect;
     private Call opening;
     private DirectRealtimeClient transport;
+    private com.nexa.chat.ui.ConversationScreen photoScreen;
+    private com.nexa.chat.feature.messaging.v4.PrivateProjection photo;
+    private UUID photoConversation, photoGrant;
+    private long photoVersion;
+    private boolean visiblePhoto;
+
+    void photoScreen(com.nexa.chat.ui.ConversationScreen screen) {
+        clearPhoto();
+        photoScreen=screen;
+        visiblePhoto=screen!=null;
+        refreshPhoto();
+    }
+    private void clearPhoto() {
+        photoVersion++;
+        if(photo!=null) photo.close();
+        photo=null;
+        if(photoScreen!=null) photoScreen.peerImage(null);
+    }
+    private void refreshPhoto() {
+        clearPhoto();
+        if(!com.nexa.chat.BuildConfig.STAGE_PEER_AVATAR || !visiblePhoto || photoScreen==null
+                || !presentationReady() || photoConversation==null) return;
+        long version=photoVersion;
+        var binding=admission;
+        var screen=photoScreen;
+        var sid=auth.serverSessionId(user,epoch);
+        if(!sid.isPresent())return;
+        var scope=new com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope(user,epoch,sid.get());
+        var source=new com.nexa.chat.feature.messaging.v4.ProjectionHost(auth,scope,template,base,
+                ()->version==photoVersion && photoScreen==screen && screen.isShowing()
+                        && binding==admission && binding.accepts() && presentationReady());
+        var repo=new com.nexa.chat.feature.messaging.repository.ScopedDirectConversationRepository(
+                auth.scopedHttpClient(template,user,epoch),base,
+                ()->auth.serverSessionId(user,epoch).filter(sid.get()::equals).isPresent());
+        repo.listConversations().whenComplete((rows,error)->owner.post(()->{
+            if(error!=null || !source.live())return;
+            for(var row:rows) {
+                if(!photoConversation.toString().equals(row.getId()) || !peer.toString().equals(row.getPeerUserId())
+                        || !photoGrant.equals(row.getDirectAuthorityId()))continue;
+                screen.peerTitle(row.getTitle());
+                String ref=row.getAvatarRef();
+                if(ref!=null) photo=source.image(ref,()->version==photoVersion && ref.equals(row.getAvatarRef()),
+                        ()->screen.peerImage(null),screen::peerImage);
+                break;
+            }
+        }));
+    }
     private DirectChatScope.Admission admission;
     private final DirectChatPresentationState presentation;
     private final PendingDirectSend pending;
@@ -273,6 +320,8 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                 return;
             }
             admission = accepted;
+            photoConversation=conversation;
+            photoGrant=authority;
             transport = new DirectRealtimeClient(
                     (account, scopeId) -> auth.scopedHttpClient(template, account, scopeId),
                     base, auth.sessions(), owner::post, new DirectRealtimeClient.Observer() {
@@ -284,6 +333,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                 @Override public void onState(DirectRealtimeClient.State updated) {
                     if (!accepted.accepts()) return;
                     state = updated;
+                    refreshPhoto();
                     if (updated == DirectRealtimeClient.State.CLOSED) { close(); return; }
                     if (updated == DirectRealtimeClient.State.CONNECTING) rows.clear();
                     if (updated == DirectRealtimeClient.State.READY) {
@@ -304,6 +354,14 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
 
                 @Override public void onPremiumEvent(String text) {
                     if (reader() != null && accepted.accepts()) reader.event(text, true);
+                    if (admission==accepted && accepted.accepts() && com.nexa.chat.BuildConfig.STAGE_PEER_AVATAR) {
+                        try {
+                            var event=com.google.gson.JsonParser.parseString(text).getAsJsonObject();
+                            if ("SUMMARY_CHANGED".equals(event.get("kind").getAsString())
+                                    && conversation.toString().equals(event.get("conversationId").getAsString())
+                                    && authority.toString().equals(event.get("lineage").getAsString())) refreshPhoto();
+                        } catch(RuntimeException malformed) { clearPhoto(); }
+                    }
                 }
 
                 @Override public void onHistoryComplete(List<JSONObject> persisted) {
@@ -518,6 +576,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     @Override public void close() {
         if (closed) return;
         closed = true;
+        photoScreen(null);
         owner.removeCallbacks(mediaUpdated);
         refreshBadge = () -> {};
         calls.close();

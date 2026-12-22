@@ -12,6 +12,7 @@ public final class GroupsIntegration {
   }
 
   public static final class Dependencies {
+    public com.nexa.chat.feature.messaging.v4.ProjectionHost projections;
     public final GroupRepository groups;
     public final PeopleDirectory people;
     public final ChatNavigator chat;

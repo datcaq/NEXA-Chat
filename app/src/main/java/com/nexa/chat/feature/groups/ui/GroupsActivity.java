@@ -146,7 +146,26 @@ public class GroupsActivity extends AppCompatActivity {
     super.onSaveInstanceState(outState);
   }
 
+  private GroupCode code;
+  private void showCode(Invitation invite) {
+    UUID period=vm.qrPeriod(invite);
+    if(period==null || !dependencies.projections.live()) return;
+    if(code!=null) code.dismiss();
+    code=new GroupCode(this,dependencies.projections,UUID.fromString(invite.conversationId),
+        UUID.fromString(invite.id),period,()->period.equals(vm.qrPeriod(invite))
+          && dependencies.scope.hasAccess() && !isFinishing() && !isDestroyed(),
+        ()->vm.open(invite.conversationId));
+    code.show();
+  }
+
+  @Override protected void onPause() {
+    if(code!=null) code.dismiss();
+    code=null;
+    super.onPause();
+  }
+
   private void render() {
+    if(code!=null && !code.current()) code.dismiss();
     if (!dependencies.scope.isCurrent()) return;
     boolean available = dependencies.scope.hasAccess();
     controls.setVisibility(available ? View.VISIBLE : View.GONE);
@@ -319,6 +338,8 @@ public class GroupsActivity extends AppCompatActivity {
                     vm.busy ? null : () -> vm.respond(i, true),
                     getString(R.string.groups_reject),
                     vm.busy ? null : () -> vm.respond(i, false)));
+          else if (dependencies.projections != null && vm.qrPeriod(i) != null)
+            rows.add(new GroupRowsAdapter.Row(i.id,label,getString(R.string.v4_qr),()->showCode(i)));
           else rows.add(new GroupRowsAdapter.Row(i.id, label, "", null));
         }
         break;

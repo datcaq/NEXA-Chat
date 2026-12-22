@@ -34,7 +34,23 @@ final class FriendshipViews {
 
     }
 
+    com.nexa.chat.feature.messaging.v4.ProjectionHost images;
+    private final java.util.List<com.nexa.chat.feature.messaging.v4.PrivateProjection> slots = new java.util.ArrayList<>();
+    private com.nexa.chat.feature.messaging.v4.PrivateProjection detail;
+    void clearImages() {
+        for (var slot:slots) slot.close();
+        slots.clear();
+        if (detail!=null) detail.close();
+        detail=null;
+    }
+
+    private boolean currentFriend(FriendshipRepository.Person friend) {
+        return !closed && workflow.state()==FriendshipWorkflow.State.READY
+                && workflow.friends().stream().anyMatch(row -> row==friend) && workflow.canMessage(friend.id);
+    }
+
     void render(boolean sentTab) {
+        clearImages();
         var state = workflow.state();
         boolean ready = state == FriendshipWorkflow.State.READY;
         TextView friendStatus = root.findViewById(R.id.contacts_friend_status);
@@ -85,6 +101,16 @@ final class FriendshipViews {
         if (!ready) return;
         for (var friend : workflow.friends()) {
             LinearLayout row = personRow(friends, friend.displayName);
+            if (images!=null && com.nexa.chat.BuildConfig.STAGE_PEER_AVATAR && friend.avatarRef!=null) {
+                ImageView avatar=(ImageView)row.getChildAt(0);
+                var fallback=avatar.getDrawable();
+                slots.add(images.image(friend.avatarRef,()->currentFriend(friend) && row.getParent()==friends,
+                        ()->avatar.setImageDrawable(fallback), bitmap -> {
+                    var photo=androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(root.getResources(),bitmap);
+                    photo.setCircular(true);
+                    avatar.setImageDrawable(photo);
+                }));
+            }
             button(row, R.string.contacts_friend_profile, () -> showProfile(friend));
         }
         if (!sentTab) for (var invitation : workflow.inbox()) {
@@ -181,6 +207,15 @@ final class FriendshipViews {
         if (setting != null) builder.setMessage(R.string.privacy_wait)
                 .setNeutralButton(R.string.privacy_retry, null);
         profile = builder.show();
+        if (images!=null && com.nexa.chat.BuildConfig.STAGE_PEER_AVATAR && friend.avatarRef!=null) {
+            var shown=profile;
+            detail=images.image(friend.avatarRef,()->shown==profile && shown.isShowing() && currentFriend(friend),
+                    ()->shown.setIcon(R.drawable.ic_home_profile),bitmap -> {
+                var photo=androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(root.getResources(),bitmap);
+                photo.setCircular(true);
+                shown.setIcon(photo);
+            });
+        }
         profile.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setEnabled(messageFriend != null);
         if (setting != null) bindBlock(setting, true);
     }
@@ -237,10 +272,13 @@ final class FriendshipViews {
 
     void close() {
         closed = true;
+        clearImages();
         closeProfile();
     }
 
     void closeProfile() {
+        if(detail!=null) detail.close();
+        detail=null;
         if (confirmation != null) confirmation.dismiss();
         confirmation = null;
         if (profile != null) {

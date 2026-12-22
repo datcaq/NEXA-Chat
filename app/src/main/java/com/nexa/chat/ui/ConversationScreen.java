@@ -59,6 +59,7 @@ public final class ConversationScreen {
         arrow.setOnClickListener(v -> dismiss());
         header.addView(arrow);
         var avatar = new ImageView(host);
+        peerFace=avatar;
         avatar.setBackgroundResource(R.drawable.nx_circle);
         avatar.setImageResource(group ? R.drawable.ic_home_groups : R.drawable.ic_home_profile);
         avatar.setColorFilter(host.getColor(R.color.home_accent));
@@ -239,6 +240,7 @@ public final class ConversationScreen {
         face.setBackgroundResource(R.drawable.nx_circle);
         var lp = new LinearLayout.LayoutParams(dp(88),dp(88));
         lp.gravity = Gravity.CENTER;
+        if(!isGroup && !group){detailFace=face;applyPhoto(face,dp(21));}
         list.addView(face,lp);
         var label = line(list,title,null);
         label.setTextColor(host.getColor(R.color.home_text));
@@ -350,6 +352,32 @@ public final class ConversationScreen {
         });
     }
 
+    private ImageView peerFace, detailFace;
+    private android.graphics.Bitmap peerBitmap;
+    void applyPhoto(ImageView view, int inset) {
+        if(view==null)return;
+        if(peerBitmap==null){
+            view.setPadding(inset,inset,inset,inset);
+            view.setImageResource(R.drawable.ic_home_profile);
+            view.setColorFilter(host.getColor(R.color.home_accent));
+        } else {
+            view.clearColorFilter();
+            view.setPadding(0,0,0,0);
+            var photo=androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(host.getResources(),peerBitmap);
+            photo.setCircular(true);
+            view.setImageDrawable(photo);
+        }
+    }
+    public void peerTitle(String title){
+        if(!group && title!=null && !title.trim().isEmpty())name.setText(title);
+    }
+    public void peerImage(android.graphics.Bitmap bitmap){
+        if(group)return;
+        peerBitmap=bitmap;
+        applyPhoto(peerFace,dp(8));
+        applyPhoto(detailFace,dp(21));
+        if(calls!=null) calls.peerImage(bitmap);
+    }
     private LinearLayout callHeader;
     private CallPanel calls;
 
@@ -399,6 +427,7 @@ public final class ConversationScreen {
     }
 
     public void dismiss() {
+        peerImage(null);
         bindCalls(null);
         if (!mounted) return;
         mounted = false;

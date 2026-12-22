@@ -113,6 +113,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
     // Presentation only. Never shared with another list owner or a backend.
     private final java.util.Set<String> temporaryWork = new java.util.HashSet<>();
     private boolean workOnly;
+    private com.nexa.chat.feature.messaging.v4.QrInvitationAdapter invitations;
     private com.nexa.chat.feature.messaging.v4.ProjectionHost projections;
     public void projections(com.nexa.chat.feature.messaging.v4.ProjectionHost value) { projections=value; }
     public com.nexa.chat.feature.messaging.v4.ProjectionHost projections() { return projections; }
