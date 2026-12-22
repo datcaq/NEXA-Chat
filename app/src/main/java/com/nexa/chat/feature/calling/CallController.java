@@ -26,6 +26,12 @@ public final class CallController implements AutoCloseable {
     private DirectCall call;
     private Runnable refresh;
     private boolean closed;
+    private Runnable cancelRecovery;
+
+    public void recovering(Runnable cancel) {
+        cancelRecovery = cancel;
+        update();
+    }
 
     public CallController(BooleanSupplier current, Predicate<CallAdmission> permits, Factory factory,
                           com.nexa.chat.feature.auth.session.ForegroundAuthSession auth) {
@@ -67,6 +73,12 @@ public final class CallController implements AutoCloseable {
 
     public boolean incoming(DirectCall next) {
         return next != null && next.state() == CallStateMachine.State.INCOMING && install(next);
+    }
+
+    public void availabilityChanged() { update(); }
+
+    public boolean resume(DirectCall next) {
+        return next != null && next.state() == CallStateMachine.State.CONNECTING && install(next);
     }
 
     private void update() { if (refresh != null) refresh.run(); }
@@ -121,6 +133,7 @@ public final class CallController implements AutoCloseable {
                 return SystemClock.elapsedRealtime() - (System.nanoTime()-call.connectedAt())/1000000L;
             }
             public State state() {
+                if (cancelRecovery != null) return State.RECONNECTING;
                 if (call == null) return null;
                 var state = call.state();
                 return state == CallStateMachine.State.IDLE ? null : State.valueOf(state.name());
@@ -142,6 +155,7 @@ public final class CallController implements AutoCloseable {
             }
             public boolean available(Action a) {
                 if (!current()) return false;
+                if (cancelRecovery != null) return a == Action.END;
                 if (a == Action.VOICE || a == Action.VIDEO)
                     return call == null && factory != null && auth != null && owner != null
                             && !busy() && factory.available(a == Action.VIDEO);
@@ -149,6 +163,10 @@ public final class CallController implements AutoCloseable {
             }
             public void dispatch(Action action) {
                 if (!allowed(action) || !available(action)) return;
+                if (cancelRecovery != null) {
+                    cancelRecovery.run();
+                    return;
+                }
                 switch (action) {
                     case VOICE:
                     case VIDEO:
@@ -184,6 +202,7 @@ public final class CallController implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        cancelRecovery = null;
         if (call != null) {
             call.observe(() -> {});
             if (owner != null) owner.revoke(call.scope);

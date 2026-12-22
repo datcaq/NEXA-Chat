@@ -11,7 +11,7 @@ import java.util.function.Consumer;
 import org.webrtc.*;
 import org.webrtc.PeerConnection.*;
 
-/** Debug peer only. Factory, EGL context and ICE policy are provided by the authorized owner. */
+/** Factory, EGL context and ICE policy are provided by the authorized owner. */
 public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController, CameraController, CallVideoOutput, PeerConnection.Observer {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Context context;
@@ -39,14 +39,57 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
         expected=owner; this.lease=lease; releaseOwner=release;
     }
     private SSLCertificateVerifier turnTrust;
+    private Consumer<Consumer<TurnLease>> beforeOffer;
+
+    void requireRelay(Consumer<Consumer<TurnLease>> acquire, boolean emulatorRelay) {
+        if (emulatorRelay) {
+            if (!com.nexa.chat.BuildConfig.DEBUG) throw new IllegalStateException();
+            try {
+                var factory = javax.net.ssl.TrustManagerFactory.getInstance(
+                        javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+                factory.init((java.security.KeyStore)null);
+                verifyEmulatorCertificate((javax.net.ssl.X509TrustManager)factory.getTrustManagers()[0]);
+            } catch (java.security.GeneralSecurityException error) {
+                throw new IllegalStateException(error);
+            }
+        }
+        if (pc != null || closed) throw new IllegalStateException();
+        config.iceTransportsType = IceTransportsType.RELAY;
+        beforeOffer = acquire;
+    }
+
+    // Caller waits for ACCEPT. Callee waits for the authenticated OFFER so ACCEPT has committed.
+    private boolean deferSdp(Runnable resume) {
+        var acquire = beforeOffer;
+        if (acquire == null) return false;
+        beforeOffer = null;
+        acquire.accept(fresh -> post(() -> {
+            if (fresh == null) { listener.failed(); return; }
+            fresh.requireCurrent(admission, SystemClock.elapsedRealtime());
+            if (turnTrust != null && !"turns:10.0.2.2:5349".equals(fresh.turns))
+                throw new IllegalArgumentException("Unexpected emulator relay");
+            String uri = fresh.turns.contains("?") ? fresh.turns : fresh.turns + "?transport=tcp";
+            config.iceServers = Collections.singletonList(IceServer.builder(uri)
+                    .setUsername(fresh.username).setPassword(fresh.password).createIceServer());
+            config.iceTransportsType = IceTransportsType.RELAY;
+            if (!pc.setConfiguration(config)) { listener.failed(); return; }
+            lease = fresh;
+            resume.run();
+        }));
+        return true;
+    }
     void relayForTest(TurnLease fresh,javax.net.ssl.X509TrustManager trust){
-        if(pc!=null||closed||trust==null||!"turns:10.0.2.2:5349".equals(fresh.turns)
+        if(!com.nexa.chat.BuildConfig.DEBUG||pc!=null||closed||trust==null||!"turns:10.0.2.2:5349".equals(fresh.turns)
                 ||!"stun:10.0.2.2:3478".equals(fresh.stun))throw new IllegalStateException();
         fresh.requireCurrent(expected,SystemClock.elapsedRealtime());
         config.iceServers=Collections.singletonList(IceServer.builder(fresh.turns+"?transport=tcp")
                 .setUsername(fresh.username).setPassword(fresh.password).createIceServer());
         config.iceTransportsType=IceTransportsType.RELAY;
         lease=fresh;
+        verifyEmulatorCertificate(trust);
+    }
+
+    private void verifyEmulatorCertificate(javax.net.ssl.X509TrustManager trust) {
         turnTrust=der->{
             android.util.Log.i("P2Relay","checking issued certificate");
             try{
@@ -117,7 +160,35 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
         @Override public void onSetFailure(String reason) { post(() -> listener.failed()); }
     }
 
+    private boolean recoveringCaller;
+    private SessionDescription pendingOffer;
+
+    void awaitFreshAnswer() {
+        if (pc != null || beforeOffer == null) throw new IllegalStateException();
+        recoveringCaller = true;
+    }
+
     @Override public void local(boolean offer, Consumer<String> committed) {
+        if (offer && recoveringCaller) {
+            // History alone cannot prove that both channels rejoined. Send only a fresh,
+            // candidate-free offer. Do not setLocalDescription (which starts ICE) yet.
+            pc.createOffer(new Sdp() {
+                @Override public void onCreateSuccess(SessionDescription description) {
+                    post(() -> {
+                        if (!admission.trickle || description.description.contains("a=candidate:")) {
+                            listener.failed();
+                            return;
+                        }
+                        pendingOffer = description;
+                        // Pace the first signal across the bounded OPEN backoff window.
+                        // Only a validated ANSWER permits lease acquisition, never the timer.
+                        main.postDelayed(() -> post(() -> committed.accept(description.description)), 4000);
+                    });
+                }
+            }, new MediaConstraints());
+            return;
+        }
+        if (offer && deferSdp(() -> local(true, committed))) return;
         var callback = new Sdp() {
             @Override public void onCreateSuccess(SessionDescription description) {
                 post(() -> pc.setLocalDescription(new Sdp() {
@@ -142,6 +213,18 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
     }
 
     @Override public void remote(boolean offer, String sdp, Runnable committed) {
+        if (!offer && recoveringCaller) {
+            SessionDescription description = Objects.requireNonNull(pendingOffer);
+            pendingOffer = null;
+            recoveringCaller = false;
+            if (!deferSdp(() -> pc.setLocalDescription(new Sdp() {
+                @Override public void onSetSuccess() {
+                    post(() -> remote(false, sdp, committed));
+                }
+            }, description))) listener.failed();
+            return;
+        }
+        if (offer && deferSdp(() -> remote(true, sdp, committed))) return;
         pc.setRemoteDescription(new Sdp() {
             @Override public void onSetSuccess() { post(committed); }
         }, new SessionDescription(offer ? SessionDescription.Type.OFFER : SessionDescription.Type.ANSWER, sdp));
@@ -311,6 +394,7 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
         if (closed) return;
         closed = true;
         gathering = null;
+        beforeOffer = null;
         if (pc != null) cleanup(() -> pc.setAudioRecording(false));
         if (audio != null) cleanup(() -> audio.setEnabled(false));
         if (video != null) cleanup(() -> video.setEnabled(false));

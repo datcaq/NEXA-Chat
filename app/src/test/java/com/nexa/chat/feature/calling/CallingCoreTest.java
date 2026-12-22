@@ -131,6 +131,40 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         assertEquals(1,closed);
     }
 
+    @Test public void foregroundConsentEnablesCaptureOnlyOnceAfterConnection() {
+        open(true,true,true);
+        grant=true;
+        call.captureOnConnect();
+        assertTrue(call.start());
+        assertTrue(event(ACCEPT));
+        created.accept("local");
+        assertTrue(event(ANSWER));
+        applied.run();
+        assertTrue(muted && cameraOff);
+        call.connected();
+        assertFalse(muted || cameraOff);
+        call.foreground(false);
+        call.foreground(true);
+        call.disconnected();
+        call.connected();
+        assertTrue(muted && cameraOff);
+    }
+
+    @Test public void pauseWhileRingingCancelsAutomaticCapture() {
+        open(true,true,true);
+        grant=true;
+        call.captureOnConnect();
+        call.start();
+        call.foreground(false);
+        call.foreground(true);
+        event(ACCEPT);
+        created.accept("local");
+        event(ANSWER);
+        applied.run();
+        call.connected();
+        assertTrue(muted && cameraOff);
+    }
+
     @Test public void denyPermissionsAndBackgroundNeverAutoRestore() {
         open(true,true,true);
         call.start();

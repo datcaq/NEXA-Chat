@@ -6,9 +6,6 @@ import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.Objects;
 import java.util.UUID;
-import com.nexa.chat.feature.calling.CallAdmission;
-import com.nexa.chat.feature.calling.CallSignalingDispatcher;
-import com.nexa.chat.feature.calling.RealtimeCalling;
 import java.util.concurrent.Executor;
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -109,7 +106,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
         if (!Objects.equals(generation, id(frame,"connectionGeneration"))
                 || !Objects.equals(subscription, id(frame,"subscriptionId"))
                 || !conversation.equals(id(frame,"conversationId"))
-                || !currentTimeline.test(id(frame,"lineage"),frame.getString("visibilityRevision"))) return;
+                || !(roomCalls == null ? currentTimeline.test(id(frame,"lineage"),frame.getString("visibilityRevision"))
+                    : callScope.lineage.equals(id(frame,"lineage")) && Long.toString(callScope.visibility).equals(frame.getString("visibilityRevision")))) return;
         JSONObject payload = frame.getJSONObject("payload");
         long sequence = Long.parseLong(payload.getString("serverSequence"));
         if (sequence <= timelineHint || seen.contains(id(payload,"messageId"))) return;
@@ -124,21 +122,21 @@ public final class DirectRealtimeClient implements AutoCloseable {
     }
     private boolean labEcho;
     private String echoedProtocol;
-    private RealtimeCalling calling;
+    com.nexa.chat.feature.calling.ConversationCalls roomCalls;
+    com.nexa.chat.feature.messaging.advanced.ChatAdmission callScope;
+    private boolean callsBound;
 
-    // Future debug contract adapter only. Never requests an extra protocol or starts a socket.
-    CallSignalingDispatcher bindCalling(CallAdmission call, RealtimeCalling.Contract contract) {
-        if (!com.nexa.chat.BuildConfig.DEBUG || calling != null || state != State.READY
-                || socket == null || echoedProtocol == null || admission == null || !currentScope()
-                || !admission.permitsCall(call.chat) || !call.valid() || contract == null
-                || !contract.authorized(call, generation, echoedProtocol)) return null;
-        long ticket = attempt;
-        WebSocket source = socket;
-        calling = new RealtimeCalling(call, generation, echoedProtocol, contract,
+    private void bindRoom(long ticket) {
+        if (roomCalls == null || !"nexa.premium.v1".equals(echoedProtocol)
+                || admission == null || !admission.permitsCall(callScope)) return;
+        var source = socket;
+        callsBound = true;
+        roomCalls.connected(callScope, generation, subscription, http, base,
                 () -> ticket == attempt && socket == source && state == State.READY
-                        && currentScope() && admission.permitsCall(call.chat), source::send);
-        return calling.dispatcher();
+                        && currentScope() && admission.permitsCall(callScope), source::send);
     }
+
+    // Premium live frames are metadata only. Resolve content via the scoped history endpoint.
     java.util.function.Consumer<Request.Builder> scopeHistory = ignored -> {};
     private Call request;
     private UUID generation;
@@ -198,7 +196,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         var upgrade = request(url("realtime"));
         labEcho = false;
         if (tools != null) upgrade.header("Sec-WebSocket-Protocol", tools.protocol());
-        else if (servingPremium) upgrade.header("Sec-WebSocket-Protocol", "nexa.premium.v1");
+        else if (servingPremium || roomCalls != null) upgrade.header("Sec-WebSocket-Protocol", "nexa.premium.v1");
         socket = http.newWebSocket(upgrade.build(), new Frames(current));
     }
 
@@ -258,8 +256,12 @@ public final class DirectRealtimeClient implements AutoCloseable {
             serial.execute(() -> {
                 try {
                     if (active(current) && socket == source && !overloaded.get()) {
-                        if (calling != null && calling.route(text)) return;
                         var frame = new JSONObject(text);
+                        String type = frame.optString("type");
+                        if (negotiated && roomCalls != null && type.startsWith("call.")) {
+                            if (callsBound) roomCalls.frame(text);
+                            return;
+                        }
                         if (labEcho && tools.acceptsTimelinePage() && ("timeline.page".equals(frame.optString("type"))
                                 || "timeline.live".equals(frame.optString("type")))) {
                             if (state == State.READY) tools.event(text);
@@ -267,7 +269,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
                                 if (text.length() > 65536 || trialFrames.size() >= MAX_CATCH_UP) recover();
                                 else trialFrames.addLast(text);
                             }
-                        } else if (servingPremium && negotiated && "timeline.live".equals(frame.optString("type"))) {
+                        } else if ((servingPremium || roomCalls != null) && negotiated && "timeline.live".equals(frame.optString("type"))) {
                             // Metadata is not message content. Fetch only through the authorized history path.
                             reconcileTimeline(current, frame);
                             return;
@@ -285,7 +287,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         }
 
         @Override public void onClosing(WebSocket source, int code, String reason) {
-            serial.execute(() -> { if (active(current)) recover(); });
+            serial.execute(() -> { if (active(current)) { if (code == 1008) closeScope(); else recover(); } });
         }
 
         @Override public void onFailure(WebSocket source, Throwable failure, Response response) {
@@ -303,7 +305,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
             generation = id(frame, "connectionGeneration");
             change(State.RECOVERING);
             if (active(current)) subscribe(current);
-        } else if ("subscription.retired".equals(type) && (MessagingFeatures.DIRECT_RETIREMENT || tools != null) && admission != null) {
+        } else if ("subscription.retired".equals(type) && (MessagingFeatures.DIRECT_RETIREMENT || tools != null || roomCalls != null) && admission != null) {
             var event = com.google.gson.JsonParser.parseString(frame.toString()).getAsJsonObject();
             if (retirement != null) retirement.receive(event);
         } else if ("message.live".equals(type)) {
@@ -357,7 +359,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         var body = RequestBody.create(object("conversationId", conversation.toString()).toString(), JSON);
         var subscribe = request(url("realtime", "subscriptions"))
                 .header("X-Realtime-Connection", generation.toString());
-        if ((MessagingFeatures.DIRECT_RETIREMENT || tools != null) && admission != null) {
+        if ((MessagingFeatures.DIRECT_RETIREMENT || tools != null || roomCalls != null) && admission != null) {
             retirement = new DirectRetirementBinding(admission, generation, conversation, observer::onRetired);
             subscribe.header("X-Nexa-Retirement", "1");
         }
@@ -421,6 +423,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
                 if (active(current) && state == State.RECOVERING) {
                     if (tools != null && !labEcho) tools.close();
                     change(State.READY);
+                    if (active(current)) bindRoom(current);
                     if (labEcho && active(current)) {
                         tools.subscribed(generation, subscription, text -> active(current)
                                 && state == State.READY && socket.send(text));
@@ -525,6 +528,10 @@ public final class DirectRealtimeClient implements AutoCloseable {
     }
 
     private void recover() {
+        if (callsBound) {
+            callsBound = false;
+            roomCalls.disconnected(true);
+        }
         stopTransport();
         change(State.RECOVERY_REQUIRED);
     }
@@ -532,8 +539,8 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private void stopTransport() {
         attempt++;
         echoedProtocol = null;
-        if (calling != null) calling.close();
-        calling = null;
+        if (callsBound) roomCalls.disconnected(false);
+        callsBound = false;
         if (request != null) request.cancel();
         if (socket != null) socket.cancel();
         http = null;

@@ -1,3 +1,4 @@
+import java.net.URI
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -9,6 +10,7 @@ val stagingGates = mapOf(
     "GroupLifecycle" to "GROUP_LIFECYCLE",
     "DirectRetirement" to "DIRECT_RETIREMENT",
     "Media" to "MEDIA",
+    "Calling" to "CALLING",
     "DisposableLab" to "DISPOSABLE_LAB"
 )
 val stagingArguments = gradle.startParameter.projectProperties.filterKeys {
@@ -27,6 +29,16 @@ require(!contactsDemo || providers.gradleProperty("nexaContactsRemote").orNull !
     "Choose either local demo contacts or remote contacts"
 }
 
+val officialCalls = gradle.startParameter.projectProperties["nexaOfficialCalling"] == "true"
+fun configuredOrigin(key: String, scheme: String): String {
+    val value = gradle.startParameter.projectProperties[key].orEmpty()
+    if (value.isEmpty()) return value
+    val uri = URI(value)
+    require(uri.scheme == scheme && uri.host != null && uri.rawAuthority == value.substringAfter("://")
+        && uri.userInfo == null && uri.port != 0 && uri.port <= 65535)
+    return value
+}
+val sfuOrigin = configuredOrigin("nexaCallingSfu", "wss")
 android {
     sourceSets.getByName("release").java.srcDir("src/contactsReal/java")
     if (contactsDemo) {
@@ -68,6 +80,7 @@ android {
         buildConfigField("String", "AUTH_BASE_URL", "\"\"")
     }
 
+    defaultConfig { buildConfigField("String", "CALL_SFU", "\"$sfuOrigin\"") }
     buildTypes {
         debug {
             val wireTrial = providers.gradleProperty("nexaPremiumWireTrial").orNull == "true"
@@ -91,6 +104,13 @@ android {
             stagingGates.values.forEach { field ->
                 buildConfigField("boolean", "STAGE_$field", "false")
             }
+            if (officialCalls) {
+                val origin = configuredOrigin("nexaAuthBaseUrl", "https")
+                require(origin.isNotEmpty())
+                buildConfigField("String", "AUTH_BASE_URL", "\"$origin\"")
+                buildConfigField("boolean", "CONTACTS_REMOTE", "true")
+                buildConfigField("boolean", "STAGE_CALLING", "true")
+            }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -104,10 +124,8 @@ android {
 }
 
 dependencies {
-    debugImplementation("io.github.webrtc-sdk:android:150.7871.10")
-    if (gradle.startParameter.projectProperties["tv2LiveKitTest"] == "true") {
-        androidTestImplementation("io.livekit:livekit-android:2.32.0")
-    }
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
+    implementation("io.livekit:livekit-android:2.32.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.mlkit:language-id:17.0.6")

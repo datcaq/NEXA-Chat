@@ -16,6 +16,62 @@ import java.nio.*
 import java.util.concurrent.atomic.AtomicInteger
 
 object NativeGroup {
+    @JvmStatic fun hostFlow(bare: OkHttpClient, a: GroupSfuHttp, b: GroupSfuHttp) {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        check(android.os.Build.MODEL.contains("sdk_gphone"))
+        val transport = bare.newBuilder().dns(object : okhttp3.Dns {
+            override fun lookup(name: String): List<java.net.InetAddress> {
+                check(name == "nexa-stage.test")
+                return listOf(java.net.InetAddress.getByAddress(byteArrayOf(10,0,2,2)))
+            }
+        }).build()
+        fun endpoint(api: GroupSfuHttp) = GroupCalling(ctx, api, GroupSfuHttp.Mode.VIDEO) {
+            LiveKit.create(it, overrides = LiveKitOverrides(okHttpClient = transport,
+                audioOptions = AudioOptions(audioHandler = NoAudioHandler())))
+        }
+        runBlocking(Dispatchers.Main) {
+            val x = endpoint(a)
+            val y = endpoint(b)
+            try {
+                val id = x.invite()
+                val guest = y.accept(id)
+                val host = x.enter()
+                withTimeout(12000) {
+                    while (host.remoteParticipants.size != 1 || guest.remoteParticipants.size != 1) delay(100)
+                }
+                Log.i("NativeGroup", "host joined")
+                x.microphone(true)
+                y.microphone(true)
+                x.camera(true)
+                withTimeout(15000) {
+                    fun tracks(room: io.livekit.android.room.Room) = room.remoteParticipants.values
+                        .flatMap { it.trackPublications.values }.mapNotNull { it.track }
+                    while (tracks(host).none { it is RemoteAudioTrack } ||
+                        tracks(guest).none { it is RemoteAudioTrack } ||
+                        tracks(guest).none { it is RemoteVideoTrack }) delay(100)
+                }
+                Log.i("NativeGroup", "host subscribed")
+                x.microphone(false)
+                x.camera(false)
+                val resumed = y.enter()
+                withTimeout(15000) {
+                    while (host.remoteParticipants.size != 1 || resumed.remoteParticipants.size != 1) delay(100)
+                }
+                y.microphone(true)
+                withTimeout(15000) {
+                    while (host.remoteParticipants.values.none { participant ->
+                            participant.trackPublications.values.any { it.track is RemoteAudioTrack }
+                        }) delay(100)
+                }
+                Log.i("NativeGroup", "host rejoined")
+                y.end()
+                withTimeout(8000) { while (host.remoteParticipants.isNotEmpty()) delay(100) }
+                x.end()
+                Log.i("NativeGroup", "host ended")
+            } finally { y.close(); x.close() }
+        }
+    }
+
     @JvmStatic fun run(bare:OkHttpClient, host:GroupSfuHttp.Lease, guest:GroupSfuHttp.Lease, cut:Runnable) {
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
         check(android.os.Build.MODEL.contains("sdk_gphone"))
@@ -34,6 +90,9 @@ object NativeGroup {
             LiveKit.create(ctx,options=RoomOptions(videoTrackPublishDefaults=io.livekit.android.room.participant.VideoTrackPublishDefaults(simulcast=false),
                 audioTrackCaptureDefaults=io.livekit.android.room.track.LocalAudioTrackOptions(noiseSuppression=false,echoCancellation=false,autoGainControl=false)),overrides=LiveKitOverrides(peerConnectionFactoryOptions=PeerConnectionFactory.Options().apply{disableNetworkMonitor=true},okHttpClient=bare.newBuilder().connectTimeout(4,java.util.concurrent.TimeUnit.SECONDS).readTimeout(5,java.util.concurrent.TimeUnit.SECONDS).dns(object:okhttp3.Dns { override fun lookup(hostName:String):List<java.net.InetAddress>{
                     check(hostName=="nexa-stage.test")
+                    if (androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("tv2AvdDns") == "true"
+                        && android.os.Build.MODEL.contains("sdk_gphone"))
+                        return listOf(java.net.InetAddress.getByAddress(byteArrayOf(10,0,2,2)))
                     return bare.dns.lookup(hostName).filter { it.hostAddress=="10.0.2.2" }.also{Log.i("NativeGroup","DNS count="+it.size)}
                 }}).eventListener(object:okhttp3.EventListener(){
                     override fun responseHeadersEnd(call:okhttp3.Call,response:okhttp3.Response){

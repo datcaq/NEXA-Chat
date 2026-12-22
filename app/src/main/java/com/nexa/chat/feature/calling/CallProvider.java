@@ -1,0 +1,281 @@
+package com.nexa.chat.feature.calling;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.nexa.chat.BuildConfig;
+import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
+import java.util.*;
+import java.util.function.*;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
+import org.webrtc.Camera2Enumerator;
+import org.webrtc.CameraVideoCapturer;
+
+/** V4 binding. One listener registration per authenticated subscription, not per call. */
+public final class CallProvider implements ConversationCalls {
+    public static ConversationCalls create(UUID peer) {
+        return BuildConfig.STAGE_CALLING ? new CallProvider(peer) : null;
+    }
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final UUID peer;
+    private final Set<UUID> retired = new HashSet<>();
+    private Context context;
+    private CallController controller;
+    private Room room;
+    private Active active;
+    private Recovery recovery;
+
+    private CallProvider(UUID peer) { this.peer = peer; }
+
+    @Override public void attach(Context context, CallController controller) {
+        this.context = context.getApplicationContext();
+        this.controller = controller;
+    }
+
+    private static final class Room {
+        final ChatAdmission chat;
+        final UUID generation, subscription;
+        final OkHttpClient http;
+        final HttpUrl origin;
+        final BooleanSupplier current;
+        final Predicate<String> send;
+        String ready;
+        volatile boolean live = true;
+
+        Room(ChatAdmission chat, UUID generation, UUID subscription, OkHttpClient http,
+             HttpUrl origin, BooleanSupplier current, Predicate<String> send) {
+            this.chat = chat;
+            this.generation = generation;
+            this.subscription = subscription;
+            this.http = http;
+            this.origin = origin;
+            this.current = current;
+            this.send = send;
+        }
+
+        String sync() {
+            var frame = new JsonObject();
+            frame.addProperty("type", "call.sync");
+            frame.addProperty("connectionGeneration", generation.toString());
+            frame.addProperty("subscriptionId", subscription.toString());
+            frame.addProperty("conversationId", chat.conversation.toString());
+            frame.addProperty("authorityId", chat.lineage.toString());
+            frame.addProperty("freshNegotiationV1", true);
+            return frame.toString();
+        }
+    }
+
+    private static final class Recovery {
+        final UUID call, caller, generation, subscription;
+        final ChatAdmission previous;
+        final boolean video;
+        final long deadline, expires;
+        Recovery(Active old) {
+            call = old.scope.id;
+            caller = old.scope.caller;
+            previous = old.scope.chat;
+            video = old.scope.video;
+            generation = old.binding.generation;
+            subscription = old.binding.subscription;
+            deadline = old.codec.nextLeaseAt();
+            expires = SystemClock.elapsedRealtime() + CallChannel.REPLAY_MS;
+        }
+        boolean matches(Room next) {
+            return SystemClock.elapsedRealtime() < expires && !generation.equals(next.generation)
+                    && !subscription.equals(next.subscription) && previous.session.equals(next.chat.session)
+                    && previous.conversation.equals(next.chat.conversation)
+                    && previous.lineage.equals(next.chat.lineage) && previous.visibility == next.chat.visibility;
+        }
+    }
+
+    @Override public void connected(ChatAdmission chat, UUID gen, UUID sub, OkHttpClient http,
+                                    HttpUrl origin, BooleanSupplier current, Predicate<String> send) {
+        if (room != null) disconnected(false);
+        room = new Room(chat, gen, sub, http, origin, current, send);
+        if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "subscribed recovery=" + (recovery != null));
+        if (!current.getAsBoolean() || !send.test(room.sync())) { disconnected(false); return; }
+        Room start = room;
+        main.postDelayed(() -> {
+            if (room == start && start.ready == null) disconnected(false);
+        }, 10000);
+    }
+
+    @Override public boolean available(boolean video) {
+        return controller != null && room != null && room.ready != null && room.current.getAsBoolean()
+                && recovery == null && (active == null || active.call.terminal()) && retired.size() < 1024
+                && (!video || context.getPackageManager().hasSystemFeature("android.hardware.camera.any"));
+    }
+
+    private CameraVideoCapturer camera() {
+        var cameras = new Camera2Enumerator(context);
+        for (boolean front : new boolean[]{true,false}) {
+            for (String name : cameras.getDeviceNames()) {
+                if (cameras.isFrontFacing(name) != front) continue;
+                var camera = cameras.createCapturer(name, null);
+                if (camera != null) return camera;
+            }
+        }
+        throw new IllegalStateException("No camera");
+    }
+
+    private final class Active {
+        final Room binding;
+        final CallAdmission scope;
+        final CandidateCalls codec;
+        final RealtimeCalling wire;
+        final DirectCall call;
+        volatile boolean live = true;
+
+        Active(UUID id, UUID caller, boolean video, long deadline) {
+            binding = room;
+            scope = new CallAdmission(binding.chat, () -> live && binding.live ? binding.chat : null,
+                    id, caller, new HashSet<>(Arrays.asList(peer, binding.chat.session.account())), video, true);
+            codec = new CandidateCalls(scope, binding.generation, binding.subscription);
+            codec.inheritDeadline(deadline);
+            codec.freshSync(); // reuse the room's one validated registration, never send a second sync
+            wire = new RealtimeCalling(scope, binding.generation, "nexa.premium.v1", codec,
+                    () -> live && binding.live && binding.current.getAsBoolean(), binding.send);
+            if (!wire.route(binding.ready)) throw new IllegalStateException();
+            var engine = new RtcEngine(context);
+            try {
+                call = engine.createCall(scope, wire.dispatcher(), null, false, video ? camera() : null);
+                engine.ownedPeer().requireRelay(this::lease, BuildConfig.DEBUG && "10.0.2.2".equals(binding.origin.host()));
+                if (recovery != null && scope.outgoing()) engine.ownedPeer().awaitFreshAnswer();
+            } catch (RuntimeException | LinkageError failure) {
+                engine.close();
+                wire.close();
+                throw failure;
+            }
+        }
+
+        void lease(Consumer<TurnLease> complete) {
+            long wait = Math.max(0, codec.nextLeaseAt() - SystemClock.elapsedRealtime());
+            main.postDelayed(() -> {
+                if (!live || active != this || !binding.current.getAsBoolean() || call.terminal()) return;
+                binding.http.dispatcher().executorService().execute(() -> {
+                    TurnLease result;
+                    try {
+                        result = codec.lease(binding.http, binding.origin, () -> live && binding.live);
+                    } catch (java.io.IOException | RuntimeException denied) {
+                        result = null; // a concealed denial must not initiate another request
+                    }
+                    TurnLease value = result;
+                    main.post(() -> {
+                        if (live && active == this && binding.current.getAsBoolean() && !call.terminal())
+                            complete.accept(value);
+                    });
+                });
+            }, wait);
+        }
+
+        void close() {
+            live = false;
+            codec.retire();
+            wire.close();
+        }
+    }
+
+    private void discard() {
+        Active old = active;
+        active = null;
+        if (old != null) {
+            retired.add(old.scope.id);
+            old.close();
+        }
+    }
+
+    @Override public DirectCall outgoing(boolean video) {
+        if (!available(video)) return null;
+        discard();
+        try {
+            active = new Active(UUID.randomUUID(), room.chat.session.account(), video, 0);
+            active.call.captureOnConnect();
+            return active.call;
+        } catch (RuntimeException | LinkageError unavailable) {
+            discard();
+            return null;
+        }
+    }
+
+    @Override public void frame(String raw) {
+        if (room == null || !room.current.getAsBoolean()) return;
+        try {
+            var event = JsonParser.parseString(raw).getAsJsonObject();
+            if (!room.generation.toString().equals(event.get("connectionGeneration").getAsString())) return;
+            String type = event.get("type").getAsString();
+            if ("call.ready".equals(type)) {
+                if (room.ready != null || event.size() != 3
+                        || !room.subscription.toString().equals(event.get("subscriptionId").getAsString())) return;
+                room.ready = raw;
+                if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "registered");
+                if (recovery != null) {
+                    if (!recovery.matches(room)) { cancelRecovery(); return; }
+                    active = new Active(recovery.call, recovery.caller, recovery.video, recovery.deadline);
+                    if (!room.send.test(active.codec.history())) cancelRecovery();
+                }
+                if (controller != null) controller.availabilityChanged();
+                return;
+            }
+            if (room.ready == null) return;
+            if ("call.history".equals(type)) {
+                if (active == null || recovery == null) return;
+                if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "history received");
+                if (!recovery.matches(room) || !active.wire.route(raw) || !active.codec.reconciledHistory()
+                        || !active.codec.beginReconciled(active.call) || !controller.resume(active.call)) {
+                    cancelRecovery();
+                    return;
+                }
+                recovery = null;
+                controller.recovering(null);
+                return;
+            }
+            UUID id = UUID.fromString(event.get("callId").getAsString());
+            if (active != null && active.scope.id.equals(id)) {
+                if (!active.call.terminal() && !active.wire.route(raw)) discard();
+                return;
+            }
+            if (!"call.signal".equals(type) || !"INVITE".equals(event.get("kind").getAsString())
+                    || retired.contains(id) || !peer.toString().equals(event.get("sender").getAsString())
+                    || !room.subscription.toString().equals(event.get("subscriptionId").getAsString())
+                    || !room.chat.conversation.toString().equals(event.get("conversationId").getAsString())
+                    || !room.chat.lineage.toString().equals(event.get("authorityId").getAsString())) return;
+            String mode = event.get("mode").getAsString();
+            if (!mode.matches("VOICE|VIDEO") || !available(mode.equals("VIDEO"))) return;
+            discard();
+            active = new Active(id, peer, mode.equals("VIDEO"), 0);
+            active.call.captureOnConnect();
+            if (!active.wire.route(raw) || !controller.incoming(active.call)) {
+                active.call.hangup();
+                discard();
+            }
+        } catch (RuntimeException | LinkageError invalid) {
+            disconnected(false);
+        }
+    }
+
+    private void cancelRecovery() {
+        if (recovery == null) return;
+        recovery = null;
+        discard();
+        controller.recovering(null);
+    }
+
+    @Override public void disconnected(boolean recoverable) {
+        if (recoverable && recovery == null && active != null && active.call.state() == CallStateMachine.State.CONNECTED) {
+            if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "retiring disconnected peer");
+            Recovery pending = new Recovery(active);
+            recovery = pending;
+            controller.recovering(this::cancelRecovery);
+            main.postDelayed(() -> { if (recovery == pending) cancelRecovery(); }, CallChannel.REPLAY_MS);
+        } else if (!recoverable) cancelRecovery();
+        if (room != null) room.live = false;
+        room = null;
+        discard();
+        if (controller != null) controller.availabilityChanged();
+    }
+}

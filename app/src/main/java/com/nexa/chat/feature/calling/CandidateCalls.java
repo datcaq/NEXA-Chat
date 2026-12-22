@@ -12,7 +12,7 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
     private final Map<UUID,Kind> sent=new HashMap<>();
     private final Set<UUID> events=new HashSet<>();
     private volatile boolean ready,terminal;
-    private long renewal;
+    private volatile long renewal;
     long nextLeaseAt(){return renewal;}
     void inheritDeadline(long deadline){renewal=Math.max(renewal,deadline);}
     boolean reconciledHistory(){return freshRequested&&ready&&accepted&&!retired&&!terminal&&owner.valid();}
@@ -22,15 +22,17 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
             java.util.function.BooleanSupplier current) throws java.io.IOException {
         long start=android.os.SystemClock.elapsedRealtime();
         require(ready&&!terminal&&owner.valid()&&current.getAsBoolean()&&start>=renewal);
-        require(origin.isHttps()&&(origin.host().equals("127.0.0.1")||origin.host().equals("10.0.2.2"))
-            &&(origin.port()==36444||origin.port()==36445));
+        boolean lab=com.nexa.chat.BuildConfig.DEBUG && (origin.host().equals("127.0.0.1")||origin.host().equals("10.0.2.2"))
+                &&(origin.port()==36444||origin.port()==36445);
+        require(origin.isHttps() && (lab || com.nexa.chat.BuildConfig.STAGE_CALLING
+                && origin.equals(okhttp3.HttpUrl.get(com.nexa.chat.BuildConfig.AUTH_BASE_URL))));
         renewal=start+5000;
         var req=new okhttp3.Request.Builder().url(origin.resolve("/api/v1/calls/"+owner.id+"/turn-lease"))
             .header("X-Realtime-Connection",generation.toString()).header("X-Direct-Authority",owner.chat.lineage.toString())
             .header("X-Conversation-Id",owner.chat.conversation.toString()).post(okhttp3.RequestBody.create(new byte[0],null)).build();
         try(var response=client.newBuilder().followRedirects(false).retryOnConnectionFailure(false).build().newCall(req).execute()){
             long responseAt=android.os.SystemClock.elapsedRealtime();
-            android.util.Log.i("P2Lease","port="+origin.port()+" start="+start+" response="+responseAt+" status="+response.code());
+            if (com.nexa.chat.BuildConfig.DEBUG) android.util.Log.i("P2Lease","port="+origin.port()+" start="+start+" response="+responseAt+" status="+response.code());
             if(response.code()!=200)throw new java.io.IOException("Lease status "+response.code());
             var o=JsonParser.parseString(response.body().string()).getAsJsonObject();
             require(o.size()==6&&o.get("issued").toString().matches("[0-9]{1,16}")&&o.get("expires").toString().matches("[0-9]{1,16}"));
