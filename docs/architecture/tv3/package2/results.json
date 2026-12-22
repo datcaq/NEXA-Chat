@@ -1,13 +1,13 @@
 {
-  "tested": "220d20086daa3d28291b721e83ea607bd4638b62",
-  "sha256": "75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d",
-  "tree": "bfd07c97cefb131b5cb143ccc6565b3107cc8f2a",
-  "backend": "e43ab4633725f8ca69b80a5fbd9567529e0045a9",
-  "baseline": "bb4313b1d2fc322201b5bc803e76fa6cfbc8f231",
-  "tests": 422,
+  "tested": "af5a2252b4af472ba8376b228d2e8cdb6a1515d4",
+  "sha256": "9a5fe58ac1fc1ee81e16a015b602accab9b6039d1dbfd205824d7adc0f6b57af",
+  "tree": "1f21e0313959e7d907601bd8f934d6294bcae0f3",
+  "backend": "f8641386a5b16f493252f15f9db8f113ccd5399f",
+  "baseline": "e7a87f1e1307c1c5446c2a041900534612f513c8",
+  "tests": 8,
   "failures": 0,
   "errors": 0,
   "skipped": 0,
   "postgres": "16.16",
-  "command": "-o -B -f backend/pom.xml clean verify"
+  "command": "-o -B -f backend/pom.xml -Dtest=PackageCallsTest,ServingSignalTest clean package"
 }

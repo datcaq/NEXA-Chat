@@ -82,8 +82,11 @@
       "when": "NEXA_LOCAL_CALL_PROBE=1 and NEXA_LOCAL_SFU_PROBE=1",
       "method": "GET",
       "path": "/api/v1/groups/{room}/calls",
-      "push": false,
-      "public": false
+      "push": true,
+      "public": false,
+      "event": "SUMMARY_CHANGED",
+      "payload": {},
+      "delivery": "subscribed invalidation only; refetch on reconnect"
     },
     "profile": {
       "title": "current authorized display name, null Inbox when absent",

@@ -395,7 +395,7 @@
       },
       "get": {
         "operationId": "currentGroupCall",
-        "description": "Isolated pull reconciliation only. Requires a current membership and session. Never grants participation. JOIN and admission are separately authorized.",
+        "description": "Refetch on GROUP SUMMARY_CHANGED, subscription and reconnect in the isolated SFU profile. Requires a current membership and session. Never grants participation. JOIN and admission are separately authorized.",
         "parameters": [
           {
             "in": "path",
