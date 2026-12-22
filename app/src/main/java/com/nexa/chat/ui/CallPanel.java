@@ -189,15 +189,63 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
         slot.addView(button);
     }
 
+    private int dp(int value) {
+        return Math.round(value * host.getResources().getDisplayMetrics().density);
+    }
+
+    private android.graphics.drawable.GradientDrawable disk(int color) {
+        var shape = new android.graphics.drawable.GradientDrawable();
+        shape.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        shape.setColor(color);
+        return shape;
+    }
+
     private void button(LinearLayout line, Action a, int label) {
         if (!port.allowed(a)) return;
-        Button b = new Button(host);
-        b.setText(label);
-        b.setAllCaps(false);
         long ticket = renderId;
-        b.setEnabled(port.available(a));
-        b.setOnClickListener(v -> { if (ticket == renderId && v.isEnabled()) act(a); });
-        line.addView(b);
+        if (line == slot) {
+            Button join = new Button(host);
+            join.setText(label);
+            join.setEnabled(port.available(a));
+            join.setOnClickListener(v -> { if (ticket == renderId) act(a); });
+            line.addView(join);
+            return;
+        }
+        boolean end = a == Action.END || a == Action.LEAVE || a == Action.CANCEL || a == Action.DECLINE;
+        boolean accept = a == Action.ACCEPT || a == Action.JOIN || label == android.R.string.ok;
+        boolean on = a == Action.MUTE && port.muted() || a == Action.CAMERA && !port.cameraOn()
+                || a == Action.SPEAKER && port.speaker();
+        int icon = R.drawable.nx_call_voice;
+        if (label == android.R.string.ok) icon = R.drawable.call_tick;
+        else if (end) icon = R.drawable.call_hangup;
+        else if (a == Action.MUTE) icon = R.drawable.nx_mic;
+        else if (a == Action.CAMERA) icon = R.drawable.nx_call_video;
+        else if (a == Action.FLIP) icon = R.drawable.call_rotate;
+        else if (a == Action.SPEAKER) icon = R.drawable.call_loud;
+        var cell = new LinearLayout(host);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        cell.setContentDescription(host.getString(label));
+        cell.setEnabled(port.available(a));
+        cell.setAlpha(cell.isEnabled() ? 1f : .55f);
+        cell.setOnClickListener(v -> { if (ticket == renderId && v.isEnabled()) act(a); });
+        var image = new ImageView(host);
+        image.setImageResource(icon);
+        image.setColorFilter(on ? 0xff123568 : 0xffffffff);
+        image.setPadding(dp(14),dp(14),dp(14),dp(14));
+        image.setBackground(disk(accept ? 0xff09875c : end ? 0xffe84651 : on ? 0xffffffff : 0x72001847));
+        cell.addView(image,dp(54),dp(54));
+        TextView caption = new TextView(host);
+        caption.setText(label);
+        caption.setTextSize(12);
+        caption.setGravity(Gravity.CENTER);
+        caption.setTextColor(0xffffffff);
+        caption.setPadding(dp(2),dp(5),dp(2),0);
+        caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        cell.addView(caption);
+        cell.setForeground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x44ffffff),null,null));
+        line.addView(cell,new LinearLayout.LayoutParams(dp(56),-2,1f));
     }
 
     private void clear() {
@@ -236,7 +284,9 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
         content = new LinearLayout(host);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER_HORIZONTAL);
-        content.setBackgroundResource(R.color.home_background);
+        content.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                port.video() ? new int[]{0xff172e4b,0xff081222} : new int[]{0xff096df3,0xff124ed5}));
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
             var safe = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
                     | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
@@ -246,7 +296,9 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
         TextView heading = new TextView(host);
         heading.setTextAppearance(R.style.NexaSection);
         heading.setGravity(Gravity.CENTER);
-        heading.setCompoundDrawablesWithIntrinsicBounds(0,group ? R.drawable.ic_home_groups : R.drawable.ic_home_profile,0,0);
+        heading.setTextColor(0xffffffff);
+        heading.setTextSize(21);
+        heading.setPadding(dp(12),dp(10),dp(12),dp(4));
         int label = port.statusLabel();
         heading.setMaxLines(3);
         heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -256,10 +308,30 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
             title = host.getString(group ? R.string.projection_group : R.string.projection_user);
         heading.setText(title+"\n"+host.getString(port.video() ? R.string.v4_video : R.string.v4_voice)
                 +" · "+host.getString(label == 0 ? state.label : label));
+        boolean portrait = host.getResources().getConfiguration().orientation
+                != android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        boolean portraitCard = !group && (state != State.CONNECTED || !port.video());
+        if (portraitCard && portrait) {
+            content.addView(new Space(host),new LinearLayout.LayoutParams(-1,0,1f));
+            TextView initials = new TextView(host);
+            String name = title.trim();
+            int last = name.lastIndexOf(' ') + 1;
+            String letters = name.substring(0,name.offsetByCodePoints(0,1));
+            if (last > 0) letters += name.substring(last,name.offsetByCodePoints(last,1));
+            initials.setText(letters.toUpperCase(java.util.Locale.getDefault()));
+            initials.setTextColor(0xff174994);
+            initials.setTextSize(36);
+            initials.setGravity(Gravity.CENTER);
+            initials.setBackground(disk(0xffdceaff));
+            initials.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            content.addView(initials,dp(116),dp(116));
+        }
         content.addView(heading);
         if (state == State.CONNECTED && port.connectedElapsedRealtime() > 0) {
             timer = new Chronometer(host);
             timer.setBase(port.connectedElapsedRealtime());
+            timer.setTextColor(0xff8effd2);
+            timer.setTextSize(17);
             timer.start();
             content.addView(timer);
         }
@@ -268,8 +340,20 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
                 ? port.tiles() : java.util.Collections.<View>emptyList();
         int columns = group && !port.video() ? 1 : tiles.size() > 1 ? 2 : 1;
         float density = host.getResources().getDisplayMetrics().density;
+        FrameLayout stage = new FrameLayout(host);
+        if (!group && port.video()) {
+            for (View tile : tiles) {
+                boolean self = host.getString(R.string.call_local_video).contentEquals(
+                        String.valueOf(tile.getContentDescription()));
+                if (self && tile instanceof SurfaceView) ((SurfaceView)tile).setZOrderMediaOverlay(true);
+                var box = new FrameLayout.LayoutParams(self ? dp(portrait ? 96 : 68) : -1,
+                        self ? dp(portrait ? 132 : 88) : -1,Gravity.TOP | Gravity.END);
+                if (self) box.setMargins(dp(8),dp(8),dp(12),dp(8));
+                stage.addView(tile,box);
+            }
+        }
         grid.setColumnCount(columns);
-        for (int i=0;i<tiles.size();i++) {
+        for (int i=0;group && i<tiles.size();i++) {
             var params = new GridLayout.LayoutParams(GridLayout.spec(i/columns,1f),GridLayout.spec(i%columns,1f));
             params.width = params.height = 0;
             if (group) {
@@ -285,20 +369,26 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
             roster.setFillViewport(port.video());
             roster.addView(grid, new ScrollView.LayoutParams(-1,-2));
             content.addView(roster,new LinearLayout.LayoutParams(-1,0,1));
-        } else content.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
+        } else content.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
         var scroll = new HorizontalScrollView(host);
         var line = new LinearLayout(host);
+        scroll.setFillViewport(true);
+        scroll.setHorizontalScrollBarEnabled(false);
+        line.setGravity(Gravity.CENTER_HORIZONTAL);
+        line.setPadding(dp(4),dp(8),dp(4),dp(16));
         scroll.addView(line);
-        button(line,Action.ACCEPT,R.string.v4_accept);
         button(line,Action.DECLINE,R.string.v4_decline);
-        button(line,Action.CANCEL,R.string.v4_cancel);
+        button(line,Action.ACCEPT,R.string.v4_accept);
         button(line,Action.JOIN,R.string.v4_join);
+        button(line,Action.CANCEL,R.string.v4_cancel);
         boolean terminal = state == State.ENDED || state == State.FAILED;
+        if (!port.video()) button(line,Action.SPEAKER,port.speaker()?R.string.v4_ear:R.string.v4_speaker);
+        button(line,Action.CAMERA,port.cameraOn()?R.string.v4_disable:R.string.v4_enable);
+        if (port.video()) button(line,Action.MUTE,port.muted()?R.string.v4_unmute:R.string.v4_mute);
         button(line,Action.END,terminal ? android.R.string.ok : R.string.v4_end);
         button(line,Action.LEAVE,R.string.v4_leave);
-        button(line,Action.MUTE,port.muted()?R.string.v4_unmute:R.string.v4_mute);
-        button(line,Action.SPEAKER,port.speaker()?R.string.v4_ear:R.string.v4_speaker);
-        button(line,Action.CAMERA,port.cameraOn()?R.string.v4_disable:R.string.v4_enable);
+        if (!port.video()) button(line,Action.MUTE,port.muted()?R.string.v4_unmute:R.string.v4_mute);
+        if (port.video()) button(line,Action.SPEAKER,port.speaker()?R.string.v4_ear:R.string.v4_speaker);
         button(line,Action.FLIP,R.string.v4_flip);
         content.addView(scroll);
         dialog.setContentView(content);
