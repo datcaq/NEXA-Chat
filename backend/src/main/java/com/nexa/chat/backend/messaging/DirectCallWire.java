@@ -206,13 +206,13 @@ final class DirectCallWire {
     db.update("""
       update p2_call c set state='FAILED',ended=greatest(clock_timestamp(),started,answered),revision=revision+1
       from p2_call_route r where c.id=r.call_id and c.room=? and c.ended is null and
-        (select count(*) from p2_call_channel h where h.room=c.room and ((h.disconnected_at is null and h.touched>clock_timestamp()-interval '10 seconds')
+        ((select count(*) from p2_call_channel h where h.room=c.room and ((h.disconnected_at is null and h.touched>clock_timestamp()-interval '10 seconds')
             or (c.state='ACCEPTED' and (r.phase=0 or (h.fresh and
                 (select count(*) from p2_call_channel j where j.room=c.room and j.fresh)=2))
                 and h.disconnected_at between clock_timestamp()-interval '60 seconds' and clock_timestamp()))
           and ((h.generation=r.caller_gen and h.subscription=r.caller_sub)
-            or (h.generation=r.peer_gen and h.subscription=r.peer_sub)))<2
-      """,room);
+            or (h.generation=r.peer_gen and h.subscription=r.peer_sub)))<2 or
+      """ + PackageCalls.Ledger.INVALID_DIRECT_SESSION + ")",room);
     for(var l:listeners(room)){
       if(!calls.ledger().current(actor(l)))db.update("""
           update p2_call set state='FAILED',ended=greatest(clock_timestamp(),started,answered),revision=revision+1
@@ -272,6 +272,8 @@ final class DirectCallWire {
         return ack(ch,call,op,old.get("seq"));
       }
       if(invite){
+        calls.ledger().releaseInvalidDirect(a.user());
+        calls.ledger().releaseInvalidDirect(other.user());
         if(Boolean.TRUE.equals(db.queryForObject("""
           select exists(select from p2_participant where actor in (?,?) and departed is null)
           """,Boolean.class,a.user(),other.user())))throw REVISION_CONFLICT.failure();

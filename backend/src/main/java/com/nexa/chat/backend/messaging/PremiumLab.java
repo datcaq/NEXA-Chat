@@ -55,10 +55,27 @@ abstract class PremiumRuntime {
     Start(Target scope,long watermark) { this(scope,watermark,null); }
   }
 
+  private final PackageCalls.Ledger groupCalls;
+
+  private Reactions.Witness witness(UUID actor, UUID session, InboxProjection.Row row) {
+    var base = reactions.witness(actor, row);
+    if (groupCalls == null || !"GROUP".equals(row.type())) return base;
+    var binding = new PackageCalls.Binding(row.conversation(), row.lineage(), row.visibilityRevision());
+    try {
+      var call = groupCalls.visibleGroupCall(new PackageCalls.Actor(actor, session, binding, true));
+      // Call identity and revision stay server-side. The client must refetch under current authority.
+      return new Reactions.Witness(base.own(), base.peer(), base.summary(), base.admittedTitle(),
+          call.id(), call.revision());
+    } catch (DirectRestErrors.Failure denied) {
+      if (denied.error() != NOT_FOUND) throw denied;
+      return base;
+    }
+  }
+
   record Refresh(Reactions.Witness next,Frame frame) {}
   Refresh refresh(Authentication auth, Target scope, Reactions.Witness previous) {
     return host.withScope(auth,scope.conversation(),scope.lineage(),scope.visibility(),(actor,row)->{
-      var next=reactions.witness(actor,row);
+      var next=witness(actor,DirectVerifiedPrincipal.from(auth).sessionId(),row);
       if (!next.changedFrom(previous)) return new Refresh(next,null);
       // Invalidate only. Same read revision can represent a new aggregate. Reconnect uses REST.
       return new Refresh(next,new Frame(UUID.randomUUID(),"SUMMARY_CHANGED",row.type(),scope.conversation(),
@@ -74,7 +91,7 @@ abstract class PremiumRuntime {
       if (rows.size()!=1) throw NOT_FOUND.failure();
       var row=rows.getFirst();
       return new Start(new Target(conversation,row.lineage(),row.visibilityRevision()),candidates.getFirst().watermark(),
-          serving ? reactions.witness(actor.userId(),row) : null);
+          serving ? witness(actor.userId(),actor.sessionId(),row) : null);
     });
   }
 
@@ -156,6 +173,10 @@ abstract class PremiumRuntime {
         com.nexa.chat.backend.media.LocalMediaStaging.Limits.defaults());
     media=new GroupMediaCandidate(host,stage,groups);
     reactions=new Reactions(host);
+    groupCalls = serving && env.getProperty("nexa.package2.isolated",Boolean.class,false)
+        && env.getProperty("nexa.package2.calls.enabled",Boolean.class,false)
+        && env.getProperty("nexa.package2.sfu.enabled",Boolean.class,false)
+        ? new PackageCalls.Ledger(host.storage()) : null;
     replies=new ReplyCandidate(host,groups,manager,sessions);
 
   }

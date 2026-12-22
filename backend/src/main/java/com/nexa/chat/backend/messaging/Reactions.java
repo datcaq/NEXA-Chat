@@ -35,12 +35,14 @@ final class Reactions {
   }
 
   // Only compare server-side witnesses. Never send a peer revision, actor or roster.
-  record Witness(long own, long peer, long summary, String admittedTitle) {
+  record Witness(long own, long peer, long summary, String admittedTitle, UUID invitation, long callRevision) {
+    Witness(long own, long peer, long summary, String title) { this(own, peer, summary, title, null, 0); }
     Witness(long own, long peer, long summary) { this(own, peer, summary, null); }
     @Override public String toString() { return "Witness[redacted]"; }
     boolean changedFrom(Witness previous) {
       return previous.own()!=own || previous.peer()!=peer
-          || !java.util.Objects.equals(admittedTitle, previous.admittedTitle());
+          || !java.util.Objects.equals(admittedTitle, previous.admittedTitle())
+          || !java.util.Objects.equals(invitation, previous.invitation()) || callRevision!=previous.callRevision();
     }
   }
   Witness witness(UUID actor, InboxProjection.Row row) {

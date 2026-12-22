@@ -201,14 +201,39 @@ class PackageCalls {
           before==null?null:java.sql.Timestamp.from(before),tie,limit);
     }
 
-    // Pull reconciliation only. This is neither a participant reservation nor an SFU lease.
+    // A live transport may disappear for 60 s. A revoked session cannot reconnect.
+    // End only the invalid DIRECT call. V510 releases both reservations atomically.
+    static final String INVALID_DIRECT_SESSION = """
+          exists (select from p2_participant p
+            join nexa_auth_candidate.sessions s on s.id=p.session_id and s.user_id=p.actor
+            where p.call_id=c.id and p.departed is null
+              and (s.revoked_at is not null or s.absolute_expires_at<=clock_timestamp()))
+          """;
+
+    void releaseInvalidDirect(UUID user) {
+      db.update("""
+          update p2_call c set state='FAILED', revision=revision+1,
+            ended=greatest(clock_timestamp(), c.started, c.answered)
+          where c.lane='DIRECT' and c.ended is null
+            and c.id in (select call_id from p2_participant where actor=? and departed is null)
+            and
+          """ + INVALID_DIRECT_SESSION,user);
+    }
+
+    // Shared by the REST read and the metadata-only WSS invalidation witness.
     Snapshot groupInvitation(Actor actor) {
       if (!actor.group()) throw NOT_FOUND.failure();
       UUID room = actor.binding().room();
       lock(room);
-      if (!current(actor)) throw NOT_FOUND.failure();
+      return visibleGroupCall(actor);
+    }
+
+    Snapshot visibleGroupCall(Actor actor) {
+      if (!actor.group() || !current(actor)) throw NOT_FOUND.failure();
+      UUID room = actor.binding().room();
       var call = db.query("""
           select c.* from p2_call c where c.room=? and c.lane='GROUP' and c.ended is null
+          and (c.state='ACCEPTED' or c.deadline>clock_timestamp())
           and not exists(select from p2_group_closures where conversation_id=c.room)
           and not exists(select from p2_participant p where p.call_id=c.id and p.actor=?
             and (p.departed is not null or p.session_id<>? or p.lineage<>? or p.visibility<>?))
@@ -247,6 +272,8 @@ class PackageCalls {
       if(!replay.isEmpty()) return replay.getFirst();
       if(Boolean.TRUE.equals(db.queryForObject("select exists(select from p2_call_op where actor=? and operation=?)",
           Boolean.class,actor.user(),cmd.operation()))) throw IDEMPOTENCY_CONFLICT.failure();
+      if (actor.group() && (cmd.action()==Action.INVITE || cmd.action()==Action.JOIN))
+        releaseInvalidDirect(actor.user());
       UUID id=cmd.call();
       if(cmd.action()==Action.INVITE) {
         if(id==null) id=UUID.randomUUID();

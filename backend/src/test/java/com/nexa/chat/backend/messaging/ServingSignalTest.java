@@ -22,6 +22,18 @@ class ServingSignalTest {
     assertFalse(before.toString().contains("Original"));
   }
 
+  @Test void invitationChangeInvalidatesEvenAtSameReadRevision() {
+    UUID first = UUID.randomUUID();
+    var empty = new Reactions.Witness(1,1,1,"Room");
+    var ringing = new Reactions.Witness(1,1,1,"Room",first,1);
+    assertTrue(ringing.changedFrom(empty));
+    assertFalse(ringing.changedFrom(ringing));
+    assertTrue(new Reactions.Witness(1,1,1,"Room",first,2).changedFrom(ringing));
+    assertTrue(new Reactions.Witness(1,1,1,"Room",UUID.randomUUID(),1).changedFrom(ringing));
+    assertTrue(empty.changedFrom(ringing));
+    assertFalse(ringing.toString().contains(first.toString()));
+  }
+
   @Test void denialTraceNeverRendersClientContentOrSession() {
     var send = new DirectMessagingService.Send(UUID.randomUUID(), UUID.randomUUID(),
         UUID.randomUUID(), "private", List.of(UUID.randomUUID()));
