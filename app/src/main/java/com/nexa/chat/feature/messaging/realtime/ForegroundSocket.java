@@ -35,6 +35,8 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
     private final Set<UUID> seen = new HashSet<>();
     private final Set<UUID> retired = new HashSet<>();
     private Ring ring;
+    private IncomingMessages messages;
+    private com.nexa.chat.feature.auth.session.SessionRepository.Subscription messageSession;
     private long clockBase, clockStart;
 
     public static ForegroundSocket attach(AppCompatActivity host, ForegroundAuthSession owner,
@@ -49,6 +51,14 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
             h.origin=url;
             h.http=owner.scopedHttpClient(template,verified.account(),verified.epoch()).newBuilder()
                     .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
+        }
+        if (h.messages == null && host.getApplication() instanceof IncomingMessages.Presenter) {
+            h.messages = new IncomingMessages(verified, () -> h.current() ? h.scope : null,
+                    (IncomingMessages.Presenter) host.getApplication());
+            var bound = h.messages;
+            h.messageSession = owner.sessions().observe(h.main::post, ignored -> {
+                if (bound == h.messages && !h.current()) bound.close();
+            });
         }
         h.activity=host;
         instance=new WeakReference<>(h);
@@ -70,6 +80,10 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
     }
     @Override protected void onCleared(){shutdown();}
     private void shutdown(){
+        if (messageSession != null) messageSession.close();
+        messageSession = null;
+        if (messages != null) messages.close();
+        messages = null;
         discovery++;
         main.removeCallbacksAndMessages(null);
         drop();
@@ -192,6 +206,13 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
                             ready=text;
                             retries=0;
                         }
+                        if ("message.incoming".equals(type)) {
+                            if (messages != null && handshake != null && PremiumEvents.negotiated(handshake)) {
+                                UUID id = IncomingMessages.hint(o, generation, scope.account());
+                                if (id != null) refreshMessage(id);
+                            }
+                            return;
+                        }
                         if("call.incoming".equals(type)){
                             var event=new IncomingNotice(o);
                             if(!event.generation.equals(generation)||handshake==null||!PremiumEvents.negotiated(handshake))return;
@@ -206,6 +227,31 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
             @Override public void onClosing(WebSocket ws,int code,String reason){main.post(()->failed(ws,new IOException()));}
         });
     }
+    // No socket payload is displayed. Resolve the latest authorized preview, without a read write.
+    private void refreshMessage(UUID conversation) {
+        var bound = messages;
+        var client = http;
+        var url = origin.resolve("/api/v1/inbox?filter=ALL&limit=100");
+        client.newCall(new Request.Builder().url(url).header("Cache-Control", "no-store").build())
+                .enqueue(new Callback() {
+                    @Override public void onFailure(Call call, IOException error) { }
+                    @Override public void onResponse(Call call, Response response) {
+                        try (Response result = response) {
+                            if (result.code() != 200 || result.body() == null) return;
+                            for (var row : PremiumInboxWire.page(result.body().string()).rows) {
+                                if (!conversation.equals(row.conversationId())) continue;
+                                main.post(() -> {
+                                    if (messages == bound && current()) bound.accept(row);
+                                });
+                                return;
+                            }
+                        } catch (IOException | RuntimeException unavailable) {
+                            // Fail closed when the server cannot confirm disclosure.
+                        }
+                    }
+                });
+    }
+
     private long now(){return clockBase==0?Long.MAX_VALUE:clockBase+SystemClock.elapsedRealtime()-clockStart;}
     private void incoming(IncomingNotice n,String raw){
         if(handshake==null||!PremiumEvents.negotiated(handshake)||!n.generation.equals(generation)
