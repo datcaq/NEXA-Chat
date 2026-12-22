@@ -58,7 +58,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             var request = upgrade.build();
             var echo = new java.util.concurrent.atomic.AtomicBoolean();
             var negotiated = new java.util.concurrent.atomic.AtomicBoolean();
-            WebSocket socket = client.newWebSocket(request, new WebSocketListener() {
+            WebSocket socket = ForegroundSocket.acquire(owner.userId(), owner.epoch(), null, client, request, new WebSocketListener() {
                 @Override public void onOpen(WebSocket ws, Response response) {
                     echo.set(protocol != null && response.request().headers("Sec-WebSocket-Protocol")
                             .equals(Collections.singletonList(protocol))
@@ -75,7 +75,7 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
                 public boolean send(String text) { return socket.send(text); }
                 public boolean labEcho() { return echo.get(); }
                 public boolean premium() { return negotiated.get(); }
-                public void close() { socket.cancel(); }
+                public void close() { ForegroundSocket.release(socket); }
             };
         });
     }

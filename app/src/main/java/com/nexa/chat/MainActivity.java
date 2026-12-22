@@ -66,6 +66,7 @@ public class MainActivity extends AppCompatActivity {
     private volatile boolean bindingClosed;
     private ForegroundShell shell;
     private Button logout;
+    private com.nexa.chat.feature.messaging.realtime.ForegroundSocket foregroundSocket;
     private SessionSnapshot mountedScope;
     private boolean showingAuth;
     private GroupsIntegration.Dependencies groups;
@@ -305,6 +306,10 @@ public class MainActivity extends AppCompatActivity {
             boolean scopedInbox = inbox != null && sid.isPresent();
             if (scopedInbox) {
                 var expected = new Scope(account, localEpoch, sid.get());
+                if (BuildConfig.DEBUG && BuildConfig.STAGE_CALLING) {
+                    foregroundSocket = com.nexa.chat.feature.messaging.realtime.ForegroundSocket.attach(
+                            this, auth, expected, HttpUrl.get(BuildConfig.AUTH_BASE_URL), messagingHttp);
+                }
                 var navigator = groupHost;
                 var list = messages;
                 list.connect(this, auth.scopedHttpClient(messagingHttp, account, localEpoch),
@@ -476,6 +481,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void clearMessaging() {
+        if (foregroundSocket != null) {
+            foregroundSocket.detach(this, handedOff);
+            foregroundSocket = null;
+        }
         closeChat();
         if (inboxSession != null) inboxSession.close();
         inboxSession = null;

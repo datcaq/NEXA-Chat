@@ -72,8 +72,11 @@ public final class CallController implements AutoCloseable {
     }
 
     public boolean incoming(DirectCall next) {
-        return next != null && next.state() == CallStateMachine.State.INCOMING && install(next);
+        return foreground() && next != null && next.state() == CallStateMachine.State.INCOMING && install(next);
     }
+
+    boolean foreground() { return !closed && owner != null && owner.foreground() && current.getAsBoolean(); }
+    boolean occupied() { return owner != null && owner.session() != null; }
 
     public void availabilityChanged() { update(); }
 
@@ -112,7 +115,7 @@ public final class CallController implements AutoCloseable {
                 }
             }
             public boolean busy() {
-                return current() && call == null && owner != null && owner.session() != null;
+                return current() && call == null && occupied();
             }
             public String identity() { return title == null ? "" : title; }
             public List<View> tiles() {

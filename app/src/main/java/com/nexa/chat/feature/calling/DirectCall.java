@@ -67,6 +67,7 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
     long connectedAt() { return connectedAt; }
 
     private long sequence = -1, deadline;
+    private java.util.function.LongSupplier remainingRing;
     private Runnable cancel = () -> {};
     private boolean started, applying, remoteSet, localSet, connected, videoOn, foreground = true;
 
@@ -92,7 +93,31 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
 
     boolean active() {
         if (!terminal() && !scope.valid()) close();
+        if (machine.state() == INCOMING && remainingRing != null && remainingRing.getAsLong() <= 0)
+            timeOut(INCOMING);
         return !terminal();
+    }
+
+    private void timeOut(State phase) {
+        boolean ringing = phase == INCOMING || phase == OUTGOING;
+        missed = requestHistory == null && ringing;
+        reason = EndReason.TIMEOUT;
+        // TV3 expires unanswered invitations. CANCEL and REJECT are explicit user actions.
+        finish(FAILED, ringing ? null : exitKind());
+    }
+
+    // Guard actions even if a permission dialog or a paused main thread delays the timer.
+    boolean confirmIncoming(java.util.function.LongSupplier remaining, java.util.function.LongFunction<Timer> timeout) {
+        if (state() != INCOMING) return false;
+        long left = remaining.getAsLong();
+        if (left <= 0) return false;
+        remainingRing = remaining;
+        cancel.run();
+        long token = ++deadline;
+        cancel = timeout.apply(left).schedule(() -> {
+            if (token == deadline && active()) timeOut(INCOMING);
+        });
+        return true;
     }
 
     private boolean move(State next) {
@@ -101,14 +126,7 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
         long token = ++deadline;
         cancel.run();
         if (next != CONNECTED) cancel = timer.schedule(next,() -> {
-            if (token == deadline && active()) {
-                missed = requestHistory == null && (next==INCOMING || next==OUTGOING);
-                reason = EndReason.TIMEOUT;
-                // A ringing timer cannot speak for the remote party. Once accepted,
-                // release the server call on a local media timeout while the grant is current.
-                boolean ringing = next == INCOMING || next == OUTGOING;
-                finish(FAILED, ringing && requestHistory != null ? null : exitKind());
-            }
+            if (token == deadline && active()) timeOut(next);
         });
         changed.run();
         return true;
@@ -213,7 +231,7 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
                         } catch (RuntimeException error) { failed(); }
                     });
                     break;
-                case BUSY: reason=EndReason.BUSY; close(); break;
+                case BUSY: return serverBusy();
                 case REJECT: reason = EndReason.DECLINED; close(); break;
                 case CANCEL: reason = EndReason.CANCELLED; close(); break;
                 default: close();

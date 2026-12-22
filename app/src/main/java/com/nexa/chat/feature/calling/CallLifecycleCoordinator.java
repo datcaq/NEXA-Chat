@@ -74,9 +74,12 @@ public final class CallLifecycleCoordinator extends ViewModel implements Default
         return call != null && call.active() ? call : null;
     }
 
+    boolean foreground() {
+        return owner != null && owner.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED);
+    }
+
     private void update() {
-        if (call != null) call.foreground(owner != null
-                && owner.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED));
+        if (call != null) call.foreground(foreground());
     }
 
     @Override public void onResume(LifecycleOwner source) {

@@ -2,6 +2,10 @@ package com.nexa.chat.feature.calling
 
 import android.os.SystemClock
 import android.view.View
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.TextView
+import io.livekit.android.room.track.AudioTrack
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import com.nexa.chat.BuildConfig
@@ -128,6 +132,8 @@ class GroupCallPanel private constructor(
                 release()
                 state = State.FAILED
             } catch (failure: Exception) {
+                if (com.nexa.chat.BuildConfig.DEBUG)
+                    android.util.Log.w("GroupHost", "action: " + failure.javaClass.simpleName)
                 busy = failure is GroupSfuHttp.Denied && failure.status == 409
                 release()
                 state = State.FAILED
@@ -182,12 +188,12 @@ class GroupCallPanel private constructor(
         ensureLive()
         camera = video() && call.camera(true)
         since = SystemClock.elapsedRealtime()
-        state = State.CONNECTED
+        state = if (live.state == Room.State.CONNECTED) State.CONNECTED else State.CONNECTING
     }
 
     private fun watch(call: GroupCalling) {
         watcher = scope.launch {
-            var tracks = emptyList<VideoTrack>()
+            var tracks = emptyList<Tile>()
             var count = 0
             try {
                 while (isActive && session === call) {
@@ -205,11 +211,17 @@ class GroupCallPanel private constructor(
                     }
                     val live = room ?: continue
                     val next = when (live.state) {
+                        Room.State.CONNECTING -> {
+                            // LiveKit signaling may finish before the peer transport.
+                            if (SystemClock.elapsedRealtime() - since < 15000L) continue
+                            call.end()
+                            error("SFU transport did not become active")
+                        }
                         Room.State.CONNECTED -> State.CONNECTED
                         Room.State.RECONNECTING -> State.RECONNECTING
                         else -> error("Disconnected")
                     }
-                    val visible = videos()
+                    val visible = participants()
                     if (state != next || visible != tracks || count != live.remoteParticipants.size) {
                         state = next
                         count = live.remoteParticipants.size
@@ -225,6 +237,8 @@ class GroupCallPanel private constructor(
                     repaint()
                 }
             } catch (failure: Exception) {
+                if (com.nexa.chat.BuildConfig.DEBUG)
+                    android.util.Log.w("GroupHost", "watch: " + failure.javaClass.simpleName + " at " + failure.stackTrace.firstOrNull()?.lineNumber)
                 if (session === call) {
                     release()
                     state = State.FAILED
@@ -233,22 +247,49 @@ class GroupCallPanel private constructor(
             }
         }
     }
-    private fun videos(): List<VideoTrack> {
+    // SFU identities are opaque. Keep anonymous labels stable within this room only.
+    private val labels = mutableMapOf<Any, Int>()
+    private data class Tile(val label: String, val track: VideoTrack?, val audio: Boolean)
+    private fun participants(): List<Tile> {
         val live = room ?: return emptyList()
-        return (listOf(live.localParticipant) + live.remoteParticipants.values)
-            .flatMap { it.trackPublications.values }.filterNot { it.muted }
-            .mapNotNull { it.track as? VideoTrack }
+        return (listOf(live.localParticipant) + live.remoteParticipants.values).map { person ->
+            val active = person.trackPublications.values.filterNot { it.muted }.mapNotNull { it.track }
+            val label = if (person === live.localParticipant) host.getString(R.string.messaging_you)
+                else host.getString(R.string.chat_member) + " " + labels.getOrPut(person.sid) { labels.size + 1 }
+            Tile(label, active.filterIsInstance<VideoTrack>().firstOrNull(), active.any { it is AudioTrack })
+        }
     }
+
     override fun tiles(): List<View> {
         releaseTiles()
         val live = room ?: return emptyList()
         if (!current()) return emptyList()
-        return videos().map { track ->
-            val view = SurfaceViewRenderer(host)
-            live.initVideoRenderer(view)
-            track.addRenderer(view)
-            surfaces.add(track to view)
-            view
+        return participants().map { tile ->
+            val card = LinearLayout(host).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setBackgroundColor(host.getColor(R.color.home_surface))
+            }
+            if (video() && tile.track != null) {
+                val view = SurfaceViewRenderer(host)
+                live.initVideoRenderer(view)
+                tile.track.addRenderer(view)
+                surfaces.add(tile.track to view)
+                card.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+            } else {
+                card.addView(android.widget.ImageView(host).apply {
+                    setImageResource(R.drawable.ic_home_profile)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(-1, 0, 1f))
+            }
+            card.addView(TextView(host).apply {
+                gravity = Gravity.CENTER
+                setTextColor(host.getColor(R.color.home_text))
+                text = tile.label
+                alpha = if (tile.audio) 1f else 0.75f
+                setPadding(4, 8, 4, 8)
+            }, LinearLayout.LayoutParams(-1, -2))
+            card
         }
     }
     override fun releaseTiles() {
@@ -259,6 +300,7 @@ class GroupCallPanel private constructor(
         watcher?.cancel()
         watcher = null
         releaseTiles()
+        labels.clear()
         room = null
         session?.close()
         session = null

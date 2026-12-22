@@ -39,6 +39,30 @@ class GroupCalling internal constructor(context: Context, private val api: Group
             if (auth.serverSessionId(account, epoch).orElse(null) != session.sessionId()) return null
             val api = GroupSfuHttp(chat, reader::currentAdmission, BuildConfig.AUTH_BASE_URL.toHttpUrl(),
                 auth.scopedHttpClient(template, account, epoch))
+            // TV3 AVD lab only. Keep SNI, certificate verification and the SFU origin.
+            // Do not send the application bearer or its interceptors to LiveKit.
+            if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "com.nexa.chat.combined984" &&
+                BuildConfig.AUTH_BASE_URL.toHttpUrl().host == "127.0.0.1" &&
+                BuildConfig.CALL_SFU == "wss://nexa-stage.test:446" &&
+                android.os.Build.MODEL.startsWith("sdk_gphone")) {
+                val signaling = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+                    .dns(object : okhttp3.Dns {
+                        override fun lookup(hostname: String): List<java.net.InetAddress> {
+                            if (hostname != "nexa-stage.test") throw java.net.UnknownHostException()
+                            return listOf(java.net.InetAddress.getByAddress(byteArrayOf(10, 0, 2, 2)))
+                        }
+                    }).build()
+                return GroupCalling(context, api, mode) {
+                    LiveKit.create(it,
+                        options = io.livekit.android.RoomOptions(
+                            videoTrackPublishDefaults = io.livekit.android.room.participant.VideoTrackPublishDefaults(simulcast = false)),
+                        overrides = io.livekit.android.LiveKitOverrides(
+                            peerConnectionFactoryOptions = livekit.org.webrtc.PeerConnectionFactory.Options().apply {
+                                disableNetworkMonitor = true
+                            },
+                            okHttpClient = signaling))
+                }
+            }
             return GroupCalling(context, api, mode)
         }
     }
@@ -93,9 +117,12 @@ class GroupCalling internal constructor(context: Context, private val api: Group
     suspend fun accept(call: UUID): Room = serial.withLock {
         authorized()
         check(id == null)
+        val invitation = withContext(Dispatchers.IO) { api.currentCall() }
+        authorized()
+        check(invitation.call == call && invitation.mode == mode)
         val result = change(GroupSfuHttp.Action.JOIN, call)
         authorized()
-        check(result.state == "ACCEPTED")
+        check(result.state == "ACCEPTED" && result.revision >= invitation.revision)
         accepted = true
         revision = result.revision
         id = result.call
@@ -115,7 +142,20 @@ class GroupCalling internal constructor(context: Context, private val api: Group
     }
 
     /** Host calls after authorized acceptance. Re-entry always obtains a new one-use admission. */
-    suspend fun enter(): Room = serial.withLock { connect() }
+    suspend fun enter(): Room = serial.withLock {
+        try {
+            connect()
+        } catch (failure: Exception) {
+            // Only the confirmed initiator can terminate its own failed SFU setup.
+            if (host && accepted && id != null && api.currentBinding() && scope.isActive &&
+                currentCoroutineContext().isActive && failure !is GroupSfuHttp.Denied) {
+                try { change(GroupSfuHttp.Action.HANGUP, id) }
+                catch (cancel: CancellationException) { throw cancel }
+                catch (cleanup: Exception) { failure.addSuppressed(cleanup) }
+            }
+            throw failure
+        }
+    }
 
     private suspend fun connect(): Room {
         authorized()

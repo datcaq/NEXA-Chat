@@ -59,7 +59,7 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
 
     private final boolean group;
 
-    CallPanel(AppCompatActivity activity, LinearLayout header, Port scoped) {
+    public CallPanel(AppCompatActivity activity, LinearLayout header, Port scoped) {
         this(activity, header, scoped, false);
     }
 
@@ -264,17 +264,28 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
             content.addView(timer);
         }
         var grid = new GridLayout(host);
-        var tiles = state == State.CONNECTED && port.video() && resumed()
+        var tiles = state == State.CONNECTED && (group || port.video()) && resumed()
                 ? port.tiles() : java.util.Collections.<View>emptyList();
-        int columns = tiles.size() > 1 ? 2 : 1;
+        int columns = group && !port.video() ? 1 : tiles.size() > 1 ? 2 : 1;
+        float density = host.getResources().getDisplayMetrics().density;
         grid.setColumnCount(columns);
         for (int i=0;i<tiles.size();i++) {
             var params = new GridLayout.LayoutParams(GridLayout.spec(i/columns,1f),GridLayout.spec(i%columns,1f));
             params.width = params.height = 0;
+            if (group) {
+                int gap = Math.round(4 * density);
+                params.setMargins(gap, gap, gap, gap);
+                params.height = Math.round((port.video() ? 192 : 84) * density);
+            }
             params.setGravity(Gravity.FILL);
             grid.addView(tiles.get(i),params);
         }
-        content.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
+        if (group) {
+            var roster = new ScrollView(host);
+            roster.setFillViewport(port.video());
+            roster.addView(grid, new ScrollView.LayoutParams(-1,-2));
+            content.addView(roster,new LinearLayout.LayoutParams(-1,0,1));
+        } else content.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
         var scroll = new HorizontalScrollView(host);
         var line = new LinearLayout(host);
         scroll.addView(line);

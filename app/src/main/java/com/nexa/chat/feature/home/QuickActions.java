@@ -125,8 +125,18 @@ final class QuickActions {
                             image.setSaveEnabled(false);
                             image.setAdjustViewBounds(true);
                             image.setImageBitmap(bitmap);
+                            image.setContentDescription(home.getString(R.string.quick_my));
+                            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                            var panel = new android.widget.LinearLayout(home.requireContext());
+                            panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+                            panel.addView(image,new android.widget.LinearLayout.LayoutParams(-1,-2,1f));
+                            var countdown = new android.widget.TextView(home.requireContext());
+                            countdown.setGravity(android.view.Gravity.CENTER);
+                            countdown.setSaveEnabled(false);
+                            countdown.setPadding(0,12,0,12);
+                            panel.addView(countdown);
                             var window = new AlertDialog.Builder(home.requireContext())
-                                    .setTitle(R.string.quick_my).setView(image)
+                                    .setTitle(R.string.quick_my).setView(panel)
                                     .setPositiveButton(R.string.messaging_reload,(d,i)->issueIdentity())
                                     .setNegativeButton(android.R.string.cancel,null).create();
                             identityWindow = window;
@@ -136,7 +146,11 @@ final class QuickActions {
                                     if (identityWindow != window || !window.isShowing()) return;
                                     long left = expiry - System.currentTimeMillis();
                                     if (left <= 0 || request != identityRequest || !mayIssue()) window.dismiss();
-                                    else main.postDelayed(this, Math.min(left, 1000));
+                                    else {
+                                        countdown.setText(android.text.format.DateUtils.formatElapsedTime(
+                                                1 + (left - 1) / 1000));
+                                        main.postDelayed(this, Math.min(left, 1000));
+                                    }
                                 }
                             };
                             window.setOnDismissListener(d -> {
