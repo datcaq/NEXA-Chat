@@ -58,10 +58,16 @@ public final class GroupSfuDevice {
             var ringing=x.mutate(INVITE,VOICE,op,null);
             assertEquals("RINGING",ringing.state);
             UUID call=ringing.call;
+            var visible=y.currentCall();
+            assertEquals(call,visible.call);
+            assertEquals("RINGING",visible.state);
+            assertEquals(VOICE,visible.mode);
             assertEquals(call,x.mutate(INVITE,VOICE,op,null).call);
             var joined=y.mutate(JOIN,VOICE,UUID.randomUUID(),call);
             assertEquals("ACCEPTED",joined.state);
             assertTrue(joined.revision>ringing.revision);
+            assertEquals("ACCEPTED",x.currentCall().state);
+            assertEquals(joined.revision,y.currentCall().revision);
             denied(z,call);
             try(var host=x.admission(call);var guest=y.admission(call)){
                 assertEquals(call,host.room);

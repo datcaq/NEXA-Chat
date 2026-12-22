@@ -239,6 +239,41 @@ public class GroupLifecycleExecutableTest {
                 }
                 return;
             }
+            if ("officialRequests".equals(mode)) {
+                assertEquals("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d",release);
+                // A and B already share DIRECT. Use the independent third account as recipient.
+                try (Client c=new Client(36445,client,cfg.getAsJsonObject("c"),release)) {
+                    com.nexa.chat.feature.messaging.v4.Package2Device.run(a.scope,a.origin,a.http,
+                            c.scope,c.origin,c.http,b.scope,b.writer,"true".equals(args.getString("resumePending")));
+                }
+                return;
+            }
+            if ("officialClosure".equals(mode)) {
+                assertEquals("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d",release);
+                UUID room=create(a);
+                UUID period=id(inboxItem(a,room),"membershipPeriod");
+                var invite=a.request("POST",GROUPS+"/"+room+"/invitations",
+                        json("inviteeUserIds",Collections.singletonList(b.scope.account())),200)
+                        .getAsJsonArray().get(0).getAsJsonObject();
+                UUID invitation=id(invite,"id");
+                try (var owner=new com.nexa.chat.feature.messaging.v4.Package2Http(a.scope,()->a.scope,a.origin,a.http)) {
+                    owner.cancel(room,period,invitation);
+                    b.request("POST","/api/v1/group-invitations/"+invitation+"/accept",null,409);
+                    owner.disband(room,period,randomUUID());
+                    a.request("GET",GROUPS+"/"+room+"/membership-authority",null,404);
+                }
+                return;
+            }
+            if ("officialGroup".equals(mode)) {
+                assertEquals("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d",release);
+                try (Client c=new Client(36444,client,cfg.getAsJsonObject("c"),release)) {
+                    UUID room=create(a);
+                    join(a,b,room);
+                    com.nexa.chat.feature.calling.GroupSfuDevice.run(a.scope,a.origin,a.http,inboxItem(a,room),
+                            b.scope,b.origin,b.http,inboxItem(b,room),c.scope,c.origin,c.http);
+                }
+                return;
+            }
             if(mode.matches("unified(Direct|Timeout|Logout|Block|Account|Group)")||mode.equals("finalGroup")){
                 assertEquals(mode.startsWith("final")?"95d9348a1d4be24c3f2833cdaa54205ec179b7c46d84a6e7abeb0ef650362fce":"b4aa8207d57a443a8a20d6ce9e591d20f24977993db3c9287a3c593f3862e51b",release);
 

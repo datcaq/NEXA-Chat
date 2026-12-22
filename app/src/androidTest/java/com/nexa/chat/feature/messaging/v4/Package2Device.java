@@ -40,8 +40,13 @@ public final class Package2Device {
         }
         fail("Missing expired request");
     }
+    /** Resume only an explicitly selected interrupted lab run. Never replay a pending operation. */
     public static void run(Scope a,HttpUrl one,OkHttpClient first,Scope b,HttpUrl two,OkHttpClient second,
                            Scope c,OkHttpClient third){
+        run(a,one,first,b,two,second,c,third,false);
+    }
+    public static void run(Scope a,HttpUrl one,OkHttpClient first,Scope b,HttpUrl two,OkHttpClient second,
+                           Scope c,OkHttpClient third,boolean resume){
         String path="/api/v1/message-requests";
         try(var x=new Package2Http(a,()->a,one,first);
             var y=new Package2Http(b,()->b,two,second);
@@ -53,10 +58,20 @@ public final class Package2Device {
             y.revoke();
             denied(404,()->x.code(rotated.get("opaque").getAsString()));
             var badge=y.get(b,"/api/v1/inbox/global-unread");
-            var data=operation(b.account());
-            var sent=x.post(a,path,data);
-            assertEquals(sent,x.post(a,path,data));
-            UUID id=UUID.fromString(sent.get("id").getAsString());
+            UUID id;
+            if (resume) {
+                var existing=y.requests.refresh(1);
+                assertEquals(1,existing.size());
+                var row=existing.get(0);
+                assertEquals(a.account(),row.sender);
+                assertEquals(Status.PENDING,row.status);
+                id=row.id;
+            } else {
+                var data=operation(b.account());
+                var sent=x.post(a,path,data);
+                assertEquals(sent,x.post(a,path,data));
+                id=UUID.fromString(sent.get("id").getAsString());
+            }
             denied(404,()->z.requests.detail(id));
             denied(409,()->y.post(b,path,operation(a.account())));
             var incoming=y.requests;

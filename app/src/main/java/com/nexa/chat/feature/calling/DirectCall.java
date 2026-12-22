@@ -104,7 +104,10 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
             if (token == deadline && active()) {
                 missed = requestHistory == null && (next==INCOMING || next==OUTGOING);
                 reason = EndReason.TIMEOUT;
-                finish(FAILED, requestHistory == null ? exitKind() : null);
+                // A ringing timer cannot speak for the remote party. Once accepted,
+                // release the server call on a local media timeout while the grant is current.
+                boolean ringing = next == INCOMING || next == OUTGOING;
+                finish(FAILED, ringing && requestHistory != null ? null : exitKind());
             }
         });
         changed.run();

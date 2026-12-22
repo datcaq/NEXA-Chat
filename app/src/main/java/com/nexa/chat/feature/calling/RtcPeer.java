@@ -48,7 +48,7 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
                 var factory = javax.net.ssl.TrustManagerFactory.getInstance(
                         javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
                 factory.init((java.security.KeyStore)null);
-                verifyEmulatorCertificate((javax.net.ssl.X509TrustManager)factory.getTrustManagers()[0]);
+                verifyEmulatorCertificate((javax.net.ssl.X509TrustManager)factory.getTrustManagers()[0], true);
             } catch (java.security.GeneralSecurityException error) {
                 throw new IllegalStateException(error);
             }
@@ -86,17 +86,23 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
                 .setUsername(fresh.username).setPassword(fresh.password).createIceServer());
         config.iceTransportsType=IceTransportsType.RELAY;
         lease=fresh;
-        verifyEmulatorCertificate(trust);
+        verifyEmulatorCertificate(trust, false);
     }
 
-    private void verifyEmulatorCertificate(javax.net.ssl.X509TrustManager trust) {
+    private void verifyEmulatorCertificate(javax.net.ssl.X509TrustManager trust, boolean domainScoped) {
         turnTrust=der->{
             android.util.Log.i("P2Relay","checking issued certificate");
             try{
                 var leaf=(java.security.cert.X509Certificate)java.security.cert.CertificateFactory.getInstance("X.509")
                     .generateCertificate(new java.io.ByteArrayInputStream(der));
                 leaf.checkValidity();
-                trust.checkServerTrusted(new java.security.cert.X509Certificate[]{leaf},leaf.getPublicKey().getAlgorithm());
+                var chain = new java.security.cert.X509Certificate[]{leaf};
+                var algorithm = leaf.getPublicKey().getAlgorithm();
+                // Android selects the approved debug CA by host. Never fall back to an unscoped
+                // trust manager when domain validation fails. The IP SAN is mandatory below.
+                if (domainScoped) new android.net.http.X509TrustManagerExtensions(trust)
+                        .checkServerTrusted(chain, algorithm, "10.0.2.2");
+                else trust.checkServerTrusted(chain, algorithm);
                 for(var san:leaf.getSubjectAlternativeNames())
                     if(Integer.valueOf(7).equals(san.get(0))&&"10.0.2.2".equals(san.get(1))){
                         android.util.Log.i("P2Relay","CA and IP SAN verified");return true;
@@ -246,6 +252,8 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
         }
     }
     @Override public void onIceGatheringChange(IceGatheringState state) {
+        if (turnTrust != null && com.nexa.chat.BuildConfig.DEBUG)
+            android.util.Log.i("P2Relay", "ICE gathering " + state);
         if (state == IceGatheringState.COMPLETE) post(this::publish);
     }
     /** Signaling resubscription alone cannot imply ICE recovery. Check the live native peer. */

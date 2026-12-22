@@ -38,9 +38,15 @@ public final class RtcEngine implements AutoCloseable {
                     device.setMicrophoneMute(true);
                     device.setSpeakerMute(true);
                 }
+                // API 37 Goldfish repeatedly resets the VP8 decoder before its first output.
+                // Restrict the software codec path to the emulator acceptance build.
+                boolean emulator = com.nexa.chat.BuildConfig.DEBUG && com.nexa.chat.BuildConfig.STAGE_CALLING
+                        && android.os.Build.VERSION.SDK_INT == 37 && android.os.Build.PRODUCT.startsWith("sdk_gphone");
                 factory=PeerConnectionFactory.builder().setAudioDeviceModule(device)
-                        .setVideoEncoderFactory(new DefaultVideoEncoderFactory(egl.getEglBaseContext(),false,false))
-                        .setVideoDecoderFactory(new DefaultVideoDecoderFactory(egl.getEglBaseContext()))
+                        .setVideoEncoderFactory(emulator ? new SoftwareVideoEncoderFactory()
+                                : new DefaultVideoEncoderFactory(egl.getEglBaseContext(),false,false))
+                        .setVideoDecoderFactory(emulator ? new SoftwareVideoDecoderFactory()
+                                : new DefaultVideoDecoderFactory(egl.getEglBaseContext()))
                         .createPeerConnectionFactory();
             } finally { device.release(); }
         } catch(RuntimeException | Error failure) {

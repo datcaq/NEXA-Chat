@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.*;
 import com.nexa.chat.R;
+import com.nexa.chat.BuildConfig;
 
 /** Presentation seam only. Port is bound to ONE verified account, epoch, conversation
  * and authority lineage. The media owner supplies frames and actual state on main. */
@@ -117,6 +118,23 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
     }
 
     private String[] permissions(Action a) {
+        String[] media = mediaPermissions(a);
+        // The isolated TV3 relay and SFU use private addresses on API 37.
+        // Use the same grant and lifecycle checks as microphone/camera consent.
+        if (BuildConfig.DEBUG && BuildConfig.STAGE_CALLING && android.os.Build.VERSION.SDK_INT >= 37
+                && (a == Action.VOICE || a == Action.VIDEO || a == Action.ACCEPT || a == Action.JOIN)
+                && ("https://127.0.0.1:36444".equals(BuildConfig.AUTH_BASE_URL)
+                    || "https://127.0.0.1:36445".equals(BuildConfig.AUTH_BASE_URL)
+                    || "https://10.0.2.2:36444".equals(BuildConfig.AUTH_BASE_URL)
+                    || "https://10.0.2.2:36445".equals(BuildConfig.AUTH_BASE_URL))) {
+            String[] required = java.util.Arrays.copyOf(media, media.length + 1);
+            required[media.length] = Manifest.permission.ACCESS_LOCAL_NETWORK;
+            return required;
+        }
+        return media;
+    }
+
+    private String[] mediaPermissions(Action a) {
         if (a == Action.CAMERA && !port.cameraOn()) return new String[]{Manifest.permission.CAMERA};
         if (a == Action.VIDEO || ((a == Action.ACCEPT || a == Action.JOIN) && port.video()))
             return new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA};

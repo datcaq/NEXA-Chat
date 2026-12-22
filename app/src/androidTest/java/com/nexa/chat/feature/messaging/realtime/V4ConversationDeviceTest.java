@@ -301,6 +301,10 @@ public class V4ConversationDeviceTest {
             } else click("reject".equals(mode) ? R.string.v4_decline : R.string.v4_accept);
             if ("missed".equals(mode)) {
                 await("ring expired", () -> button(android.R.string.ok) != null);
+                if (caller) await("history confirms missed", () -> {
+                    var ended = (com.nexa.chat.feature.calling.DirectCall)read(read(chat,"calls"),"call");
+                    return ended != null && ended.outcome().name().equals("MISSED");
+                });
                 ui(() -> {
                     var ended = (com.nexa.chat.feature.calling.DirectCall)read(read(chat,"calls"),"call");
                     log("ring outcome " + ended.outcome());

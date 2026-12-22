@@ -99,7 +99,19 @@ class GroupCalling internal constructor(context: Context, private val api: Group
         accepted = true
         revision = result.revision
         id = result.call
-        connect()
+        try {
+            connect()
+        } catch (failure: Exception) {
+            // JOIN already committed. If transport setup fails, release this participant
+            // once, never hang up the group or retry a concealed/retired resource.
+            if (currentCoroutineContext().isActive && api.currentBinding() &&
+                failure !is GroupSfuHttp.Denied && scope.isActive) {
+                try { change(GroupSfuHttp.Action.LEAVE, result.call) }
+                catch (cancel: CancellationException) { throw cancel }
+                catch (cleanup: Exception) { failure.addSuppressed(cleanup) }
+            }
+            throw failure
+        }
     }
 
     /** Host calls after authorized acceptance. Re-entry always obtains a new one-use admission. */

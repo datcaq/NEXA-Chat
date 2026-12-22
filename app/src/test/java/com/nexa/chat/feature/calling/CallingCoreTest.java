@@ -217,6 +217,30 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         assertEquals(1,closed);
     }
 
+    @Test public void acceptedTimeoutReleasesOnceAndRequestsHistory() {
+        open(true,false,true);
+        int[] history = {0};
+        call.onTerminal(() -> history[0]++);
+        assertTrue(call.start());
+        assertTrue(event(ACCEPT));
+        var timeout = deadlines.get(deadlines.size()-1);
+        timeout.run();
+        timeout.run();
+        assertEquals(1, java.util.Collections.frequency(trace, "HANGUP"));
+        assertEquals(1, history[0]);
+    }
+
+    @Test public void ringExpiryWaitsForHistoryWithoutSendingCancel() {
+        open(true,false,true);
+        call.onTerminal(() -> {});
+        assertTrue(call.start());
+        deadlines.get(0).run();
+        assertEquals(Collections.singletonList("INVITE"), trace);
+        assertEquals(CallHistory.Outcome.FAILED, call.outcome());
+        call.reconcile(CallHistory.Outcome.MISSED);
+        assertEquals(CallHistory.Outcome.MISSED, call.outcome());
+    }
+
     @Test public void timeoutRejectAndCancelAreTerminal() {
         open(true,false,false);
         call.start();

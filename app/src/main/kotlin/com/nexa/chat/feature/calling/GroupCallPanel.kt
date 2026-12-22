@@ -108,7 +108,9 @@ class GroupCallPanel private constructor(
                 ensureLive()
                 block()
             } catch (cancel: CancellationException) {
-                throw cancel
+                if (!currentCoroutineContext().isActive) throw cancel
+                release()
+                state = State.FAILED
             } catch (failure: Exception) {
                 busy = failure is GroupSfuHttp.Denied && failure.status == 409
                 release()
@@ -199,7 +201,12 @@ class GroupCallPanel private constructor(
                     }
                 }
             } catch (cancel: CancellationException) {
-                throw cancel
+                if (!currentCoroutineContext().isActive) throw cancel
+                if (session === call) {
+                    release()
+                    state = State.FAILED
+                    repaint()
+                }
             } catch (failure: Exception) {
                 if (session === call) {
                     release()
