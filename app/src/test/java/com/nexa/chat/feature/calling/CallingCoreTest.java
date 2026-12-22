@@ -363,4 +363,187 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
     @Override public boolean camera(boolean enabled) { cameraOff = !enabled; return true; }
     @Override public boolean switchCamera() { return true; }
     @Override public void close() { closed++; }
+    @Test public void package2BusyAndConcurrentInviteCannotReplaceActiveCall() {
+        open(true,false,true);
+        var first=call;
+        assertTrue(first.start());
+        assertTrue(socket.busy());
+        assertThrows(IllegalStateException.class,()->open(false,false,true));
+        assertEquals(OUTGOING,first.state());
+        assertTrue(socket.receive(first.scope,other,randomUUID(),1,BUSY,null,null));
+        assertEquals(CallHistory.Outcome.BUSY,first.outcome());
+        assertFalse(socket.busy());
+        assertEquals(1,closed);
+    }
+
+    @Test public void boundedReconnectAndLateGeneration() {
+        open(true,false,true);
+        assertTrue(call.start());
+        long[] now={100};
+        UUID old=randomUUID(),fresh=randomUUID();
+        var channel=new CallChannel(admission,old,socket,()->now[0]);
+        channel.disconnected(old);
+        now[0]+=60000;
+        assertFalse(channel.resume(admission,old));
+        assertTrue(channel.resume(admission,fresh));
+        var signal=new CallSignalingDispatcher.Signal(admission.id,owner.conversation,owner.lineage,
+                randomUUID(),randomUUID(),1,ACCEPT,null,null);
+        assertFalse(channel.receive(new CallChannel.Frame(admission,old,other,signal)));
+        assertTrue(channel.receive(new CallChannel.Frame(admission,fresh,other,signal)));
+        assertFalse(channel.receive(new CallChannel.Frame(admission,fresh,other,signal)));
+        channel.disconnected(fresh);
+        now[0]+=60001;
+        assertFalse(channel.resume(admission,randomUUID()));
+        assertTrue(call.terminal());
+        assertEquals(1,closed);
+    }
+
+    @Test public void leaseAndSdpFences() {
+        open(true,false,true);
+        assertEquals(30000,CallChannel.RING_MS);
+        var lease=new TurnLease(admission,1,90001,"stun:relay.invalid","turns:relay.invalid:5349?transport=tcp","fixture","fixture");
+        lease.requireCurrent(admission,90000);
+        assertThrows(IllegalStateException.class,()->lease.requireCurrent(admission,90001));
+        assertThrows(IllegalArgumentException.class,()->new TurnLease(admission,0,90001,
+                "stun:relay.invalid","turns:relay.invalid","fixture","fixture"));
+        assertFalse(CallChannel.validDescription("v=0",false));
+        owner=null;
+        assertThrows(IllegalStateException.class,()->lease.requireCurrent(admission,2));
+        assertEquals(ENDED,call.state());
+    }
+
+    @Test public void missedHistoryDoesNotSurviveSessionOrRetention() {
+        open(false,false,true);
+        assertTrue(event(INVITE));
+        deadlines.get(0).run();
+        assertEquals(CallHistory.Outcome.MISSED,call.outcome());
+        var clock=java.time.Clock.fixed(java.time.Instant.ofEpochSecond(10000000),java.time.ZoneOffset.UTC);
+        var history=new CallHistory(session,()->owner==null?null:owner.session,clock);
+        assertFalse(history.record(call,clock.instant().minus(java.time.Duration.ofDays(90))));
+        assertTrue(history.record(call,clock.instant().minusSeconds(31)));
+        assertFalse(history.record(call,clock.instant()));
+        assertEquals(1,history.rows(true).size());
+        owner=null;
+        assertTrue(history.rows(false).isEmpty());
+    }
+
+    @Test public void revokedPermissionsStopBothDevicesWithoutAutoRestart(){
+        open(true,true,true);
+        grant=true;
+        assertTrue(call.start());
+        assertTrue(event(ACCEPT));
+        assertTrue(call.microphone(true));
+        assertTrue(call.camera(true));
+        grant=false;
+        call.permissionsChanged();
+        assertTrue(muted && cameraOff);
+        grant=true;
+        call.permissionsChanged();
+        assertTrue(muted && cameraOff);
+        call.hangup();
+        assertEquals(1,closed);
+    }
+
+    @Test public void groupPortRetiresOnMembershipLossWithoutOpeningDirectPeer(){
+        owner=new ChatAdmission(session,Type.GROUP,randomUUID(),randomUUID(),7);
+        var group=new CallAdmission(owner,()->owner,randomUUID(),other,
+                new HashSet<>(Arrays.asList(self,other)),true,true);
+        var room=new GroupCallPort.Owner();
+        assertFalse(room.join(null,group,randomUUID(),randomUUID()));
+        var port=new GroupCallPort(){
+            public void close(){}
+            public Binding join(CallAdmission target,UUID op,UUID generation){
+                return new MediaBinding(){
+                    public void description(boolean offer,String sdp){trace.add(sdp);}
+                    public void candidate(IceCandidateQueue.Candidate value){trace.add("ICE");}
+                    public void removeTracks(UUID participant){trace.add("REMOVE");}
+                    public CallSession session(){
+                        return new CallSession(){
+                            public UUID id(){return group.id;}
+                            public Set<UUID> participants(){return group.participants;}
+                            public CallStateMachine.State state(){return CONNECTED;}
+                            public boolean start(){return false;}
+                            public boolean accept(){return false;}
+                            public boolean microphone(boolean enable){return false;}
+                            public boolean camera(boolean enable){return false;}
+                            public boolean switchCamera(){return false;}
+                            public void hangup(){}
+                            public void close(){}
+                        };
+                    }
+                    public boolean subscribe(UUID participant,boolean audio,boolean video){return true;}
+                    public void leave(UUID operation){fail();}
+                    public void close(){closed++;}
+                };
+            }
+        };
+        UUID gen=randomUUID();
+        assertTrue(room.join(port,group,gen,randomUUID()));
+        assertFalse(room.description(group,randomUUID(),true,"stale"));
+        assertTrue(room.description(group,gen,true,"offer"));
+        assertTrue(room.candidate(group,gen,ice));
+        assertTrue(room.subscribe(other,true,false));
+        assertFalse(room.subscribe(randomUUID(),true,false));
+        room.removed(group,gen,other);
+        room.removed(group,gen,other);
+        assertFalse(room.subscribe(other,true,false));
+        assertEquals(Arrays.asList("offer","ICE","REMOVE"),trace);
+        owner=null;
+        assertFalse(room.subscribe(other,true,false));
+        room.retire(group);
+        assertEquals(1,closed);
+    }
+
+    @Test public void incomingHostBindsRotationAndGeneration(){
+        open(false,true,true);
+        assertTrue(event(INVITE));
+        UUID[] current={randomUUID()};
+        var host=new IncomingCallHost(current[0],()->current[0],()->false,next->next==call);
+        host.foreground(true);
+        assertEquals(IncomingCallHost.Result.RINGING,host.invite(current[0],call));
+        assertEquals(IncomingCallHost.Result.DUPLICATE,host.invite(current[0],call));
+        host.destroy(true);
+        assertFalse(host.accept(admission));
+        host.foreground(true);
+        assertTrue(host.accept(admission));
+        assertEquals(CONNECTING,host.state());
+        assertTrue(call.muted());assertFalse(call.videoEnabled());
+        current[0]=randomUUID();
+        assertEquals(ENDED,host.state());
+        assertFalse(host.accept(admission));
+        host.destroy(false);
+        assertEquals(1,closed);
+    }
+    @Test public void incomingHostBusyIsLocalAndRejectsOnce(){
+        open(false,false,true);assertTrue(event(INVITE));
+        UUID gen=randomUUID();
+        var host=new IncomingCallHost(gen,()->gen,()->true,next->{fail();return false;});
+        host.foreground(true);
+        assertEquals(IncomingCallHost.Result.BUSY,host.invite(gen,call));
+        assertEquals(IncomingCallHost.Result.DUPLICATE,host.invite(gen,call));
+        assertEquals(Collections.singletonList("REJECT"),trace);
+    }
+    @Test public void incomingHostTimeoutCannotAccept(){
+        open(false,false,true);assertTrue(event(INVITE));
+        UUID gen=randomUUID();
+        var host=new IncomingCallHost(gen,()->gen,()->false,next->true);
+        host.foreground(true);
+        assertEquals(IncomingCallHost.Result.RINGING,host.invite(gen,call));
+        assertEquals(30000,CallChannel.RING_MS);
+        deadlines.get(0).run();
+        assertEquals(FAILED,host.state());
+        assertFalse(host.accept(admission));assertFalse(host.reject(admission));
+        assertEquals(Collections.singletonList("REJECT"),trace);
+    }
+    @Test public void incomingHostExplicitDecline(){
+        open(false,false,true);assertTrue(event(INVITE));
+        UUID gen=randomUUID();
+        var host=new IncomingCallHost(gen,()->gen,()->false,next->true);
+        host.foreground(true);
+        host.invite(gen,call);
+        assertTrue(host.reject(admission));
+        assertFalse(host.reject(admission));
+        assertEquals(ENDED,host.state());
+        assertEquals(Collections.singletonList("REJECT"),trace);
+    }
 }

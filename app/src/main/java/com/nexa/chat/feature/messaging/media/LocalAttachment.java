@@ -22,6 +22,20 @@ final class LocalAttachment {
         this.mime = normalizeMime(mime);
     }
 
+    // SAF "Files" can return media too. Use the actual contract type and limit, never the extension.
+    LocalAttachment forUpload() throws IOException {
+        if (mime == null || mime.equals("application/octet-stream")) return this;
+        for (AttachmentMetadata.Kind type : AttachmentMetadata.Kind.values()) {
+            if (!type.accepts(mime)) continue;
+            if (size != null && (size == 0 || size > type.maxBytes))
+                throw new IOException("Invalid attachment size");
+            Kind actual = Kind.valueOf(type.name());
+            if (kind == actual) return this;
+            if (kind == Kind.FILE) return new LocalAttachment(actual, name, size, mime);
+        }
+        throw new IOException("Unsupported attachment");
+    }
+
     boolean matchesPicker() {
         if (kind == Kind.FILE || mime == null || mime.equals("application/octet-stream")) return true;
         return mime.startsWith(kind == Kind.IMAGE ? "image/" : "video/");

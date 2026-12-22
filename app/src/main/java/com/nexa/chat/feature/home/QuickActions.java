@@ -27,6 +27,11 @@ final class QuickActions {
     private AlertDialog dialog;
     private PopupWindow popup;
     private View plusButton, scanButton;
+    com.nexa.chat.feature.messaging.v4.Package2Ports.Identity issuer;
+    com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope issuerScope;
+    private boolean issuing;
+    private AlertDialog identityWindow;
+    private int identityRequest;
     private boolean waiting;
     private int ticket;
 
@@ -69,7 +74,87 @@ final class QuickActions {
             startCamera();
         }
     }
+    private void discardIdentity() {
+        identityRequest++;
+        issuing = false;
+        if (identityWindow != null) identityWindow.dismiss();
+        identityWindow = null;
+    }
+
+    private boolean mayIssue() {
+        return issuer != null && issuerScope != null && invitations != null
+                && active() && home.isResumed() && invitations.availableFor(issuerScope);
+    }
+
+    private void issueIdentity() {
+        if (!mayIssue() || issuing) return;
+        discardIdentity();
+        issuing = true;
+        int request = identityRequest;
+        var source = issuer;
+        var scope = issuerScope;
+        var main = new android.os.Handler(android.os.Looper.getMainLooper());
+        Runnable failure = () -> {
+            if (identityRequest != request || !issuing) return;
+            issuing = false;
+            if (mayIssue()) Toast.makeText(home.requireContext(), R.string.quick_unavailable, Toast.LENGTH_LONG).show();
+        };
+        main.postDelayed(failure, 15000);
+        new Thread(() -> {
+            try {
+                source.issue(scope, (opaque, expiry) -> {
+                    try {
+                        var pixels = IdentityQr.render(opaque, expiry, System.currentTimeMillis());
+                        Bitmap bitmap = Bitmap.createBitmap(pixels.getWidth(),pixels.getHeight(),Bitmap.Config.RGB_565);
+                        int[] row = new int[pixels.getWidth()];
+                        for (int y=0; y<pixels.getHeight(); y++) {
+                            for (int x=0; x<row.length; x++) row[x]=pixels.get(x,y)?0xff000000:0xffffffff;
+                            bitmap.setPixels(row,0,row.length,0,y,row.length,1);
+                        }
+                        pixels.clear();
+                        main.post(() -> {
+                            main.removeCallbacks(failure);
+                            if (request != identityRequest || !issuing || !mayIssue()
+                                    || expiry <= System.currentTimeMillis()) {
+                                bitmap.recycle();
+                                failure.run();
+                                return;
+                            }
+                            issuing = false;
+                            var image = new ImageView(home.requireContext());
+                            image.setSaveEnabled(false);
+                            image.setAdjustViewBounds(true);
+                            image.setImageBitmap(bitmap);
+                            var window = new AlertDialog.Builder(home.requireContext())
+                                    .setTitle(R.string.quick_my).setView(image)
+                                    .setPositiveButton(R.string.messaging_reload,(d,i)->issueIdentity())
+                                    .setNegativeButton(android.R.string.cancel,null).create();
+                            identityWindow = window;
+                            window.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                            Runnable retire = new Runnable() {
+                                @Override public void run() {
+                                    if (identityWindow != window || !window.isShowing()) return;
+                                    long left = expiry - System.currentTimeMillis();
+                                    if (left <= 0 || request != identityRequest || !mayIssue()) window.dismiss();
+                                    else main.postDelayed(this, Math.min(left, 1000));
+                                }
+                            };
+                            window.setOnDismissListener(d -> {
+                                main.removeCallbacks(retire);
+                                image.setImageDrawable(null);
+                                if (identityWindow == window) identityWindow = null;
+                            });
+                            window.show();
+                            retire.run();
+                        });
+                    } catch (Exception invalid) { main.post(failure); }
+                });
+            } catch (RuntimeException unavailable) { main.post(failure); }
+        }, "identity-qr").start();
+    }
+
     void pause() {
+        discardIdentity();
         pendingCamera = -1;
         if (popup != null) popup.dismiss();
         stopCamera();
@@ -167,6 +252,7 @@ final class QuickActions {
     }
 
     void clear() {
+        discardIdentity();
         stopCamera();
         ticket++;
         waiting = false;
@@ -249,7 +335,7 @@ final class QuickActions {
                 icon.setTint(ctx.getColor(R.color.home_accent));
                 icon.setBounds(0,0,Math.round(22*density),Math.round(22*density));
                 row.setCompoundDrawablesRelative(icon,null,null,null);
-                if (id == R.string.quick_my) {
+                if (id == R.string.quick_my && !mayIssue()) {
                     row.setEnabled(false);
                     row.setAlpha(.55f);
                     row.setText(R.string.quick_my);
@@ -261,7 +347,8 @@ final class QuickActions {
                         if (popup != window) return;
                         window.dismiss();
                         if (owner != ticket || !active() || !v.isShown()) return;
-                        if (id == R.string.quick_group && create != null) create.run();
+                        if (id == R.string.quick_my) issueIdentity();
+                        else if (id == R.string.quick_group && create != null) create.run();
                         else contacts(null, id == R.string.quick_new);
                     });
                 }

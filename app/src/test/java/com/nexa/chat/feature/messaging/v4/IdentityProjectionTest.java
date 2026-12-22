@@ -32,6 +32,9 @@ public class IdentityProjectionTest {
                 return true;
             }
         },() -> now);
+        assertTrue(qr.availableFor(owner));
+        assertFalse(qr.availableFor(new Scope(owner.account(), randomUUID(), owner.sessionId())));
+        assertFalse(qr.availableFor(new Scope(owner.account(), owner.epoch(), randomUUID())));
         assertNull(qr.inspect("https://example.invalid"));
         var first = qr.inspect("fixture");
         assertEquals(0,invitations);

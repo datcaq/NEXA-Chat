@@ -106,7 +106,21 @@ public final class HomeFragment extends Fragment {
 
     private Runnable unread;
     public void bindInvitations(com.nexa.chat.feature.messaging.v4.QrInvitationAdapter adapter) {
+        if (quick.invitations != adapter) {
+            quick.clear();
+            quick.issuer = null;
+            quick.issuerScope = null;
+        }
         quick.invitations = adapter;
+    }
+
+    /** Supply only after authenticated capability discovery, for this Home session. */
+    public void bindIdentityIssuer(
+            com.nexa.chat.feature.messaging.v4.Package2Ports.Identity issuer,
+            com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope scope) {
+        quick.clear();
+        quick.issuer = issuer;
+        quick.issuerScope = scope;
     }
 
     public void bindUnread(Runnable action) { unread = action; }
@@ -179,8 +193,12 @@ public final class HomeFragment extends Fragment {
                         panel.setAlpha(0.75f);
                         panel.animate().alpha(1f).setDuration(150).start();
                     }
+                    boolean returning = tab == HomeTab.CONTACTS && selectedTab != tab
+                            && contacts instanceof com.nexa.chat.feature.contacts.ContactsFragment
+                            && contacts.getView() != null;
                     selectedTab = tab;
                     renderTab(view, navigation);
+                    if (returning) ((com.nexa.chat.feature.contacts.ContactsFragment) contacts).refreshPeople();
                     return true;
                 }
             }

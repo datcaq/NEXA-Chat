@@ -231,10 +231,7 @@ public final class TypedRows implements AutoCloseable, DefaultLifecycleObserver 
             map.setText(R.string.media_open_map);
             map.setOnClickListener(v->{
                 if(!valid()||!v.isShown()||!v.hasWindowFocus())return;
-                try{host.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("geo:"+point+"?q="+Uri.encode(point))));}
-                catch(ActivityNotFoundException|SecurityException unavailable){
-                    Toast.makeText(host,R.string.media_map_unavailable,Toast.LENGTH_SHORT).show();
-                }
+                MapLauncher.open(host, new MapTarget(lat,lon));
             });
             card.addView(map);return card;
         }

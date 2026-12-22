@@ -158,6 +158,22 @@ public class FriendshipWorkflowTest {
         assertTrue(repo.responses.isEmpty());
     }
 
+    @Test public void reloadReplacesSamePeerNameAndRetiresOldAccessDuringFetch() {
+        repo.friends.add(sender);
+        refresh();
+        repo.friends.set(0, new Person(sender.id, "New visible name"));
+        workflow.refresh();
+        assertFalse(workflow.canMessage(sender.id));
+        step();
+        assertEquals("New visible name", workflow.friends().get(0).displayName);
+        workflow.refresh();
+        worker.remove().run();
+        current = false;
+        owner.remove().run();
+        assertTrue(workflow.friends().isEmpty());
+        assertEquals(EXPIRED, workflow.state());
+    }
+
     private void refresh() {
         workflow.refresh();
         step();

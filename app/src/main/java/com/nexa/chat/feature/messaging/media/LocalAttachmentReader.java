@@ -61,7 +61,7 @@ final class LocalAttachmentReader {
         } catch (IllegalArgumentException | UnsupportedOperationException ignored) {
             mime = null;
         }
-        var metadata = new LocalAttachment(kind, name, size, mime);
+        var metadata = new LocalAttachment(kind, name, size, mime).forUpload();
         if (!metadata.matchesPicker()) throw new IOException("Unexpected local attachment type");
 
         try (var descriptor = resolver.openAssetFileDescriptor(uri, "r", signal)) {
@@ -75,7 +75,7 @@ final class LocalAttachmentReader {
         boolean returned = false;
 
         try {
-            if (kind != LocalAttachment.Kind.FILE && Build.VERSION.SDK_INT >= 29) {
+            if (metadata.kind != LocalAttachment.Kind.FILE && Build.VERSION.SDK_INT >= 29) {
                 try {
                     thumbnail = resolver.loadThumbnail(uri, PREVIEW_SIZE, signal);
                 } catch (IOException | IllegalArgumentException | UnsupportedOperationException ignored) {

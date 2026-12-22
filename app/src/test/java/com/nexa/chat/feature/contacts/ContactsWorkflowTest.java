@@ -135,7 +135,50 @@ public class ContactsWorkflowTest {
         owner.remove().run();
     }
 
+    @Test public void refreshReplacesVisibleNameAndClearsHiddenOrStaleResult() {
+        search();
+        repository.label = "Updated";
+        workflow.refreshVisibleResult();
+        workflow.refreshVisibleResult();
+        assertNull(workflow.result());
+        drain();
+        assertEquals("Updated", workflow.result().displayName);
+        repository.noResult = true;
+        workflow.refreshVisibleResult();
+        drain();
+        assertNull(workflow.result());
+        repository.noResult = false;
+        search();
+        workflow.refreshVisibleResult();
+        worker.remove().run();
+        current.set(false);
+        owner.remove().run();
+        assertNull(workflow.result());
+    }
+
+    @Test public void refreshCannotReplacePeerWhenPhoneWasReassigned() {
+        search();
+        repository.id = UUID.randomUUID();
+        workflow.refreshVisibleResult();
+        drain();
+        assertNull(workflow.result());
+        workflow.invite();
+        assertTrue(worker.isEmpty());
+        search();
+        assertEquals(repository.id, workflow.result().id);
+    }
+
+    @Test public void refreshDoesNotReplayPendingInvitation() {
+        search();
+        workflow.invite();
+        workflow.refreshVisibleResult();
+        drain();
+        assertEquals(1, repository.keys.size());
+        assertEquals(1, repository.searches);
+    }
+
     private final class Repository implements ContactRepository {
+        String label = "Public label";
         UUID id = target;
         Friendship friendship = Friendship.AVAILABLE;
         boolean noResult;
@@ -150,7 +193,7 @@ public class ContactsWorkflowTest {
             assertEquals("+12025550123", phone);
             if (failure != null) throw failure;
             if (searchError) throw new IOException();
-            return noResult ? Optional.empty() : Optional.of(new PublicContact(id, "Public label", friendship));
+            return noResult ? Optional.empty() : Optional.of(new PublicContact(id, label, friendship));
         }
 
         @Override public void sendFriendRequest(UUID recipient, UUID key) throws IOException {

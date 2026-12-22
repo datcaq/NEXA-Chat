@@ -127,7 +127,11 @@ final class PremiumPanel implements DefaultLifecycleObserver {
     private void visual(boolean image) {
         var filter = image ? ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE
                 : ActivityResultContracts.PickVisualMedia.VideoOnly.INSTANCE;
-        photo.launch(new androidx.activity.result.PickVisualMediaRequest.Builder().setMediaType(filter).build());
+        try {
+            photo.launch(new androidx.activity.result.PickVisualMediaRequest.Builder().setMediaType(filter).build());
+        } catch (android.content.ActivityNotFoundException | SecurityException missing) {
+            picker.launch(image ? new String[]{"image/jpeg", "image/png"} : new String[]{"video/mp4"});
+        }
     }
 
     private String t(String vn,String en){return vi?vn:en;}
@@ -176,7 +180,20 @@ final class PremiumPanel implements DefaultLifecycleObserver {
     private void locate(){
         if(!allowed(Manifest.permission.ACCESS_COARSE_LOCATION, this::locate))return;
         var service=host.getSystemService(LocationManager.class);
-        if (service == null || listener != null) return;
+        if (listener != null) return;
+        if (service == null) { unavailableFix(false); return; }
+        if (!service.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                && !service.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+                && (Build.VERSION.SDK_INT < 31 || !service.isProviderEnabled(LocationManager.FUSED_PROVIDER))) {
+            show(new AlertDialog.Builder(host).setMessage(t("Dịch vụ vị trí đang tắt","Location services are off"))
+                    .setNegativeButton(android.R.string.cancel,null)
+                    .setPositiveButton(t("Cài đặt","Settings"),(d,i)->{
+                        if (!active()) return;
+                        try { host.startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)); }
+                        catch (android.content.ActivityNotFoundException | SecurityException missing) { unavailableFix(false); }
+                    }));
+            return;
+        }
         boolean gps = service.isProviderEnabled(LocationManager.GPS_PROVIDER);
         boolean precise = host.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
@@ -201,7 +218,12 @@ final class PremiumPanel implements DefaultLifecycleObserver {
             }
             public void onStatusChanged(String p,int s,Bundle extras){}
             public void onProviderEnabled(String p){}
-            public void onProviderDisabled(String p){}
+            public void onProviderDisabled(String p){
+                if (listener != this) return;
+                listener = null;
+                service.removeUpdates(this);
+                unavailableFix(false);
+            }
         };
         try{
             var attempt=listener;
@@ -231,7 +253,18 @@ final class PremiumPanel implements DefaultLifecycleObserver {
     private void file(Uri uri){
         if(uri==null || !active() || !"content".equals(uri.getScheme()))return;
         work(()->{
-            String mime=host.getContentResolver().getType(uri);
+            var resolver = host.getContentResolver();
+            String mime=resolver.getType(uri);
+            if(mime!=null) mime=mime.trim().toLowerCase(Locale.ROOT);
+            String name="";
+            String column=android.provider.OpenableColumns.DISPLAY_NAME;
+            try(var cursor=resolver.query(uri,new String[]{column},null,null,null)){
+                if(cursor!=null && cursor.moveToFirst() && cursor.getColumnIndex(column)>=0) {
+                    String raw=cursor.getString(cursor.getColumnIndex(column));
+                    if(raw!=null) name=raw.replaceAll("[\\p{C}\\p{Zl}\\p{Zp}]","").trim();
+                    if(name.length()>120) name=name.substring(0,120);
+                }
+            }catch(IllegalArgumentException | UnsupportedOperationException ignored){}
             if(!formats.contains(mime))throw new IOException();
             int max=mime.startsWith("image/")?8:mime.equals("video/mp4")?32:16;
             try(var in=host.getContentResolver().openInputStream(uri)){
@@ -242,11 +275,15 @@ final class PremiumPanel implements DefaultLifecycleObserver {
                     out.write(buf,0,n);
                 }
                 if(out.size()==0)throw new IOException();
-                return new AbstractMap.SimpleEntry<>(mime,out.toByteArray());
+                byte[] bytes=out.toByteArray();
+                String label=name;
+                String contentType=mime;
+                return (Runnable)()->preview(contentType,bytes,label);
             }
-        },data->preview(data.getKey(),data.getValue()));
+        },Runnable::run);
     }
-    private void preview(String mime,byte[] bytes){
+    private void preview(String mime,byte[] bytes){ preview(mime,bytes,""); }
+    private void preview(String mime,byte[] bytes,String name){
         boolean audio=mime.equals("audio/wav");
         var box=new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -268,7 +305,7 @@ final class PremiumPanel implements DefaultLifecycleObserver {
             box.addView(image,new LinearLayout.LayoutParams(-1,host.getResources().getDisplayMetrics().heightPixels/5));
         }
         if(!audio)box.addView(caption);
-        var b=new AlertDialog.Builder(host).setTitle(mime+" · "+bytes.length+" B").setView(box)
+        var b=new AlertDialog.Builder(host).setTitle((name.isEmpty()?"":name+"\n")+mime+" · "+bytes.length+" B").setView(box)
                 .setNegativeButton(android.R.string.cancel,null)
                 .setPositiveButton(t("Gửi","Send"),(d,i)->{
                     stopPlayback();
@@ -396,11 +433,17 @@ final class PremiumPanel implements DefaultLifecycleObserver {
                 String label="#"+row.get("serverSequence").getAsString()+" · "+type;
                 if(type.equals("VOICE"))options.put(label,()->work(()->api.audio(id),this::play));
                 if(type.equals("LOCATION"))options.put(label,()->work(()->api.typed(id),point->{
-                    String coords=point.get("latitude").getAsDouble()+","+point.get("longitude").getAsDouble();
-                    show(new AlertDialog.Builder(host).setMessage(coords).setPositiveButton(t("Bản đồ","Map"),(d,i)->{
-                        if(active())try{host.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("geo:"+coords)));}
-                        catch(android.content.ActivityNotFoundException missing){note(t("Chưa cài bản đồ","No maps app"));}
-                    }));
+                    final MapTarget target;
+                    try {
+                        target = new MapTarget(point.get("latitude").getAsDouble(), point.get("longitude").getAsDouble());
+                    } catch (RuntimeException invalid) {
+                        note(host.getString(com.nexa.chat.R.string.media_map_unavailable));
+                        return;
+                    }
+                    show(new AlertDialog.Builder(host).setMessage(target.point)
+                            .setPositiveButton(com.nexa.chat.R.string.media_open_map,(d,i)->{
+                                if(active()) MapLauncher.open(host, target);
+                            }));
                 }));
                 if(row.has("attachments") && row.get("attachments").isJsonArray())
                     for(var f:row.getAsJsonArray("attachments")){

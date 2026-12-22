@@ -200,7 +200,12 @@ public final class MessagingRepository implements AutoCloseable {
         Command command = new Command(scope, target, action,
                 expectedRevision(target, action), authority);
         inFlight.put(target, command);
-        if (port.submit(command)) return true;
+        try {
+            if (port.submit(command)) return true;
+        } catch (RequestTransport.Denied denied) {
+            inFlight.remove(target,command);
+            throw denied;
+        }
         inFlight.remove(target, command);
         return false;
     }

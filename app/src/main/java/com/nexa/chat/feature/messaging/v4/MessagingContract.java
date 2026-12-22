@@ -6,7 +6,7 @@ import java.util.*;
 /** Proposed typed adapter boundary. No path, wire value or capability is assumed. */
 public interface MessagingContract {
     enum Action { REQUEST, ACCEPT, REJECT, ARCHIVE, UNARCHIVE }
-    enum Status { PENDING, ACCEPTED, REJECTED }
+    enum Status { PENDING, ACCEPTED, REJECTED, EXPIRED }
 
     final class Request {
         public final UUID id, sender, recipient;

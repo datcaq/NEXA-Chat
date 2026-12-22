@@ -31,10 +31,7 @@ final class FriendshipViews {
         this.root = root;
         this.workflow = workflow;
         this.messageFriend = messageFriend;
-        root.findViewById(R.id.contacts_friend_refresh).setOnClickListener(v -> {
-            if (workflow.state() == FriendshipWorkflow.State.READY) workflow.refresh();
-            else workflow.retry();
-        });
+
     }
 
     void render(boolean sentTab) {

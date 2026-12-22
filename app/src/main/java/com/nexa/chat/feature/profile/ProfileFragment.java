@@ -236,6 +236,9 @@ public final class ProfileFragment extends Fragment {
             feedback.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
             if (message != 0) {
                 feedback.setText(message);
+                if (!mock && phase == ProfileViewModel.Phase.TEXT_SAVED && model.preview() != null)
+                    feedback.append("\n" + getString(R.string.profile_local_avatar));
+                feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             }
         });
     }
@@ -289,7 +292,17 @@ public final class ProfileFragment extends Fragment {
             if (state == ProfileViewModel.AvatarState.ERROR) status.setText(ready
                     ? R.string.profile_image_replacement_error : R.string.profile_image_error);
             else if (state == ProfileViewModel.AvatarState.LOADING) status.setText(R.string.profile_image_loading);
-            else status.setText(R.string.profile_local_avatar);
+            else {
+                status.setText(R.string.profile_local_avatar);
+                if (ready && transport instanceof AvatarRemote) {
+                    status.append("\n→ " + getString(R.string.profile_upload));
+                    status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                    upload.post(() -> {
+                        if (upload.isShown() && upload.isEnabled())
+                            upload.requestRectangleOnScreen(new android.graphics.Rect(0,0,upload.getWidth(),upload.getHeight()),false);
+                    });
+                }
+            }
         });
     }
 

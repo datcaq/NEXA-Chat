@@ -134,6 +134,10 @@ public final class ContactsFragment extends Fragment {
                 });
             }
             model.startFriendships();
+            view.findViewById(R.id.contacts_friend_refresh).setOnClickListener(v -> {
+                if (friendship.state() == FriendshipWorkflow.State.READY) refreshPeople();
+                else friendship.retry();
+            });
             model.updates.observe(getViewLifecycleOwner(), this::renderWorkflow);
             view.findViewById(R.id.contacts_send_invitation).setOnClickListener(v -> workflow.invite());
             view.findViewById(R.id.contacts_demo).setVisibility(demo ? View.VISIBLE : View.GONE);
@@ -282,9 +286,27 @@ public final class ContactsFragment extends Fragment {
         friendshipViews.render(showingSentInvitations);
     }
 
+    private boolean stopped;
+
+    public void refreshPeople() {
+        if (friendship == null || friendshipViews == null || !friendship.checkScope()) return;
+        if (friendship.state() == FriendshipWorkflow.State.READY) {
+            friendshipViews.closeProfile();
+            friendship.refresh();
+        }
+        workflow.refreshVisibleResult();
+    }
+
+    @Override public void onStop() {
+        stopped = true;
+        super.onStop();
+    }
+
     @Override public void onResume() {
         super.onResume();
         if (friendship != null) friendship.checkScope();
+        if (stopped && getView() != null && getView().isShown()) refreshPeople();
+        stopped = false;
     }
 
     @Override

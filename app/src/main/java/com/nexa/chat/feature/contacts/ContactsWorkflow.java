@@ -24,6 +24,15 @@ final class ContactsWorkflow {
     private ContactRepository.PublicContact result;
     private final Map<UUID, UUID> operations = new HashMap<>();
     private long generation;
+    private String lastLookup;
+
+    // Only revalidate an existing result. Never resend an invitation or retry a failed search.
+    void refreshVisibleResult() {
+        if (result != null && search == Search.RESULT && lastLookup != null
+                && (invite == Invite.READY || invite == Invite.FRIEND || invite == Invite.SENT)) {
+            search(lastLookup, result.id);
+        }
+    }
     private boolean closed;
     private boolean rejectedSession;
 
@@ -45,6 +54,7 @@ final class ContactsWorkflow {
         if (closed || rejectedSession) return;
         generation++;
         search = Search.INITIAL;
+        lastLookup = null;
         invite = Invite.READY;
         result = null;
         // Preserve operation keys for any invitation whose response is now stale.
@@ -52,6 +62,10 @@ final class ContactsWorkflow {
     }
 
     void search(String canonicalPhone) {
+        search(canonicalPhone, null);
+    }
+
+    private void search(String canonicalPhone, UUID expectedPeer) {
         if (rejectedSession) return;
         if (closed || !currentScope.getAsBoolean() || repository == null) {
             unavailable();
@@ -59,6 +73,7 @@ final class ContactsWorkflow {
         }
         if (search == Search.LOADING || invite == Invite.SENDING) return;
         long request = ++generation;
+        lastLookup = canonicalPhone;
         search = Search.LOADING;
         result = null;
         invite = Invite.READY;
@@ -75,7 +90,9 @@ final class ContactsWorkflow {
             IOException error = failed;
             owner.execute(() -> {
                 if (!accept(request)) return;
-                result = contact != null && !account.equals(contact.id) ? contact : null;
+                // A number may have been reassigned. Only an explicit search can select a different peer.
+                result = contact != null && !account.equals(contact.id)
+                        && (expectedPeer == null || expectedPeer.equals(contact.id)) ? contact : null;
                 if (handleSessionRejection(error)) return;
                 search = isRateLimited(error) ? Search.RATE_LIMITED
                         : error != null ? Search.ERROR : result == null ? Search.EMPTY : Search.RESULT;
@@ -137,6 +154,7 @@ final class ContactsWorkflow {
         rejectedSession = true;
         ++generation;
         search = Search.SESSION_EXPIRED;
+        lastLookup = null;
         invite = Invite.READY;
         result = null;
         operations.clear();
@@ -150,6 +168,7 @@ final class ContactsWorkflow {
 
     void close() {
         closed = true;
+        lastLookup = null;
         ++generation;
         result = null;
         operations.clear();
@@ -159,6 +178,7 @@ final class ContactsWorkflow {
         if (closed) return;
         ++generation;
         search = Search.UNAVAILABLE;
+        lastLookup = null;
         invite = Invite.READY;
         result = null;
         operations.clear();

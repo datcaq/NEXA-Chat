@@ -22,6 +22,8 @@ final class ChatMembers {
     private final Map<TextView,String> labels = new IdentityHashMap<>();
     private LinearLayout roster;
     private boolean closed, failed, loaded;
+    private long generation;
+    private final String selfName;
 
     ChatMembers(ConversationScreen screen, String group, String self, BooleanSupplier live, Runnable manage) {
         this.screen = screen;
@@ -29,7 +31,7 @@ final class ChatMembers {
         this.group = group;
         this.live = live;
         deps = GroupsIntegration.get();
-        if (self != null && !self.trim().isEmpty()) names.put(deps.scope.userId().toString(), self);
+        selfName = self;
     }
 
     boolean active() { return !closed && deps == GroupsIntegration.get() && live.getAsBoolean(); }
@@ -48,8 +50,20 @@ final class ChatMembers {
             roster = new LinearLayout(list.getContext());
             roster.setOrientation(LinearLayout.VERTICAL);
             list.addView(roster);
-            refresh();
+            reload();
         });
+        reload();
+    }
+
+    private void reload() {
+        if (!active()) return;
+        generation++;
+        failed = loaded = false;
+        names.clear();
+        roles.clear();
+        if (selfName != null && !selfName.trim().isEmpty())
+            names.put(deps.scope.userId().toString(), selfName);
+        refresh();
         deps.groups.details(group, result(summary -> {
             if (summary.conversation != null && group.equals(summary.conversation.id) && summary.memberCount > 0)
                 screen.identity(summary.conversation.title, summary.memberCount);
@@ -59,10 +73,11 @@ final class ChatMembers {
     }
 
     private <T> Result<T> result(Consumer<T> accept, boolean required) {
+        long ticket = generation;
         return new Result<T>() {
             public void success(T value) {
                 screen.post(() -> {
-                    if (!active()) return;
+                    if (ticket != generation || !active()) return;
                     if (value != null) accept.accept(value);
                     else if (required) failed = true;
                     refresh();
@@ -70,7 +85,7 @@ final class ChatMembers {
             }
             public void failure(String code) {
                 screen.post(() -> {
-                    if (!active()) return;
+                    if (ticket != generation || !active()) return;
                     if (required) { failed = true; roles.clear(); }
                     refresh();
                 });

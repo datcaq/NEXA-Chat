@@ -193,14 +193,19 @@ public final class LocalAttachmentPanel extends LinearLayout
         render();
         try {
             if (kind == LocalAttachment.Kind.FILE) {
-                document.launch(new String[]{"*/*"});
+                document.launch(new String[]{"image/png","image/jpeg","video/mp4","application/pdf"});
             } else {
                 var filter = kind == LocalAttachment.Kind.IMAGE
                         ? ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE
                         : ActivityResultContracts.PickVisualMedia.VideoOnly.INSTANCE;
-                visual.launch(new PickVisualMediaRequest.Builder().setMediaType(filter).build());
+                try {
+                    visual.launch(new PickVisualMediaRequest.Builder().setMediaType(filter).build());
+                } catch (ActivityNotFoundException | SecurityException missing) {
+                    document.launch(kind == LocalAttachment.Kind.IMAGE
+                            ? new String[]{"image/jpeg", "image/png"} : new String[]{"video/mp4"});
+                }
             }
-        } catch (ActivityNotFoundException | IllegalStateException unavailable) {
+        } catch (ActivityNotFoundException | IllegalStateException | SecurityException unavailable) {
             picking = null;
             selection.finish(selection.begin(), null);
             render();

@@ -49,6 +49,10 @@ public final class QrInvitationAdapter implements AutoCloseable {
         this.clock = clock;
     }
 
+    public boolean availableFor(Scope expected) {
+        return owner.equals(expected) && available();
+    }
+
     public boolean available() {
         if (!owner.equals(live.get())) close();
         if (closed || verifier == null || !verifier.identityEnabled(owner)) {

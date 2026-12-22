@@ -13,6 +13,16 @@ public final class CallLifecycleCoordinator extends ViewModel implements Default
     private SessionRepository.Subscription watch;
     private LifecycleOwner owner;
 
+    public static DirectCall.Timer policyTimer(){
+        return new DirectCall.Timer(){
+            public Runnable schedule(Runnable task){return timeout(CallChannel.RING_MS).schedule(task);}
+            public Runnable schedule(CallStateMachine.State phase,Runnable task){
+                return phase==CallStateMachine.State.RECONNECTING
+                        ? timeout(CallChannel.REPLAY_MS).schedule(task) : schedule(task);
+            }
+        };
+    }
+
     public static DirectCall.Timer timeout(long milliseconds) {
         if (milliseconds <= 0) throw new IllegalArgumentException();
         Handler main = new Handler(Looper.getMainLooper());
@@ -69,7 +79,12 @@ public final class CallLifecycleCoordinator extends ViewModel implements Default
                 && owner.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED));
     }
 
-    @Override public void onResume(LifecycleOwner source) { if (source == owner) update(); }
+    @Override public void onResume(LifecycleOwner source) {
+        if(source==owner) {
+            if(call!=null) call.permissionsChanged();
+            update();
+        }
+    }
     @Override public void onPause(LifecycleOwner source) {
         if (source == owner && call != null) call.foreground(false);
     }

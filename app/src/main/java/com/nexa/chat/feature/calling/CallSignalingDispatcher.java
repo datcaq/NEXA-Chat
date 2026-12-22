@@ -49,6 +49,12 @@ public final class CallSignalingDispatcher implements CallSignalingPort, AutoClo
         writer = java.util.Objects.requireNonNull(negotiatedWriter);
     }
 
+    public boolean busy(){ return !closed && call!=null && call.active(); }
+    boolean finished(){ return closed || call==null || call.terminal(); }
+    void disconnected(CallAdmission owner){
+        if(!finished() && call.scope==owner) call.disconnected();
+    }
+
     boolean bind(DirectCall next) {
         if (closed || writer == OFF || !next.scope.valid() || call != null && !call.terminal()
                 || admitted.size() >= 1024 || !admitted.add(next.id())) return false;
@@ -59,7 +65,9 @@ public final class CallSignalingDispatcher implements CallSignalingPort, AutoClo
 
     @Override public boolean send(CallAdmission admission, UUID operation, Kind kind,
                                   String sdp, IceCandidateQueue.Candidate candidate) {
-        return call != null && call.scope == admission && admission.valid()
+        return !closed && call != null && call.scope == admission && admission.valid()
+                && operation!=null && kind!=null && kind!=Kind.JOIN && kind!=Kind.LEAVE
+                && (!call.terminal() || kind==Kind.CANCEL || kind==Kind.HANGUP || kind==Kind.REJECT)
                 && writer.send(admission, operation, kind, sdp, candidate);
     }
 
