@@ -64,6 +64,13 @@ final class IsolatedSfu {
     }catch(JOSEException error){throw UNAVAILABLE.failure();}
   }
   record Input(UUID operationId,UUID callId,Action action,Mode mode){}
+  @GetMapping("/api/v1/groups/{room}/calls")
+  ResponseEntity<?> invitation(Authentication auth,@PathVariable UUID room,@RequestHeader("X-Membership-Period") UUID period,
+      @RequestHeader("X-Visibility-Revision") long revision) {
+    var result=calls.admitted(auth,new Binding(room,period,revision),calls.ledger()::groupInvitation);
+    return ok(Map.of("callId",result.id(),"state",result.state(),"mode",result.mode(),"revision",result.revision()));
+  }
+
   @PostMapping("/api/v1/groups/{room}/calls")
   ResponseEntity<?> change(Authentication auth,@PathVariable UUID room,@RequestHeader("X-Membership-Period") UUID period,
       @RequestHeader("X-Visibility-Revision") long revision,@RequestBody Input body){

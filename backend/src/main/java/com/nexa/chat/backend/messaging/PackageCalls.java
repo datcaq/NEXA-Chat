@@ -201,6 +201,34 @@ class PackageCalls {
           before==null?null:java.sql.Timestamp.from(before),tie,limit);
     }
 
+    // Pull reconciliation only. This is neither a participant reservation nor an SFU lease.
+    Snapshot groupInvitation(Actor actor) {
+      if (!actor.group()) throw NOT_FOUND.failure();
+      UUID room = actor.binding().room();
+      lock(room);
+      if (!current(actor)) throw NOT_FOUND.failure();
+      var call = db.query("""
+          select c.* from p2_call c where c.room=? and c.lane='GROUP' and c.ended is null
+          and not exists(select from p2_group_closures where conversation_id=c.room)
+          and not exists(select from p2_participant p where p.call_id=c.id and p.actor=?
+            and (p.departed is not null or p.session_id<>? or p.lineage<>? or p.visibility<>?))
+          """, READ, room, actor.user(), actor.session(), actor.binding().lineage(), actor.binding().visibility())
+          .stream().findFirst().orElseThrow(NOT_FOUND::failure);
+      requireInitiator(actor, call.id());
+      return call;
+    }
+
+    void requireInitiator(Actor actor, UUID id) {
+      var initiator=db.query("""
+          select p.actor,p.session_id,p.lineage,p.visibility from p2_participant p
+          join p2_call c on c.id=p.call_id and c.initiator=p.actor
+          where c.id=? and c.room=? and p.departed is null
+          """,(rs,n)->new Actor(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),
+              new Binding(actor.binding().room(),rs.getObject(3,UUID.class),rs.getLong(4)),actor.group()),
+          id, actor.binding().room()).stream().findFirst().orElseThrow(NOT_FOUND::failure);
+      if(!current(initiator)) throw NOT_FOUND.failure();
+    }
+
     Snapshot apply(Actor actor,Command cmd,int seconds) {
       var b=actor.binding();
       lock(b.room());
@@ -232,13 +260,7 @@ class PackageCalls {
             id,b.room(),cmd.mode().name()).stream().findFirst().orElseThrow(NOT_FOUND::failure);
         boolean owner=actor.user().equals(db.queryForObject("select initiator from p2_call where id=?",UUID.class,id));
         if (!owner && (cmd.action()==Action.ACCEPT || cmd.action()==Action.JOIN)) {
-          var initiator=db.query("""
-              select p.actor,p.session_id,p.lineage,p.visibility from p2_participant p
-              join p2_call c on c.id=p.call_id and c.initiator=p.actor
-              where c.id=? and p.departed is null
-              """,(rs,n)->new Actor(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),
-                  new Binding(b.room(),rs.getObject(3,UUID.class),rs.getLong(4)),actor.group()),id).stream().findFirst().orElseThrow(NOT_FOUND::failure);
-          if(!current(initiator)) throw NOT_FOUND.failure();
+          requireInitiator(actor, id);
         }
         var matches=db.queryForList("""
             select session_id=? and lineage=? and visibility=? and departed is null
