@@ -1,0 +1,164 @@
+package com.nexa.chat.feature.calling
+
+import com.nexa.chat.BuildConfig
+import com.nexa.chat.feature.auth.session.ForegroundAuthSession
+import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Type
+import com.nexa.chat.feature.messaging.inbox.ReadCursorClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.annotation.MainThread
+import io.livekit.android.ConnectOptions
+import io.livekit.android.LiveKit
+import io.livekit.android.room.Room
+import io.livekit.android.room.track.LocalVideoTrack
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.UUID
+
+/** One foreground GROUP membership. Host closes this binding on logout, removal or admission change. */
+@MainThread
+class GroupCalling internal constructor(context: Context, private val api: GroupSfuHttp,
+                   private val mode: GroupSfuHttp.Mode,
+                   private val createRoom: (Context) -> Room = { LiveKit.create(it) }) : AutoCloseable {
+    companion object {
+        /** Bind only from a foreground GROUP with a verified session and an advertised premium socket. */
+        @JvmStatic
+        fun bind(context: Context, reader: ReadCursorClient, auth: ForegroundAuthSession,
+                 template: OkHttpClient, mode: GroupSfuHttp.Mode): GroupCalling? {
+            if (!BuildConfig.STAGE_CALLING || BuildConfig.CALL_SFU.isEmpty() ||
+                BuildConfig.AUTH_BASE_URL.isEmpty() || !reader.premiumSocket()) return null
+            val chat = reader.admission() ?: return null
+            if (chat.type != Type.GROUP) return null
+            val session = chat.session
+            val account = session.account()
+            val epoch = session.epoch()
+            if (auth.serverSessionId(account, epoch).orElse(null) != session.sessionId()) return null
+            val api = GroupSfuHttp(chat, reader::currentAdmission, BuildConfig.AUTH_BASE_URL.toHttpUrl(),
+                auth.scopedHttpClient(template, account, epoch))
+            return GroupCalling(context, api, mode)
+        }
+    }
+
+    private val app = context.applicationContext
+    private val serial = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var id: UUID? = null
+    private var host = false
+    private var accepted = false
+    private var active: Room? = null
+
+    private fun authorized() {
+        check(scope.isActive && api.currentBinding())
+    }
+
+    private fun permission(name: String) {
+        authorized()
+        check(app.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED)
+    }
+
+    private suspend fun change(action: GroupSfuHttp.Action, call: UUID?) =
+        withContext(Dispatchers.IO) { api.mutate(action, mode, UUID.randomUUID(), call) }
+
+    suspend fun invite(): UUID = serial.withLock {
+        authorized()
+        check(id == null)
+        val result = change(GroupSfuHttp.Action.INVITE, null)
+        authorized()
+        host = true
+        id = result.call
+        result.call
+    }
+
+    suspend fun accept(call: UUID): Room = serial.withLock {
+        authorized()
+        check(id == null)
+        val result = change(GroupSfuHttp.Action.JOIN, call)
+        check(result.state == "ACCEPTED")
+        id = result.call
+        connect()
+    }
+
+    /** Host calls after authorized acceptance. Re-entry always obtains a new one-use admission. */
+    suspend fun enter(): Room = serial.withLock { connect() }
+
+    private suspend fun connect(): Room {
+        authorized()
+        val call = checkNotNull(id)
+        releaseRoom()
+        val lease = withContext(Dispatchers.IO) { api.admission(call) }
+        accepted = true
+        try {
+            authorized()
+            val room = createRoom(app)
+            active = room
+            scope.launch {
+                while (isActive && active === room) {
+                    if (!api.currentBinding()) { close(); break }
+                    delay(200)
+                }
+            }
+            var job: Deferred<Unit>? = null
+            lease.consume { url, token, _ ->
+                job = scope.async {
+                    withTimeout(15000) {
+                        room.connect(url, token, ConnectOptions(singlePeerConnection = false, autoSubscribe = true))
+                    }
+                }
+            }
+            checkNotNull(job).await()
+            authorized()
+            return room
+        } catch (failure: Throwable) {
+            releaseRoom()
+            throw failure
+        } finally { lease.close() }
+    }
+
+    suspend fun microphone(enabled: Boolean) = serial.withLock {
+        authorized()
+        if (enabled) permission(Manifest.permission.RECORD_AUDIO)
+        checkNotNull(active).localParticipant.setMicrophoneEnabled(enabled)
+    }
+
+    suspend fun camera(enabled: Boolean) = serial.withLock {
+        authorized()
+        check(mode == GroupSfuHttp.Mode.VIDEO)
+        if (enabled) permission(Manifest.permission.CAMERA)
+        checkNotNull(active).localParticipant.setCameraEnabled(enabled)
+    }
+
+    fun flip() {
+        permission(Manifest.permission.CAMERA)
+        checkNotNull(active).localParticipant.trackPublications.values
+            .mapNotNull { it.track as? LocalVideoTrack }.first().switchCamera()
+    }
+
+    suspend fun end() = serial.withLock {
+        val action = when {
+            !host -> GroupSfuHttp.Action.LEAVE
+            accepted -> GroupSfuHttp.Action.HANGUP
+            else -> GroupSfuHttp.Action.CANCEL
+        }
+        val call = id
+        releaseRoom()
+        try {
+            if (call != null && api.currentBinding()) change(action, call)
+        } finally { close() }
+    }
+
+    private fun releaseRoom() {
+        val room = active ?: return
+        active = null
+        try { room.disconnect() } finally { room.release() }
+    }
+
+    override fun close() {
+        scope.cancel()
+        api.close()
+        releaseRoom()
+    }
+}

@@ -41,6 +41,10 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
     private EndReason reason = EndReason.NORMAL;
     EndReason endReason() { return reason; }
     private boolean micOn;
+    private boolean captureOnConnect;
+
+    // Only the foreground factory opts in following an explicit start or accept.
+    void captureOnConnect() { captureOnConnect = true; }
     private long connectedAt;
     void observe(Runnable listener) { changed = listener; }
     boolean muted() { return !micOn; }
@@ -201,7 +205,13 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
     }
 
     private void checkConnected() {
-        if (connected && remoteSet && localSet) move(CONNECTED);
+        if (connected && remoteSet && localSet && move(CONNECTED) && captureOnConnect) {
+            captureOnConnect = false;
+            if (foreground && active()) {
+                microphone(true);
+                if (scope.video) camera(true);
+            }
+        }
     }
     @Override public void connected() { if (started && active()) { connected = true; checkConnected(); } }
     @Override public void disconnected() {
@@ -217,6 +227,7 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
 
     void foreground(boolean value) {
         foreground = value;
+        if (!value) captureOnConnect = false;
         if (!value && started && active()) stopMedia();
     }
 

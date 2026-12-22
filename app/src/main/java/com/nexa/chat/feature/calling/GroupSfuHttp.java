@@ -8,7 +8,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import okhttp3.*;
 
-/** One serial worker per disposable authenticated GROUP binding. No SDK or public discovery. */
+/** One serial worker per authenticated GROUP binding. No SDK or public discovery. */
 public final class GroupSfuHttp implements AutoCloseable {
     public enum Action { INVITE, JOIN, LEAVE, HANGUP, CANCEL }
     public enum Mode { VOICE, VIDEO }
@@ -33,7 +33,7 @@ public final class GroupSfuHttp implements AutoCloseable {
         private final long deadline;
         private String token;
         private Lease(UUID call,JsonObject o,long start,long date) {
-            require(o.size()==5 && URL.equals(text(o,"url")));
+            require(o.size()==5 && endpoint.equals(text(o,"url")));
             room=id(o,"room"); participant=id(o,"participant");
             require(call.equals(room));
             long ttl=number(o,"expires")-date-1000;
@@ -46,10 +46,11 @@ public final class GroupSfuHttp implements AutoCloseable {
             require(token!=null && android.os.SystemClock.elapsedRealtime()<deadline);
             String secret=token;
             token=null;
-            consumer.connect(URL,secret,participant);
+            consumer.connect(endpoint,secret,participant);
         }
         @Override public synchronized void close(){token=null;}
     }
+    private final String endpoint;
     static final String URL="wss://nexa-stage.test:446";
     private final ChatAdmission owner;
     private final Supplier<ChatAdmission> current;
@@ -58,8 +59,12 @@ public final class GroupSfuHttp implements AutoCloseable {
     private volatile boolean closed;
     private volatile Lease last;
     public GroupSfuHttp(ChatAdmission owner,Supplier<ChatAdmission> current,HttpUrl origin,OkHttpClient authenticated){
-        require(owner.type==Type.GROUP && origin.isHttps() && (origin.host().equals("127.0.0.1")
-                ||origin.host().equals("10.0.2.2")) && (origin.port()==36444 || origin.port()==36445));
+        boolean lab=com.nexa.chat.BuildConfig.DEBUG && (origin.host().equals("127.0.0.1")
+                ||origin.host().equals("10.0.2.2")) && (origin.port()==36444 || origin.port()==36445);
+        require(owner.type==Type.GROUP && origin.isHttps() && (lab || com.nexa.chat.BuildConfig.STAGE_CALLING
+                && origin.equals(HttpUrl.get(com.nexa.chat.BuildConfig.AUTH_BASE_URL))));
+        endpoint=lab ? URL : com.nexa.chat.BuildConfig.CALL_SFU;
+        require(endpoint.startsWith("wss://"));
         this.owner=owner;this.current=current;
         client=authenticated.newBuilder().followRedirects(false).retryOnConnectionFailure(false).build();
         base=origin.resolve("/api/v1/groups/"+owner.conversation+"/calls");
@@ -76,6 +81,7 @@ public final class GroupSfuHttp implements AutoCloseable {
         require(o.get(name).toString().matches("0|[1-9][0-9]{0,18}"));
         return Long.parseLong(o.get(name).getAsString());
     }
+    public boolean currentBinding(){return !closed && current.get()==owner;}
     private void check(){
         if(closed||current.get()!=owner){close(); throw new IllegalStateException("Retired GROUP binding");}
     }

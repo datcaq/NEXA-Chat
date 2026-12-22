@@ -28,6 +28,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     private final Handler owner = new Handler(Looper.getMainLooper());
     private final ForegroundAuthSession auth;
     private final com.nexa.chat.feature.calling.CallController calls;
+    private final com.nexa.chat.feature.calling.ConversationCalls roomCalls;
     private final UUID user;
     private final UUID epoch;
     private final UUID peer;
@@ -154,12 +155,12 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         this.user = user;
         this.epoch = epoch;
         this.peer = peer;
-        // No TV3 public signaling capability yet. A missing factory never requests device permissions.
+        roomCalls = com.nexa.chat.feature.calling.CallProvider.create(peer);
         calls = new com.nexa.chat.feature.calling.CallController(this::current,
                 proposed -> presentationReady() && admission.permitsCall(proposed.chat)
                         && proposed.participants.contains(peer)
                         && auth.serverSessionId(user, epoch).filter(proposed.chat.session.sessionId()::equals).isPresent(),
-                null, auth);
+                roomCalls, auth);
         base = HttpUrl.get(origin);
         if (!base.isHttps() || base.query() != null || base.fragment() != null
                 || !base.username().isEmpty() || !base.password().isEmpty()) {
@@ -171,6 +172,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
     }
 
     com.nexa.chat.ui.CallPanel.Port callPanel(androidx.appcompat.app.AppCompatActivity host, String title) {
+        if (roomCalls != null) roomCalls.attach(host.getApplicationContext(), calls);
         return calls.bind(host, title);
     }
 
@@ -209,19 +211,27 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         rows.clear();
         state = DirectRealtimeClient.State.CONNECTING;
         var request = DirectAdmissionHttp.open(base, peer);
-        opening = auth.scopedHttpClient(template, user, epoch).newCall(request);
+        var scoped = auth.scopedHttpClient(template, user, epoch);
+        opening = scoped.newCall(request);
         var requestCall = opening;
         publish();
         if (!current() || opening != requestCall) return;
         requestCall.enqueue(new Callback() {
             @Override public void onFailure(Call call, IOException error) {
-                owner.post(() -> finishOpen(call, null));
+                owner.post(() -> {
+                    if (!current() || opening != call) return;
+                    finishOpen(call, null, null);
+                    // Only a failed transport during reconnect may retry OPEN. Never replay SEND or lease.
+                    if (current() && attempts > 0 && attempts < 3 && opening == null)
+                        owner.postDelayed(reconnect, 1000L << attempts++);
+                });
             }
 
             @Override public void onResponse(Call call, Response response) {
                 try (Response owned = response) {
                     String body = DirectAdmissionHttp.success(owned);
-                    owner.post(() -> finishOpen(call, body));
+                    var scope = roomCalls == null || body == null ? null : resolveCalls(scoped, body);
+                    owner.post(() -> finishOpen(call, body, scope));
                 } catch (IOException failed) {
                     onFailure(call, failed);
                 }
@@ -229,7 +239,19 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         });
     }
 
-    private void finishOpen(Call call, String body) {
+    // A failed optional capability lookup must not grant calling or prevent legacy messaging.
+    private com.nexa.chat.feature.messaging.advanced.ChatAdmission resolveCalls(OkHttpClient scoped, String body) {
+        try {
+            var opened = new DirectAdmissionHttp(body, peer);
+            var sid = auth.serverSessionId(user, epoch).orElseThrow(IllegalStateException::new);
+            return CallDiscovery.resolve(scoped, base, opened,
+                    new com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope(user, epoch, sid));
+        } catch (IOException | RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    private void finishOpen(Call call, String body, com.nexa.chat.feature.messaging.advanced.ChatAdmission callScope) {
         if (!current() || opening != call) return;
         opening = null;
         if (body == null) {
@@ -262,6 +284,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                 @Override public void onState(DirectRealtimeClient.State updated) {
                     if (!accepted.accepts()) return;
                     state = updated;
+                    if (updated == DirectRealtimeClient.State.CLOSED) { close(); return; }
                     if (updated == DirectRealtimeClient.State.CONNECTING) rows.clear();
                     if (updated == DirectRealtimeClient.State.READY) {
                         if (reader != null) reader.negotiatedServing();
@@ -326,6 +349,11 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
                     && reader.admission() != null
                     && Long.toString(reader.admission().visibility).equals(visibility);
             transport.servingPremium = reader != null && reader.premiumSocket();
+            if (callScope != null && transport.tools == null && accepted.permitsCall(callScope)
+                    && auth.serverSessionId(user, epoch).filter(callScope.session.sessionId()::equals).isPresent()) {
+                transport.roomCalls = roomCalls;
+                transport.callScope = callScope;
+            } else if (roomCalls != null) roomCalls.disconnected(false);
             transport.connect();
         } catch (IllegalArgumentException malformed) {
             state = DirectRealtimeClient.State.RECOVERY_REQUIRED;
@@ -493,6 +521,7 @@ public final class DirectChatViewModel extends ViewModel implements AutoCloseabl
         owner.removeCallbacks(mediaUpdated);
         refreshBadge = () -> {};
         calls.close();
+        if (roomCalls != null) roomCalls.disconnected(false);
         retireReader();
         scope.close();
         owner.removeCallbacks(reconnect);

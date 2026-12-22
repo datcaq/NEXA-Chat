@@ -57,6 +57,7 @@ public final class LocalAttachmentPanel extends LinearLayout
         render();
         return client -> {
             var file = result.metadata;
+            file.requireUploadable();
             var input = resolver.openInputStream(result.uri);
             if (input == null) throw new IOException("Attachment unavailable");
             return client.prepareBound(AttachmentMetadata.Kind.valueOf(file.kind.name()),
@@ -237,10 +238,12 @@ public final class LocalAttachmentPanel extends LinearLayout
         var resolver = host.getApplicationContext().getContentResolver();
         var main = new Handler(Looper.getMainLooper());
         var target = new WeakReference<>(this);
+        boolean strict = com.nexa.chat.BuildConfig.STAGE_MEDIA;
         task = reader.submit(() -> {
             LocalAttachmentReader.Result result;
             try {
                 result = LocalAttachmentReader.read(resolver, uri, kind, signal);
+                if (strict) result.metadata.requireUploadable();
             } catch (IOException | RuntimeException unavailable) {
                 result = null;
             }

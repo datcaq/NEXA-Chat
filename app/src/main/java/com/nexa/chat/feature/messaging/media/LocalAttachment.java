@@ -36,6 +36,14 @@ final class LocalAttachment {
         throw new IOException("Unsupported attachment");
     }
 
+    void requireUploadable() throws IOException {
+        var policy = AttachmentMetadata.Kind.valueOf(kind.name());
+        if (!policy.accepts(mime) || size != null && (size <= 0 || size > policy.maxBytes))
+            throw new IOException("Unsupported attachment type or size");
+        try { AttachmentMetadata.encodeFilename(name); }
+        catch (IllegalArgumentException invalid) { throw new IOException("Invalid attachment name", invalid); }
+    }
+
     boolean matchesPicker() {
         if (kind == Kind.FILE || mime == null || mime.equals("application/octet-stream")) return true;
         return mime.startsWith(kind == Kind.IMAGE ? "image/" : "video/");

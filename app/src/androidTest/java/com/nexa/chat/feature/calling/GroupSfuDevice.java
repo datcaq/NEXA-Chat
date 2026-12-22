@@ -24,6 +24,13 @@ public final class GroupSfuDevice {
                               Scope b,HttpUrl two,OkHttpClient second,JsonObject right,
                               Retirement cut,Retirement disband,boolean logout)throws Exception{
         try(var x=client(a,one,first,left);var y=client(b,two,second,right)){
+            if (bare != null && "true".equals(androidx.test.platform.app.InstrumentationRegistry
+                    .getArguments().getString("tv2GroupHost"))) {
+                try (var caller = client(a,one,first,left); var guest = client(b,two,second,right)) {
+                    Class.forName("com.nexa.chat.feature.calling.NativeGroup").getMethod("hostFlow",
+                            OkHttpClient.class,GroupSfuHttp.class,GroupSfuHttp.class).invoke(null,bare,caller,guest);
+                }
+            }
             UUID call=x.mutate(INVITE,VOICE,UUID.randomUUID(),null).call;
             assertEquals("ACCEPTED",y.mutate(JOIN,VOICE,UUID.randomUUID(),call).state);
             try(var host=x.admission(call);var member=y.admission(call)){

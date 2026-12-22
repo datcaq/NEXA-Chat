@@ -8,6 +8,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.Test;
 
 public class LocalAttachmentTest {
+    @Test public void transferRequiresSupportedMetadataAndBounds() throws Exception {
+        new LocalAttachment(LocalAttachment.Kind.IMAGE, "a.png", 8388608L, "IMAGE/PNG").requireUploadable();
+        new LocalAttachment(LocalAttachment.Kind.FILE, "a.pdf", null, "application/pdf").requireUploadable();
+        new LocalAttachment(LocalAttachment.Kind.VIDEO, "v.mp4", 33554432L, "video/mp4").requireUploadable();
+        for (var item : new LocalAttachment[]{
+                new LocalAttachment(LocalAttachment.Kind.IMAGE, "a.png", 8388609L, "image/png"),
+                new LocalAttachment(LocalAttachment.Kind.FILE, "a.pdf", 0L, "application/pdf"),
+                new LocalAttachment(LocalAttachment.Kind.FILE, "../a.pdf", 5L, "application/pdf"),
+                new LocalAttachment(LocalAttachment.Kind.FILE, "a.pdf", 5L, "text/plain"),
+                new LocalAttachment(LocalAttachment.Kind.VIDEO, "a.mp4", 1L, null)})
+            assertThrows(IOException.class, item::requireUploadable);
+    }
+
     @Test public void imageSelectionPublishesLocalMetadata() {
         var item = new LocalAttachment(LocalAttachment.Kind.IMAGE, "image.png", 24L, " IMAGE/PNG ");
         assertEquals("image/png", item.mime);
