@@ -25,6 +25,7 @@ import static org.junit.Assert.*;
 
 /** Explicit, one-use input from a private disposable runner. No default network activity. */
 public class GroupLifecycleExecutableTest {
+    private static final String OFFICIAL_JAR = "75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d";
     private static final String GROUPS="/api/v1/groups";
     private static final MediaType JSON=MediaType.get("application/json");
     private static final String TAG="NexaGroupEvidence";
@@ -215,7 +216,7 @@ public class GroupLifecycleExecutableTest {
         boolean checkDirect="true".equals(args.getString("tv2Direct"));
         String mode=args.getString("tv2Mode","");
         if("finalProof".equals(mode)){
-            assertEquals("95d9348a1d4be24c3f2833cdaa54205ec179b7c46d84a6e7abeb0ef650362fce",release);
+            assertEquals(OFFICIAL_JAR,release);
             proofs(client,cfg,release);return;
         }
         boolean reverse="reverse".equals(mode) || "receipts".equals(mode);
@@ -224,7 +225,7 @@ public class GroupLifecycleExecutableTest {
             Client b=new Client(reverse ? 36444 : 36445,client,cfg.getAsJsonObject("b"),release)){
             assertNotEquals(a.scope.account(),b.scope.account());
             if(mode.equals("finalRemove")||mode.equals("finalGroupLogout")||mode.equals("unifiedRemove")||mode.equals("unifiedGroupLogout")){
-                assertEquals(mode.startsWith("final")?"95d9348a1d4be24c3f2833cdaa54205ec179b7c46d84a6e7abeb0ef650362fce":"b4aa8207d57a443a8a20d6ce9e591d20f24977993db3c9287a3c593f3862e51b",release);
+                assertEquals(mode.startsWith("final")?OFFICIAL_JAR:"b4aa8207d57a443a8a20d6ce9e591d20f24977993db3c9287a3c593f3862e51b",release);
                 UUID room=create(a);
                 join(a,b,room);
                 var first=inboxItem(a,room);
@@ -240,7 +241,7 @@ public class GroupLifecycleExecutableTest {
                 return;
             }
             if(mode.matches("unified(Direct|Timeout|Logout|Block|Account|Group)")||mode.equals("finalGroup")){
-                assertEquals(mode.startsWith("final")?"95d9348a1d4be24c3f2833cdaa54205ec179b7c46d84a6e7abeb0ef650362fce":"b4aa8207d57a443a8a20d6ce9e591d20f24977993db3c9287a3c593f3862e51b",release);
+                assertEquals(mode.startsWith("final")?OFFICIAL_JAR:"b4aa8207d57a443a8a20d6ce9e591d20f24977993db3c9287a3c593f3862e51b",release);
 
                 if(mode.equals("finalGroup")||mode.equals("unifiedGroup")||mode.equals("unifiedAccount")){
                     try(Client c=new Client(36444,client,cfg.getAsJsonObject("c"),release)){
@@ -450,7 +451,7 @@ public class GroupLifecycleExecutableTest {
             }
             if(mode.matches("final(Fresh|Relay)")||"p2LocalMedia".equals(mode)||mode.matches("p2(Calls|Voice|Block|Negative|Logout|Network)")){
                 boolean calls=!"p2LocalMedia".equals(mode);
-                if(mode.matches("final(Fresh|Relay)"))assertEquals("95d9348a1d4be24c3f2833cdaa54205ec179b7c46d84a6e7abeb0ef650362fce",release);
+                if(mode.matches("final(Fresh|Relay)"))assertEquals(OFFICIAL_JAR,release);
                 else if(calls)assertEquals("693533ea380d135b8ee2a411c40df205b04392c0974a4e0efd887c972ba7c225",release);
                 else
                 assertEquals("36d1d3f4eb466256b53cdccc1dec5f47999440cb7053168fa0a20e5f448dd019",release);

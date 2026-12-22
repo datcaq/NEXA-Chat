@@ -63,6 +63,29 @@ class GroupCalling internal constructor(context: Context, private val api: Group
     private suspend fun change(action: GroupSfuHttp.Action, call: UUID?) =
         withContext(Dispatchers.IO) { api.mutate(action, mode, UUID.randomUUID(), call) }
 
+    /** One foreground refresh for a known membership. TV1 can use the returned mode before JOIN. */
+    suspend fun reconcile(): GroupSfuHttp.Invitation? = serial.withLock { currentCall() }
+
+    private suspend fun currentCall(): GroupSfuHttp.Invitation? {
+        authorized()
+        val current = try {
+            withContext(Dispatchers.IO) { api.currentCall() }
+        } catch (failure: Throwable) {
+            if (!api.currentBinding()) close()
+            throw failure
+        }
+        authorized()
+        if (id != null) {
+            if (current == null || current.call != id || current.mode != mode ||
+                (accepted && current.state != "ACCEPTED")) {
+                close()
+                return null
+            }
+            accepted = current.state == "ACCEPTED"
+        }
+        return current
+    }
+
     suspend fun invite(): UUID = serial.withLock {
         authorized()
         check(id == null)
@@ -76,9 +99,13 @@ class GroupCalling internal constructor(context: Context, private val api: Group
     suspend fun accept(call: UUID): Room = serial.withLock {
         authorized()
         check(id == null)
+        val invitation = checkNotNull(currentCall())
+        check(invitation.call == call && invitation.mode == mode)
         val result = change(GroupSfuHttp.Action.JOIN, call)
+        authorized()
         check(result.state == "ACCEPTED")
         id = result.call
+        accepted = true
         connect()
     }
 
@@ -88,6 +115,7 @@ class GroupCalling internal constructor(context: Context, private val api: Group
     private suspend fun connect(): Room {
         authorized()
         val call = checkNotNull(id)
+        check(currentCall()?.state == "ACCEPTED")
         releaseRoom()
         val lease = withContext(Dispatchers.IO) { api.admission(call) }
         accepted = true
@@ -138,14 +166,15 @@ class GroupCalling internal constructor(context: Context, private val api: Group
     }
 
     suspend fun end() = serial.withLock {
-        val action = when {
-            !host -> GroupSfuHttp.Action.LEAVE
-            accepted -> GroupSfuHttp.Action.HANGUP
-            else -> GroupSfuHttp.Action.CANCEL
-        }
-        val call = id
-        releaseRoom()
         try {
+            if (host && !accepted && id != null && api.currentBinding() && currentCall() == null) return@withLock
+            val action = when {
+                !host -> GroupSfuHttp.Action.LEAVE
+                accepted -> GroupSfuHttp.Action.HANGUP
+                else -> GroupSfuHttp.Action.CANCEL
+            }
+            val call = id
+            releaseRoom()
             if (call != null && api.currentBinding()) change(action, call)
         } finally { close() }
     }

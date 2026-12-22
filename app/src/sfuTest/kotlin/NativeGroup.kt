@@ -34,7 +34,13 @@ object NativeGroup {
             val y = endpoint(b)
             try {
                 val id = x.invite()
-                val guest = y.accept(id)
+                val invitation = checkNotNull(y.reconcile())
+                check(invitation.state == "RINGING" && invitation.mode == GroupSfuHttp.Mode.VIDEO)
+                check(invitation.call == id)
+                val guest = y.accept(invitation.call)
+                val joined = checkNotNull(x.reconcile())
+                check(joined.call == id && joined.state == "ACCEPTED" && joined.revision > invitation.revision)
+                Log.i("NativeGroup", "authenticated invitation and JOIN reconciled")
                 val host = x.enter()
                 withTimeout(12000) {
                     while (host.remoteParticipants.size != 1 || guest.remoteParticipants.size != 1) delay(100)

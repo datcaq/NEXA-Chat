@@ -12,6 +12,21 @@ import okhttp3.*;
 public final class GroupSfuHttp implements AutoCloseable {
     public enum Action { INVITE, JOIN, LEAVE, HANGUP, CANCEL }
     public enum Mode { VOICE, VIDEO }
+    /** Current visibility only. This is neither proof of participation nor a media lease. */
+    public static final class Invitation {
+        public final UUID call;
+        public final String state;
+        public final Mode mode;
+        public final long revision;
+        Invitation(JsonObject o) {
+            require(o.size()==4);
+            call=id(o,"callId");
+            mode=Mode.valueOf(text(o,"mode"));
+            state=text(o,"state");
+            revision=number(o,"revision");
+            require(revision>0 && ("RINGING".equals(state)||"ACCEPTED".equals(state)));
+        }
+    }
     public static final class Result {
         public final UUID call;
         public final String state;
@@ -87,15 +102,30 @@ public final class GroupSfuHttp implements AutoCloseable {
     }
     private Response execute(HttpUrl url,RequestBody body)throws IOException{
         check();
-        Request req=new Request.Builder().url(url).header("X-Membership-Period",owner.lineage.toString())
-                .header("X-Visibility-Revision",Long.toString(owner.visibility)).post(body).build();
-        Response response=client.newCall(req).execute();
+        Request.Builder req=new Request.Builder().url(url).header("X-Membership-Period",owner.lineage.toString())
+                .header("X-Visibility-Revision",Long.toString(owner.visibility));
+        if(body!=null)req.post(body);
+        else req.get().cacheControl(CacheControl.FORCE_NETWORK);
+        Response response=client.newCall(req.build()).execute();
         if(response.code()!=200){
             response.close();
-            if(response.code()==401||response.code()==404)close();
+            if(response.code()==401||response.code()==404&&body!=null)close();
             throw new Denied(response.code());
         }
         return response;
+    }
+    /** One authenticated GET for this known room. A concealed 404 discloses no reason. */
+    public Invitation currentCall() throws IOException {
+        try(var response=execute(base,null)){
+            var value=new Invitation(JsonParser.parseString(response.body().string()).getAsJsonObject());
+            check();
+            return value;
+        }catch(Denied denied){
+            if(denied.status!=404)throw denied;
+            drop();
+            check();
+            return null;
+        }
     }
     public Result mutate(Action action,Mode mode,UUID operation,UUID call)throws IOException{
         require((action==Action.INVITE)==(call==null));
