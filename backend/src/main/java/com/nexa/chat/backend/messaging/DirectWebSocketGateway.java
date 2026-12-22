@@ -1096,6 +1096,10 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
             if (item.completesSend()) sending.set(false);
           }
         }
+      } catch (DirectMessagingService.Rejected rejected) {
+        // Timeline admission calls the persistent policy directly, outside the REST mapper.
+        close(rejected.failure() == DirectMessagingService.Failure.UNAUTHENTICATED
+            ? CloseStatus.POLICY_VIOLATION : CloseStatus.SERVER_ERROR);
       } catch (IOException | RuntimeException failed) {
         close(CloseStatus.SERVER_ERROR);
       } finally {

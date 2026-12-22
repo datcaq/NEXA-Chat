@@ -113,11 +113,17 @@ def accept(retirement_only=False):
         data=two.request("POST",api+"auth/login",status,body={"phoneE164":number,"password":password})
         if status==200:values.extend([data["accessToken"],data["refreshToken"]])
         return data
+    subscribed=set()
     def observe(user,node):
         check(one.request("GET",api+"users/me",200,user)["id"]==actor)
         ws=websocket.create_connection("wss://"+node.origin.netloc+"/realtime",socket=node.tls(),timeout=16,
               subprotocols=["nexa.premium.v1"],suppress_origin=True,header={"Authorization":"Bearer "+user})
-        node.frame(ws,"connection.ready")
+        gen=node.frame(ws,"connection.ready")["connectionGeneration"]
+        if user in subscribed:
+            group=node.request("POST","/api/v1/groups",201,user,dict(name="Retirement",inviteeUserIds=[]),{"Idempotency-Key":str(uuid.uuid4())})
+            room=group["group"]["conversation"]["id"]
+            node.request("POST","/realtime/subscriptions",201,user,dict(conversationId=room),{"X-Realtime-Connection":gen,"X-Nexa-Retirement":"1"})
+            print("GROUP subscribed",node.origin.port)
         return ws,one.request("POST",api+"identity-codes",200,user)["opaque"]
     def retired(user,witness,deadline=None):
         nonlocal one
@@ -131,6 +137,7 @@ def accept(retirement_only=False):
         ws.settimeout(budget)
         ws.sock.settimeout(budget)
         opcode,data=ws.recv_data()
+        print("observed",opcode,int.from_bytes(data[:2],"big") if opcode==8 else None)
         check(opcode==websocket.ABNF.OPCODE_CLOSE and int.from_bytes(data[:2],"big")==1008)
         if deadline is not None:
             elapsed=time.monotonic()-deadline+12.5
@@ -167,6 +174,7 @@ def accept(retirement_only=False):
     step="phone"
     current=login(old,pw)
     user=current["accessToken"]
+    subscribed.add(user)
     witness=observe(user,two)
     peer=login(old,pw)["accessToken"]
     local=observe(peer,one)
