@@ -14,6 +14,17 @@ public class PremiumInboxWireTest {
 
     static final String ROW = "{\"conversationId\":\"00000000-0000-4000-8000-000000000001\",\"type\":\"DIRECT\",\"title\":null,\"avatarRef\":null,\"visibleUpdatedAt\":\"2026-12-18T00:00:00Z\",\"revision\":\"1\",\"visibilityRevision\":\"2\",\"directAuthorityId\":\"00000000-0000-4000-8000-000000000002\",\"membershipPeriod\":null,\"lastVisibleMessage\":{\"id\":\"00000000-0000-4000-8000-000000000003\",\"sequence\":\"1\",\"own\":false,\"senderDisplayName\":null,\"kind\":\"TEXT\",\"excerpt\":\"Xin chào\"},\"unreadCount\":null,\"readThrough\":null}";
     static String page(String row) { return "{\"items\":["+row+"],\"nextCursor\":null,\"snapshotRevision\":\"14474011154664524427946373126085988481658748083205070504932198000989141204999\"}"; }
+    @Test public void avatarRequiresExplicitNegotiationAndOpaqueReference() throws Exception {
+        var row = com.google.gson.JsonParser.parseString(ROW).getAsJsonObject();
+        String ref = "aB_-".repeat(16);
+        row.addProperty("avatarRef", ref);
+        invalid(page(row.toString()));
+        assertEquals(ref, PremiumInboxWire.page(page(row.toString()),true).rows.get(0).avatarRef());
+        for (String bad : new String[]{ref.substring(1), ref + "x", "https://example.invalid/"}) {
+            row.addProperty("avatarRef",bad);
+            assertThrows(IOException.class, () -> PremiumInboxWire.page(page(row.toString()),true));
+        }
+    }
     @Test public void closedServingShapesRejectExtraProperties() throws Exception {
         invalid(page(ROW).replace("\"items\"", "\"extra\":0,\"items\""));
         invalid(page(ROW.replace("\"title\"", "\"extra\":0,\"title\"")));

@@ -225,6 +225,7 @@ public final class CallProvider implements ConversationCalls {
             var event = JsonParser.parseString(raw).getAsJsonObject();
             if (!room.generation.toString().equals(event.get("connectionGeneration").getAsString())) return;
             String type = event.get("type").getAsString();
+            if (BuildConfig.DEBUG && "call.signal".equals(type)) android.util.Log.i("V4Calls", "signal received");
             if ("call.ready".equals(type)) {
                 if (room.ready != null || event.size() != 3
                         || !room.subscription.toString().equals(event.get("subscriptionId").getAsString())) return;
@@ -246,9 +247,11 @@ public final class CallProvider implements ConversationCalls {
                         discard();
                         return;
                     }
+                    if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "history validated");
                     long now = room.serverTime.getAsLong();
                     long until = SystemClock.elapsedRealtime() + Math.min(active.codec.remainingRingMillis(now),
                             Math.max(0L,active.noticeExpiry-now));
+                    if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "ring remaining " + (until - SystemClock.elapsedRealtime()));
                     room.incoming.foreground(true);
                     if (!active.call.confirmIncoming(() -> until - SystemClock.elapsedRealtime(), CallLifecycleCoordinator::timeout)
                             || room.incoming.invite(room.generation, active.call) != IncomingCallHost.Result.RINGING)
@@ -300,6 +303,7 @@ public final class CallProvider implements ConversationCalls {
             active.call.captureOnConnect();
             // A signal has no deadline. Recheck this call on the same authorized binding
             // before exposing it. CANCEL may already be queued ahead of the history response.
+            if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "invite scoped");
             active.awaitingInviteHistory = true;
             if (!active.wire.route(raw) || !room.send.test(active.codec.history())) discard();
         } catch (RuntimeException | LinkageError invalid) {
