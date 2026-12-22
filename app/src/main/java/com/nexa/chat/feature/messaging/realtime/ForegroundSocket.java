@@ -38,7 +38,7 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
     private SessionAlerts alerts;
     private Runnable invalidateInbox;
     private final Runnable deliver = () -> {
-        if (current() && resumed && invalidateInbox != null) invalidateInbox.run();
+        if (current() && resumed && room==null && invalidateInbox != null) invalidateInbox.run();
     };
     private final Runnable expire = () -> {
         if (!resumed && room == null) drop();
@@ -240,6 +240,12 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
                                 && o.has("kind") && o.get("kind").isJsonPrimitive()){
                             String kind=o.get("kind").getAsString();
                             if("SUMMARY_CHANGED".equals(kind)||"READ_ADVANCED".equals(kind))changed();
+                        }
+                        // TV2 hints only invalidate. TV1 owns the paginated, scoped REST read.
+                        if ("message.incoming".equals(type)) {
+                            if (handshake != null && PremiumEvents.negotiated(handshake)
+                                    && IncomingMessages.hint(o, generation, scope.account()) != null) changed();
+                            return;
                         }
                         if("call.incoming".equals(type)){
                             var event=new IncomingNotice(o);

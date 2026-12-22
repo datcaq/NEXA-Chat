@@ -28,7 +28,12 @@ public final class SessionAlerts implements AutoCloseable {
     private UUID activeRoom;
     void room(UUID id){
         activeRoom=id;
-        if(id!=null)cancel(id);
+        if(id!=null){
+            cancel(id);
+            main.removeCallbacks(check);
+            main.removeCallbacks(query);
+            inbox.invalidate();
+        } else if (foreground && !closed) changed();
     }
     private Runnable refreshView;
     private boolean foreground;
@@ -77,7 +82,7 @@ public final class SessionAlerts implements AutoCloseable {
         main.postDelayed(query,300);
     }
     private void refresh(){
-        if(!closed&&live.getAsBoolean()){
+        if(!closed&&activeRoom==null&&live.getAsBoolean()){
             inbox.refresh(Filter.ALL,false);
             if(foreground){
                 main.removeCallbacks(check);
@@ -139,7 +144,8 @@ public final class SessionAlerts implements AutoCloseable {
                     ||!Objects.equals(a.lastVisibleMessage()==null?null:a.lastVisibleMessage().messageId(),
                             b.lastVisibleMessage()==null?null:b.lastVisibleMessage().messageId()))changed=true;
         }
-        if(seeded&&changed&&foreground&&refreshView!=null)refreshView.run();
+        // An interrupted room fetch can leave the list older than our initial snapshot.
+        if(changed&&foreground&&refreshView!=null)refreshView.run();
         for(UUID id:previous.keySet())if(!next.containsKey(id))cancel(id);
         previous.clear();previous.putAll(next);seeded=true;
     }
