@@ -17,7 +17,7 @@ cmdline=['docker','run','--rm','--network',project+'_relay','-i',
 cut="--cut-proxy" in sys.argv
 def interrupt():
     assert __debug__ and config["services"]["app"]["environment"]["NEXA_PACKAGE2_ISOLATED"]=="true"
-    import re,os
+    import re,os,ssl
     if os.getenv("DOCKER_HOST") or not re.fullmatch("nexa-day7-p0serv-[a-f0-9]{12}",project):
         raise RuntimeError("local lab required")
     name=project+"-proxy-1"
@@ -29,7 +29,7 @@ def interrupt():
             try:
                 node.tls().close()
                 break
-            except (ConnectionError,TimeoutError):
+            except (ConnectionError,TimeoutError,ssl.SSLEOFError):
                 if time.monotonic()>=end:raise
     print("proxy restarted, TLS verified")
 previous=None

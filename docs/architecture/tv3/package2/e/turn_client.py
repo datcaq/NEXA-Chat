@@ -39,6 +39,17 @@ async def check():
             pc=RTCPeerConnection(RTCConfiguration(iceServers=servers,bundlePolicy=RTCBundlePolicy.MAX_BUNDLE))
             pc.addTrack(AudioStreamTrack())
             pc.addTrack(VideoStreamTrack())
+            if relayed:
+                # Remote SDP filtering alone leaves host sockets in aioice's local
+                # checklist. Gather TURN transports only for this peer instance.
+                ice=pc.getTransceivers()[0].sender.transport.transport._connection
+                assert ice.turn_server and not ice.local_candidates
+                gather=ice.get_component_candidates
+                async def relay_candidates(component,addresses,timeout=5):
+                    candidates=await gather(component=component,addresses=[],timeout=timeout)
+                    assert candidates and all(c.type=="relay" for c in candidates)
+                    return candidates
+                ice.get_component_candidates=relay_candidates
             return pc
         left,right=new(),new()
         async def signal(sender,recipient,desc):
@@ -51,10 +62,11 @@ async def check():
                 print("SDP "+json.dumps("\r\n".join(lines)+"\r\n"),flush=True)
                 lines=json.loads(sys.stdin.readline()).splitlines()
             await recipient.setRemoteDescription(RTCSessionDescription(sdp="\r\n".join(lines)+"\r\n",type=desc.type))
-        async def decode(track):
+        async def decode(index,track):
             first=await track.recv()
             second=await track.recv()
-            print('decode',track.kind,file=sys.stderr)
+            print('decoded',index,track.kind,'frames',2,'samples' if track.kind=='audio' else 'pixels',
+                  first.samples+second.samples if track.kind=='audio' else first.width*first.height,file=sys.stderr)
             assert second.pts>first.pts
             if track.kind=="audio": assert first.samples>0
             else: assert first.width>0 and first.height>0
@@ -65,14 +77,17 @@ async def check():
             received=[r.track for pc in (left,right) for r in pc.getReceivers()]
             assert sorted(t.kind for t in received)==["audio","audio","video","video"]
             try:
-                await asyncio.wait_for(asyncio.gather(*(decode(t) for t in received)),30)
+                await asyncio.wait_for(asyncio.gather(*(decode(i,t) for i,t in enumerate(received))),30)
             finally:
                 print("peer status",relayed,left.connectionState,right.connectionState,file=sys.stderr)
             assert left.connectionState==right.connectionState=="connected"
             if relayed:
                 for pc in (left,right):
-                    ice=pc.getTransceivers()[0].sender.transport.transport._connection
+                    dtls=pc.getTransceivers()[0].sender.transport
+                    assert dtls.state=="connected"
+                    ice=dtls.transport._connection
                     assert ice._nominated and all(pair.local_candidate.type==pair.remote_candidate.type=="relay" for pair in ice._nominated.values())
+                    print("DTLS connected, selected relay/relay",file=sys.stderr)
             if bridge:
                 print("MEDIA",flush=True)
                 assert json.loads(await asyncio.to_thread(sys.stdin.readline))=="close"
@@ -103,7 +118,7 @@ async def check():
                     if endpoint.track is not None:endpoint.track.stop()
             await asyncio.gather(left.close(),right.close())
         assert left.connectionState==right.connectionState=="closed"
-        if not bridge:print("PASS peers closed")
+        print("PASS peers closed",file=sys.stderr if bridge else sys.stdout)
     await media(True)
 
 asyncio.run(asyncio.wait_for(check(),155))

@@ -84,10 +84,11 @@ try:
     print(m)
   if 'New selected connection' in line:
    print('pair',re.findall(r'(?:host|relay|prflx|srflx):(?:tcp|udp)',line))
- for token in ('Renewed lease','remote disconnected and sinks stopped','candidate error 701','received ICE rev=13','received ICE rev=14','New selected connection','DTLS handshake complete','CUT_PROXY_NOW','CA and IP SAN verified','checking issued certificate','37881','P2Relay','NativeGroup','TCP connect failed','Connection refused','SSL handshake failed'):
+ for token in ('selected relay to relay','Both ended and released','Renewed lease','remote disconnected and sinks stopped','candidate error 701','received ICE rev=13','received ICE rev=14','New selected connection','DTLS handshake complete','CUT_PROXY_NOW','CA and IP SAN verified','checking issued certificate','37881','P2Relay','NativeGroup','TCP connect failed','Connection refused','SSL handshake failed'):
   print(token,log.count(token))
  if mode=='finalRelay':
   assert log.count('Renewed lease')>=2
+  assert log.count('selected relay to relay')>=2
   assert 'CA and IP SAN verified' in log and 'CUT_PROXY_NOW' in log
  else:
   assert 'decoded ms=' in log and 'remote disconnected and sinks stopped' in log
