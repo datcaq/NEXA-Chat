@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Package 2 private lab only",
-    "version": "220d2008"
+    "version": "743b6161"
   },
   "components": {
     "securitySchemes": {
@@ -581,5 +581,17 @@
         }
       }
     }
+  },
+  "x-realtime": {
+    "path": "/realtime",
+    "subprotocol": "nexa.premium.v1",
+    "schema": "e/signaling.schema.json",
+    "foreground": "call.incoming",
+    "binding": "Subscribe then call.sync on the current generation. No SDP, ICE or TURN before admission."
+  },
+  "x-peer-avatar": {
+    "enabled": false,
+    "legacyInboxRef": null,
+    "privateResource": "self only"
   }
 }

@@ -1,6 +1,20 @@
-# OFFICIAL-FINAL integration candidate · af5a2252
+# OFFICIAL-FINAL integration candidate · 743b6161
 
-Tested backend and artifact hashes are in results.json. The reference clients are TV1 e2304da08f9e55f42dd61799e748d4474cc21b2d and TV2 5a93152695fe42536707273d670bc75e0c229dd4. Production, public Package 2 flags, external SMS and destructive erasure stay off. Earlier evidence and native_trace.py refer to prior builds. Do not reuse their APK/JAR pins.
+Tested backend and artifact hashes are in results.json. The reference clients are TV1 5ca030ea84552bb09a55c37e330e3619e93ac585 and TV2 5a93152695fe42536707273d670bc75e0c229dd4. Production, public Package 2 flags, external SMS and destructive erasure stay off. Earlier evidence and native_trace.py refer to prior builds. Do not reuse their APK/JAR pins.
+
+## Combined foreground handoff
+
+Backend 743b6161287ad904897b992e214843b6f2894e76 uses the existing authenticated Premium socket. Android compatibility reference a752032a1de94739a507aebd84edd71958130de4 on TV1 5ca030ea. No Android edits are included. No public feature switch was added. Apply the private launcher profile only. Migration 518 adds transient session presence and permits a null peer subscription until authenticated binding. Do not point earlier binaries at this lab. Existing migrations are unmodified.
+
+1. Keep one TLS-validated, authenticated /realtime connection with nexa.premium.v1 across navigation. Store the generation in connection.ready. A matching registered call channel still receives normal call.signal only. Without one, a live eligible recipient receives call.incoming before subscription. This requires a current grant on both sides, not an automatic grant, a second socket, or device polling. With multiple foreground sessions and no matching channel the most recently connected eligible session is selected. This is single-session routing in the private candidate, not multi-device ringing.
+2. Validate e/signaling.schema.json, generation, recipient authority and expiresAt (the server ringing deadline in UTC). Route by callId, deduplicate eventId, and handle CANCEL without resurrecting an expired prompt. Discard state on session retirement. An unbound invitation can be reconciled by the same session on a fresh connection with the same eventId and a new generation while ringing. No offline delivery guarantee.
+3. Before accepting or rejecting, obtain current DIRECT metadata, subscribe via POST /realtime/subscriptions with X-Realtime-Connection on that socket, then call.sync and wait for call.ready. Use call.history to confirm the same call is still RINGING under the same authority. The original event is not reissued as a duplicate invitation on this socket. TV2 must handle the pre-binding event separately from CandidateCalls.route. Never create a synthetic subscription ID. Existing signaling and TURN rules continue after binding.
+4. GROUP ledger cleanup runs before acquiring occupied slots and in background reconciliation, including calls without SFU leases. A retired initiator ends the call. Other retired participants leave individually. A live participant continues to block competing calls. Existing external SFU cleanup remains independent.
+5. Peer avatar is blocked pending agreement. Current contract is required-null avatarRef on Inbox, no peer download via users/me, and no unrestricted peer URL. Self-service accepts PNG/JPEG with versioning. TV1/TV2 need to approve grants versus friends, a versioned opaque reference, cache retirement and a compatible parser. No photo change signal is promised to legacy peers.
+
+### Evidence scope
+
+Use the exact results.json and combined-evidence.json for this build. Older reports are historical. On a disposable stack run e/group_retirement.py first and e/incoming.py next. Use e/avatar_legacy.py for self-image and profile isolation. Run e/incoming_edges.py last because it creates an additional B/C relationship and blocks A/B. Never use these probes for shared staging. The API and socket URLs below are loopback demo values. An Android .invalid release configuration cannot use them until the Android owners set a dedicated acceptance build and trust only the generated CA.
 
 ## Disposable demo
 
@@ -11,8 +25,10 @@ $rt = Join-Path $env:TEMP ("official-"+[guid]::NewGuid().ToString("N"))
 $p = "docs/architecture/tv3/package2"
 foreach($f in 'CALL','ACCOUNT','SFU','TURN','RECONNECT'){ Set-Item "env:NEXA_LOCAL_${f}_PROBE" 1 }
 ./launch.ps1 -Package2 -Directory $rt
-python -u "$p/e/official.py" $rt
-python -u "$p/e/group_busy.py" $rt
+python -u "$p/e/group_retirement.py" $rt
+python -u "$p/e/incoming.py" $rt
+python -u "$p/e/avatar_legacy.py" $rt
+python -u "$p/e/incoming_edges.py" $rt
 ./launch.ps1 -Stop -Directory $rt
 ```
 
@@ -32,7 +48,7 @@ DIRECT uses bilateral nexa.premium.v1, current subscription and connection gener
 
 GROUP uses the same /api/v1/groups/{room}/calls resource and period/revision headers. After INVITE the initiator receives callId. Eligible current group members can GET the current RINGING or ACCEPTED call, including late join. Recheck after reconnect and after JOIN. In the isolated SFU profile, authenticated Premium GROUP subscriptions receive a metadata-only SUMMARY_CHANGED on visible call identity or revision changes. No new signal kind. TV2 must refetch this GET on subscription, reconnect and invalidation even when the read revision is unchanged. Deduplicate by eventId, fence session and membership period and reject stale responses. Empty payloads do not imply an invitation. Only a current RINGING result can drive an incoming prompt, excluding the initiator. Clear the prompt on terminal 404, logout or retirement. No offline notifications or delivery guarantee for transient states between polls. JOIN is acceptance. No GROUP REJECT or missed-call feed is defined. Dismissing UI does not terminate another participant. Before JOIN there is no SFU admission. Reissue admission only under the same live membership, participant and session. A departed participant cannot use the old binding to rejoin. A participant busy elsewhere receives HTTP 409 on JOIN, leaving the call unchanged. Multiple eligible participants can join. LEAVE keeps the call open for others. Only the initiator can CANCEL while ringing or HANGUP after acceptance. Duplicate operations reuse the existing ledger and reconcile current state. Disband and membership/session retirement fence access. Server history for GROUP participants must not be treated as a public feed for nonparticipants.
 
-See slot-push-evidence.json for this incremental run. official-evidence.json describes the previous build only. On a fresh lab run e/revoked_slot.py, e/group_push.py, e/relay.py then e/group_busy.py with the runtime directory. The last two probes must run consecutively on the same database. A valid disconnect retains the reconnect reservation. Session retirement ends the stale DIRECT call and V510 releases both participant slots. Genuine occupied calls still reject conflicting attempts. No Android combined, physical device or public ingress acceptance is implied.
+See slot-push-evidence.json for the preceding run. official-evidence.json describes the previous build only. On a fresh lab run e/revoked_slot.py, e/group_push.py, e/relay.py then e/group_busy.py with the runtime directory. The last two probes must run consecutively on the same database. A valid disconnect retains the reconnect reservation. Session retirement ends the stale DIRECT call and V510 releases both participant slots. Genuine occupied calls still reject conflicting attempts. No Android combined, physical device or public ingress acceptance is implied.
 
 ---
 

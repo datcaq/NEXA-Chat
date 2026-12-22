@@ -710,6 +710,77 @@
         "items"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authorityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sender": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "connectionGeneration": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "callId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "call.incoming"
+        },
+        "kind": {
+          "enum": [
+            "INVITE",
+            "CANCEL"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "VOICE",
+            "VIDEO"
+          ]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "operationId",
+        "conversationId",
+        "authorityId",
+        "eventId",
+        "sender",
+        "connectionGeneration",
+        "callId",
+        "type",
+        "kind",
+        "mode",
+        "revision",
+        "expiresAt"
+      ],
+      "additionalProperties": false
     }
   ],
   "$comment": "call.busy is an INVITE refusal, never a history state. CANCELLED is explicit CANCEL. MISSED is server expiry. GROUP invitations use Premium SUMMARY_CHANGED with empty payload and authenticated GET reconciliation, not call.signal."

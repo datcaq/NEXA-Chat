@@ -67,7 +67,8 @@
       "call.signal",
       "call.ack",
       "call.busy",
-      "call.history"
+      "call.history",
+      "call.incoming"
     ],
     "turn": "/api/v1/calls/{call}/turn-lease",
     "flags": {
@@ -102,6 +103,31 @@
       "directCalling": "NEXA_PACKAGE2_CALLS_ENABLED",
       "groupCalling": "NEXA_PACKAGE2_SFU_ENABLED"
     },
-    "discovery": "Lab configuration only. Never infer public availability from this manifest or premium-wss.v1."
+    "discovery": "Lab configuration only. Never infer public availability from this manifest or premium-wss.v1.",
+    "foreground": {
+      "transport": "authenticated nexa.premium.v1 /realtime",
+      "beforeSubscription": [
+        "INVITE",
+        "CANCEL"
+      ],
+      "afterSubscription": "call.sync then call.ready before call.signal",
+      "automaticGrant": false,
+      "androidAccepted": false,
+      "public": false
+    },
+    "demo": {
+      "ports": [
+        36444,
+        36445
+      ],
+      "legacy": 36443,
+      "server": "127.0.0.1",
+      "emulator": "10.0.2.2",
+      "runtimeCa": "ca.pem",
+      "realSms": false,
+      "erasure": false,
+      "androidCombined": false,
+      "production": false
+    }
   }
 }
