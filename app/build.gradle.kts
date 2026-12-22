@@ -6,6 +6,8 @@ plugins {
 // Explicit -P opt-in only. User/global gradle.properties cannot activate staging.
 val stagingPrefix = "nexaStage"
 val stagingGates = mapOf(
+    "PeerAvatar" to "PEER_AVATAR",
+    "GroupQr" to "GROUP_QR",
     "Group" to "GROUP",
     "GroupLifecycle" to "GROUP_LIFECYCLE",
     "DirectRetirement" to "DIRECT_RETIREMENT",

@@ -55,7 +55,9 @@ public final class ScopedDirectConversationRepository implements ConversationRep
         var url = endpoint.newBuilder().addQueryParameter("type", "DIRECT")
                 .addQueryParameter("limit", Integer.toString(PAGE_SIZE));
         if (cursor != null) url.addQueryParameter("cursor", cursor);
-        client.newCall(new Request.Builder().url(url.build()).get().build()).enqueue(new Callback() {
+        var builder = new Request.Builder().url(url.build()).get();
+        if (com.nexa.chat.BuildConfig.STAGE_PEER_AVATAR) builder.header("X-Nexa-Peer-Avatar","1");
+        client.newCall(builder.build()).enqueue(new Callback() {
             @Override public void onFailure(Call call, IOException failure) {
                 result.completeExceptionally(new IOException("DIRECT list unavailable"));
             }
@@ -80,7 +82,8 @@ public final class ScopedDirectConversationRepository implements ConversationRep
                                 string(row, "title"), null, string(row, "createdAt"),
                                 string(row, "updatedAt"), peer,
                                 !row.has("directAuthorityId") || row.get("directAuthorityId").isJsonNull()
-                                        ? null : UUID.fromString(uuid(row, "directAuthorityId"))));
+                                        ? null : UUID.fromString(uuid(row, "directAuthorityId")),
+                                com.nexa.chat.feature.messaging.v4.PeerAvatar.reference(row.get("avatarRef"))));
                     }
                     if (!current.getAsBoolean()) throw new IOException("DIRECT scope retired");
                     if (document.get("nextCursor").isJsonNull()) {

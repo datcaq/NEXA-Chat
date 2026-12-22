@@ -153,10 +153,6 @@ public final class PremiumInboxWire {
     }
 
     public static Page page(String json) throws IOException {
-        return page(json, false);
-    }
-
-    static Page page(String json, boolean peerImages) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));
             if (root.size() != 3) throw new IOException("Unexpected page shape");
@@ -179,10 +175,8 @@ public final class PremiumInboxWire {
                 catch (IllegalArgumentException ex) { throw new IOException("Invalid type", ex); }
                 String title = nullableString(field(row,"title"));
                 JsonElement avatar = field(row,"avatarRef");
-                String ref = nullableString(avatar);
-                if (ref != null && (!peerImages || type != PremiumInboxState.Type.DIRECT
-                        || !ref.matches("[A-Za-z0-9_-]{64}")))
-                    throw new IOException("Avatar disclosure unavailable");
+                String ref = com.nexa.chat.feature.messaging.v4.PeerAvatar.reference(avatar);
+                if (ref != null && type != PremiumInboxState.Type.DIRECT) throw new IOException("Invalid avatar scope");
                 Instant updated = Instant.parse(string(field(row,"visibleUpdatedAt")));
                 String revision = decimal(field(row,"revision"));
                 String visibility = decimal(field(row,"visibilityRevision"));

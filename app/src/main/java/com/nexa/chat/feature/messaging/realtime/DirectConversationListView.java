@@ -113,10 +113,9 @@ public final class DirectConversationListView extends ScrollView implements Auto
     // Presentation only. Never shared with another list owner or a backend.
     private final java.util.Set<String> temporaryWork = new java.util.HashSet<>();
     private boolean workOnly;
-    private com.nexa.chat.feature.messaging.v4.Package2Ports.GroupScan scanner;
-    public com.nexa.chat.feature.messaging.v4.Package2Ports.GroupScan scanner() { return scanner; }
-    private com.nexa.chat.feature.messaging.v4.QrInvitationAdapter invitations;
-
+    private com.nexa.chat.feature.messaging.v4.ProjectionHost projections;
+    public void projections(com.nexa.chat.feature.messaging.v4.ProjectionHost value) { projections=value; }
+    public com.nexa.chat.feature.messaging.v4.ProjectionHost projections() { return projections; }
     public com.nexa.chat.feature.messaging.v4.QrInvitationAdapter invitations() {
         return invitations;
     }
@@ -149,8 +148,6 @@ public final class DirectConversationListView extends ScrollView implements Auto
         // No verified issuer on the current lab. Never parse a QR as a principal.
         invitations = new com.nexa.chat.feature.messaging.v4.QrInvitationAdapter(
                 expected, scope, null, System::currentTimeMillis);
-        if (scanner != null) scanner.close();
-        scanner = com.nexa.chat.lab.GroupScanner.bind(expected,scope,client,origin,this::refresh);
         this.openGroup = openGroup;
         if (com.nexa.chat.BuildConfig.DEBUG)
             badge = new com.nexa.chat.feature.messaging.inbox.GlobalUnread(client,origin,expected,scope,owner::post);
@@ -386,7 +383,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
                         (s, projection) -> active() && foreground && expected.equals(s)
                                 && projection == rest.projection(),
                         row -> extensions.includes(state, row), this::openSnapshot);
-                binding.bindImages(rest::avatar);
+                binding.bindImages(projections);
                 extensions.bind(binding,state);
                 if (!extensions.serverWork()) binding.bindWork(temporaryWork, this::filter);
                 else temporaryWork.clear();
@@ -627,7 +624,7 @@ public final class DirectConversationListView extends ScrollView implements Auto
         temporaryWork.clear();
         if (closed) return;
         closed = true;
-        if (scanner != null) scanner.close();
+        projections = null;
         if (invitations != null) invitations.close();
         if (badge!=null) badge.close();
         if (extensions != null) extensions.close();

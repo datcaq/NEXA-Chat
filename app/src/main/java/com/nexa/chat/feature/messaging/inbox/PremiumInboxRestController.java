@@ -226,56 +226,11 @@ public final class PremiumInboxRestController implements AutoCloseable,
 
     private static final class InvalidatedPage extends IOException {}
 
-    private boolean peerImages() {
-        return com.nexa.chat.BuildConfig.DEBUG
-                && "com.nexa.chat.combined2585".equals(com.nexa.chat.BuildConfig.APPLICATION_ID)
-                && origin.isHttps() && "127.0.0.1".equals(origin.host())
-                && (origin.port() == 36444 || origin.port() == 36445);
-    }
-
-    public void avatar(Summary row, Consumer<android.graphics.Bitmap> display) {
-        final long id = generation;
-        String ref = row.avatarRef();
-        if (!peerImages() || !live(id) || ref == null || !ref.matches("[A-Za-z0-9_-]{64}")
-                || row.directAuthorityId() == null || !state.rows(PremiumInboxState.Filter.ALL).contains(row)) return;
-        worker.execute(() -> {
-            if (!live(id)) return;
-            HttpUrl url = origin.newBuilder().encodedPath("/api/v1/contacts/avatars/" + ref).build();
-            var call = client.newCall(new okhttp3.Request.Builder().url(url)
-                    .header("X-Nexa-Peer-Avatar","1").header("Cache-Control","no-store").build());
-            running = call;
-            try {
-                if (!live(id)) return;
-                try (var response = call.execute()) {
-                    var body = response.body();
-                    if (!live(id) || response.code() != 200 || !response.request().url().equals(url)
-                            || !response.cacheControl().noStore() || body == null || body.contentType() == null
-                            || body.contentLength() > 2097152) return;
-                    String mime = body.contentType().toString();
-                    if (!"image/jpeg".equals(mime) && !"image/png".equals(mime)) return;
-                    if (body.source().request(2097153L)) return;
-                    byte[] bytes = body.bytes();
-                    var options = new android.graphics.BitmapFactory.Options();
-                    options.inJustDecodeBounds = true;
-                    android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
-                    if (!mime.equals(options.outMimeType) || options.outWidth < 1 || options.outHeight < 1
-                            || options.outWidth > 8192 || options.outHeight > 8192) return;
-                    while (Math.max(options.outWidth,options.outHeight) / Math.max(1,options.inSampleSize) > 256)
-                        options.inSampleSize = Math.max(1,options.inSampleSize) * 2;
-                    options.inJustDecodeBounds = false;
-                    var bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
-                    if (bitmap != null) main.execute(() -> {
-                        if (live(id) && state.rows(PremiumInboxState.Filter.ALL).contains(row)) display.accept(bitmap);
-                    });
-                }
-            } catch (IOException | RuntimeException denied) {
-                // The newly bound row keeps its local fallback.
-            } finally { running = null; }
-        });
-    }
-
     private String request(long id, HttpUrl url) throws IOException {
-        return exchange(id, new okhttp3.Request.Builder().url(url).get()
+        var builder = new okhttp3.Request.Builder().url(url).get();
+        if (url.encodedPath().equals("/api/v1/inbox") && com.nexa.chat.BuildConfig.STAGE_PEER_AVATAR)
+            builder.header("X-Nexa-Peer-Avatar","1");
+        return exchange(id, builder
                 .header("Accept","application/json").header("Cache-Control","no-store").build());
     }
 
@@ -344,11 +299,7 @@ public final class PremiumInboxRestController implements AutoCloseable,
                     url.addQueryParameter("archived", archived.toString());
                 }
                 if (cursor != null) url.addQueryParameter("cursor",cursor);
-                boolean avatars = peerImages();
-                String payload = avatars ? exchange(id, new okhttp3.Request.Builder().url(url.build())
-                        .header("Accept","application/json").header("Cache-Control","no-store")
-                        .header("X-Nexa-Peer-Avatar","1").build()) : request(id,url.build());
-                PremiumInboxWire.Page page = PremiumInboxWire.page(payload, avatars);
+                PremiumInboxWire.Page page = PremiumInboxWire.page(request(id,url.build()));
                 if (revision == null) revision = page.revision;
                 else if (!revision.equals(page.revision)) throw new IOException("Snapshot changed");
                 for (PremiumInboxState.Summary row : page.rows) {

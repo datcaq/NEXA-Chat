@@ -242,7 +242,6 @@ public class GroupLifecycleExecutableTest {
             if ("officialRequests".equals(mode)) {
                 org.junit.Assert.assertTrue("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d".equals(release)
                         || "9a5fe58ac1fc1ee81e16a015b602accab9b6039d1dbfd205824d7adc0f6b57af".equals(release)
-                        || "c294ee08f3d4a5f3c36438c4770062ec14cd1ee3279fe97c85385acb1f1a7f2a".equals(release)
                         || "91027e06b00d538e0f13b57793191ba70b3ccbd9e4322fc567260504470909e8".equals(release));
                 // A and B already share DIRECT. Use the independent third account as recipient.
                 try (Client c=new Client(36445,client,cfg.getAsJsonObject("c"),release)) {
@@ -254,7 +253,6 @@ public class GroupLifecycleExecutableTest {
             if ("officialClosure".equals(mode)) {
                 org.junit.Assert.assertTrue("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d".equals(release)
                         || "9a5fe58ac1fc1ee81e16a015b602accab9b6039d1dbfd205824d7adc0f6b57af".equals(release)
-                        || "c294ee08f3d4a5f3c36438c4770062ec14cd1ee3279fe97c85385acb1f1a7f2a".equals(release)
                         || "91027e06b00d538e0f13b57793191ba70b3ccbd9e4322fc567260504470909e8".equals(release));
                 UUID room=create(a);
                 UUID period=id(inboxItem(a,room),"membershipPeriod");
@@ -263,14 +261,6 @@ public class GroupLifecycleExecutableTest {
                         .getAsJsonArray().get(0).getAsJsonObject();
                 UUID invitation=id(invite,"id");
                 try (var owner=new com.nexa.chat.feature.messaging.v4.Package2Http(a.scope,()->a.scope,a.origin,a.http)) {
-                    if ("91027e06b00d538e0f13b57793191ba70b3ccbd9e4322fc567260504470909e8".equals(release)) {
-                        try (var recipient=new com.nexa.chat.feature.messaging.v4.Package2Http(b.scope,()->b.scope,b.origin,b.http)) {
-                            var issued=owner.issueGroup(room,period,invitation,randomUUID(),null);
-                            var rotated=owner.issueGroup(room,period,invitation,randomUUID(),issued.opaque);
-                            assertEquals(room,recipient.previewGroup(rotated.opaque.toString()).group);
-                            owner.revokeGroup(room,period,invitation,rotated.opaque);
-                        }
-                    }
                     owner.cancel(room,period,invitation);
                     b.request("POST","/api/v1/group-invitations/"+invitation+"/accept",null,409);
                     owner.disband(room,period,randomUUID());
@@ -281,7 +271,6 @@ public class GroupLifecycleExecutableTest {
             if ("officialGroup".equals(mode)) {
                 org.junit.Assert.assertTrue("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d".equals(release)
                         || "9a5fe58ac1fc1ee81e16a015b602accab9b6039d1dbfd205824d7adc0f6b57af".equals(release)
-                        || "c294ee08f3d4a5f3c36438c4770062ec14cd1ee3279fe97c85385acb1f1a7f2a".equals(release)
                         || "91027e06b00d538e0f13b57793191ba70b3ccbd9e4322fc567260504470909e8".equals(release));
                 try (Client c=new Client(36444,client,cfg.getAsJsonObject("c"),release)) {
                     UUID room=create(a);

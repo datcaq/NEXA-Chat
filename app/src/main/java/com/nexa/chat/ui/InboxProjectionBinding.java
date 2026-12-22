@@ -30,8 +30,10 @@ public final class InboxProjectionBinding implements AutoCloseable {
     private final Predicate<Summary> authorized;
     private final Consumer<UUID> open;
     private Consumer<Summary> hold;
-    private java.util.function.BiConsumer<Summary, Consumer<android.graphics.Bitmap>> images;
-    public void bindImages(java.util.function.BiConsumer<Summary, Consumer<android.graphics.Bitmap>> images) {
+    private com.nexa.chat.feature.messaging.v4.ProjectionHost images;
+    private final java.util.List<com.nexa.chat.feature.messaging.v4.PrivateProjection> slots =
+            new java.util.ArrayList<>();
+    public void bindImages(com.nexa.chat.feature.messaging.v4.ProjectionHost images) {
         this.images = images;
     }
 
@@ -165,15 +167,18 @@ public final class InboxProjectionBinding implements AutoCloseable {
                     if (currentRow(ticket, revision, row) && state.rows(Filter.ALL).contains(row)) open.accept(id);
                     else button.retire();
                 });
-        if (!group && images != null && row.avatarRef() != null) {
-            images.accept(row, image -> {
+        if (!group && images != null && row.avatarRef() != null && com.nexa.chat.BuildConfig.STAGE_PEER_AVATAR) {
+            var end = button.getCompoundDrawablesRelative()[2];
+            slots.add(images.image(row.avatarRef(),
+                    () -> currentRow(ticket,revision,row) && state.rows(Filter.ALL).contains(row),
+                    () -> button.setCompoundDrawablesRelative(avatar,null,end,null), image -> {
                 if (!currentRow(ticket, revision, row) || !button.isAttachedToWindow()) return;
                 var photo = androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(
                         context.getResources(), image);
                 photo.setCircular(true);
                 photo.setBounds(avatar.getBounds());
-                button.setCompoundDrawablesRelative(photo,null,button.getCompoundDrawablesRelative()[2],null);
-            });
+                button.setCompoundDrawablesRelative(photo,null,end,null);
+            }));
         }
         if (reapply != null || confirmedWork != null || hold != null) {
             String key = QuickData.workKey(expected.account(), id,
@@ -223,6 +228,8 @@ public final class InboxProjectionBinding implements AutoCloseable {
     }
 
     private void clear() {
+        for (var slot : slots) slot.close();
+        slots.clear();
         for (int i = 0; i < list.getChildCount(); i++) ((InboxRow) list.getChildAt(i)).retire();
         list.removeAllViews();
     }

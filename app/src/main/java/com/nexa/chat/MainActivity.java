@@ -312,6 +312,9 @@ public class MainActivity extends AppCompatActivity {
                 }
                 var navigator = groupHost;
                 var list = messages;
+                list.projections(new com.nexa.chat.feature.messaging.v4.ProjectionHost(
+                        auth,expected,messagingHttp,HttpUrl.get(BuildConfig.AUTH_BASE_URL),
+                        () -> !bindingClosed && !handedOff && auth.isCurrentScope(account,localEpoch)));
                 list.connect(this, auth.scopedHttpClient(messagingHttp, account, localEpoch),
                         HttpUrl.get(BuildConfig.AUTH_BASE_URL), expected,
                         () -> !bindingClosed && !handedOff && auth.serverSessionId(account, localEpoch)
@@ -348,7 +351,7 @@ public class MainActivity extends AppCompatActivity {
                 home.bindGlobalUnread(messages);
                 messages.bindRequests(home::openRequests);
                 home.bindInvitations(messages.invitations());
-                home.bindGroupScan(messages.scanner());
+                home.bindGroupScan(messages.projections(),messages::refresh);
             }
             home.bindQuickActions(() -> !bindingClosed && mountedScope == admitted
                     && auth.isCurrentScope(account, localEpoch));

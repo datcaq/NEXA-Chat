@@ -105,8 +105,10 @@ public final class HomeFragment extends Fragment {
     }
 
     private Runnable unread;
-    public void bindGroupScan(com.nexa.chat.feature.messaging.v4.Package2Ports.GroupScan scanner) {
-        quick.groupScan = scanner;
+    public void bindGroupScan(com.nexa.chat.feature.messaging.v4.ProjectionHost host, Runnable refresh) {
+        quick.clearGroup();
+        quick.groupScan=host;
+        quick.refreshGroups=refresh;
     }
 
     public void bindInvitations(com.nexa.chat.feature.messaging.v4.QrInvitationAdapter adapter) {

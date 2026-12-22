@@ -48,8 +48,7 @@ public final class Package2Http implements RequestTransport.Exchange, RequestTra
         if(period!=null) builder.header("X-Membership-Period",period.toString());
         try(Response response=client.newCall(builder.build()).execute()){
             check(owner);
-            boolean ticket = path.endsWith("/qr/issue") || path.endsWith("/qr/refresh");
-            if(response.code()!=((period!=null && !ticket) || method.equals("DELETE")?204:200)){
+            if(response.code()!=(period!=null || method.equals("DELETE")?204:200)){
                 if(response.code()==401) close();
                 throw new RequestTransport.Denied(response.code());
             }
@@ -80,72 +79,6 @@ public final class Package2Http implements RequestTransport.Exchange, RequestTra
             return result;
         } catch(IOException e){throw new RequestTransport.Denied(0);}
     }
-    private static UUID canonical(String text) {
-        UUID id = UUID.fromString(text);
-        if (!id.toString().equals(text)) throw new IllegalArgumentException();
-        return id;
-    }
-
-    private static String qrPath(UUID group, UUID invitation) {
-        return "/api/v1/groups/" + java.util.Objects.requireNonNull(group) + "/invitations/"
-                + java.util.Objects.requireNonNull(invitation) + "/qr/";
-    }
-
-    public static final class Ticket {
-        public final UUID opaque;
-        public final Instant expires;
-        private Ticket(JsonObject o) {
-            if (o.size()!=2) throw new IllegalArgumentException();
-            opaque=canonical(o.get("opaque").getAsString());
-            expires=Instant.parse(o.get("expiresAt").getAsString());
-        }
-    }
-
-    public Ticket issueGroup(UUID group, UUID period, UUID invitation, UUID operation, UUID previous) {
-        var body=new JsonObject();
-        body.addProperty("operationId",operation.toString());
-        if(previous!=null) body.addProperty("opaque",previous.toString());
-        return new Ticket(run(account,"POST",qrPath(group,invitation)+(previous==null?"issue":"refresh"),
-                body,java.util.Objects.requireNonNull(period),null));
-    }
-
-    public void revokeGroup(UUID group,UUID period,UUID invitation,UUID opaque) {
-        var body=new JsonObject();
-        body.addProperty("opaque",opaque.toString());
-        run(account,"POST",qrPath(group,invitation)+"revoke",body,java.util.Objects.requireNonNull(period),null);
-    }
-
-    public final class Preview {
-        private final UUID opaque;
-        public final UUID group;
-        public final String title;
-        public final Instant expires;
-        private Preview(UUID code,JsonObject row) {
-            if(row.size()!=3 || !row.getAsJsonPrimitive("title").isString()) throw new IllegalArgumentException();
-            opaque=code;
-            group=canonical(row.get("groupId").getAsString());
-            title=row.get("title").getAsString();
-            expires=Instant.parse(row.get("expiresAt").getAsString());
-        }
-
-        // Invoke only from the explicit confirmation action on this session's preview.
-        public UUID confirm() {
-            var body=new JsonObject();
-            body.addProperty("opaque",opaque.toString());
-            var receipt=post(account,"/api/v1/group-invitations/qr/confirm",body);
-            if(receipt.size()!=2 || !group.equals(canonical(receipt.get("groupId").getAsString())))
-                throw new IllegalArgumentException();
-            return canonical(receipt.get("invitationId").getAsString());
-        }
-    }
-
-    public Preview previewGroup(String payload) {
-        UUID code=canonical(payload);
-        var body=new JsonObject();
-        body.addProperty("opaque",code.toString());
-        return new Preview(code,post(account,"/api/v1/group-invitations/qr/preview",body));
-    }
-
     public JsonObject get(Scope s,String path){return run(s,"GET",path,null,null,null);}
     public JsonObject post(Scope s,String path,JsonObject body){return run(s,"POST",path,body,null,null);}
     private Instant evidence(UUID id,int index){
