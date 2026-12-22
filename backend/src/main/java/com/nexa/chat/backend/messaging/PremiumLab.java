@@ -55,10 +55,15 @@ abstract class PremiumRuntime {
     Start(Target scope,long watermark) { this(scope,watermark,null); }
   }
 
+  private final boolean peerAvatars;
   private final PackageCalls.Ledger groupCalls;
 
   private Reactions.Witness witness(UUID actor, UUID session, InboxProjection.Row row) {
     var base = reactions.witness(actor, row);
+    if (peerAvatars && "DIRECT".equals(row.type())) {
+      var ref=com.nexa.chat.backend.privacy.PeerAvatar.reference(host.storage(),actor,row.lineage());
+      return new Reactions.Witness(base.own(),base.peer(),base.summary(),base.admittedTitle(),null,0,ref);
+    }
     if (groupCalls == null || !"GROUP".equals(row.type())) return base;
     var binding = new PackageCalls.Binding(row.conversation(), row.lineage(), row.visibilityRevision());
     try {
@@ -173,6 +178,8 @@ abstract class PremiumRuntime {
         com.nexa.chat.backend.media.LocalMediaStaging.Limits.defaults());
     media=new GroupMediaCandidate(host,stage,groups);
     reactions=new Reactions(host);
+    peerAvatars = serving && env.getProperty("nexa.package2.isolated",Boolean.class,false)
+        && env.getProperty("nexa.package2.avatars.enabled",Boolean.class,false);
     groupCalls = serving && env.getProperty("nexa.package2.isolated",Boolean.class,false)
         && env.getProperty("nexa.package2.calls.enabled",Boolean.class,false)
         && env.getProperty("nexa.package2.sfu.enabled",Boolean.class,false)

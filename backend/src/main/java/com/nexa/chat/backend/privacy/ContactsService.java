@@ -38,7 +38,11 @@ final class ContactsService {
     this.writer = writer;
   }
 
-  record Person(UUID id, String displayName) {}
+  record Person(UUID id, String displayName,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      String avatarRef) {
+    Person(UUID id,String displayName) { this(id,displayName,null); }
+  }
   record Search(Person person, String friendship) {}
   record Invitation(UUID id, UUID recipient, Person sender) {}
   record Receipt(UUID id, String status) {}
@@ -173,7 +177,37 @@ final class ContactsService {
       lock(actor, rows.stream().map(PairRow::pair).toList());
       return rows.stream().filter(row -> usable(actor, row.pair()) && Boolean.TRUE.equals(jdbc.queryForObject(
           "select exists(select 1 from " + S + "friendships where pair_id=? and active)", Boolean.class, row.id())))
-          .map(row -> person(user.equals(row.pair().low()) ? row.pair().high() : row.pair().low())).toList();
+           .map(row -> {
+            var person=person(user.equals(row.pair().low()) ? row.pair().high() : row.pair().low());
+            return PeerAvatar.optedIn() ? new Person(person.id(),person.displayName(),reference(user,row.pair())) : person;
+          }).toList();
+    });
+  }
+
+  private String reference(UUID viewer,AccountPair pair) {
+    var query=new RelationshipAuthority.Query(pair,RelationshipAuthority.Purpose.METADATA,null,null);
+    return reader.read(viewer,query).filter(f -> f.activeFriendship() && f.grant()!=null
+        && FencedRelationshipAuthority.evaluate(query,f).verdict()==RelationshipAuthority.Verdict.ALLOWED)
+        .map(f -> PeerAvatar.reference(jdbc,viewer,f.grant().id())).orElse(null);
+  }
+
+  record Image(String mime,byte[] bytes) {}
+  Image avatar(VerifiedCaller actor,String ref) {
+    return run(() -> {
+      var id=PeerAvatar.locator(ref);
+      var peer=jdbc.query("select user_id from nexa_auth_candidate.private_avatars where avatar_id=?",
+          (rs,i)->rs.getObject(1,UUID.class),id).stream().findFirst().orElseThrow(ContactsFailure.NOT_FOUND::error);
+      if(peer.equals(actor.userId())) throw ContactsFailure.NOT_FOUND.error();
+      var pair=pair(actor.userId(),peer);
+      lock(actor,List.of(pair));
+      if(!ref.equals(reference(actor.userId(),pair))) throw ContactsFailure.NOT_FOUND.error();
+      var image=jdbc.query("""
+          select content_type,payload from nexa_auth_candidate.private_avatars
+          where user_id=? and avatar_id=? for share
+          """,(rs,i)->new Image(rs.getString(1),rs.getBytes(2)),peer,id)
+          .stream().findFirst().orElseThrow(ContactsFailure.NOT_FOUND::error);
+      lockSession(actor);
+      return image;
     });
   }
 

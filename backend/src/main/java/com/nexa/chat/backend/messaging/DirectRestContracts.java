@@ -128,7 +128,11 @@ final class DirectRestContracts {
   record PageRequest(int limit, String cursor) {}
 
   record Conversation(UUID id, UUID peerUserId, String title, @JsonIgnore Instant created,
-                      @JsonIgnore Instant updated, UUID directAuthorityId) {
+                      @JsonIgnore Instant updated, UUID directAuthorityId,
+                      @JsonInclude(JsonInclude.Include.NON_NULL) String avatarRef) {
+    Conversation(UUID id, UUID peer, String title, Instant created, Instant updated, UUID grant) {
+      this(id,peer,title,created,updated,grant,null);
+    }
     @JsonProperty("type") String type() { return "DIRECT"; }
     @JsonProperty("createdAt") String createdAt() { return UTC_MICROSECONDS.format(created); }
     @JsonProperty("updatedAt") String updatedAt() { return UTC_MICROSECONDS.format(updated); }

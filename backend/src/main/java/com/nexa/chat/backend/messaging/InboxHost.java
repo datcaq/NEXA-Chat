@@ -76,13 +76,15 @@ final class InboxHost {
             selected.contains(new Preferences.Key(s.conversation(),s.lineage())) == archived).toList();
         partition = "archive/"+archived+"/"+preferences.revision();
       }
+      var avatars = new HashMap<UUID,String>();
+      for (var scope : scopes) avatars.put(scope.conversation(),scope.avatarRef());
       var page = pages.page(actor, scopes, filter, limit, token,
           enabled ? new RecipientProgress(this) : null, states, partition);
       return new Result(page.items().stream().map(row -> {
         var state = states.get(row.conversation());
         return new Item(row.conversation(), row.type(),
           row.admittedTitle(), row.visibleUpdatedAt(), row.lineage(), row.visibilityRevision(),
-          row.last(), null, state == null ? null : state.unread(), state == null ? null : state.sequence());
+          row.last(), avatars.get(row.conversation()), state == null ? null : state.unread(), state == null ? null : state.sequence());
       }).toList(), page.next(), page.snapshotRevision());
     });
   }
@@ -154,7 +156,7 @@ final class InboxHost {
         if (history.isEmpty()) continue;
         var title = metadata.get().visiblePeerTitle();
         scopes.add(new InboxProjection.Scope(row.id(), metadata.get().activeGrant(), watermark,
-            history.get().revision(), title == null || title.isBlank() ? null : title));
+            history.get().revision(), title == null || title.isBlank() ? null : title,metadata.get().avatarRef()));
       }
       for (UUID room : rooms) {
         groups.requireActive(actor, room);

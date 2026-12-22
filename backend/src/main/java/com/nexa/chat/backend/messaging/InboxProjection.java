@@ -12,7 +12,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * admission in this transaction. Never bind scopes from an HTTP request. Not a bean.
  */
 final class InboxProjection {
-  record Scope(UUID conversation, UUID lineage, long watermark, long revision, String title) {
+  record Scope(UUID conversation, UUID lineage, long watermark, long revision, String title, String avatarRef) {
+    Scope(UUID conversation, UUID lineage, long watermark, long revision, String title) {
+      this(conversation,lineage,watermark,revision,title,null);
+    }
     Scope(UUID conversation, UUID lineage, long watermark) { this(conversation, lineage, watermark, 0, ""); }
     Scope {
       if (conversation == null || lineage == null || watermark < 0) throw new IllegalArgumentException();

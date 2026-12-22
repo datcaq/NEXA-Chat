@@ -163,7 +163,9 @@ final class PersistentDirectRestPolicy implements Policy {
               """, (rs, n) -> {
                 String name = rs.getString(1);
                 if (name != null && (name.isBlank() || name.codePointCount(0, name.length()) > 120)) name = null;
-                return new Metadata(grant.id(), name, row.createdAt());
+                return new Metadata(grant.id(), name, row.createdAt(),
+                    com.nexa.chat.backend.privacy.PeerAvatar.optedIn()
+                        ? com.nexa.chat.backend.privacy.PeerAvatar.reference(jdbc,actor.userId(),grant.id()) : null);
               }, peer).stream().findFirst();
         }));
   }

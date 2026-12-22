@@ -38,7 +38,8 @@ final class DirectRestOperations implements DirectMessagingController.Operations
                                     long watermark);
   }
 
-  record Metadata(UUID activeGrant, String visiblePeerTitle, Instant visibleUpdatedAt) {
+  record Metadata(UUID activeGrant, String visiblePeerTitle, Instant visibleUpdatedAt, String avatarRef) {
+    Metadata(UUID grant,String title,Instant time) { this(grant,title,time,null); }
     Metadata {
       Objects.requireNonNull(activeGrant);
       Objects.requireNonNull(visibleUpdatedAt);
@@ -290,7 +291,7 @@ final class DirectRestOperations implements DirectMessagingController.Operations
     }
     Instant updated = metadata.visibleUpdatedAt();
     return new Conversation(row.id(), peer, title, row.createdAt(),
-        updated.isBefore(row.createdAt()) ? row.createdAt() : updated, metadata.activeGrant());
+        updated.isBefore(row.createdAt()) ? row.createdAt() : updated, metadata.activeGrant(),metadata.avatarRef());
   }
 
   private static TextMessage text(Message message) {

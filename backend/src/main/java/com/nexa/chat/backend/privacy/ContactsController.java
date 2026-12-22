@@ -46,6 +46,16 @@ final class ContactsController {
     return ok(service.resolve(caller(auth), uuid(id), false));
   }
 
+  @GetMapping("/avatars/{ref}")
+  ResponseEntity<?> avatar(Authentication auth,@PathVariable String ref) {
+    var actor=caller(auth);
+    if(!PeerAvatar.optedIn()) throw ContactsFailure.NOT_FOUND.error();
+    var image=service.avatar(actor,ref);
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        .contentType(org.springframework.http.MediaType.parseMediaType(image.mime()))
+        .header("X-Content-Type-Options","nosniff").body(image.bytes());
+  }
+
   @GetMapping("/friends")
   ResponseEntity<?> friends(Authentication auth) { return ok(service.friends(caller(auth))); }
 
