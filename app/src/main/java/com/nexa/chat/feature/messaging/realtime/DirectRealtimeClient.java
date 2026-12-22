@@ -260,6 +260,15 @@ public final class DirectRealtimeClient implements AutoCloseable {
                     if (active(current) && socket == source && !overloaded.get()) {
                         var frame = new JSONObject(text);
                         String type = frame.optString("type");
+                        if ("message.incoming".equals(type)) {
+                            if (negotiated && servingPremium && conversation.equals(
+                                    com.nexa.chat.feature.messaging.inbox.IncomingMessages.hint(
+                                            com.google.gson.JsonParser.parseString(text).getAsJsonObject(), generation, user))) {
+                                if (state == State.RECOVERING) syncAgain = true;
+                                else committedHint();
+                            }
+                            return;
+                        }
                         if (negotiated && roomCalls != null && type.startsWith("call.")) {
                             if ("call.incoming".equals(type) && generation != null && callScope != null
                                     && generation.toString().equals(frame.optString("connectionGeneration"))

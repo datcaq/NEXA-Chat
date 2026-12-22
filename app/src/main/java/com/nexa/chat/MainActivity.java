@@ -325,7 +325,7 @@ public class MainActivity extends AppCompatActivity {
             boolean scopedInbox = inbox != null && sid.isPresent();
             if (scopedInbox) {
                 var expected = new Scope(account, localEpoch, sid.get());
-                if (BuildConfig.DEBUG && BuildConfig.STAGE_CALLING) {
+                if (BuildConfig.DEBUG) {
                     foregroundSocket = com.nexa.chat.feature.messaging.realtime.ForegroundSocket.attach(
                             this, auth, expected, HttpUrl.get(BuildConfig.AUTH_BASE_URL), messagingHttp);
                 }

@@ -244,10 +244,14 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
                         // TV2 hints only invalidate. TV1 owns the paginated, scoped REST read.
                         if ("message.incoming".equals(type)) {
                             if (handshake != null && PremiumEvents.negotiated(handshake)
-                                    && IncomingMessages.hint(o, generation, scope.account()) != null) changed();
+                                    && IncomingMessages.hint(o, generation, scope.account()) != null) {
+                                if (alerts != null) alerts.changed();
+                                if (room != null) room.onMessage(ws, text);
+                            }
                             return;
                         }
                         if("call.incoming".equals(type)){
+                            if (!com.nexa.chat.BuildConfig.STAGE_CALLING) return;
                             var event=new IncomingNotice(o);
                             if(!event.generation.equals(generation)||handshake==null||!PremiumEvents.negotiated(handshake))return;
                             if(!event.conversation.equals(roomId)){incoming(event,text);return;}

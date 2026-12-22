@@ -304,6 +304,14 @@ final class GroupIntegration implements GroupHostAdapter.Resolver {
             if (text == null || text.length() > 65536) { interrupted(); return; }
             try {
                 var frame = JsonParser.parseString(text).getAsJsonObject();
+                if (frame.has("type") && "message.incoming".equals(string(frame,"type"))) {
+                    if (socket != null && socket.premium() && group.equals(
+                            com.nexa.chat.feature.messaging.inbox.IncomingMessages.hint(frame,generation,owner.userId()))) {
+                        if (binding == null || loading) { queue(text); return; }
+                        if (admitted() && authority.history == GroupMembership.HistoryState.AVAILABLE) refreshHistory();
+                    }
+                    return;
+                }
                 if (frame.has("type") && ("timeline.page".equals(string(frame, "type"))
                         || "timeline.live".equals(string(frame, "type")))
                         && socket != null && socket.labEcho() && socket.premium()

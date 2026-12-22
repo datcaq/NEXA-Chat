@@ -84,6 +84,14 @@ public class IncomingMessagesTest implements IncomingMessages.Presenter {
         o.addProperty("senderId", UUID.randomUUID().toString());
         o.addProperty("conversationId", room.toString());
         assertEquals(room, IncomingMessages.hint(o, gen, account));
+        // A second message from the same sender produces an identical hint.
+        assertEquals(room, IncomingMessages.hint(o, gen, account));
+        var extra = o.deepCopy();
+        extra.addProperty("body","unexpected");
+        assertNull(IncomingMessages.hint(extra, gen, account));
+        var wrongVersion = o.deepCopy();
+        wrongVersion.addProperty("schemaVersion", "1");
+        assertNull(IncomingMessages.hint(wrongVersion, gen, account));
         assertNull(IncomingMessages.hint(o, UUID.randomUUID(), account));
         assertNull(IncomingMessages.hint(o, gen, UUID.randomUUID()));
         o.addProperty("senderId", account.toString());

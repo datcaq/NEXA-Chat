@@ -22,8 +22,9 @@ public final class SessionAlerts implements AutoCloseable {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Map<UUID,Summary> previous=new HashMap<>();
     private final Map<UUID,String> routes=new HashMap<>();
-    private boolean closed, seeded;
-    private final Runnable query=this::refresh;
+    private boolean closed, seeded, fetching, trailing;
+    private boolean queued;
+    private final Runnable query=()->{queued=false;refresh();};
     private UUID ringing;
     private UUID activeRoom;
     void room(UUID id){
@@ -32,6 +33,7 @@ public final class SessionAlerts implements AutoCloseable {
             cancel(id);
             main.removeCallbacks(check);
             main.removeCallbacks(query);
+            queued=fetching=trailing=false;
             inbox.invalidate();
         } else if (foreground && !closed) changed();
     }
@@ -77,12 +79,18 @@ public final class SessionAlerts implements AutoCloseable {
     }
     void changed(){
         if(closed)return;
-        main.removeCallbacks(query);
-        if(foreground)main.removeCallbacks(check);
-        main.postDelayed(query,300);
+        if (fetching) { trailing=true; return; }
+        main.removeCallbacks(check);
+        // Bound the burst window even if messages keep arriving.
+        if (!queued) {
+            queued=true;
+            main.postDelayed(query,300);
+        }
     }
     private void refresh(){
         if(!closed&&activeRoom==null&&live.getAsBoolean()){
+            if (fetching) { trailing=true; return; }
+            fetching=true;
             inbox.refresh(Filter.ALL,false);
             if(foreground){
                 main.removeCallbacks(check);
@@ -107,6 +115,11 @@ public final class SessionAlerts implements AutoCloseable {
     }
     private void result(PremiumInboxRestController.Event e){
         if(closed)return;
+        if (e==PremiumInboxRestController.Event.READY || e==PremiumInboxRestController.Event.FAILED
+                || e==PremiumInboxRestController.Event.UNSUPPORTED) {
+            fetching=false;
+            if (trailing) { trailing=false; changed(); }
+        }
         if(!live.getAsBoolean()||e==PremiumInboxRestController.Event.FAILED
                 ||e==PremiumInboxRestController.Event.UNSUPPORTED){clearMessages();return;}
         if(e!=PremiumInboxRestController.Event.READY)return;

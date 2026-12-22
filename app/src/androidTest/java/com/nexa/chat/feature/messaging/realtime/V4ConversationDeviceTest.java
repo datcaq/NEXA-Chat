@@ -180,6 +180,17 @@ public class V4ConversationDeviceTest {
             long packets = 0, samples = 0, sent = 0;
             for (var stat : all.values()) {
                 var fields = stat.getMembers();
+                // Only counters and protocol states. Never log candidate addresses, IDs or SDP.
+                if ("transport".equals(stat.getType()))
+                    log("dtls=" + fields.get("dtlsState"));
+                if ("video".equals(fields.get("kind")) && ("inbound-rtp".equals(stat.getType())
+                        || "outbound-rtp".equals(stat.getType()) || "media-source".equals(stat.getType()))) {
+                    var counters = new StringBuilder(stat.getType());
+                    for (String key : new String[]{"frames","packetsSent","packetsReceived","bytesSent",
+                            "bytesReceived","framesEncoded","framesDecoded","framesRendered"})
+                        if (fields.get(key) instanceof Number) counters.append(" ").append(key).append("=").append(fields.get(key));
+                    log(counters.toString());
+                }
                 if ("transport".equals(stat.getType())) {
                     var pair = all.get(fields.get("selectedCandidatePairId"));
                     if (pair == null) continue;
@@ -195,6 +206,7 @@ public class V4ConversationDeviceTest {
                     samples = ((Number)fields.getOrDefault("totalSamplesReceived",0)).longValue();
                 }
             }
+            log("relayPair=" + relay + " audioIn=" + packets + " audioOut=" + sent + " samples=" + samples);
             if (relay && packets > priorIn && samples > priorSamples && sent > priorOut) {
                 log("relay/relay audio packets=" + packets + " samples=" + samples + " sent=" + sent);
                 if (priorIn > 0) return;

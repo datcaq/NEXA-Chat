@@ -34,10 +34,10 @@ public final class IncomingMessages implements AutoCloseable {
         return value;
     }
 
-    // Proposed TV3 account invalidation. Existing LIVE frames keep their room routing.
+    // TV3 account invalidation v1. Existing LIVE frames keep their room routing.
     public static UUID hint(JsonObject frame, UUID generation, UUID account) {
         try {
-            if (generation == null || !"message.incoming".equals(frame.get("type").getAsString())
+            if (generation == null || frame.size() != 6 || !frame.getAsJsonPrimitive("type").isString() || !"message.incoming".equals(frame.get("type").getAsString())
                     || !frame.getAsJsonPrimitive("schemaVersion").isNumber()
                     || !"1".equals(frame.get("schemaVersion").getAsString())
                     || !generation.equals(id(frame, "connectionGeneration"))
