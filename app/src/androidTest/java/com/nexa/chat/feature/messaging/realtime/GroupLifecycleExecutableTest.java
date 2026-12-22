@@ -240,7 +240,8 @@ public class GroupLifecycleExecutableTest {
                 return;
             }
             if ("officialRequests".equals(mode)) {
-                assertEquals("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d",release);
+                org.junit.Assert.assertTrue("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d".equals(release)
+                        || "9a5fe58ac1fc1ee81e16a015b602accab9b6039d1dbfd205824d7adc0f6b57af".equals(release));
                 // A and B already share DIRECT. Use the independent third account as recipient.
                 try (Client c=new Client(36445,client,cfg.getAsJsonObject("c"),release)) {
                     com.nexa.chat.feature.messaging.v4.Package2Device.run(a.scope,a.origin,a.http,
@@ -249,7 +250,8 @@ public class GroupLifecycleExecutableTest {
                 return;
             }
             if ("officialClosure".equals(mode)) {
-                assertEquals("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d",release);
+                org.junit.Assert.assertTrue("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d".equals(release)
+                        || "9a5fe58ac1fc1ee81e16a015b602accab9b6039d1dbfd205824d7adc0f6b57af".equals(release));
                 UUID room=create(a);
                 UUID period=id(inboxItem(a,room),"membershipPeriod");
                 var invite=a.request("POST",GROUPS+"/"+room+"/invitations",
@@ -265,7 +267,8 @@ public class GroupLifecycleExecutableTest {
                 return;
             }
             if ("officialGroup".equals(mode)) {
-                assertEquals("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d",release);
+                org.junit.Assert.assertTrue("75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d".equals(release)
+                        || "9a5fe58ac1fc1ee81e16a015b602accab9b6039d1dbfd205824d7adc0f6b57af".equals(release));
                 try (Client c=new Client(36444,client,cfg.getAsJsonObject("c"),release)) {
                     UUID room=create(a);
                     join(a,b,room);

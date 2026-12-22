@@ -90,6 +90,12 @@ public final class ReadCursorClient implements AutoCloseable {
     public com.nexa.chat.feature.messaging.advanced.ChatTools tools() { return tools; }
     public void refreshSummary() { if (active()) committed.run(); }
 
+    private Runnable groupChanged = () -> {};
+    public Runnable observeGroupCalls(Runnable callback) {
+        groupChanged = callback;
+        return () -> { if (groupChanged == callback) groupChanged = () -> {}; };
+    }
+
     private Runnable summaryInvalidated = () -> {};
     private boolean registeredOnce;
     public void onSummaryInvalidated(Runnable callback) { summaryInvalidated = callback; }
@@ -266,6 +272,7 @@ public final class ReadCursorClient implements AutoCloseable {
         echoed = premiumSocket();
         if (echoed) {
             suspendedGroup = false;
+            if (group && active()) groupChanged.run();
             if (registeredOnce && active()) summaryInvalidated.run();
             registeredOnce = true;
         }
@@ -288,6 +295,7 @@ public final class ReadCursorClient implements AutoCloseable {
         String kind = frame.get("kind").getAsString();
         if ("SUMMARY_CHANGED".equals(kind)) {
             if (serving != null) serving.refresh();
+            if (group) groupChanged.run();
             summaryInvalidated.run();
         }
         // WSS invalidates cached evidence only. The authenticated sender history owns the state.
@@ -525,6 +533,7 @@ public final class ReadCursorClient implements AutoCloseable {
         if (bound != null) bound.close();
         invalidate = ignored -> {};
         refreshRetired = () -> {};
+        groupChanged = () -> {};
         summaryInvalidated = () -> {};
         badge = () -> {};
         committed = () -> {};

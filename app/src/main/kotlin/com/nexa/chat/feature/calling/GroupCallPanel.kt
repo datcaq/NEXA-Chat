@@ -68,7 +68,7 @@ class GroupCallPanel private constructor(
     override fun identity() = (title ?: host.getString(R.string.projection_group)) +
         (room?.let { " · " + (1 + it.remoteParticipants.size) } ?: "")
     override fun allowed(a: Action): Boolean = when(state) {
-        null -> a == Action.VOICE || a == Action.VIDEO
+        null -> if (invitation != null) a == Action.JOIN else a == Action.VOICE || a == Action.VIDEO
         State.INCOMING -> a == Action.JOIN || a == Action.DECLINE
         State.OUTGOING -> a == Action.CANCEL
         State.CONNECTED, State.RECONNECTING -> a == (if (initiator) Action.END else Action.LEAVE) ||
@@ -84,18 +84,34 @@ class GroupCallPanel private constructor(
         check(current() && host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
 
+    private var unsubscribe: Runnable? = null
+    private var pending = false
+    private var declined: UUID? = null
+
     override fun observe(listener: Runnable) {
         refresh = listener
+        unsubscribe?.run()
+        unsubscribe = reader.observeGroupCalls { reconcile() }
+        reconcile()
+    }
+
+    private fun reconcile() {
+        if (!current() || session != null || (state != null && state != State.INCOMING)) return
+        if (working) { pending = true; return }
+        if (!host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         runAction {
+
             val probe = bind()
             try {
                 val found = probe.currentCall()
                 ensureLive()
                 invitation = found.call
                 mode = found.mode
-                state = State.INCOMING
+                state = if (found.state == "RINGING" && found.call != declined) State.INCOMING else null
             } catch (denied: GroupSfuHttp.Denied) {
                 if (denied.status != 404) throw denied
+                ensureLive()
+                reset()
                 // No visible call. Retire this probe. A user-initiated INVITE gets a fresh binding.
             } finally { probe.close() }
         }
@@ -118,6 +134,7 @@ class GroupCallPanel private constructor(
             } finally {
                 working = false
                 repaint()
+                if (pending) { pending = false; reconcile() }
             }
         }
     }
@@ -143,7 +160,7 @@ class GroupCallPanel private constructor(
                     connected(call, call.accept(checkNotNull(invitation)))
                     watch(call)
                 }
-                Action.DECLINE -> reset()
+                Action.DECLINE -> { declined = invitation; state = null }
                 Action.CANCEL, Action.END, Action.LEAVE -> {
                     watcher?.cancel()
                     releaseTiles()
@@ -256,6 +273,8 @@ class GroupCallPanel private constructor(
         busy = false
     }
     override fun detach() {
+        unsubscribe?.run()
+        unsubscribe = null
         refresh = null
         scope.cancel()
         release()

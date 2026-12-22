@@ -36,6 +36,27 @@ public class ServingForegroundTest {
         }
     }
 
+    @Test public void groupCallInvalidationsWithoutReactionsRejectReplayAndWrongPeriod() throws Exception {
+        var caps = PremiumInboxWire.capabilities("{\"capabilities\":{\"inbox.v1\":true,\"read-cursor.v1\":true,"
+                + "\"reaction.v1\":false,\"premium-wss.v1\":true}}");
+        var events = new PremiumEvents();
+        var e = new JsonObject();
+        e.addProperty("conversationId",room.toString());
+        e.addProperty("lineage",lineage.toString());
+        e.addProperty("conversationType","GROUP");
+        e.addProperty("kind","SUMMARY_CHANGED");
+        e.addProperty("visibilityRevision","1");
+        e.addProperty("revision","1");
+        e.add("payload",new JsonObject());
+        for (int i=0; i<2; i++) {
+            e.addProperty("eventId",randomUUID().toString());
+            assertFalse(events.invalidates(e.toString(),false,caps,room,true,lineage,"1"));
+            assertFalse(events.invalidates(e.toString(),true,caps,room,true,randomUUID(),"1"));
+            assertTrue(events.invalidates(e.toString(),true,caps,room,true,lineage,"1"));
+            assertFalse(events.invalidates(e.toString(),true,caps,room,true,lineage,"1"));
+        }
+    }
+
     @Test public void noNetworkBeforeEchoOrAfterRetirement() {
         var calls = new java.util.concurrent.atomic.AtomicInteger();
         var session = new ServingReactions(request -> {

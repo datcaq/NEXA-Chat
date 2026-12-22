@@ -223,6 +223,7 @@ public final class CallPanel implements DefaultLifecycleObserver, AutoCloseable 
         if (!host.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;
         State state = port.state();
         if (state == null) {
+            if (port.allowed(Action.JOIN)) { button(slot,Action.JOIN,R.string.v4_join); return; }
             icon(Action.VOICE,R.drawable.nx_call_voice,R.string.v4_voice);
             icon(Action.VIDEO,R.drawable.nx_call_video,R.string.v4_video);
             return;
