@@ -42,7 +42,9 @@ public final class RtcEngine implements AutoCloseable {
                 // Restrict the software codec path to the emulator acceptance build.
                 boolean emulator = com.nexa.chat.BuildConfig.DEBUG && com.nexa.chat.BuildConfig.STAGE_CALLING
                         && android.os.Build.VERSION.SDK_INT == 37 && android.os.Build.PRODUCT.startsWith("sdk_gphone");
-                factory=PeerConnectionFactory.builder().setAudioDeviceModule(device)
+                var physicalOptions = new PeerConnectionFactory.Options();
+                physicalOptions.disableNetworkMonitor = RtcPeer.physicalUsb();
+                factory=PeerConnectionFactory.builder().setOptions(physicalOptions).setAudioDeviceModule(device)
                         .setVideoEncoderFactory(emulator ? new SoftwareVideoEncoderFactory()
                                 : new DefaultVideoEncoderFactory(egl.getEglBaseContext(),false,false))
                         .setVideoDecoderFactory(emulator ? new SoftwareVideoDecoderFactory()

@@ -41,7 +41,7 @@ class GroupCalling internal constructor(context: Context, private val api: Group
                 auth.scopedHttpClient(template, account, epoch))
             // TV3 AVD lab only. Keep SNI, certificate verification and the SFU origin.
             // Do not send the application bearer or its interceptors to LiveKit.
-            if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "com.nexa.chat.combined984" &&
+            if (RtcPeer.physicalUsb() || BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "com.nexa.chat.combined984" &&
                 BuildConfig.AUTH_BASE_URL.toHttpUrl().host == "127.0.0.1" &&
                 BuildConfig.CALL_SFU == "wss://nexa-stage.test:446" &&
                 android.os.Build.MODEL.startsWith("sdk_gphone")) {
@@ -49,7 +49,7 @@ class GroupCalling internal constructor(context: Context, private val api: Group
                     .dns(object : okhttp3.Dns {
                         override fun lookup(hostname: String): List<java.net.InetAddress> {
                             if (hostname != "nexa-stage.test") throw java.net.UnknownHostException()
-                            return listOf(java.net.InetAddress.getByAddress(byteArrayOf(10, 0, 2, 2)))
+                            return listOf(java.net.InetAddress.getByAddress(if (RtcPeer.physicalUsb()) byteArrayOf(127,0,0,1) else byteArrayOf(10,0,2,2)))
                         }
                     }).build()
                 return GroupCalling(context, api, mode) {
@@ -183,7 +183,11 @@ class GroupCalling internal constructor(context: Context, private val api: Group
             lease.consume { url, token, _ ->
                 job = scope.async {
                     withTimeout(15000) {
-                        room.connect(url, token, ConnectOptions(singlePeerConnection = false, autoSubscribe = true))
+                        val endpoint = if (RtcPeer.physicalUsb()) {
+                            require(url == "wss://nexa-stage.test:446")
+                            "wss://nexa-stage.test:37446"
+                        } else url
+                        room.connect(endpoint, token, ConnectOptions(singlePeerConnection = false, autoSubscribe = true))
                     }
                 }
             }
