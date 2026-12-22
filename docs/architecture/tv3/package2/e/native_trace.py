@@ -24,14 +24,14 @@ for name in ('app','replica','proxy'):
  container=project+'-'+name+'-1'
  label=run(['docker','inspect','-f','{{index .Config.Labels "com.docker.compose.project"}}',container]).decode().strip()
  assert label==project
- if name!='proxy':assert run(['docker','exec',container,'sha256sum','/run/stage/backend.jar']).decode().split()[0]=='7665a78d358f85970e52aa0223a73d1f889f6126434960bf71b840113204f9cb'
+ if name!='proxy':assert run(['docker','exec',container,'sha256sum','/run/stage/backend.jar']).decode().split()[0]=='95d9348a1d4be24c3f2833cdaa54205ec179b7c46d84a6e7abeb0ef650362fce'
 if mode=='prepare':
  source=Path('docs/architecture/tv3/final-runtime/runtime/serving_probe.py').read_text()
  exec(source.split('def transmit():')[0],{'__name__':'__main__'})
  sys.exit(0)
 users=json.loads((root/'accounts.json').read_text())
 assert list(users)==['+12025550151','+12025550152','+12025550153']
-jar='7665a78d358f85970e52aa0223a73d1f889f6126434960bf71b840113204f9cb'
+jar='95d9348a1d4be24c3f2833cdaa54205ec179b7c46d84a6e7abeb0ef650362fce'
 body=dict(ca=(root/'ca.pem').read_text(),release=jar)
 for name,phone in zip('ab',users):body[name]=dict(phoneE164=phone,password=users[phone])
 package='com.nexa.chat'

@@ -15,7 +15,7 @@ def sql(query):
     return run(*docker,"exec","-T","db","psql","-XAtq","-v","ON_ERROR_STOP=1","-U","nexa_staging",
                "-d","nexa_day7_android_disposable",data=query.encode()).decode().strip()
 
-def bind():
+def bind(mixed=False):
     global root,docker,actor,old,new,credentials
     root=Path(sys.argv[1]).resolve(strict=True)
     cfg=root/"compose.yaml"
@@ -34,7 +34,7 @@ def bind():
     credentials=json.loads((root/"accounts.json").read_text())
     phones=[f"+1202555015{i}" for i in (1,2,3)]
     check(list(credentials)==phones)
-    old,new=phones[2],"+12025550158"
+    old,new=phones[0 if mixed else 2],"+12025550158"
     check(sql("select string_agg(phone_e164,',' order by phone_e164) from nexa_auth_candidate.accounts") == ','.join(phones))
     check(sql("select count(*) from nexa_auth_candidate.accounts")=="3")
     actor=str(uuid.UUID(sql(f"select user_id from nexa_auth_candidate.accounts where phone_e164='{old}' and enabled")))
@@ -99,7 +99,7 @@ def denied(*args):
     except TimeoutError:return
     raise AssertionError()
 
-def accept(retirement_only=False):
+def accept(retirement_only=False,grouped=False,reverse=False,direct=None):
     global step
     from types import SimpleNamespace
     import websocket
@@ -113,16 +113,24 @@ def accept(retirement_only=False):
         data=two.request("POST",api+"auth/login",status,body={"phoneE164":number,"password":password})
         if status==200:values.extend([data["accessToken"],data["refreshToken"]])
         return data
+    if reverse:one,two=two,one
     subscribed=set()
+    owned=[]
+    generations=[]
     def observe(user,node):
         check(one.request("GET",api+"users/me",200,user)["id"]==actor)
         ws=websocket.create_connection("wss://"+node.origin.netloc+"/realtime",socket=node.tls(),timeout=16,
               subprotocols=["nexa.premium.v1"],suppress_origin=True,header={"Authorization":"Bearer "+user})
         gen=node.frame(ws,"connection.ready")["connectionGeneration"]
+        if direct:
+            node.request("POST","/realtime/subscriptions",201,user,dict(conversationId=direct),{"X-Realtime-Connection":gen,"X-Nexa-Retirement":"1"})
+            generations.append((node,gen))
+            print("DIRECT subscribed",node.origin.port)
         if user in subscribed:
             group=node.request("POST","/api/v1/groups",201,user,dict(name="Retirement",inviteeUserIds=[]),{"Idempotency-Key":str(uuid.uuid4())})
             room=group["group"]["conversation"]["id"]
             node.request("POST","/realtime/subscriptions",201,user,dict(conversationId=room),{"X-Realtime-Connection":gen,"X-Nexa-Retirement":"1"})
+            owned.append(room)
             print("GROUP subscribed",node.origin.port)
         return ws,one.request("POST",api+"identity-codes",200,user)["opaque"]
     def retired(user,witness,deadline=None):
@@ -174,9 +182,10 @@ def accept(retirement_only=False):
     step="phone"
     current=login(old,pw)
     user=current["accessToken"]
-    subscribed.add(user)
+    if grouped:subscribed.add(user)
     witness=observe(user,two)
     peer=login(old,pw)["accessToken"]
+    if grouped and not direct:subscribed.add(peer)
     local=observe(peer,one)
     since=arm("PHONE")
     one.request("POST",api+"users/me/phone/request",202,user,dict(phone=new,password=pw))
@@ -192,6 +201,26 @@ def accept(retirement_only=False):
     login(old,pw,401)
     user=login(new,pw)["accessToken"]
     check(one.request("GET",api+"users/me",200,user)["id"]==actor)
+    if direct:
+        one.request("POST",api+"auth/refresh",401,body={"refreshToken":current["refreshToken"]})
+        for node,gen in generations:
+            node.request("POST","/realtime/subscriptions",404,user,dict(conversationId=direct),{"X-Realtime-Connection":gen,"X-Nexa-Retirement":"1"})
+        try:
+            stale=websocket.create_connection("wss://"+two.origin.netloc+"/realtime",socket=two.tls(),timeout=8,
+                  subprotocols=["nexa.premium.v1"],suppress_origin=True,header={"Authorization":"Bearer "+current["accessToken"]})
+        except websocket.WebSocketBadStatusException as exc:
+            check(exc.status_code==401)
+        else:
+            stale.close()
+            raise AssertionError()
+        print("PASS old refresh, generations and WSS reconnect denied")
+    # Grace intentionally rejects active group owners. Release only our probe groups
+    # through the authenticated API after both old sockets have been observed closed.
+    for room in owned:
+        rows=one.request("GET",api+"inbox?filter=GROUP",200,user)["items"]
+        period=next(row["membershipPeriod"] for row in rows if row["conversationId"]==room)
+        one.request("PUT",api+"groups/"+room+"/disband/"+str(uuid.uuid4()),204,user,
+                    headers={"X-Membership-Period":period})
     step="grace"
     scope=dict(one=one,two=two,api=api,user=user,pw=pw,new=new,sql=sql,ids=[None,None,actor],secrets=secrets,uuid4=uuid.uuid4)
     suffix=Path(__file__).with_name("lifecycle.py").read_text().split("op=str(uuid4())")[1]
@@ -205,9 +234,15 @@ if __name__=="__main__":
     step="isolated binding"
     try:
         check(__debug__)
-        bind()
-        if sys.argv[2:]==["accept"]:accept()
+        mixed=sys.argv[2:]==["mixed"]
+        bind(mixed)
+        if mixed:
+            env={"__name__":"__main__"}
+            exec(Path("docs/architecture/tv3/final-runtime/runtime/serving_probe.py").read_text().split("first=row(legacy)")[0],env)
+            accept(True,True,direct=env["cid"])
+        elif sys.argv[2:]==["accept"]:accept()
         elif sys.argv[2:]==["retirement"]:accept(True)
+        elif sys.argv[2:] in (["group"],["group-reverse"]):accept(True,True,sys.argv[2]=="group-reverse")
         elif sys.argv[2]=="android":android(*sys.argv[3:])
         else:raise ValueError()
     except Exception as exc:
