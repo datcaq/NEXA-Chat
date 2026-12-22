@@ -29,13 +29,17 @@ public final class SessionAlerts implements AutoCloseable {
     private UUID activeRoom;
     void room(UUID id){
         activeRoom=id;
-        if(id!=null){
-            cancel(id);
-            main.removeCallbacks(check);
-            main.removeCallbacks(query);
-            queued=fetching=trailing=false;
-            inbox.invalidate();
-        } else if (foreground && !closed) changed();
+        // A room only suppresses its own notification, never the account snapshot.
+        if(id!=null) cancel(id);
+        else if(foreground && !closed) changed();
+    }
+    static boolean notifyRoom(UUID active, UUID incoming, boolean foreground) {
+        return !foreground || !incoming.equals(active);
+    }
+    private long firstHint=-1;
+    void hint(){
+        if(com.nexa.chat.BuildConfig.DEBUG && firstHint<0)firstHint=SystemClock.elapsedRealtime();
+        changed();
     }
     private Runnable refreshView;
     private boolean foreground;
@@ -88,11 +92,11 @@ public final class SessionAlerts implements AutoCloseable {
         }
     }
     private void refresh(){
-        if(!closed&&activeRoom==null&&live.getAsBoolean()){
+        if(!closed&&live.getAsBoolean()){
             if (fetching) { trailing=true; return; }
             fetching=true;
             inbox.refresh(Filter.ALL,false);
-            if(foreground){
+            if(foreground && activeRoom==null){
                 main.removeCallbacks(check);
                 main.postDelayed(check,10000);
             }
@@ -121,7 +125,7 @@ public final class SessionAlerts implements AutoCloseable {
             if (trailing) { trailing=false; changed(); }
         }
         if(!live.getAsBoolean()||e==PremiumInboxRestController.Event.FAILED
-                ||e==PremiumInboxRestController.Event.UNSUPPORTED){clearMessages();return;}
+                ||e==PremiumInboxRestController.Event.UNSUPPORTED){firstHint=-1;clearMessages();return;}
         if(e!=PremiumInboxRestController.Event.READY)return;
         var next=new HashMap<UUID,Summary>();
         for(var row:inbox.projection().rows(Filter.ALL)){
@@ -129,7 +133,7 @@ public final class SessionAlerts implements AutoCloseable {
             var old=previous.get(id);
             next.put(id,row);
             if(old==null||!grant(old).equals(grant(row))||Integer.valueOf(0).equals(row.unreadCount())
-                    ||id.equals(activeRoom)||!old.visibilityRevision().equals(row.visibilityRevision())
+                    ||!notifyRoom(activeRoom,id,foreground)||!old.visibilityRevision().equals(row.visibilityRevision())
                     ||(row.readThrough()!=null && row.lastVisibleMessage()!=null
                         && new java.math.BigInteger(row.readThrough()).compareTo(
                                 new java.math.BigInteger(row.lastVisibleMessage().sequence()))>=0)
@@ -139,7 +143,7 @@ public final class SessionAlerts implements AutoCloseable {
                 android.util.Log.d("NexaAlerts","preview changed, own="+row.lastVisibleMessage().own()
                         +" unread="+(row.unreadCount()==null?"unknown":row.unreadCount()>0?"positive":"zero")
                         +" eligible="+newer(old,row)+" enabled="+enabled(manager,MESSAGES));
-            if(seeded&&!id.equals(activeRoom)&&newer(old,row)){
+            if(seeded&&notifyRoom(activeRoom,id,foreground)&&newer(old,row)){
                 String key=UUID.randomUUID().toString();
                 routes.put(id,key);
                 // No authenticated lock-screen preview preference is exposed by the current contract.
@@ -158,6 +162,10 @@ public final class SessionAlerts implements AutoCloseable {
                             b.lastVisibleMessage()==null?null:b.lastVisibleMessage().messageId()))changed=true;
         }
         // An interrupted room fetch can leave the list older than our initial snapshot.
+        if(com.nexa.chat.BuildConfig.DEBUG && firstHint>=0 && !trailing && !queued){
+            android.util.Log.d("NexaAlerts","hint_to_snapshot_ms="+(SystemClock.elapsedRealtime()-firstHint));
+            firstHint=-1;
+        }
         if(changed&&foreground&&refreshView!=null)refreshView.run();
         for(UUID id:previous.keySet())if(!next.containsKey(id))cancel(id);
         previous.clear();previous.putAll(next);seeded=true;
@@ -184,7 +192,10 @@ public final class SessionAlerts implements AutoCloseable {
                 .setVisibility(NotificationCompat.VISIBILITY_SECRET).setAutoCancel(true)
                 .setCategory(call?NotificationCompat.CATEGORY_CALL:NotificationCompat.CATEGORY_MESSAGE)
                 .setContentIntent(tap).setTimeoutAfter(ttl).setOnlyAlertOnce(true).build();
-        try{manager.notify(PREFIX+id,call?2:1,notification);}catch(SecurityException denied){ /* permission revoked */ }
+        try{manager.notify(PREFIX+id,call?2:1,notification);
+            if(!call && com.nexa.chat.BuildConfig.DEBUG && firstHint>=0)
+                android.util.Log.d("NexaAlerts","hint_to_notify_ms="+(SystemClock.elapsedRealtime()-firstHint));
+        }catch(SecurityException denied){ /* permission revoked */ }
     }
     Summary consume(String action){
         if(closed||!live.getAsBoolean()||action==null)return null;

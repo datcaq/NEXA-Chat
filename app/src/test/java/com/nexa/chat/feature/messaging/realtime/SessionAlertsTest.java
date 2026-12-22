@@ -12,6 +12,12 @@ public class SessionAlertsTest {
                 type==Type.DIRECT?line:null,type==Type.GROUP?line:null,
                 sequence==null?null:new Preview(UUID.nameUUIDFromBytes(sequence.getBytes()),sequence,own,null,"TEXT",null),unread,null);
     }
+    @Test public void activeRoomSuppressesOnlyVisibleConversation(){
+        assertTrue(SessionAlerts.notifyRoom(null,id,true));
+        assertTrue(SessionAlerts.notifyRoom(UUID.randomUUID(),id,true));
+        assertFalse(SessionAlerts.notifyRoom(id,id,true));
+        assertTrue(SessionAlerts.notifyRoom(id,id,false));
+    }
     @Test public void onlyFreshIncomingInSamePeriod(){
         for(Type type:Type.values()){
             var before=row(type,grant,"9",false,1);

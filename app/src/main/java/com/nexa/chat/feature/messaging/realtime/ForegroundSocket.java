@@ -245,7 +245,7 @@ public final class ForegroundSocket extends ViewModel implements DefaultLifecycl
                         if ("message.incoming".equals(type)) {
                             if (handshake != null && PremiumEvents.negotiated(handshake)
                                     && IncomingMessages.hint(o, generation, scope.account()) != null) {
-                                if (alerts != null) alerts.changed();
+                                if (alerts != null) alerts.hint();
                                 if (room != null) room.onMessage(ws, text);
                             }
                             return;
