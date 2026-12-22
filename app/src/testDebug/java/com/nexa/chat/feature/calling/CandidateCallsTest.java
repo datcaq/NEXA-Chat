@@ -28,6 +28,17 @@ public class CandidateCallsTest {
         wire.retire();
         assertThrows(IllegalArgumentException.class,wire::freshSync);
     }
+    @Test public void reconnectCarriesOnlyLeaseDeadline(){
+        wire.inheritDeadline(15_000L);
+        wire.retire();
+        var next=new CandidateCalls(a,randomUUID(),randomUUID());
+        next.inheritDeadline(wire.nextLeaseAt());
+        next.inheritDeadline(0);
+        assertEquals(15_000L,next.nextLeaseAt());
+        assertFalse(next.reconciledHistory());
+        assertThrows(IllegalArgumentException.class,next::history);
+        assertFalse(next.authorized(a,gen,"nexa.premium.v1"));
+    }
     @Test public void handshake(){
         assertFalse(wire.authorized(a,gen,"nexa.premium.lab.v1"));
         assertFalse(wire.authorized(a,randomUUID(),"nexa.premium.v1"));

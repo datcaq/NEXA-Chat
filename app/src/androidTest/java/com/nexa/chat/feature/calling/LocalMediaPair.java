@@ -17,6 +17,11 @@ public final class LocalMediaPair {
 
     public interface Cut {void run(UUID call,Runnable local,Runnable remote)throws Exception;}
     public static final class Link {
+        private long deadline;
+        public void inheritTiming(Link previous){
+            if(previous.deadline<=0)throw new IllegalStateException();
+            deadline=previous.deadline;
+        }
         public Cut cut;
         public boolean fresh;
         public javax.net.ssl.X509TrustManager trust;
@@ -110,6 +115,7 @@ public final class LocalMediaPair {
             if(link!=null){
                 generation=link.gen;
                 codec=new CandidateCalls(admission,generation,link.sub);
+                codec.inheritDeadline(link.deadline);
                 wire=new RealtimeCalling(admission,generation,"nexa.premium.v1",codec,admission::valid,link.socket::send);
                 dispatch=wire.dispatcher();
                 assertTrue(link.socket.send(link.fresh?codec.freshSync():codec.sync()));
@@ -194,6 +200,28 @@ public final class LocalMediaPair {
         exercise(a,b,true);
     }
 
+    // Accept before creating either native peer so both legs start relay-only.
+    private static void signalBeforeMedia(Side from,Side to,CallSignalingPort.Kind kind)throws Exception{
+        UUID op=UUID.randomUUID();
+        assertTrue(from.link.socket.send(from.codec.encode(from.generation,from.admission,op,kind,null,null)));
+        var ack=com.google.gson.JsonParser.parseString(from.link.queue.poll(8,java.util.concurrent.TimeUnit.SECONDS)).getAsJsonObject();
+        assertEquals("call.ack",ack.get("type").getAsString());
+        assertEquals(from.admission.id.toString(),ack.get("callId").getAsString());
+        assertEquals(op.toString(),ack.get("operationId").getAsString());
+        assertEquals(from.generation.toString(),ack.get("connectionGeneration").getAsString());
+        var frame=com.google.gson.JsonParser.parseString(to.link.queue.poll(8,java.util.concurrent.TimeUnit.SECONDS)).getAsJsonObject();
+        assertEquals("call.signal",frame.get("type").getAsString());
+        assertEquals(to.admission.chat.conversation.toString(),frame.get("conversationId").getAsString());
+        assertEquals("VIDEO",frame.get("mode").getAsString());
+        assertEquals(op.toString(),frame.get("operationId").getAsString());
+        assertEquals(kind.name(),frame.get("kind").getAsString());
+        assertEquals(to.admission.id.toString(),frame.get("callId").getAsString());
+        assertEquals(to.generation.toString(),frame.get("connectionGeneration").getAsString());
+        assertEquals(to.link.sub.toString(),frame.get("subscriptionId").getAsString());
+        assertEquals(to.admission.chat.lineage.toString(),frame.get("authorityId").getAsString());
+        assertEquals(from.admission.chat.session.account().toString(),frame.get("sender").getAsString());
+    }
+
     public static void exercise(ChatAdmission a,ChatAdmission b,boolean retire,Link... links) throws Exception {
         long started=SystemClock.elapsedRealtime();
         boolean video=links.length==0||!"p2Voice".equals(InstrumentationRegistry.getArguments().getString("tv2Mode"));
@@ -214,8 +242,13 @@ public final class LocalMediaPair {
                 for(int i=0;i<100&&!side.synced;i++){pump(side);Thread.sleep(50);}
                 assertTrue(side.synced);
             }
-            if(resume){
-                for(var side:sides){
+            boolean relay=links.length>0&&links[0].trust!=null;
+            if(relay&&!resume){
+                signalBeforeMedia(sides[0],sides[1],CallSignalingPort.Kind.INVITE);
+                signalBeforeMedia(sides[1],sides[0],CallSignalingPort.Kind.ACCEPT);
+            }
+            if(resume||relay){
+                if(resume)for(var side:sides){
                     assertNotEquals(side.link.previous,side.link.gen);
                     assertNotEquals(side.link.oldSub,side.link.sub);
                     var stale=com.google.gson.JsonParser.parseString(side.codec.history()).getAsJsonObject();
@@ -225,11 +258,23 @@ public final class LocalMediaPair {
                     String denied=side.link.queue.poll(5,java.util.concurrent.TimeUnit.SECONDS);
                     assertNotNull(denied);
                     assertEquals("sync.error",com.google.gson.JsonParser.parseString(denied).getAsJsonObject().get("type").getAsString());
+                }
+                for(var side:sides){
                     assertTrue(side.link.socket.send(side.codec.history()));
                     for(int i=0;i<100&&!side.history;i++){pump(side);Thread.sleep(50);}
                     assertTrue(side.history);
-                    if(side.link.trust!=null){
-                        var lease=side.codec.lease(side.link.client,side.link.origin,()->side.admission.valid());
+                    assertTrue(side.codec.reconciledHistory());
+                }
+                Log.i(TAG,"both histories accepted resume="+resume+" t="+SystemClock.elapsedRealtime());
+                if(relay){
+                    long deadline=Math.max(sides[0].codec.nextLeaseAt(),sides[1].codec.nextLeaseAt());
+                    Log.i(TAG,"lease deadline="+deadline);
+                    while(SystemClock.elapsedRealtime()<deadline){
+                        for(var side:sides)pump(side);
+                        Thread.sleep(40);
+                    }
+                    for(var side:sides){
+                        var lease=side.codec.lease(side.link.client,side.link.origin,()->side.codec.reconciledHistory()&&side.other.codec.reconciledHistory());
                         test.runOnMainSync(()->side.peer.relayForTest(lease,side.link.trust));
                         Log.i(TAG,"relay only configured");
                     }
@@ -280,7 +325,8 @@ public final class LocalMediaPair {
                 }
                 for(var side:sides){
                     assertNotNull(side.codec.lease(side.link.client,side.link.origin,side::connected));
-                    Log.i(TAG,"Renewed lease");
+                    side.link.deadline=side.codec.nextLeaseAt();
+                    Log.i(TAG,"Renewed lease deadline="+side.link.deadline);
                 }
             }
             test.runOnMainSync(()->{
@@ -300,6 +346,7 @@ public final class LocalMediaPair {
                 } else sides[0].call.hangup();
             });
             if(links.length>0&&links[0].cut!=null){
+                for(var side:sides)assertTrue(side.received());
                 long cut=SystemClock.elapsedRealtime();
                 links[0].cut.run(id,stop(sides[0],cut),stop(sides[1],cut));
             }else if(retire&&links.length>0){

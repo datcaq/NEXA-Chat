@@ -13,6 +13,9 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
     private final Set<UUID> events=new HashSet<>();
     private volatile boolean ready,terminal;
     private long renewal;
+    long nextLeaseAt(){return renewal;}
+    void inheritDeadline(long deadline){renewal=Math.max(renewal,deadline);}
+    boolean reconciledHistory(){return freshRequested&&ready&&accepted&&!retired&&!terminal&&owner.valid();}
     private volatile boolean retired;
     public void retire(){ retired=true;terminal=true; }
     public synchronized TurnLease lease(okhttp3.OkHttpClient client,okhttp3.HttpUrl origin,
@@ -26,6 +29,8 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
             .header("X-Realtime-Connection",generation.toString()).header("X-Direct-Authority",owner.chat.lineage.toString())
             .header("X-Conversation-Id",owner.chat.conversation.toString()).post(okhttp3.RequestBody.create(new byte[0],null)).build();
         try(var response=client.newBuilder().followRedirects(false).retryOnConnectionFailure(false).build().newCall(req).execute()){
+            long responseAt=android.os.SystemClock.elapsedRealtime();
+            android.util.Log.i("P2Lease","port="+origin.port()+" start="+start+" response="+responseAt+" status="+response.code());
             if(response.code()!=200)throw new java.io.IOException("Lease status "+response.code());
             var o=JsonParser.parseString(response.body().string()).getAsJsonObject();
             require(o.size()==6&&o.get("issued").toString().matches("[0-9]{1,16}")&&o.get("expires").toString().matches("[0-9]{1,16}"));
@@ -37,6 +42,7 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
                 text(o,"username"),text(o,"password"));
             require(current.getAsBoolean()&&!terminal);
             lease.requireCurrent(owner,android.os.SystemClock.elapsedRealtime());
+            renewal=responseAt+5000;
             return lease;
         }
     }
