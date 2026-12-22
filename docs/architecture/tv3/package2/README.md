@@ -1,4 +1,43 @@
-# Package 2 engineering lab · ee2c7e39
+# OFFICIAL-FINAL integration candidate · 220d2008
+
+Tested backend and artifact hashes are in results.json. The reference clients are TV1 e2304da08f9e55f42dd61799e748d4474cc21b2d and TV2 5a93152695fe42536707273d670bc75e0c229dd4. Production, public Package 2 flags, external SMS and destructive erasure stay off. Earlier evidence and native_trace.py refer to prior builds. Do not reuse their APK/JAR pins.
+
+## Disposable demo
+
+Use the prerequisites below. In PowerShell 7 from the extracted ZIP run
+
+```powershell
+$rt = Join-Path $env:TEMP ("official-"+[guid]::NewGuid().ToString("N"))
+$p = "docs/architecture/tv3/package2"
+foreach($f in 'CALL','ACCOUNT','SFU','TURN','RECONNECT'){ Set-Item "env:NEXA_LOCAL_${f}_PROBE" 1 }
+./launch.ps1 -Package2 -Directory $rt
+python -u "$p/e/official.py" $rt
+python -u "$p/e/group_busy.py" $rt
+./launch.ps1 -Stop -Directory $rt
+```
+
+Use a separate fresh directory for e/relay.py with --vectors. It logs out a participant. Never publish the runtime directory, generated passwords, CA keys or leases. The probes create isolated accounts and calls and are unsuitable for shared staging.
+
+Hosts use https://127.0.0.1:36444 and :36445 with wss://127.0.0.1:36444/realtime or :36445/realtime. Port 36443 is the legacy control. Use the launcher CA ca.pem only on dedicated test clients. For same-host AVDs enable NEXA_LOCAL_AVD_PROBE=1 before launch and follow e/AVD.md. Verify SAN and CA for 10.0.2.2, use the lease endpoints turns:10.0.2.2:5349 over TCP and stun:10.0.2.2:3478, and use wss://nexa-stage.test:446 for the LiveKit AVD adapter with loopback media TCP 37881 and UDP 37882. No public host, shared DNS, trust-all manager or release signing. TV2 must replace the .invalid build configuration in its own acceptance build.
+
+Use authenticated GET /api/v1/capabilities on both progress nodes. registry.json separates exact discovery from isolated opt-ins. No inference from premium-wss.v1. The two OpenAPI files cover QR, Message Requests, GROUP closure, TURN, account fixtures and isolated SFU. No account recovery via live SMS. The demo adapter checks profile-specific configuration before tests.
+
+## Names and invalidation
+
+With current metadata permission and active grant, DIRECT open, detail, list and Inbox use the peer's current trimmed account name. Without a usable name the Inbox title stays null and DIRECT retains its neutral fallback. The peer owner URL /api/v1/users/me/avatar must never be used. TV1 PremiumInboxWire rejects non-null avatarRef. A joint peer-avatar read policy and parser are still needed. On SUMMARY_CHANGED discard the cached row and old pagination and refetch with the current session. Do not infer a title or a read revision change from an empty payload. Refetch after reconnect. A retired scope cannot restore a row.
+
+## Calling contract
+
+DIRECT uses bilateral nexa.premium.v1, current subscription and connection generation. See e/signaling.schema.json, e/call-vectors.json and e/official-vectors.json. A conflicting INVITE returns call.busy to its sender with callId, operationId and connectionGeneration. No BUSY history row or decline operation. A failed attempt does not reserve a call. A retried refusal is evaluated again. Concurrent invitations in one room admit one winner. Occupancy is enforced per participating account across sessions and rooms. A ringing recipient is not a joined participant. ACCEPT still needs admission. PostgreSQL serializes room changes and fixes the first terminal outcome. Explicit CANCEL yields CANCELLED, a 30-second database deadline yields MISSED on reconciliation, REJECT yields REJECTED, accepted HANGUP yields ENDED. Revocation denies stale bindings. A retired route can become FAILED. Never map a transport disconnect or local timer to a remote CANCEL. Reconcile using call.history under current grant and revision.
+
+GROUP uses the same /api/v1/groups/{room}/calls resource and period/revision headers. After INVITE the initiator receives callId. Eligible current group members can GET the current RINGING or ACCEPTED call, including late join. Recheck after reconnect and after JOIN. No invitation broadcast or GROUP call.signal. TV2 must bind this GET for invitation and acceptance reconciliation. JOIN is acceptance. No GROUP REJECT or missed-call feed is defined. Dismissing UI does not terminate another participant. Before JOIN there is no SFU admission. Reissue admission only under the same live membership, participant and session. A departed participant cannot use the old binding to rejoin. A participant busy elsewhere receives HTTP 409 on JOIN, leaving the call unchanged. Multiple eligible participants can join. LEAVE keeps the call open for others. Only the initiator can CANCEL while ringing or HANGUP after acceptance. Duplicate operations reuse the existing ledger and reconcile current state. Disband and membership/session retirement fence access. Server history for GROUP participants must not be treated as a public feed for nonparticipants.
+
+See official-evidence.json for actual tests and limits. No Android combined, physical device or public ingress acceptance is implied.
+
+---
+
+
+## Earlier Package 2 engineering lab · ee2c7e39
 
 For TV2 AVD media use e/AVD.md and for the test-only FIFO use b/PROOF-HANDOFF.md. Both require separate disposable fixtures.
 

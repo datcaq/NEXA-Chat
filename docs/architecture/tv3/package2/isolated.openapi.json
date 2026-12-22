@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Package 2 private lab only",
-    "version": "42e37893"
+    "version": "220d2008"
   },
   "components": {
     "securitySchemes": {
@@ -390,6 +390,103 @@
                 }
               }
             }
+          }
+        }
+      },
+      "get": {
+        "operationId": "currentGroupCall",
+        "description": "Isolated pull reconciliation only. Requires a current membership and session. Never grants participation. JOIN and admission are separately authorized.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "room",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Membership-Period",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Visibility-Revision",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current group call, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "callId",
+                    "state",
+                    "mode",
+                    "revision"
+                  ],
+                  "properties": {
+                    "callId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "RINGING",
+                        "ACCEPTED"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "VOICE",
+                        "VIDEO"
+                      ]
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid binding"
+          },
+          "401": {
+            "description": "Invalid session"
+          },
+          "404": {
+            "description": "No visible invitation"
+          },
+          "409": {
+            "description": "Stale visibility revision"
+          },
+          "503": {
+            "description": "Unavailable"
           }
         }
       }

@@ -77,6 +77,28 @@
       "NEXA_LOCAL_SFU_PROBE": "LiveKit backend-managed control",
       "NEXA_LOCAL_ACCOUNT_PROBE": "encrypted disposable provider"
     },
-    "publicPackage2": false
+    "publicPackage2": false,
+    "groupInvitation": {
+      "when": "NEXA_LOCAL_CALL_PROBE=1 and NEXA_LOCAL_SFU_PROBE=1",
+      "method": "GET",
+      "path": "/api/v1/groups/{room}/calls",
+      "push": false,
+      "public": false
+    },
+    "profile": {
+      "title": "current authorized display name, null Inbox when absent",
+      "avatarRef": null,
+      "privateAvatar": "self only",
+      "refresh": "SUMMARY_CHANGED invalidation or authenticated refetch"
+    },
+    "modules": {
+      "qr": "NEXA_PACKAGE2_QR_ENABLED",
+      "messageRequests": "NEXA_PACKAGE2_REQUESTS_ENABLED",
+      "groupClosure": "NEXA_PACKAGE2_GROUPS_ENABLED",
+      "account": "NEXA_PACKAGE2_ACCOUNTS_ENABLED",
+      "directCalling": "NEXA_PACKAGE2_CALLS_ENABLED",
+      "groupCalling": "NEXA_PACKAGE2_SFU_ENABLED"
+    },
+    "discovery": "Lab configuration only. Never infer public availability from this manifest or premium-wss.v1."
   }
 }

@@ -711,5 +711,6 @@
       ],
       "additionalProperties": false
     }
-  ]
+  ],
+  "$comment": "call.busy is an INVITE refusal, never a history state. CANCELLED is explicit CANCEL. MISSED is server expiry. GROUP invitations use authenticated HTTP reconciliation, not call.signal."
 }
