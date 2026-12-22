@@ -153,6 +153,10 @@ public final class PremiumInboxWire {
     }
 
     public static Page page(String json) throws IOException {
+        return page(json, false);
+    }
+
+    static Page page(String json, boolean peerImages) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));
             if (root.size() != 3) throw new IOException("Unexpected page shape");
@@ -175,7 +179,10 @@ public final class PremiumInboxWire {
                 catch (IllegalArgumentException ex) { throw new IOException("Invalid type", ex); }
                 String title = nullableString(field(row,"title"));
                 JsonElement avatar = field(row,"avatarRef");
-                if (!avatar.isJsonNull()) throw new IOException("Avatar disclosure unavailable");
+                String ref = nullableString(avatar);
+                if (ref != null && (!peerImages || type != PremiumInboxState.Type.DIRECT
+                        || !ref.matches("[A-Za-z0-9_-]{64}")))
+                    throw new IOException("Avatar disclosure unavailable");
                 Instant updated = Instant.parse(string(field(row,"visibleUpdatedAt")));
                 String revision = decimal(field(row,"revision"));
                 String visibility = decimal(field(row,"visibilityRevision"));
@@ -194,7 +201,7 @@ public final class PremiumInboxWire {
                 }
                 String through = nullableString(field(row, "readThrough"));
                 if (through != null && bigint(through) == 0) throw new IOException("Invalid read threshold");
-                rows.add(new PremiumInboxState.Summary(id, type, title, null, updated,
+                rows.add(new PremiumInboxState.Summary(id, type, title, ref, updated,
                         revision, visibility, direct, member, last, unread, through));
             }
             return new Page(rev,cursor,rows);

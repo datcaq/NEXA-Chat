@@ -19,6 +19,16 @@ public final class Package2Ports {
         void cancelInvitation(ChatAdmission owner,UUID invitation);
         void disband(ChatAdmission owner,UUID operation);
     }
+    public interface GroupScan extends AutoCloseable {
+        interface Preview {
+            String title();
+            java.time.Instant expires();
+            void confirm();
+        }
+        Preview inspect(String raw);
+        void refresh();
+        void close();
+    }
     public interface Identity {
         interface Display { void show(char[] opaque,long expiresAtMillis); }
         void issue(Scope owner,Display display);

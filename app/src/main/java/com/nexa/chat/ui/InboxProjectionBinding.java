@@ -30,6 +30,10 @@ public final class InboxProjectionBinding implements AutoCloseable {
     private final Predicate<Summary> authorized;
     private final Consumer<UUID> open;
     private Consumer<Summary> hold;
+    private java.util.function.BiConsumer<Summary, Consumer<android.graphics.Bitmap>> images;
+    public void bindImages(java.util.function.BiConsumer<Summary, Consumer<android.graphics.Bitmap>> images) {
+        this.images = images;
+    }
 
     private int holdLabel;
     private Predicate<Summary> confirmedWork;
@@ -161,6 +165,16 @@ public final class InboxProjectionBinding implements AutoCloseable {
                     if (currentRow(ticket, revision, row) && state.rows(Filter.ALL).contains(row)) open.accept(id);
                     else button.retire();
                 });
+        if (!group && images != null && row.avatarRef() != null) {
+            images.accept(row, image -> {
+                if (!currentRow(ticket, revision, row) || !button.isAttachedToWindow()) return;
+                var photo = androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(
+                        context.getResources(), image);
+                photo.setCircular(true);
+                photo.setBounds(avatar.getBounds());
+                button.setCompoundDrawablesRelative(photo,null,button.getCompoundDrawablesRelative()[2],null);
+            });
+        }
         if (reapply != null || confirmedWork != null || hold != null) {
             String key = QuickData.workKey(expected.account(), id,
                     group ? row.membershipPeriod() : row.directAuthorityId());
@@ -215,6 +229,7 @@ public final class InboxProjectionBinding implements AutoCloseable {
 
     /** Owner calls synchronously on invalidation, before recycling the container. */
     @Override public void close() {
+        images = null;
         hold = null;
         checkThread();
         if (closed) return;

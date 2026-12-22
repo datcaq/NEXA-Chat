@@ -348,6 +348,7 @@ public class MainActivity extends AppCompatActivity {
                 home.bindGlobalUnread(messages);
                 messages.bindRequests(home::openRequests);
                 home.bindInvitations(messages.invitations());
+                home.bindGroupScan(messages.scanner());
             }
             home.bindQuickActions(() -> !bindingClosed && mountedScope == admitted
                     && auth.isCurrentScope(account, localEpoch));

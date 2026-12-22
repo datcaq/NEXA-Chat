@@ -394,8 +394,51 @@ final class QuickActions {
         });
     }
 
+    com.nexa.chat.feature.messaging.v4.Package2Ports.GroupScan groupScan;
+
+    private void inspectGroup(String raw, int expected) {
+        var source = groupScan;
+        var main = new android.os.Handler(android.os.Looper.getMainLooper());
+        BooleanSupplier live = () -> expected == ticket && source == groupScan && active() && home.isResumed();
+        Runnable failed = () -> {
+            if (live.getAsBoolean()) Toast.makeText(home.requireContext(),
+                    R.string.quick_unavailable,Toast.LENGTH_LONG).show();
+        };
+        new Thread(() -> {
+            try {
+                var preview = source.inspect(raw);
+                main.post(() -> {
+                    if (!live.getAsBoolean()) return;
+                    if (!preview.expires().isAfter(java.time.Instant.now())) { failed.run(); return; }
+                    String expiry = android.text.format.DateFormat.getTimeFormat(home.requireContext())
+                            .format(java.util.Date.from(preview.expires()));
+                    dialog = new AlertDialog.Builder(home.requireContext())
+                            .setTitle(R.string.v4_qr).setMessage(preview.title() + "\n" + expiry)
+                            .setNegativeButton(android.R.string.cancel,null)
+                            .setPositiveButton(R.string.v4_join,(d,which) -> {
+                                if (!live.getAsBoolean()) return;
+                                if (!preview.expires().isAfter(java.time.Instant.now())) { failed.run(); return; }
+                                new Thread(() -> {
+                                    try {
+                                        preview.confirm();
+                                        main.post(() -> { if (live.getAsBoolean()) source.refresh(); });
+                                    } catch (RuntimeException denied) { main.post(failed); }
+                                },"group-confirm").start();
+                            }).create();
+                    dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                    dialog.show();
+                });
+            } catch (RuntimeException denied) { main.post(failed); }
+        },"group-preview").start();
+    }
+
     private void receive(String raw, int expected) {
         if (expected != ticket || !active()) return;
+        if (groupScan != null && raw != null && raw.matches(
+                "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
+            inspectGroup(raw,expected);
+            return;
+        }
         String number = QuickData.phone(raw);
         if (number != null) {
             dialog = new AlertDialog.Builder(home.requireContext()).setTitle(R.string.quick_preview)
