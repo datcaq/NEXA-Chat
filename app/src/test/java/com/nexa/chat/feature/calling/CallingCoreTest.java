@@ -641,6 +641,10 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         long start = java.time.Instant.parse("2026-12-20T12:26:13.374Z").toEpochMilli();
         Runnable refresh = () -> assertTrue(codec.route(history.toString(),gen,admission,socket));
         refresh.run();
+        assertTrue(codec.needsFreshTime(start-1));
+        assertFalse(codec.needsFreshTime(start));
+        assertFalse(codec.needsFreshTime(Long.MAX_VALUE));
+        assertFalse(codec.needsFreshTime(start+30000));
         assertEquals(125,codec.remainingRingMillis(start+29875));
         assertEquals(0,codec.remainingRingMillis(start+30000));
         assertEquals(0,codec.remainingRingMillis(start-1));

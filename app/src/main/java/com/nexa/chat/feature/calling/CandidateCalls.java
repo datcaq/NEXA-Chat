@@ -112,6 +112,11 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
     private long ringingSince;
 
     // Only history carries TV3's start time. A delayed INVITE cannot start a new 30 s window.
+    boolean needsFreshTime(long upper) {
+        return ready && !retired && !terminal && owner.valid() && !owner.outgoing()
+                && upper > 0 && ringingSince > upper;
+    }
+
     long remainingRingMillis(long serverNow) {
         if (!ready || retired || terminal || !owner.valid() || owner.outgoing()
                 || ringingSince <= 0 || serverNow < ringingSince) return 0;

@@ -139,6 +139,37 @@ public final class CallProvider implements ConversationCalls {
         boolean waitingHistory;
         boolean awaitingInviteHistory;
         long noticeExpiry = Long.MAX_VALUE;
+        okhttp3.Call timeCheck;
+        LongSupplier freshTime;
+
+        // Recheck once only when authenticated HISTORY starts after our subscription time bound.
+        void checkTime() {
+            var url = binding.origin.newBuilder().encodedPath("/api/v1/capabilities").build();
+            var request = new okhttp3.Request.Builder().url(url).header("Cache-Control","no-store").build();
+            long sent = SystemClock.elapsedRealtime();
+            timeCheck = binding.http.newCall(request);
+            timeCheck.timeout().timeout(5,java.util.concurrent.TimeUnit.SECONDS);
+            timeCheck.enqueue(new okhttp3.Callback() {
+                public void onFailure(okhttp3.Call ignored,java.io.IOException error) { complete(null); }
+                public void onResponse(okhttp3.Call ignored,okhttp3.Response response) {
+                    try (response) {
+                        complete(response.code()==200 && response.request().url().equals(url)
+                                && response.cacheResponse()==null && response.headers("Date").size()==1
+                                ? response.headers().getDate("Date") : null);
+                    }
+                }
+                private void complete(Date date) {
+                    main.post(() -> {
+                        if (active!=Active.this || !live || room!=binding) return;
+                        if (date==null || !binding.current.getAsBoolean() || call.terminal()
+                                || !controller.foreground()) { discard(); return; }
+                        freshTime=()->date.getTime()+1000+(SystemClock.elapsedRealtime()-sent);
+                        awaitingInviteHistory=true;
+                        if (!binding.send.test(codec.history())) discard();
+                    });
+                }
+            });
+        }
         volatile boolean live = true;
 
         Active(UUID id, UUID caller, boolean video, long deadline) {
@@ -192,6 +223,7 @@ public final class CallProvider implements ConversationCalls {
 
         void close() {
             live = false;
+            if (timeCheck!=null) timeCheck.cancel();
             codec.retire();
             wire.close();
         }
@@ -249,6 +281,12 @@ public final class CallProvider implements ConversationCalls {
                     }
                     if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "history validated");
                     long now = room.serverTime.getAsLong();
+                    if (active.timeCheck==null && active.codec.needsFreshTime(now)) {
+                        if (BuildConfig.DEBUG) android.util.Log.i("V4Calls","refreshing subscription time bound");
+                        active.checkTime();
+                        return;
+                    }
+                    if (active.freshTime!=null) now=Math.max(now,active.freshTime.getAsLong());
                     long until = SystemClock.elapsedRealtime() + Math.min(active.codec.remainingRingMillis(now),
                             Math.max(0L,active.noticeExpiry-now));
                     if (BuildConfig.DEBUG) android.util.Log.i("V4Calls", "ring remaining " + (until - SystemClock.elapsedRealtime()));
