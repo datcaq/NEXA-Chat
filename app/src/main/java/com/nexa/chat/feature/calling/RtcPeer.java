@@ -268,7 +268,7 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
             switch (state) {
                 case CONNECTED: listener.connected(); break;
                 case DISCONNECTED: listener.disconnected(); break;
-                case FAILED:
+                case FAILED: listener.transportFailed(); break;
                 case CLOSED: listener.failed(); break;
                 default: break;
             }
