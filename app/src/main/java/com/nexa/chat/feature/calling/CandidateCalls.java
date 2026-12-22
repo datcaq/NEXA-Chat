@@ -10,6 +10,7 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
     private final UUID generation,subscription;
     private final CallAdmission owner;
     private final Map<UUID,Kind> sent=new HashMap<>();
+    private UUID pendingInvite;
     private final Set<UUID> events=new HashSet<>();
     private volatile boolean ready,terminal;
     private volatile long renewal;
@@ -103,10 +104,20 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
         o.add("ice",i);
         String raw=o.toString();
         require(raw.getBytes(StandardCharsets.UTF_8).length<=16384 && sent.putIfAbsent(op,k)==null);
+        if(k==Kind.INVITE)pendingInvite=op;
         if(k==Kind.HANGUP||k==Kind.REJECT||k==Kind.CANCEL)terminal=true;
         return raw;
     }
     private boolean accepted,freshRequested,reconciled;
+    private long ringingSince;
+
+    // Only history carries TV3's start time. A delayed INVITE cannot start a new 30 s window.
+    long remainingRingMillis(long serverNow) {
+        if (!ready || retired || terminal || !owner.valid() || owner.outgoing()
+                || ringingSince <= 0 || serverNow < ringingSince) return 0;
+        return Math.max(0, CallChannel.RING_MS - (serverNow - ringingSince));
+    }
+
     public boolean beginReconciled(DirectCall call){
         if(!freshRequested||reconciled||!ready||!accepted||terminal||retired||!owner.valid()||call.scope!=owner)return false;
         accepted=false;
@@ -117,6 +128,17 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
         require(!retired&&a==owner&&owner.valid()&&generation.equals(g)&&raw.getBytes(StandardCharsets.UTF_8).length<=16384);
         JsonObject o=JsonParser.parseString(raw).getAsJsonObject();
         String type=text(o,"type");
+        // TV3 returns a command result, without a peer sender, event ID or revision.
+        if(type.equals("call.busy")){
+            require(o.size()==4);
+            UUID gen=uuid(o,"connectionGeneration"),call=uuid(o,"callId"),op=uuid(o,"operationId");
+            if(ready&&!terminal&&g.equals(gen)&&a.id.equals(call)&&op.equals(pendingInvite)
+                    &&sink.serverBusy(a)){
+                pendingInvite=null;
+                terminal=true;
+            }
+            return true;
+        }
         require(g.equals(uuid(o,"connectionGeneration")));
         if(type.equals("call.ready")){
             require(!ready&&o.size()==3&&subscription.equals(uuid(o,"subscriptionId")));
@@ -129,6 +151,7 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
             require(o.size()==4&&a.chat.conversation.equals(uuid(o,"conversationId")));
             var rows=o.getAsJsonArray("items");require(rows.size()<=50);
             accepted=false;
+            ringingSince=0;
             boolean active=false;
             int matches=0;
             for(var item:rows){
@@ -140,8 +163,10 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
                     if (!row.get("ended").isJsonNull() && text(row,"mode").equals(owner.video?"VIDEO":"VOICE")
                             && text(row,"state").matches("CANCELLED|REJECTED|FAILED|ENDED|MISSED"))
                         result=CallHistory.Outcome.valueOf(text(row,"state"));
-                    active=text(row,"state").equals("ACCEPTED")&&row.get("ended").isJsonNull()
-                        &&text(row,"mode").equals(owner.video?"VIDEO":"VOICE");
+                    boolean current=row.get("ended").isJsonNull()&&text(row,"mode").equals(owner.video?"VIDEO":"VOICE");
+                    active=current&&text(row,"state").equals("ACCEPTED");
+                    if(current&&text(row,"state").equals("RINGING"))
+                        ringingSince=java.time.OffsetDateTime.parse(text(row,"started")).toInstant().toEpochMilli();
                 }
                 text(row,"started");if(!row.get("ended").isJsonNull())text(row,"ended");
             }
@@ -151,15 +176,13 @@ public final class CandidateCalls implements RealtimeCalling.Contract {
         }
         require(a.id.equals(uuid(o,"callId")));
         UUID op=uuid(o,"operationId");
-        if(type.equals("call.busy")){
-            require(o.size()==4);
-            if (terminal || sent.get(op)!=Kind.INVITE) return true;
-            if (sink.serverBusy(a)) terminal=true;
-            return true;
-        }
         require(o.get("revision").toString().matches("[1-9][0-9]*"));
         long rev=Long.parseLong(o.get("revision").toString());
-        if(type.equals("call.ack")){require(o.size()==5&&sent.containsKey(op));return true;}
+        if(type.equals("call.ack")){
+            require(o.size()==5&&sent.containsKey(op));
+            if(op.equals(pendingInvite))pendingInvite=null;
+            return true;
+        }
         require(type.equals("call.signal")&&o.size()==14&&subscription.equals(uuid(o,"subscriptionId"))
                 &&a.chat.conversation.equals(uuid(o,"conversationId"))&&a.chat.lineage.equals(uuid(o,"authorityId"))
                 &&text(o,"mode").equals(a.video?"VIDEO":"VOICE"));

@@ -93,9 +93,12 @@ class GroupCalling internal constructor(context: Context, private val api: Group
     suspend fun accept(call: UUID): Room = serial.withLock {
         authorized()
         check(id == null)
+        val invitation = withContext(Dispatchers.IO) { api.currentCall() }
+        authorized()
+        check(invitation.call == call && invitation.mode == mode)
         val result = change(GroupSfuHttp.Action.JOIN, call)
         authorized()
-        check(result.state == "ACCEPTED")
+        check(result.state == "ACCEPTED" && result.revision >= invitation.revision)
         accepted = true
         revision = result.revision
         id = result.call

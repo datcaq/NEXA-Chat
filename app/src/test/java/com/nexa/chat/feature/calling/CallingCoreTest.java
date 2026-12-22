@@ -1,5 +1,8 @@
 package com.nexa.chat.feature.calling;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.nexa.chat.feature.messaging.advanced.ChatAdmission;
 import com.nexa.chat.feature.messaging.inbox.PremiumInboxState.*;
 import java.util.*;
@@ -222,6 +225,8 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         call.start();
         deadlines.get(0).run();
         assertEquals(FAILED,call.state());
+        assertEquals(CallHistory.Outcome.MISSED,call.outcome());
+        assertEquals(Collections.singletonList("INVITE"),trace);
         assertFalse(event(ACCEPT));
         open(true,false,false);
         call.start();
@@ -231,6 +236,7 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         call.start();
         call.hangup();
         assertEquals("CANCEL", trace.get(trace.size()-1));
+        assertEquals(CallHistory.Outcome.CANCELLED,call.outcome());
         assertFalse(event(ACCEPT));
         assertEquals(3,closed);
     }
@@ -410,6 +416,68 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         assertEquals(1,closed);
     }
 
+    private static String callReady(UUID generation, UUID subscription) {
+        var ready = new JsonObject();
+        ready.addProperty("type","call.ready");
+        ready.addProperty("connectionGeneration",generation.toString());
+        ready.addProperty("subscriptionId",subscription.toString());
+        return ready.toString();
+    }
+
+    private RealtimeCalling pendingInvite(JsonObject busy) {
+        UUID generation = randomUUID(), subscription = randomUUID();
+        admission = new CallAdmission(owner, () -> owner, randomUUID(), self,
+                new HashSet<>(Arrays.asList(self,other)),false,true);
+        var codec = new CandidateCalls(admission,generation,subscription);
+        var wire = new RealtimeCalling(admission,generation,"nexa.premium.v1",codec,() -> true,trace::add);
+        assertTrue(wire.route(callReady(generation,subscription)));
+        call = new DirectCall(admission,wire.dispatcher(),this,this,this,() -> false,() -> false,
+                timeout -> () -> {});
+        assertTrue(call.start());
+        var invite = JsonParser.parseString(trace.get(trace.size()-1)).getAsJsonObject();
+        assertEquals("INVITE",invite.get("kind").getAsString());
+        busy.addProperty("type","call.busy");
+        for (String field : Arrays.asList("connectionGeneration","callId","operationId"))
+            busy.add(field,invite.get(field));
+        return wire;
+    }
+
+    @Test public void busyOnlyEndsTheMatchingPendingInviteOnce() {
+        var busy = new JsonObject();
+        var wire = pendingInvite(busy);
+        for (String field : Arrays.asList("connectionGeneration","callId","operationId")) {
+            var stale = busy.deepCopy();
+            stale.addProperty(field,randomUUID().toString());
+            assertTrue(wire.route(stale.toString()));
+            assertEquals(OUTGOING,call.state());
+        }
+        assertTrue(wire.route(busy.toString()));
+        assertEquals(CallHistory.Outcome.BUSY,call.outcome());
+        wire.route(busy.toString());
+        assertEquals(1,closed);
+        assertEquals(1,trace.size());
+        var next = pendingInvite(new JsonObject());
+        assertTrue(next.route(busy.toString()));
+        assertEquals(OUTGOING,call.state());
+    }
+
+    @Test public void busyCannotOverrideAnAcknowledgedInviteOrAnEarlyAccept() {
+        var busy = new JsonObject();
+        var wire = pendingInvite(busy);
+        var ack = busy.deepCopy();
+        ack.addProperty("type","call.ack");
+        ack.addProperty("revision",1);
+        assertTrue(wire.route(ack.toString()));
+        assertTrue(wire.route(busy.toString()));
+        assertEquals(OUTGOING,call.state());
+        wire.close();
+
+        wire = pendingInvite(busy);
+        assertTrue(wire.dispatcher().receive(admission,other,randomUUID(),2,ACCEPT,null,null));
+        assertTrue(wire.route(busy.toString()));
+        assertEquals(CONNECTING,call.state());
+    }
+
     @Test public void boundedReconnectAndLateGeneration() {
         open(true,false,true);
         assertTrue(call.start());
@@ -528,9 +596,79 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         assertEquals(1,closed);
     }
 
+    @Test public void onlyCurrentRingingHistoryCanSupplyTheRemainingInvitationWindow() {
+        open(false,true,true);
+        UUID gen = randomUUID(), sub = randomUUID();
+        var codec = new CandidateCalls(admission,gen,sub);
+        assertTrue(codec.route(callReady(gen,sub),gen,admission,socket));
+        var history = new JsonObject();
+        history.addProperty("type","call.history");
+        history.addProperty("connectionGeneration",gen.toString());
+        history.addProperty("conversationId",owner.conversation.toString());
+        var items = new JsonArray();
+        history.add("items",items);
+        var row = new JsonObject();
+        row.addProperty("callId",call.id().toString());
+        row.addProperty("mode","VIDEO");
+        row.addProperty("started","2026-12-20T19:26:13.374+07:00");
+        row.addProperty("state","RINGING");
+        row.add("ended",null);
+        items.add(row);
+        long start = java.time.Instant.parse("2026-12-20T12:26:13.374Z").toEpochMilli();
+        Runnable refresh = () -> assertTrue(codec.route(history.toString(),gen,admission,socket));
+        refresh.run();
+        assertEquals(125,codec.remainingRingMillis(start+29875));
+        assertEquals(0,codec.remainingRingMillis(start+30000));
+        assertEquals(0,codec.remainingRingMillis(start-1));
+        items.remove(0);
+        refresh.run();
+        assertEquals(0,codec.remainingRingMillis(start));
+        items.add(row);
+        for (String key : Arrays.asList("callId","mode")) {
+            var old = row.get(key);
+            row.addProperty(key,key.equals("mode") ? "VOICE" : randomUUID().toString());
+            refresh.run();
+            assertEquals(0,codec.remainingRingMillis(start));
+            row.add(key,old);
+        }
+        for (String state : Arrays.asList("ACCEPTED","CANCELLED","MISSED")) {
+            row.addProperty("state",state);
+            if (!state.equals("ACCEPTED")) row.addProperty("ended","2026-12-20T19:26:43.374+07:00");
+            refresh.run();
+            assertEquals(0,codec.remainingRingMillis(start));
+        }
+        history.addProperty("connectionGeneration",randomUUID().toString());
+        assertThrows(IllegalArgumentException.class,refresh::run);
+    }
+
+    private DirectCall.Timer remainingTimer(long delay) {
+        assertEquals(125,delay);
+        return tick -> { deadlines.add(tick); return () -> {}; };
+    }
+
+    @Test public void cancelBeforeHistoryAndDelayedPermissionCannotRestartRinging() {
+        open(false,false,true);
+        assertTrue(event(INVITE));
+        assertTrue(event(CANCEL));
+        assertFalse(call.confirmIncoming(() -> 125,this::remainingTimer));
+        assertEquals(CallHistory.Outcome.CANCELLED,call.outcome());
+        open(false,false,true);
+        assertTrue(event(INVITE));
+        long[] left = {125};
+        assertTrue(call.confirmIncoming(() -> left[0],this::remainingTimer));
+        deadlines.get(1).run(); // original timer was superseded
+        assertEquals(INCOMING,call.state());
+        left[0] = 0;
+        assertFalse(call.accept()); // action arrives before the replacement timer callback
+        deadlines.get(2).run();
+        assertEquals(CallHistory.Outcome.MISSED,call.outcome());
+        assertTrue(trace.isEmpty());
+    }
+
     @Test public void incomingHostBindsRotationAndGeneration(){
         open(false,true,true);
         assertTrue(event(INVITE));
+        assertTrue(call.confirmIncoming(() -> 125,this::remainingTimer));
         UUID[] current={randomUUID()};
         var host=new IncomingCallHost(current[0],()->current[0],()->false,next->next==call);
         host.foreground(true);
@@ -540,6 +678,7 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         assertFalse(host.accept(admission));
         host.foreground(true);
         assertTrue(host.accept(admission));
+        deadlines.get(1).run();
         assertEquals(CONNECTING,host.state());
         assertTrue(call.muted());assertFalse(call.videoEnabled());
         current[0]=randomUUID();
@@ -567,7 +706,8 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         deadlines.get(0).run();
         assertEquals(FAILED,host.state());
         assertFalse(host.accept(admission));assertFalse(host.reject(admission));
-        assertEquals(Collections.singletonList("REJECT"),trace);
+        assertEquals(CallHistory.Outcome.MISSED,call.outcome());
+        assertTrue(trace.isEmpty());
     }
     @Test public void incomingHostExplicitDecline(){
         open(false,false,true);assertTrue(event(INVITE));
@@ -578,6 +718,14 @@ public class CallingCoreTest implements PeerConnectionOwner, AudioDeviceControll
         assertTrue(host.reject(admission));
         assertFalse(host.reject(admission));
         assertEquals(ENDED,host.state());
+        assertEquals(CallHistory.Outcome.REJECTED,call.outcome());
         assertEquals(Collections.singletonList("REJECT"),trace);
+        var previous = admission;
+        owner = new ChatAdmission(session,Type.DIRECT,owner.conversation,owner.lineage,owner.visibility);
+        open(false,false,true);
+        assertTrue(event(INVITE));
+        assertEquals(IncomingCallHost.Result.RINGING,host.invite(gen,call));
+        assertFalse(host.accept(previous));
+        assertTrue(host.accept(admission));
     }
 }

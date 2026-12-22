@@ -27,7 +27,7 @@ public final class IncomingCallHost implements AutoCloseable {
         this.install=Objects.requireNonNull(install);
     }
     private boolean valid(){
-        if(!closed&&(!generation.equals(current.get())||active!=null&&!active.scope.valid()))close();
+        if(!closed&&(!generation.equals(current.get())||active!=null&&!active.terminal()&&!active.scope.valid()))close();
         return !closed;
     }
     public Result invite(UUID source,DirectCall next){

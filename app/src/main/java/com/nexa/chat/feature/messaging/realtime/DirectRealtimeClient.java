@@ -125,6 +125,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     com.nexa.chat.feature.calling.ConversationCalls roomCalls;
     com.nexa.chat.feature.messaging.advanced.ChatAdmission callScope;
     private boolean callsBound;
+    private java.util.function.LongSupplier serverTimeUpperBound;
 
     private void bindRoom(long ticket) {
         if (roomCalls == null || !"nexa.premium.v1".equals(echoedProtocol)
@@ -133,7 +134,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         callsBound = true;
         roomCalls.connected(callScope, generation, subscription, http, base,
                 () -> ticket == attempt && socket == source && state == State.READY
-                        && currentScope() && admission.permitsCall(callScope), source::send);
+                        && currentScope() && admission.permitsCall(callScope), source::send, serverTimeUpperBound);
     }
 
     // Premium live frames are metadata only. Resolve content via the scoped history endpoint.
@@ -363,9 +364,15 @@ public final class DirectRealtimeClient implements AutoCloseable {
             retirement = new DirectRetirementBinding(admission, generation, conversation, observer::onRetired);
             subscribe.header("X-Nexa-Retirement", "1");
         }
-        execute(current, subscribe.post(body).build(), response -> {
+        long started = roomCalls == null ? 0 : android.os.SystemClock.elapsedRealtime();
+        execute(current, subscribe.post(body).build(), (response, headers) -> {
             if (!generation.equals(id(response, "connectionGeneration"))) throw new JSONException("Stale subscribe");
             subscription = id(response, "subscriptionId");
+            // Bound server time using this authenticated response, including the whole round trip
+            // and HTTP Date truncation. A missing Date disables ringing, never messaging.
+            var date = headers.getDate("Date");
+            serverTimeUpperBound = () -> date == null ? Long.MAX_VALUE
+                    : date.getTime() + 1000 + (android.os.SystemClock.elapsedRealtime() - started);
             timelineHint = 0;
             syncingTimeline = syncAgain = false;
             if (retirement != null && !retirement.bind(subscription)) return;
@@ -388,7 +395,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
         GroupIntegration.traceDelivery("direct.history", null);
         var pageRequest = request(link.build());
         scopeHistory.accept(pageRequest);
-        execute(current, pageRequest.build(), response -> {
+        execute(current, pageRequest.build(), (response, headers) -> {
             var items = response.getJSONArray("items");
             for (int index = 0; index < items.length(); index++) {
                 var message = items.getJSONObject(index);
@@ -472,7 +479,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     }
 
     @FunctionalInterface
-    private interface JsonResult { void accept(JSONObject object) throws JSONException; }
+    private interface JsonResult { void accept(JSONObject object, okhttp3.Headers headers) throws JSONException; }
 
     private void execute(long current, Request httpRequest, JsonResult result) {
         request = http.newCall(httpRequest);
@@ -489,10 +496,11 @@ public final class DirectRealtimeClient implements AutoCloseable {
                         return;
                     }
                     var body = new JSONObject(response.body().string());
+                    var headers = response.headers();
                     serial.execute(() -> {
                         if (!active(current)) return;
                         try {
-                            result.accept(body);
+                            result.accept(body, headers);
                         } catch (JSONException | IllegalArgumentException malformed) {
                             recover();
                         }
@@ -539,6 +547,7 @@ public final class DirectRealtimeClient implements AutoCloseable {
     private void stopTransport() {
         attempt++;
         echoedProtocol = null;
+        serverTimeUpperBound = null;
         if (callsBound) roomCalls.disconnected(false);
         callsBound = false;
         if (request != null) request.cancel();
