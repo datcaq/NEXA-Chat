@@ -50,6 +50,9 @@ public final class CallSignalingDispatcher implements CallSignalingPort, AutoClo
     }
 
     public boolean busy(){ return !closed && call!=null && call.active(); }
+    boolean inviteBusy(CallAdmission owner) {
+        return !closed && call != null && call.scope == owner && call.inviteBusy();
+    }
     boolean finished(){ return closed || call==null || call.terminal(); }
     void disconnected(CallAdmission owner){
         if(!finished() && call.scope==owner) call.disconnected();

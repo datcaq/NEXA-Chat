@@ -89,7 +89,8 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
             if (token == deadline && active()) {
                 missed = next==INCOMING || next==OUTGOING;
                 reason = EndReason.TIMEOUT;
-                finish(FAILED, exitKind());
+                // TV3 expires unanswered invitations. CANCEL and REJECT are explicit user actions.
+                finish(FAILED, missed ? null : exitKind());
             }
         });
         changed.run();
@@ -107,6 +108,13 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
 
     @Override public boolean start() {
         return foreground && scope.outgoing() && move(OUTGOING) && send(INVITE, null, null);
+    }
+
+    boolean inviteBusy() {
+        if (!scope.outgoing() || state() != OUTGOING) return false;
+        reason = EndReason.BUSY;
+        close();
+        return true;
     }
 
     @Override public boolean accept() {
@@ -188,7 +196,7 @@ public final class DirectCall implements CallSession, PeerConnectionOwner.Listen
                         } catch (RuntimeException error) { failed(); }
                     });
                     break;
-                case BUSY: reason=EndReason.BUSY; close(); break;
+                case BUSY: return inviteBusy();
                 case REJECT: reason = EndReason.DECLINED; close(); break;
                 case CANCEL: reason = EndReason.CANCELLED; close(); break;
                 default: close();
