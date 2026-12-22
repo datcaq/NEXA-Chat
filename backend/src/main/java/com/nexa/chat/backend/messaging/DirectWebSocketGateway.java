@@ -268,6 +268,8 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
       }
       for (var connection : connections.values()) {
         try {
+          if(connection.hints!=null && connection.messageScan.compareAndSet(false,true))
+            connection.offer(new Output(MessageScan.POLL,null,null,false));
           if(connection.trialSocket() && callProvider!=null && callProvider.getIfAvailable()!=null
               && connection.checkIncoming.compareAndSet(false,true))
             connection.offer(new Output(Incoming.POLL,null,null,false));
@@ -364,6 +366,10 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
               (long) sendTimeout);
         }
         requireSocketSession(connection.actor);
+        if(messageHintsEnabled && connection.trialSocket() && premium.getObject().serving) {
+          connection.hints = new AccountMessageHints(connection.actor.userId(),connection.generation);
+          connection.hints.seed(premium.getObject().host);
+        }
         var previous = current.put(connection.key(), connection);
         if (previous != null) previous.close(CloseStatus.NORMAL);
         connection.queue.add(new Output(Map.of("type", "connection.ready", "schemaVersion", 1,
@@ -764,6 +770,9 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
   }
 
   record CallResult(DirectCallWire.Channel channel,Object value){}
+  @org.springframework.beans.factory.annotation.Value("${nexa.premium.message-incoming.enabled:false}")
+  private boolean messageHintsEnabled;
+  private enum MessageScan { POLL }
   private enum Incoming { POLL }
   private final class Connection {
     final java.util.concurrent.atomic.AtomicBoolean checkIncoming=new java.util.concurrent.atomic.AtomicBoolean();
@@ -828,6 +837,8 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
     }
 
     final DirectVerifiedPrincipal actor;
+    AccountMessageHints hints;
+    final java.util.concurrent.atomic.AtomicBoolean messageScan = new java.util.concurrent.atomic.AtomicBoolean();
     final UUID generation = UUID.randomUUID();
     final AtomicBoolean closed = new AtomicBoolean();
     final AtomicBoolean draining = new AtomicBoolean();
@@ -1001,6 +1012,18 @@ class DirectWebSocketGateway implements WebSocketConfigurer, HandshakeIntercepto
         Output item;
         while (isCurrent() && (item = queue.poll()) != null) {
           try {
+            if(item.frame()==MessageScan.POLL){
+              try {
+                requireSocketSession(actor);
+                hints.poll(premium.getObject().host,(Authentication)socket.getPrincipal(),frame -> {
+                  synchronized(this){
+                    if(!isCurrent() || !trialSocket()) throw NOT_FOUND.failure();
+                    write(frame);
+                  }
+                });
+              } finally { messageScan.set(false); }
+              continue;
+            }
             if(item.frame()==Incoming.POLL){
               try {
                 requireSocketSession(actor);
