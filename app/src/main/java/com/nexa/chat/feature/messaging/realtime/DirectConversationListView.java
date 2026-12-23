@@ -120,6 +120,40 @@ public final class DirectConversationListView extends ScrollView implements Auto
     public com.nexa.chat.feature.messaging.v4.QrInvitationAdapter invitations() {
         return invitations;
     }
+    private com.nexa.chat.feature.messaging.v4.PersonalQrTransport personalQr;
+    private com.nexa.chat.feature.home.HomeFragment qrHome;
+    private java.util.function.Supplier<com.nexa.chat.feature.messaging.v4.PersonalQrTransport> qrFactory;
+    public void bindPersonalQr(com.nexa.chat.feature.home.HomeFragment home,
+            com.nexa.chat.feature.auth.session.ForegroundAuthSession auth, okhttp3.OkHttpClient template) {
+        if (!com.nexa.chat.BuildConfig.DEBUG || closed) return;
+        qrHome = home;
+        qrFactory = () -> com.nexa.chat.feature.messaging.v4.PersonalQrTransport.attach(auth,expected,template);
+        if (foreground) discoverQr();
+    }
+    private void retireQr() {
+        if (personalQr != null) personalQr.close();
+        personalQr = null;
+        if (invitations != null) invitations.close();
+        invitations = null;
+        if (qrHome != null) qrHome.bindInvitations(null);
+    }
+    private void discoverQr() {
+        retireQr();
+        if (closed || qrFactory == null || !foreground || !expected.equals(scope.get())) return;
+        var transport = qrFactory.get();
+        personalQr = transport;
+        com.nexa.chat.feature.home.HomeFragment.identityTasks().execute(() -> {
+            if (!transport.discover()) return;
+            owner.post(() -> {
+                if (closed || !foreground || personalQr != transport || !transport.identityEnabled(expected)
+                        || !expected.equals(scope.get())) return;
+                invitations = new com.nexa.chat.feature.messaging.v4.QrInvitationAdapter(
+                        expected,scope,transport,System::currentTimeMillis);
+                qrHome.bindInvitations(invitations);
+                qrHome.bindIdentityIssuer(transport,expected);
+            });
+        });
+    }
     private Filter selected = Filter.ALL;
     private LinearLayout filters;
     private boolean drawingPreferences, preferencesFailed;
@@ -146,9 +180,6 @@ public final class DirectConversationListView extends ScrollView implements Auto
             Scope expected, Supplier<Scope> scope, java.util.function.BiConsumer<UUID, UUID> openGroup) {
         this.expected = expected;
         this.scope = scope;
-        // No verified issuer on the current lab. Never parse a QR as a principal.
-        invitations = new com.nexa.chat.feature.messaging.v4.QrInvitationAdapter(
-                expected, scope, null, System::currentTimeMillis);
         this.openGroup = openGroup;
         if (com.nexa.chat.BuildConfig.DEBUG)
             badge = new com.nexa.chat.feature.messaging.inbox.GlobalUnread(client,origin,expected,scope,owner::post);
@@ -262,16 +293,19 @@ public final class DirectConversationListView extends ScrollView implements Auto
     private final DefaultLifecycleObserver observer = new DefaultLifecycleObserver() {
         @Override public void onResume(LifecycleOwner ownerActivity) {
             foreground = true;
+            discoverQr();
             network = new ConnectivityManager.NetworkCallback() {
                 private Network currentNetwork = connectivity.getActiveNetwork();
                 @Override public void onAvailable(Network next) {
                     if (network != this || next.equals(currentNetwork)) return;
                     currentNetwork = next;
+                    discoverQr();
                     refresh();
                 }
                 @Override public void onLost(Network lost) {
                     if (network != this || !lost.equals(currentNetwork)) return;
                     currentNetwork = null;
+                    retireQr();
                     clearBadge();
                     extensions.pause();
                     retireReader();
@@ -298,6 +332,8 @@ public final class DirectConversationListView extends ScrollView implements Auto
     }
 
     private void pauseInbox() {
+        // Retire the issuer without invalidating the independent system picker ticket.
+        retireQr();
         tapped=null;
         clearBadge();
         extensions.pause();
@@ -653,7 +689,9 @@ public final class DirectConversationListView extends ScrollView implements Auto
         if (closed) return;
         closed = true;
         projections = null;
-        if (invitations != null) invitations.close();
+        retireQr();
+        qrFactory = null;
+        qrHome = null;
         if (badge!=null) badge.close();
         if (extensions != null) extensions.close();
         retireReader();

@@ -377,6 +377,7 @@ public class MainActivity extends AppCompatActivity {
                 home.bindGlobalUnread(messages);
                 messages.bindRequests(home::openRequests);
                 home.bindInvitations(messages.invitations());
+                messages.bindPersonalQr(home,auth,messagingHttp);
                 home.bindGroupScan(messages.projections(),messages::refresh);
                 contacts.bindProjections(messages.projections());
             }

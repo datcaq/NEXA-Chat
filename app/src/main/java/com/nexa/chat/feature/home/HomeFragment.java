@@ -115,9 +115,13 @@ public final class HomeFragment extends Fragment {
         quick.refreshGroups=refresh;
     }
 
+    private static final java.util.concurrent.Executor IDENTITY_TASKS =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r,"nexa-identity"));
+    public static java.util.concurrent.Executor identityTasks() { return IDENTITY_TASKS; }
+
     public void bindInvitations(com.nexa.chat.feature.messaging.v4.QrInvitationAdapter adapter) {
         if (quick.invitations != adapter) {
-            quick.clear();
+            if (quick.invitations != null) quick.retirePersonal();
             quick.issuer = null;
             quick.issuerScope = null;
         }
@@ -128,7 +132,6 @@ public final class HomeFragment extends Fragment {
     public void bindIdentityIssuer(
             com.nexa.chat.feature.messaging.v4.Package2Ports.Identity issuer,
             com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope scope) {
-        quick.clear();
         quick.issuer = issuer;
         quick.issuerScope = scope;
     }

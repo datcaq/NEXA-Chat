@@ -42,8 +42,8 @@ public final class QrInvitationAdapter implements AutoCloseable {
     private final Supplier<Scope> live;
     private final Verifier verifier;
     private final java.util.function.LongSupplier clock;
-    private Identity pending;
-    private boolean closed;
+    private volatile Identity pending;
+    private volatile boolean closed;
 
     public QrInvitationAdapter(Scope owner, Supplier<Scope> live, Verifier verifier,
                                java.util.function.LongSupplier clock) {

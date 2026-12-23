@@ -31,7 +31,7 @@ final class QuickActions {
     com.nexa.chat.feature.messaging.inbox.PremiumInboxState.Scope issuerScope;
     private boolean issuing;
     private AlertDialog identityWindow;
-    private int identityRequest;
+    private volatile int identityRequest;
     private boolean waiting;
     private int ticket;
 
@@ -74,6 +74,8 @@ final class QuickActions {
             startCamera();
         }
     }
+    void retirePersonal() { discardIdentity(); }
+
     private void discardIdentity() {
         identityRequest++;
         issuing = false;
@@ -107,7 +109,8 @@ final class QuickActions {
             if (mayIssue()) Toast.makeText(home.requireContext(), R.string.quick_unavailable, Toast.LENGTH_LONG).show();
         };
         main.postDelayed(failure, 15000);
-        new Thread(() -> {
+        HomeFragment.identityTasks().execute(() -> {
+            if (request != identityRequest) return;
             try {
                 source.revoke(scope);
                 main.post(() -> {
@@ -117,7 +120,7 @@ final class QuickActions {
                     if (mayIssue()) Toast.makeText(home.requireContext(), R.string.privacy_confirmed, Toast.LENGTH_SHORT).show();
                 });
             } catch (RuntimeException unavailable) { main.post(failure); }
-        }, "identity-revoke").start();
+        });
     }
 
     private void issueIdentity() {
@@ -135,7 +138,8 @@ final class QuickActions {
             if (mayIssue()) Toast.makeText(home.requireContext(), R.string.quick_unavailable, Toast.LENGTH_LONG).show();
         };
         main.postDelayed(failure, 15000);
-        new Thread(() -> {
+        HomeFragment.identityTasks().execute(() -> {
+            if (request != identityRequest) return;
             try {
                 source.issue(scope, (opaque, expiry) -> {
                     try {
@@ -201,7 +205,7 @@ final class QuickActions {
                     } catch (Exception invalid) { main.post(failure); }
                 });
             } catch (RuntimeException unavailable) { main.post(failure); }
-        }, "identity-qr").start();
+        });
     }
 
     void pause() {
@@ -528,26 +532,91 @@ final class QuickActions {
                         if (ticket == expected && active()) contacts(number, false);
                     }).setNegativeButton(android.R.string.cancel, null).show();
         }
-        else if (invitations != null && invitations.available()) {
-            var source = invitations;
-            var identity = source.inspect(raw);
-            if (identity == null || source != invitations || expected != ticket || !active()) {
-                source.discard(identity);
-                if (expected == ticket && active())
-                    Toast.makeText(home.requireContext(), R.string.quick_invalid, Toast.LENGTH_LONG).show();
-                return;
-            }
-            var preview = new AlertDialog.Builder(home.requireContext()).setTitle(R.string.v4_qr)
-                    .setMessage(identity.peer.toString())
-                    .setOnDismissListener(d -> source.discard(identity));
-            if (source.canInvite(identity)) {
-                preview.setPositiveButton(R.string.contacts_invite, (d, which) -> {
-                    if (ticket == expected && active() && source == invitations && !source.confirm(identity))
-                        Toast.makeText(home.requireContext(), R.string.quick_unavailable, Toast.LENGTH_LONG).show();
-                }).setNegativeButton(android.R.string.cancel, null);
-            } else preview.setPositiveButton(android.R.string.ok, null);
-            dialog = preview.show();
+        else if (raw != null &&
+                raw.matches("nexa[.]identity[.]v1[.][A-Za-z0-9_-]{43}")) {
+            inspectPersonal(raw,expected);
         } else Toast.makeText(home.requireContext(), R.string.quick_invalid, Toast.LENGTH_LONG).show();
+    }
+
+    private void inspectPersonal(String raw, int expected) {
+        discardIdentity();
+        int request = identityRequest;
+        var main = new android.os.Handler(android.os.Looper.getMainLooper());
+        // A gallery result can arrive before onResume has refreshed discovery.
+        Runnable scan = new Runnable() {
+            int remaining = 40;
+            public void run() {
+                var source = invitations;
+                if (request != identityRequest || ticket != expected || !active()) return;
+                if (!home.isResumed() || source == null || !source.available()) {
+                    if (--remaining > 0) main.postDelayed(this,100);
+                    else if (home.isResumed()) Toast.makeText(home.requireContext(),R.string.quick_unavailable,Toast.LENGTH_LONG).show();
+                    return;
+                }
+                issuing = true;
+                showIdentityProgress();
+                HomeFragment.identityTasks().execute(() -> {
+                    if (request != identityRequest) return;
+                    com.nexa.chat.feature.messaging.v4.QrInvitationAdapter.Identity result;
+                    try { result = source.inspect(raw); }
+                    catch (RuntimeException unavailable) { result = null; }
+                    var identity = result;
+                    main.post(() -> {
+                        if (request != identityRequest || source != invitations || ticket != expected || !active()
+                                || !home.isResumed()) { source.discard(identity); return; }
+                        discardIdentity();
+                        if (identity == null || identity.displayName == null || identity.displayName.trim().isEmpty() || !source.canInvite(identity)) {
+                            source.discard(identity);
+                            Toast.makeText(home.requireContext(),R.string.quick_invalid,Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        int previewRequest = identityRequest;
+                        boolean[] confirmed = {false};
+                        var preview = new AlertDialog.Builder(home.requireContext()).setTitle(R.string.v4_qr)
+                                .setMessage(identity.displayName)
+                                .setOnDismissListener(d -> { if (!confirmed[0]) source.discard(identity); })
+                                .setPositiveButton(R.string.contacts_invite,(d,i) -> {
+                                    if (previewRequest != identityRequest || !mayIssue() || source != invitations) return;
+                                    if (!source.canInvite(identity)) {
+                                        Toast.makeText(home.requireContext(),R.string.quick_invalid,Toast.LENGTH_LONG).show();
+                                        return;
+                                    }
+                                    confirmed[0] = true;
+                                    sendInvitation(source,identity);
+                                }).setNegativeButton(android.R.string.cancel,null).create();
+                        identityWindow = preview;
+                        preview.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                        preview.show();
+                        main.postDelayed(() -> {
+                            if (identityWindow == preview) discardIdentity();
+                        }, Math.max(0,identity.expiresAt-System.currentTimeMillis()));
+                    });
+                });
+            }
+        };
+        main.post(scan);
+    }
+
+    private void sendInvitation(com.nexa.chat.feature.messaging.v4.QrInvitationAdapter source,
+            com.nexa.chat.feature.messaging.v4.QrInvitationAdapter.Identity invitation) {
+        discardIdentity();
+        int request = identityRequest;
+        issuing = true;
+        showIdentityProgress();
+        var main = new android.os.Handler(android.os.Looper.getMainLooper());
+        HomeFragment.identityTasks().execute(() -> {
+            if (request != identityRequest) return;
+            boolean result;
+            try { result = source.confirm(invitation); } catch (RuntimeException denied) { result = false; }
+            boolean sent = result;
+            main.post(() -> {
+                if (request != identityRequest || source != invitations) return;
+                discardIdentity();
+                if (active() && home.isResumed())
+                    Toast.makeText(home.requireContext(),sent ? R.string.contacts_invite_sent : R.string.quick_unavailable,
+                            Toast.LENGTH_LONG).show();
+            });
+        });
     }
 
     private void contacts(String phone, boolean friends) {
