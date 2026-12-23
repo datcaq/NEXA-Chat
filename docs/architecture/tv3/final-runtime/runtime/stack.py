@@ -60,7 +60,8 @@ if serving:
         if key!="legacy" and "--premium" in sys.argv:
             if "--package2" in sys.argv:
                 # Explicit private Android integration probes on progress nodes only.
-                for probe, flag in (("PEER", "NEXA_PACKAGE2_AVATARS_ENABLED"),
+                for probe, flag in (("INCOMING", "NEXA_PREMIUM_MESSAGE_INCOMING_ENABLED"),
+                                    ("PEER", "NEXA_PACKAGE2_AVATARS_ENABLED"),
                                     ("GROUP_QR", "NEXA_PACKAGE2_GROUP_QR_ENABLED")):
                     if __import__("os").environ.get("NEXA_LOCAL_" + probe + "_PROBE") == "1":
                         flags[flag] = "true"
@@ -140,7 +141,8 @@ for key in ("app","replica"):
     services[key]["environment"].update(NEXA_V4_SESSIONS_ENABLED="true",NEXA_V4_ARCHIVE_ENABLED="true",NEXA_V4_WORK_ENABLED="true")
 for idx,name in enumerate(("database","ingress")):
     config["networks"][name]=config["networks"][name] or {}
-    config["networks"][name]["ipam"]={"config":[{"subnet":f"10.239.{218 if serving else 219}.{idx*32}/27"}]}
+    serving_octet = 234 if "--package2" in sys.argv and __import__("os").environ.get("NEXA_LOCAL_PARALLEL_PROBE") == "1" else 218
+    config["networks"][name]["ipam"]={"config":[{"subnet":f"10.239.{serving_octet if serving else 219}.{idx*32}/27"}]}
 if serving and "--package2" in sys.argv and __import__("os").environ.get("NEXA_LOCAL_SFU_PROBE")=="1":
     import secrets
     issuer,key=secrets.token_hex(10),secrets.token_hex(30)
