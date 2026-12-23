@@ -87,6 +87,8 @@ final class InboxCandidateController {
       flags.put("premium-wss.v1",true);
       if (env.acceptsProfiles(org.springframework.core.env.Profiles.of(
           "serving-candidate & !direct-disposable-test & !prod & !production"))) {
+        if (enabled(env,"package2.qr") && env.getProperty("nexa.package2.isolated",Boolean.class,false))
+          flags.put("personal-qr.v1",true);
         flags.put("reaction.v1",true);
         flags.put("voice.v1",true);
         flags.put("location.v1",true);

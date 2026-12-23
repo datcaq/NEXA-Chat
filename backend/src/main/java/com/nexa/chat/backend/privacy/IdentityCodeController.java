@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import static com.nexa.chat.backend.privacy.ContactsFailure.*;
 
 @RestController
-@org.springframework.context.annotation.Profile("serving-candidate & !production & !prod")
+@org.springframework.context.annotation.Profile("serving-candidate & !direct-disposable-test & !production & !prod")
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name={"nexa.premium.serving.enabled","nexa.package2.isolated","nexa.package2.qr.enabled"},havingValue="true")
 @RequestMapping("/api/v1/identity-codes")
 class IdentityCodeController {
@@ -66,6 +66,16 @@ class IdentityCodeController {
   @Transactional
   @PostMapping("/verify")
   public ResponseEntity<?> verify(Authentication auth,@RequestBody Map<String,Object> input) {
+    return resolve(auth,input,false);
+  }
+
+  @Transactional
+  @PostMapping("/preview")
+  public ResponseEntity<?> preview(Authentication auth,@RequestBody Map<String,Object> input) {
+    return resolve(auth,input,true);
+  }
+
+  private ResponseEntity<?> resolve(Authentication auth,Map<String,Object> input,boolean preview) {
     var a=actor(auth);
     if(input.size()!=1 || !(input.get("opaque") instanceof String value)) throw INVALID_REQUEST.error();
     byte[] key=digest(value);
@@ -82,7 +92,11 @@ class IdentityCodeController {
             and s.revoked_at is null and s.absolute_expires_at>clock_timestamp())
         for share of q
         """,Long.class,key,peer).stream().findFirst().orElseThrow(NOT_FOUND::error);
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("peer",peer,"expiresAt",expiry));
+    var response=ResponseEntity.ok().cacheControl(CacheControl.noStore());
+    // Project only the same public name as an authorized contacts search.
+    if(preview) return response.body(Map.of("peer",peer,"expiresAt",expiry,
+        "displayName",contacts.person(peer).displayName()));
+    return response.body(Map.of("peer",peer,"expiresAt",expiry));
   }
 
   @Transactional

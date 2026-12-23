@@ -244,7 +244,7 @@ final class ContactsService {
         .map(facts -> RelationshipPrivacy.mayInteractDirect(facts.pair(), true)).orElse(false);
   }
 
-  private Person person(UUID uuid) {
+  Person person(UUID uuid) {
     return jdbc.queryForObject("""
         select user_id,coalesce(nullif(btrim(display_name),''),'NEXA Chat')
           from nexa_auth_candidate.accounts where user_id=?

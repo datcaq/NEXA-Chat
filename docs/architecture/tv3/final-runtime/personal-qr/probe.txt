@@ -1,0 +1,7 @@
+app 3e6f26695debf67132950219390469acdeaf8bfa252c34f74bebddb510ed6db6  /run/stage/backend.jar
+replica 3e6f26695debf67132950219390469acdeaf8bfa252c34f74bebddb510ed6db6  /run/stage/backend.jar
+legacy 3e6f26695debf67132950219390469acdeaf8bfa252c34f74bebddb510ed6db6  /run/stage/backend.jar
+nexa-day7-p0serv-cbe2e41ca22d nexa_day7_android_disposable 16.16
+PASS discovery, private scope, issue, verify, denial, rotation, concurrent scans, account isolation, revoke, expiry
+PASS backend restart, authorized preview, explicit friend request, refusal, block and viewer isolation
+PASS logout, issuing session retirement, discovery retirement
