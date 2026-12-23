@@ -1,31 +1,41 @@
-<h1 align="center">NEXA CHAT</h1>
-<p align="center"><strong>Từ cuộc trò chuyện riêng đến nhóm làm việc</strong><br>
-Ứng dụng nhắn tin thời gian thực trên Android · Đồ án môn Lập trình di động</p>
+<h1 align="center"><img src="docs/screenshots/showcase/hero.png" width="100%" alt="NEXA CHAT — Chuyện riêng, việc nhóm, cùng một nơi."></h1>
+
+**NEXA Chat** là ứng dụng nhắn tin thời gian thực trên Android. Từ một danh bạ, bạn có thể trao đổi riêng, lập nhóm làm việc, chia sẻ tài liệu và tìm lại những cuộc trò chuyện chưa đọc.
+
 <p align="center">
 <img alt="Android API 26+" src="https://img.shields.io/badge/Android-API%2026%2B-24634B">
 <img alt="Spring Boot 3.5.16" src="https://img.shields.io/badge/Spring_Boot-3.5.16-365A29">
 <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-336791">
 </p>
 <p align="center">
-<a href="#giao-diện">Giao diện</a> · <a href="#chức-năng-và-tiêu-chí-đồ-án">Chức năng</a> · <a href="#kiến-trúc">Kiến trúc</a> · <a href="#cài-đặt">Cài đặt</a> · <a href="#kiểm-thử">Kiểm thử</a> · <a href="#nhóm-phát-triển">Nhóm</a> · <a href="docs/README.md">Tài liệu</a>
+<a href="#giao-diện">Giao diện</a> · <a href="#tính-năng-chính">Tính năng</a> · <a href="#đối-chiếu-tiêu-chí-đồ-án">Rubric</a> · <a href="#kiến-trúc">Kiến trúc</a> · <a href="#cài-đặt">Cài đặt</a> · <a href="#kiểm-thử">Kiểm thử</a> · <a href="#nhóm-phát-triển">Nhóm</a> · <a href="docs/README.md">Tài liệu</a>
 </p>
-
-## Giới thiệu
-
-NEXA Chat giúp người dùng tìm bạn bằng số điện thoại, trao đổi riêng và phối hợp trong nhóm. Khi nhiều cuộc trò chuyện cùng diễn ra, người dùng có thể lọc tin chưa đọc, tách việc nhóm vào **Work** và tìm lại tệp trong hội thoại.
-
-Đồ án tập trung vào hai tình huống dễ gây nhầm lẫn trên thiết bị di động. Khi mất mạng, ứng dụng cần phân biệt tin đã lưu với tin người nhận đã xem. Khi chuyển tài khoản, ứng dụng phải ngăn dữ liệu từ phiên trước xuất hiện trong Inbox mới.
 
 ## Giao diện
 
-<p align="center">
-<img width="32%" src="docs/screenshots/9df28506/inbox.png" alt="Inbox với bộ lọc chưa đọc, nhóm và công việc">
-<img width="32%" src="docs/screenshots/9df28506/menu.png" alt="Menu kết nối, tài khoản, giao diện và ngôn ngữ">
-</p>
+Theo chân nhóm sinh viên chuẩn bị thuyết trình, từ lúc tìm bạn đến khi cùng xem bản thảo.
 
-Ảnh từ hồ sơ Android [9df28506](https://github.com/datcaq/NEXA-Chat/commit/9df28506d704f37374199bac5bde51d484d8a8ff), trước khi hợp nhất vào main. Menu cho thấy máy chủ lúc chụp chưa hỗ trợ lời mời QR. [Ảnh GROUP-01](docs/group-01/verification.md) dùng dữ liệu thử Espresso ở giai đoạn đầu.
+| Đăng nhập | Hộp thư | Danh bạ |
+|:---:|:---:|:---:|
+| ![Đăng nhập](docs/screenshots/showcase/login.png) | ![Hộp thư](docs/screenshots/showcase/inbox.png) | ![Danh bạ](docs/screenshots/showcase/contacts.png) |
 
-## Chức năng và tiêu chí đồ án
+| Chat với Tiến Đạt | Nhóm đồ án | Ảnh và tài liệu PDF |
+|:---:|:---:|:---:|
+| ![Chat với Tiến Đạt](docs/screenshots/showcase/direct.png) | ![Nhóm đồ án](docs/screenshots/showcase/group.png) | ![Ảnh và tài liệu PDF](docs/screenshots/showcase/media.png) |
+
+| Trả lời và biểu cảm | Hồ sơ Quốc Đạt | Hộp thư tối |
+|:---:|:---:|:---:|
+| ![Trả lời và biểu cảm](docs/screenshots/showcase/reaction.png) | ![Hồ sơ Quốc Đạt](docs/screenshots/showcase/profile.png) | ![Hộp thư tối](docs/screenshots/showcase/dark.png) |
+
+> Ảnh chụp trực tiếp trên Android [7f2a5eb4](https://github.com/datcaq/NEXA-Chat/commit/7f2a5eb4a779a043517772efa13970c3e9764de1) với dữ liệu minh họa của nhóm. [Nguồn ảnh](docs/README.md#ảnh-giao-diện) và [kết quả kiểm thử](#kiểm-thử) được ghi riêng.
+
+## Tính năng chính
+
+- **Tìm đúng cuộc trò chuyện.** Tìm bạn theo số điện thoại, lọc nhóm hoặc tin chưa đọc và đưa hội thoại vào mục Công việc.
+- **Trao đổi theo ngữ cảnh.** Trích dẫn một tin cụ thể, thả biểu cảm hoặc gửi ảnh và tài liệu ngay trong phòng chat.
+- **Kiểm soát kết nối.** Quản lý lời mời, tin nhắn chờ, quyền riêng tư và danh sách chặn. Máy chủ kiểm tra quyền theo phiên và tư cách thành viên.
+
+## Đối chiếu tiêu chí đồ án
 
 **Đã kiểm chứng** chỉ áp dụng cho mốc và phạm vi ghi trong bằng chứng. **Có mã** cho biết đã có triển khai nhưng chưa xác nhận lại toàn bộ luồng trên main. Liên kết đến mã kiểm thử cho biết cách kiểm tra, không đại diện cho kết quả chạy.
 
@@ -117,23 +127,7 @@ Cài Docker, JDK 21 và Maven 3.9.16. Bộ kiểm thử dùng PostgreSQL 16.16 b
 
 `-Online` cho phép Maven tải dependency. [Script](backend/scripts/run-tv3-final-p0.ps1) kiểm thử snapshot đã commit rồi thu dọn môi trường tạm. Để duy trì dịch vụ cho Android, dùng [hướng dẫn runtime](docs/architecture/tv3/final-runtime/README.md) và chứng chỉ phù hợp với tên máy chủ. Không trỏ kiểm thử vào cơ sở dữ liệu đang sử dụng.
 
-### Kết nối ứng dụng với máy chủ
-
-Để chạy lâu dài trong môi trường thử nghiệm, chuẩn bị PostgreSQL riêng với schema tương thích, cấu hình xác thực và TLS theo hồ sơ runtime được cấp. [application.yml](backend/src/main/resources/application.yml) đọc `DATABASE_URL`, `DATABASE_USER` và `DATABASE_PASSWORD`. Không lưu bí mật vào Git. Chỉ chạy khi đã có cấu hình đầy đủ, bao gồm HTTPS và các dịch vụ phụ thuộc. Lệnh sau không tự cấp chứng chỉ hoặc tạo tài khoản.
-
-```powershell
-mvn -f backend/pom.xml spring-boot:run
-```
-
-Trong cửa sổ thứ hai, đặt `NEXA_HTTPS_ORIGIN` thành origin HTTPS đã xác minh, không kèm đường dẫn hoặc thông tin đăng nhập. Với giả lập dùng máy chủ loopback, ánh xạ cổng bằng ADB nếu tên máy khớp SAN. Với điện thoại thật, dùng địa chỉ HTTPS mà thiết bị truy cập được và tin cậy. Kiểm tra WSS trên cùng origin.
-
-```powershell
-$origin = [uri]$env:NEXA_HTTPS_ORIGIN
-if (!$origin.IsAbsoluteUri -or $origin.Scheme -ne 'https' -or $origin.UserInfo -or $origin.Query -or $origin.Fragment -or $origin.AbsolutePath -ne '/') { throw 'Cần HTTPS origin' }
-# Chỉ dùng với localhost và một giả lập kết nối qua ADB
-if ($origin.IsLoopback) { adb reverse "tcp:$($origin.Port)" "tcp:$($origin.Port)" }
-.\gradlew.bat "-PnexaAuthBaseUrl=$($origin.AbsoluteUri)" -PnexaContactsRemote=true -PnexaContactsDemo=false :app:assembleDebug
-```
+Để kết nối thiết bị, xem [cấu hình PostgreSQL, HTTPS, WSS và ADB](docs/README.md#kết-nối-ứng-dụng-với-máy-chủ).
 
 ## Kiểm thử
 
@@ -155,11 +149,28 @@ Máy chủ kiểm tra phiên, quyền thành viên nhóm và quyền truy cập 
 
 ## Nhóm phát triển
 
-| Thành viên | Phạm vi đóng góp | Tham khảo |
-|---|---|---|
-| TV1 · Quốc Đạt · [datcaq](https://github.com/datcaq) | Giao diện, tài khoản, danh bạ, tích hợp Android và nghiệm thu thiết bị | [Commit](https://github.com/datcaq/NEXA-Chat/commits/main/?author=datcaq) · [PR](https://github.com/datcaq/NEXA-Chat/pulls?q=is%3Apr+author%3Adatcaq) · [Bàn giao](docs/handoffs/tv1/TV1-PHYSICAL-HANDOFF.md) |
-| TV2 · Tiến Đạt · [Tender0603](https://github.com/Tender0603) | Kiến trúc nhắn tin, media, gọi Android và kiểm thử giao thức | [Commit](https://github.com/datcaq/NEXA-Chat/commits/main/?author=Tender0603) · [PR](https://github.com/datcaq/NEXA-Chat/pulls?q=is%3Apr+author%3ATender0603) · [Bàn giao](docs/handoffs/tv2/TV2-FINAL-DELIVERY.md) |
-| TV3 · Nguyễn Hoàng Phúc · [hphuc032](https://github.com/hphuc032) | Backend, PostgreSQL, nhóm, realtime và tài liệu kiểm thử | [Commit](https://github.com/datcaq/NEXA-Chat/commits/main/?author=hphuc032) · [PR](https://github.com/datcaq/NEXA-Chat/pulls?q=is%3Apr+author%3Ahphuc032) · [Bàn giao](docs/tv3-full-p0/TV3_TV2_EVIDENCE_HANDOFF.md) |
+<table>
+<tr>
+<td width="33%" align="center" valign="top">
+<a href="https://github.com/datcaq"><img src="https://avatars.githubusercontent.com/u/239517475?v=4" width="84" alt="datcaq"><br><strong>Quốc Đạt</strong><br>@datcaq</a>
+<p><strong>TV1 · Android và tích hợp</strong></p>
+<p>Giao diện, tài khoản, danh bạ và nghiệm thu thiết bị</p>
+<a href="https://github.com/datcaq/NEXA-Chat/commits/main/?author=datcaq">Commit</a> · <a href="https://github.com/datcaq/NEXA-Chat/pulls?q=is%3Apr+author%3Adatcaq">PR</a> · <a href="docs/handoffs/tv1/TV1-PHYSICAL-HANDOFF.md">Bàn giao</a>
+</td>
+<td width="33%" align="center" valign="top">
+<a href="https://github.com/Tender0603"><img src="https://avatars.githubusercontent.com/u/184982405?v=4" width="84" alt="Tender0603"><br><strong>Tiến Đạt</strong><br>@Tender0603</a>
+<p><strong>TV2 · Messaging và Calling</strong></p>
+<p>Giao thức nhắn tin, media, cuộc gọi và kiểm thử Android</p>
+<a href="https://github.com/datcaq/NEXA-Chat/commits/main/?author=Tender0603">Commit</a> · <a href="https://github.com/datcaq/NEXA-Chat/pulls?q=is%3Apr+author%3ATender0603">PR</a> · <a href="docs/handoffs/tv2/TV2-FINAL-DELIVERY.md">Bàn giao</a>
+</td>
+<td width="33%" align="center" valign="top">
+<a href="https://github.com/hphuc032"><img src="https://avatars.githubusercontent.com/u/184419478?v=4" width="84" alt="hphuc032"><br><strong>Nguyễn Hoàng Phúc</strong><br>@hphuc032</a>
+<p><strong>TV3 · Backend và dữ liệu</strong></p>
+<p>PostgreSQL, phân quyền nhóm, realtime và kiểm thử API</p>
+<a href="https://github.com/datcaq/NEXA-Chat/commits/main/?author=hphuc032">Commit</a> · <a href="https://github.com/datcaq/NEXA-Chat/pulls?q=is%3Apr+author%3Ahphuc032">PR</a> · <a href="docs/tv3-full-p0/TV3_TV2_EVIDENCE_HANDOFF.md">Bàn giao</a>
+</td>
+</tr>
+</table>
 
 [PR #45](https://github.com/datcaq/NEXA-Chat/pull/45) ghi lại việc review và tích hợp chung. Lịch sử lọc theo tài khoản có thể thiếu commit dùng email chưa liên kết.
 
@@ -172,12 +183,11 @@ Bắt đầu từ [mục lục](docs/README.md), [OpenAPI](docs/architecture/tv3
 - Chưa triển khai push FCM cho trường hợp tiến trình bị kết thúc. Cập nhật khi chạy nền phụ thuộc vòng đời ứng dụng.
 - Không coi việc kết nối cuộc gọi là bằng chứng hai bên đã nghe và thấy nhau. Cần đối chiếu đúng phiên bản và thiết bị.
 - Không bật mặc định production, Public Extensions hoặc Live SMS. Một số thao tác chỉ khả dụng khi máy chủ công bố hỗ trợ và người dùng có quyền.
-
 - Chưa đủ bằng chứng nghiệm thu Dual Chat Mode, Smart Group, trợ lý AI, OTP quốc tế qua SMS thật hoặc trình biên tập ảnh/video. Cần xác minh riêng trước khi giới thiệu các chức năng này.
 
 ## Khai báo sử dụng AI
 
-Nhóm sử dụng OpenAI Codex để hỗ trợ triển khai, kiểm thử và tổ chức tài liệu, bao gồm GROUP-01 và migration. Thành viên nhóm chịu trách nhiệm kiểm tra mã, giao dịch, bảo mật và kết quả nghiệm thu. Xem [khai báo gốc](docs/group-01/historical-overview.md).
+Nhóm sử dụng OpenAI Codex để hỗ trợ đọc và tích hợp mã, chuẩn bị kiểm thử, tổng hợp nhật ký, tạo dữ liệu minh họa và biên soạn tài liệu, bao gồm GROUP-01 và migration. Thành viên nhóm chịu trách nhiệm kiểm tra mã, giao dịch, bảo mật và kết quả nghiệm thu. Xem [khai báo gốc](docs/group-01/historical-overview.md).
 
 
 ## Thông tin học thuật

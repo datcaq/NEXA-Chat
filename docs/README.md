@@ -22,3 +22,33 @@ Khi đối chiếu một kết quả, hãy kiểm tra commit, cấu hình và th
 - **TV1** — [Giao diện](TV1-premium-ui.md), [đề xuất tích hợp](TV1-premium-v3-messaging-contract-request.md), [nghiệm thu điện thoại](handoffs/tv1/TV1-PHYSICAL-HANDOFF.md).
 - **TV2** — [Bàn giao Android](handoffs/tv2/TV2-FINAL-DELIVERY.md), [Package 2](handoffs/tv2/TV2-PACKAGE2-ANDROID.md), [giới hạn public](handoffs/tv2/TV2-V4-PUBLIC-READINESS.md), [tất cả handoff](handoffs/tv2/).
 - **TV3** — [Tài liệu máy chủ](architecture/tv3/), [nghiệm thu P0](architecture/tv3/TV3_FINAL_P0_ACCEPTANCE_REPORT.md), [bàn giao kiểm thử](tv3-full-p0/TV3_TV2_EVIDENCE_HANDOFF.md).
+
+## Kết nối ứng dụng với máy chủ
+
+Để chạy lâu dài trong môi trường thử nghiệm, chuẩn bị PostgreSQL riêng với schema tương thích, cấu hình xác thực và TLS theo hồ sơ runtime được cấp. [application.yml](../backend/src/main/resources/application.yml) đọc `DATABASE_URL`, `DATABASE_USER` và `DATABASE_PASSWORD`. Không lưu bí mật vào Git. Chỉ chạy khi đã có cấu hình đầy đủ, bao gồm HTTPS và các dịch vụ phụ thuộc. Lệnh sau không tự cấp chứng chỉ hoặc tạo tài khoản.
+
+```powershell
+mvn -f backend/pom.xml spring-boot:run
+```
+
+Trong cửa sổ thứ hai, đặt `NEXA_HTTPS_ORIGIN` thành origin HTTPS đã xác minh, không kèm đường dẫn hoặc thông tin đăng nhập. Với giả lập dùng máy chủ loopback, ánh xạ cổng bằng ADB nếu tên máy khớp SAN. Với điện thoại thật, dùng địa chỉ HTTPS mà thiết bị truy cập được và tin cậy. Kiểm tra WSS trên cùng origin.
+
+```powershell
+$origin = [uri]$env:NEXA_HTTPS_ORIGIN
+if (!$origin.IsAbsoluteUri -or $origin.Scheme -ne 'https' -or $origin.UserInfo -or $origin.Query -or $origin.Fragment -or $origin.AbsolutePath -ne '/') { throw 'Cần HTTPS origin' }
+# Chỉ dùng với localhost và một giả lập kết nối qua ADB
+if ($origin.IsLoopback) { adb reverse "tcp:$($origin.Port)" "tcp:$($origin.Port)" }
+.\gradlew.bat "-PnexaAuthBaseUrl=$($origin.AbsoluteUri)" -PnexaContactsRemote=true -PnexaContactsDemo=false :app:assembleDebug
+```
+
+## Ảnh giao diện
+
+Chương 5 của **NEXA-Chat-V4-Bao-Cao-Do-An.docx** ghi nhận ảnh chụp trên Android `7f2a5eb4`. Các tài khoản, tên và cuộc trò chuyện dùng cho phần minh họa. Bảng dưới đối chiếu [bản sao nguyên gốc](screenshots/showcase/) với thư mục `word/media/` trong báo cáo.
+
+| Màn hình | Tệp trong DOCX |
+|---|---|
+| Đăng nhập, hộp thư, danh bạ | image17.png, image19.png, image21.png |
+| Chat cá nhân, nhóm, đa phương tiện | image23.png, image25.png, image30.png |
+| Biểu cảm, hồ sơ, chế độ tối | image29.png, image36.png, image39.png |
+
+Banner dùng ảnh 19 và 25 cùng đường nét từ [biểu tượng Android](../app/src/main/res/drawable/ic_launcher_foreground.xml). [Ảnh Inbox và Menu cũ](screenshots/9df28506/) thuộc hồ sơ `9df28506`.
