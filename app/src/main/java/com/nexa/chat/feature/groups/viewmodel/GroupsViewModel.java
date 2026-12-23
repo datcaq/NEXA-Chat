@@ -342,6 +342,10 @@ public final class GroupsViewModel extends ViewModel {
     if (!ensureScope() || busy) return;
     if ("invite".equals(screen) && !owner()) return;
     approval = null;
+    // A new visit starts with eligible friends. Rotation restores the existing search.
+    if ("create".equals(screen) && !"create".equals(screen()) && !hasPendingCreate()) {
+      saved.set("query", "");
+    }
     saved.set("screen", screen);
     page = 0;
     error = "";

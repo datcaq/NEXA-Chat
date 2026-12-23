@@ -199,4 +199,5 @@
     <string name="tr_identifying">Определение языка…</string>
     <string name="tr_empty">Моделей нет</string>
     <string name="tr_delete">Удалить модель %1$s</string>
+    <string name="qr_group_manage">Пригласить в группу · Выберите группу и отправленное приглашение</string>
 </resources>

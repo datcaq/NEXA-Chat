@@ -199,4 +199,5 @@
     <string name="tr_identifying">言語を判定中…</string>
     <string name="tr_empty">モデルはありません</string>
     <string name="tr_delete">モデル %1$s を削除</string>
+    <string name="qr_group_manage">グループに招待 · グループと送信済みの招待を選択</string>
 </resources>

@@ -351,6 +351,20 @@ public class GroupsViewModelTest {
   }
 
   @Test
+  public void reenterCreateRefreshesFriendsInsteadOfReplayingPhoneSearch() {
+    vm.show("create");
+    vm.name("Draft");
+    vm.search("+84912345678");
+    assertFalse(vm.query().isEmpty());
+    vm.show("groups");
+    vm.show("create");
+    assertEquals("", vm.query());
+    assertEquals("Draft", vm.name());
+    assertEquals(1, vm.people.size());
+    assertEquals("friend", vm.people.get(0).id);
+  }
+
+  @Test
   public void friendsAndSearchFailureRemainHonest() throws Exception {
     vm.show("create");
     assertEquals(1, vm.people.size());

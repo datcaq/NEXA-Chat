@@ -199,4 +199,5 @@
     <string name="tr_identifying">Detectando idioma…</string>
     <string name="tr_empty">Sin modelos</string>
     <string name="tr_delete">Eliminar modelo %1$s</string>
+    <string name="qr_group_manage">Invitar al grupo · Selecciona un grupo y una invitación enviada</string>
 </resources>

@@ -199,4 +199,5 @@
     <string name="tr_identifying">Identification de la langue…</string>
     <string name="tr_empty">Aucun modèle installé</string>
     <string name="tr_delete">Supprimer le modèle %1$s</string>
+    <string name="qr_group_manage">Inviter au groupe · Choisir un groupe et une invitation envoyée</string>
 </resources>

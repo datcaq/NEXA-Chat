@@ -199,4 +199,5 @@
     <string name="tr_identifying">กำลังระบุภาษา…</string>
     <string name="tr_empty">ยังไม่มีโมเดล</string>
     <string name="tr_delete">ลบโมเดล %1$s</string>
+    <string name="qr_group_manage">เชิญเข้ากลุ่ม · เลือกกลุ่มและคำเชิญที่ส่งแล้ว</string>
 </resources>

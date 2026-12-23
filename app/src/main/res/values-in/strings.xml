@@ -199,4 +199,5 @@
     <string name="tr_identifying">Mendeteksi bahasa…</string>
     <string name="tr_empty">Belum ada model</string>
     <string name="tr_delete">Hapus model %1$s</string>
+    <string name="qr_group_manage">Undang ke grup · Pilih grup dan undangan terkirim</string>
 </resources>

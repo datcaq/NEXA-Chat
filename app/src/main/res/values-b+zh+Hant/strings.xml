@@ -199,4 +199,5 @@
     <string name="tr_identifying">正在辨識語言…</string>
     <string name="tr_empty">尚無模型</string>
     <string name="tr_delete">刪除語言模型 %1$s</string>
+    <string name="qr_group_manage">邀請入群 · 選擇群組和已傳送的邀請</string>
 </resources>

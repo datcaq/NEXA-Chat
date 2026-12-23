@@ -199,4 +199,5 @@
     <string name="tr_identifying">Sprache wird erkannt…</string>
     <string name="tr_empty">Keine Modelle installiert</string>
     <string name="tr_delete">Modell %1$s löschen</string>
+    <string name="qr_group_manage">Zur Gruppe einladen · Gruppe und gesendete Einladung auswählen</string>
 </resources>
