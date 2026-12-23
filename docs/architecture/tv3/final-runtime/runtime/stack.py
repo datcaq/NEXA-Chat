@@ -61,6 +61,7 @@ if serving:
             if "--package2" in sys.argv:
                 # Explicit private Android integration probes on progress nodes only.
                 for probe, flag in (("INCOMING", "NEXA_PREMIUM_MESSAGE_INCOMING_ENABLED"),
+                                    ("SENDER", "NEXA_V4_GROUP_SENDER_ENABLED"),
                                     ("PEER", "NEXA_PACKAGE2_AVATARS_ENABLED"),
                                     ("GROUP_QR", "NEXA_PACKAGE2_GROUP_QR_ENABLED")):
                     if __import__("os").environ.get("NEXA_LOCAL_" + probe + "_PROBE") == "1":
