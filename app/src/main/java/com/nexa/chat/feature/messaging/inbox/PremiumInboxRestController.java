@@ -299,7 +299,7 @@ public final class PremiumInboxRestController implements AutoCloseable,
                     url.addQueryParameter("archived", archived.toString());
                 }
                 if (cursor != null) url.addQueryParameter("cursor",cursor);
-                PremiumInboxWire.Page page = PremiumInboxWire.page(request(id,url.build()));
+                PremiumInboxWire.Page page = PremiumInboxWire.page(request(id,url.build()), discovered);
                 if (revision == null) revision = page.revision;
                 else if (!revision.equals(page.revision)) throw new IOException("Snapshot changed");
                 for (PremiumInboxState.Summary row : page.rows) {

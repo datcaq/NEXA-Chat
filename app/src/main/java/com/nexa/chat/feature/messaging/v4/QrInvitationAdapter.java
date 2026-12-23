@@ -28,7 +28,11 @@ public final class QrInvitationAdapter implements AutoCloseable {
     public static final class Identity {
         public final UUID peer;
         public final long expiresAt;
-        public Identity(UUID peer, long expiresAt) {
+        /** Authorized plain text for this scan only. Null for older verifiers. */
+        public final String displayName;
+        public Identity(UUID peer, long expiresAt) { this(peer, expiresAt, null); }
+        Identity(UUID peer, long expiresAt, String displayName) {
+            this.displayName = displayName;
             this.peer = Objects.requireNonNull(peer);
             this.expiresAt = expiresAt;
         }

@@ -59,7 +59,7 @@ public final class PremiumInboxWire {
             throw new IOException("Expected boolean");
         return e.getAsBoolean();
     }
-    private static PremiumInboxState.Preview preview(JsonElement e) throws IOException {
+    private static PremiumInboxState.Preview preview(JsonElement e, PremiumInboxState.Type type, boolean negotiated) throws IOException {
         if (e.isJsonNull()) return null;
         JsonObject p = object(e);
         if (p.size() != 6) throw new IOException("Unexpected preview shape");
@@ -68,15 +68,18 @@ public final class PremiumInboxWire {
         if (!java.util.Arrays.asList("TEXT", "IMAGE", "VIDEO", "FILE", "VOICE", "LOCATION").contains(kind))
             throw new IOException("Invalid kind");
         String sender = nullableString(field(p,"senderDisplayName"));
-        // V3.1 has no authorized sender name projection yet.
-        if (sender != null) throw new IOException("Unapproved sender disclosure");
+        boolean own = bool(field(p,"own"));
+        if (sender != null && (!negotiated || type != PremiumInboxState.Type.GROUP || own
+                || sender.isEmpty() || sender.codePointCount(0, sender.length()) > 120
+                || !java.nio.charset.StandardCharsets.UTF_8.newEncoder().canEncode(sender)))
+            throw new IOException("Invalid sender disclosure");
         String excerpt = nullableString(field(p,"excerpt"));
         if (!"TEXT".equals(kind) && excerpt != null) throw new IOException("Invalid media excerpt");
         return new PremiumInboxState.Preview(uuid(field(p,"id")), decimal(field(p,"sequence")),
-                bool(field(p,"own")), sender, kind, excerpt);
+                own, sender, kind, excerpt);
     }
     public static final class Capabilities {
-        public final boolean inbox, cursor, receipt, archive, work, sessions, passwordChange, globalUnread, premiumWss, reaction, reply, voice, location, timeline, groupMedia;
+        public final boolean inbox, cursor, receipt, archive, work, sessions, passwordChange, globalUnread, premiumWss, reaction, reply, voice, location, timeline, groupMedia, groupInboxSender, personalQr;
         private Capabilities(boolean inbox, boolean cursor, boolean receipt,
                              boolean archive, boolean work, boolean sessions,
                              boolean passwordChange, boolean globalUnread, boolean premiumWss, boolean reaction, JsonObject features) throws IOException {
@@ -93,9 +96,16 @@ public final class PremiumInboxWire {
             this.work = inbox && work;
             this.sessions = sessions;
             this.inbox = inbox;
+            groupInboxSender = inbox && literalTrue(features.get("group-inbox-sender.v1"));
+            personalQr = literalTrue(features.get("personal-qr.v1"));
             this.cursor = inbox && cursor;
             this.receipt = this.cursor && receipt;
         }
+    }
+
+    private static boolean literalTrue(JsonElement value) {
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()
+                && value.getAsBoolean();
     }
 
     public static boolean inboxCapability(String json) throws IOException {
@@ -153,6 +163,11 @@ public final class PremiumInboxWire {
     }
 
     public static Page page(String json) throws IOException {
+        return page(json, null);
+    }
+
+    /** Discovery belongs to this authenticated refresh, never to a previous session. */
+    public static Page page(String json, Capabilities discovered) throws IOException {
         try {
             JsonObject root = object(JsonParser.parseString(json));
             if (root.size() != 3) throw new IOException("Unexpected page shape");
@@ -185,7 +200,8 @@ public final class PremiumInboxWire {
                 if ((type == PremiumInboxState.Type.DIRECT && (direct == null || member != null))
                         || (type == PremiumInboxState.Type.GROUP && (member == null || direct != null)))
                     throw new IOException("Invalid lineage");
-                PremiumInboxState.Preview last = preview(field(row,"lastVisibleMessage"));
+                PremiumInboxState.Preview last = preview(field(row,"lastVisibleMessage"),
+                        type, discovered != null && discovered.groupInboxSender);
                 JsonElement count = field(row, "unreadCount");
                 Integer unread = null;
                 if (!count.isJsonNull()) {

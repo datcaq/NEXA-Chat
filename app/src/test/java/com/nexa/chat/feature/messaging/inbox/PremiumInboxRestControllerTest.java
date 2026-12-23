@@ -89,6 +89,17 @@ public class PremiumInboxRestControllerTest {
         }
     }
 
+    @Test public void negotiatedSenderIsReplacedEvenForSameMessage() throws Exception {
+        String caps = YES.replace("true", "true,\"group-inbox-sender.v1\":true");
+        for (String name : new String[]{"Minh", "An", null}) {
+            String row = name == null ? GROUP : GROUP.replace("\"senderDisplayName\":null",
+                    "\"senderDisplayName\":\"" + name + "\"");
+            load(Filter.GROUP, READY, caps, page(row));
+            assertEquals(name, controller.projection().rows(Filter.ALL).get(0)
+                    .lastVisibleMessage().senderDisplayName());
+        }
+    }
+
     @After public void clean() { controller.close(); }
 
     private Runnable next() throws Exception {

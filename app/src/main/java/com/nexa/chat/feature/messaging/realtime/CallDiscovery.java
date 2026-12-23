@@ -22,7 +22,7 @@ final class CallDiscovery {
         var inbox = origin.resolve("/api/v1/inbox");
         var url = inbox;
         for (int i = 0; i < 10; i++) {
-            var page = PremiumInboxWire.page(get(http, url));
+            var page = PremiumInboxWire.page(get(http, url), caps);
             for (var row : page.rows) {
                 if (!opened.id.equals(row.conversationId())) continue;
                 if (row.type() != PremiumInboxState.Type.DIRECT || !opened.authority.equals(row.directAuthorityId()))
