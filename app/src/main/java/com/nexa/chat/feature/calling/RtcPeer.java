@@ -335,6 +335,9 @@ public final class RtcPeer implements PeerConnectionOwner, AudioDeviceController
 
     @Override public boolean switchCamera() {
         if (closed || !capturing || !cameraAllowed()) return false;
+        // WebRTC reports a missing second camera via the fatal switch callback.
+        // Keep the active capture and audio session intact on single-camera devices.
+        if (new Camera2Enumerator(context).getDeviceNames().length < 2) return false;
         capture.switchCamera(new CameraVideoCapturer.CameraSwitchHandler() {
             @Override public void onCameraSwitchDone(boolean front) {
                 post(() -> {

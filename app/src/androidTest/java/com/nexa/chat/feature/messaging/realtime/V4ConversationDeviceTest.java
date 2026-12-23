@@ -343,6 +343,8 @@ public class V4ConversationDeviceTest {
                     Thread.sleep(1200);
                     click(R.string.v4_disable);
                     click(R.string.v4_enable);
+                    await("camera re-enabled", () -> button(R.string.v4_disable) != null);
+                    video();
                 }
                 if ("recover".equals(mode)) {
                     log("cut ready");
