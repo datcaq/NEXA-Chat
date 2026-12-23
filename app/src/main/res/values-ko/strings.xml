@@ -31,7 +31,8 @@
     <string name="quick_group">그룹 만들기</string>
     <string name="nav_create">그룹 만들기</string>
     <string name="quick_new">새 메시지</string>
-    <string name="quick_my">내 QR · 사용 불가</string>
+    <string name="quick_my">내 QR</string>
+    <string name="quick_my_unavailable">내 QR · 사용 불가</string>
     <string name="quick_camera">카메라</string>
     <string name="v4_camera">카메라</string>
     <string name="quick_photo">사진 선택</string>

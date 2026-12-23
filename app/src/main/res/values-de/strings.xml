@@ -31,7 +31,8 @@
     <string name="quick_group">Gruppe erstellen</string>
     <string name="nav_create">Gruppe erstellen</string>
     <string name="quick_new">Neue Nachricht</string>
-    <string name="quick_my">Mein QR · Nicht verfügbar</string>
+    <string name="quick_my">Mein QR</string>
+    <string name="quick_my_unavailable">Mein QR · Nicht verfügbar</string>
     <string name="quick_camera">Kamera</string>
     <string name="v4_camera">Kamera</string>
     <string name="quick_photo">Bild auswählen</string>

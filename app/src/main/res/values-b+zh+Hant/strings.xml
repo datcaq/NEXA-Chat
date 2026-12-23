@@ -31,7 +31,8 @@
     <string name="quick_group">建立群組</string>
     <string name="nav_create">建立群組</string>
     <string name="quick_new">新訊息</string>
-    <string name="quick_my">我的 QR 碼 · 尚未提供</string>
+    <string name="quick_my">我的 QR 碼</string>
+    <string name="quick_my_unavailable">我的 QR 碼 · 尚未提供</string>
     <string name="quick_camera">相機</string>
     <string name="v4_camera">相機</string>
     <string name="quick_photo">從圖庫選擇</string>

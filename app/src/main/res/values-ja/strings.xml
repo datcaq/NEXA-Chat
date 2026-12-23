@@ -31,7 +31,8 @@
     <string name="quick_group">グループ作成</string>
     <string name="nav_create">グループ作成</string>
     <string name="quick_new">新規メッセージ</string>
-    <string name="quick_my">自分のQR・未対応</string>
+    <string name="quick_my">自分のQR</string>
+    <string name="quick_my_unavailable">自分のQR・未対応</string>
     <string name="quick_camera">カメラ</string>
     <string name="v4_camera">カメラ</string>
     <string name="quick_photo">写真から選択</string>

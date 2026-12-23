@@ -132,8 +132,9 @@ final class AccountMenu {
         if (contacts != null) row(R.drawable.ic_home_contacts, R.string.nav_invites, null,
                 () -> contactSection.accept(R.id.contacts_invitation_title));
         if (logout != null) host.requests.addMenuEntry(this);
-        if (unread != null) row(R.drawable.nx_quick_scan, R.string.v4_qr, context.getString(R.string.v4_off), () ->
-                Toast.makeText(context, R.string.v4_off, Toast.LENGTH_SHORT).show());
+        if (logout != null && contacts != null)
+            row(R.drawable.nx_quick_scan, R.string.v4_qr, null,
+                    () -> host.openInvitationQr(create == null ? null : groups));
         section(R.string.nav_settings);
         if (logout!=null) row(R.drawable.ic_home_messages,R.string.alert_settings,
                 com.nexa.chat.feature.messaging.realtime.SessionAlerts.status(context), () -> {

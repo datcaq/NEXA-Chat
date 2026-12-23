@@ -13,9 +13,11 @@
     <string name="quick_choose">Chọn bạn để nhắn tin</string>
     <string name="quick_unavailable">Không thể mở máy ảnh hoặc trình chọn ảnh</string>
     <string name="quick_denied">Chưa có quyền máy ảnh. Bạn vẫn có thể chọn ảnh QR.</string>
-    <string name="quick_my">QR của tôi · Chưa hỗ trợ</string>
+    <string name="quick_my">QR của tôi</string>
+    <string name="quick_my_unavailable">QR của tôi · Chưa hỗ trợ</string>
     <string name="quick_empty">Chưa có hội thoại công việc. Nhãn chỉ lưu tạm trong phiên hộp thư này.</string>
     <string name="quick_undo">Hoàn tác</string>
     <string name="quick_removed">Đã bỏ nhãn tạm Công việc</string>
     <string name="quick_added">Đã gắn nhãn tạm Công việc</string>
+    <string name="qr_group_manage">Mời vào nhóm · Chọn nhóm và lời mời đã gửi</string>
 </resources>

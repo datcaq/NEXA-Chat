@@ -354,7 +354,7 @@ final class QuickActions {
                 if (id == R.string.quick_my && !mayIssue()) {
                     row.setEnabled(false);
                     row.setAlpha(.55f);
-                    row.setText(R.string.quick_my);
+                    row.setText(R.string.quick_my_unavailable);
                 } else {
                     row.setBackground(new android.graphics.drawable.RippleDrawable(
                             android.content.res.ColorStateList.valueOf(0x27635bff), null,
@@ -377,23 +377,51 @@ final class QuickActions {
         });
         scan.setOnClickListener(v -> {
             if (!active() || !v.isShown() || !v.hasWindowFocus()) return;
-            int owner = ticket;
-            var ctx = v.getContext();
-            dialog = new AlertDialog.Builder(ctx).setTitle(R.string.quick_scan)
-                    .setItems(new String[]{ctx.getString(R.string.quick_camera),
-                            ctx.getString(R.string.quick_photo)}, (d, index) -> {
-                        if (ticket != owner || !active() || !v.isShown()) return;
-                        ticket++;
-                        waiting = true;
-                        try {
-                            if (index == 0) camera.launch(android.Manifest.permission.CAMERA);
-                            else gallery.launch("image/*");
-                        } catch (android.content.ActivityNotFoundException | SecurityException ex) {
-                            waiting = false;
-                            Toast.makeText(ctx, R.string.quick_unavailable, Toast.LENGTH_SHORT).show();
-                        }
-                    }).show();
+            scanMenu(v);
         });
+    }
+
+    void invitationMenu(Runnable groups) {
+        if (!active() || !home.isResumed()) return;
+        clear();
+        int owner = ticket;
+        var ctx = home.requireContext();
+        var labels = new java.util.ArrayList<String>();
+        var actions = new java.util.ArrayList<Runnable>();
+        labels.add(ctx.getString(R.string.quick_scan));
+        actions.add(() -> scanMenu(home.requireView()));
+        if (mayIssue()) {
+            labels.add(ctx.getString(R.string.quick_my));
+            actions.add(this::issueIdentity);
+        }
+        if (groups != null && groupScan != null && com.nexa.chat.BuildConfig.STAGE_GROUP_QR) {
+            labels.add(ctx.getString(R.string.qr_group_manage));
+            actions.add(groups);
+        }
+        dialog = new AlertDialog.Builder(ctx).setTitle(R.string.v4_qr)
+                .setItems(labels.toArray(new String[0]), (d,index) -> {
+                    if (ticket == owner && active() && home.isResumed()) actions.get(index).run();
+                }).show();
+    }
+
+    private void scanMenu(View v) {
+        if (!active() || !home.isResumed() || !v.isShown()) return;
+        int owner = ticket;
+        var ctx = v.getContext();
+        dialog = new AlertDialog.Builder(ctx).setTitle(R.string.quick_scan)
+                .setItems(new String[]{ctx.getString(R.string.quick_camera),
+                        ctx.getString(R.string.quick_photo)}, (d, index) -> {
+                    if (ticket != owner || !active() || !v.isShown()) return;
+                    ticket++;
+                    waiting = true;
+                    try {
+                        if (index == 0) camera.launch(android.Manifest.permission.CAMERA);
+                        else gallery.launch("image/*");
+                    } catch (android.content.ActivityNotFoundException | SecurityException ex) {
+                        waiting = false;
+                        Toast.makeText(ctx, R.string.quick_unavailable, Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
     }
 
     com.nexa.chat.feature.messaging.v4.ProjectionHost groupScan;

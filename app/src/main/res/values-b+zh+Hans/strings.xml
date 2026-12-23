@@ -31,7 +31,8 @@
     <string name="quick_group">创建群组</string>
     <string name="nav_create">创建群组</string>
     <string name="quick_new">新消息</string>
-    <string name="quick_my">我的二维码 · 暂不可用</string>
+    <string name="quick_my">我的二维码</string>
+    <string name="quick_my_unavailable">我的二维码 · 暂不可用</string>
     <string name="quick_camera">相机</string>
     <string name="v4_camera">相机</string>
     <string name="quick_photo">从图库选择</string>

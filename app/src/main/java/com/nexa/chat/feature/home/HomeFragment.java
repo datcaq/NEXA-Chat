@@ -104,6 +104,10 @@ public final class HomeFragment extends Fragment {
         this.contacts = contacts;
     }
 
+    void openInvitationQr(@Nullable Runnable groups) {
+        quick.invitationMenu(groups);
+    }
+
     private Runnable unread;
     public void bindGroupScan(com.nexa.chat.feature.messaging.v4.ProjectionHost host, Runnable refresh) {
         quick.clearGroup();
