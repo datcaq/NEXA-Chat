@@ -1,0 +1,113 @@
+[
+  {
+    "op": "add",
+    "path": "/components/schemas/Capabilities/properties/capabilities/properties/group-inbox-sender.v1",
+    "value": {
+      "const": true,
+      "description": "Isolated serving opt-in. Absent by default."
+    }
+  },
+  {
+    "op": "replace",
+    "path": "/components/schemas/Preview/properties/senderDisplayName",
+    "value": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      ],
+      "description": "Required nullable field. Only authorized peer GROUP messages with group-inbox-sender.v1 may carry a name."
+    }
+  },
+  {
+    "op": "add",
+    "path": "/components/schemas/Preview/allOf",
+    "value": [
+      {
+        "if": {
+          "properties": {
+            "own": {
+              "const": true
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "senderDisplayName": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "path": "/components/schemas/Summary/allOf",
+    "value": [
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "DIRECT"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "lastVisibleMessage": {
+              "properties": {
+                "senderDisplayName": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "op": "replace",
+    "path": "/components/schemas/Preview/properties/kind/enum",
+    "value": [
+      "TEXT",
+      "IMAGE",
+      "VIDEO",
+      "FILE",
+      "VOICE",
+      "LOCATION"
+    ]
+  },
+  {
+    "op": "add",
+    "path": "/components/schemas/ProgressSummary/allOf",
+    "value": [
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "DIRECT"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "lastVisibleMessage": {
+              "properties": {
+                "senderDisplayName": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]

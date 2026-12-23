@@ -1,0 +1,14 @@
+<resources>
+    <string name="account_delete">Supprimer le compte</string>
+    <string name="account_delete_warning">Vous risquez de perdre définitivement vos discussions et groupes. Confirmez après vérification de votre identité.</string>
+    <string name="account_phone_hint">Votre numéro actuel reste actif tant que le serveur n’a pas vérifié le nouveau.</string>
+    <string name="account_action_off">Ce serveur ne prend pas en charge cette action. Aucune modification effectuée.</string>
+    <string name="account_resend">Renvoyer le code</string>
+    <string name="account_wait">Réessayez dans %1$d s</string>
+    <string name="account_conflict">Ce nouveau numéro est inutilisable. Vérifiez-le.</string>
+    <string name="account_unconfirmed">Le serveur n’a pas confirmé la modification. Vérifiez votre compte avant de réessayer.</string>
+    <string name="account_confirmed">Le serveur a confirmé la modification.</string>
+    <string name="account_register_off">Inscription indisponible sur ce serveur. Utilisez un compte existant.</string>
+    <string name="account_international">Saisissez le numéro avec + et l’indicatif du pays.</string>
+    <string name="account_code_required">Saisissez le code de vérification.</string>
+</resources>

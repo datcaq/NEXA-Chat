@@ -1,0 +1,24 @@
+<resources>
+    <string name="media_voice_message">語音訊息</string>
+    <string name="media_play_audio">播放音訊</string>
+    <string name="media_location">分享的位置</string>
+    <string name="media_open_map">開啟地圖</string>
+    <string name="media_copy_coordinates">複製座標</string>
+    <string name="media_map_unavailable">未安裝地圖應用程式</string>
+    <string name="media_unavailable">內容無法使用</string>
+    <string name="media_download">下載</string>
+    <string name="media_share">分享</string>
+    <string name="media_files">檔案</string>
+    <string name="media_record">錄音</string>
+    <string name="media_hide">關閉附件</string>
+    <string name="media_shared">已分享的內容</string>
+    <string name="media_working">處理中…</string>
+    <string name="media_place">位置</string>
+    <string name="media_gps_prompt">無法取得大概位置。要嘗試使用一次 GPS 嗎？</string>
+    <string name="media_gps_once">嘗試 GPS</string>
+    <string name="fix_wait">正在定位…</string>
+    <string name="fix_confirm">傳送此位置？</string>
+    <string name="fix_missing">無法定位，請重試。</string>
+    <string name="fix_off">定位服務已關閉</string>
+    <string name="fix_denied">權限遭拒</string>
+</resources>

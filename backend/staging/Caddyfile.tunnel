@@ -1,0 +1,41 @@
+http://:8081 {
+	handle /.well-known/jwks.json {
+		root * /srv/public
+		header Cache-Control "no-store"
+		file_server
+	}
+
+	handle {
+		reverse_proxy app:8080 {
+			header_up -Forwarded
+			header_up X-Forwarded-Proto https
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 20s
+			}
+		}
+	}
+}
+
+http://:8082 {
+	handle /healthz {
+		respond "NEXA Day 7 smoke" 200
+	}
+
+	handle /realtime {
+		reverse_proxy app:8080 {
+			header_up -Authorization
+			header_up -Cookie
+			header_up -Forwarded
+			header_up X-Forwarded-Proto https
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 5s
+			}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}

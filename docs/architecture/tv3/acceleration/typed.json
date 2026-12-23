@@ -1,0 +1,29 @@
+{
+  "head": "3b6670729ee68034d2eb507f66eec9469005e334",
+  "tree": "70a08eeb6252e0d92a05cd3a8dbd0af05126798a",
+  "tests": [
+    "\"Suite\",\"Head\",\"DatabaseVersion\",\"Tests\",\"Pass\",\"Fail\",\"Error\",\"Skipped\",\"ExitCode\",\"Status\",\"StartedUtc\",\"FinishedUtc\"",
+    "\"GroupWss\",\"3b6670729ee68034d2eb507f66eec9469005e334\",\"16.16\",\"29\",\"29\",\"0\",\"0\",\"0\",\"0\",\"PASS\",\"2026-12-18T06:59:04.4138120Z\",\"2026-12-18T07:01:25.7586139Z\""
+  ],
+  "candidate": {
+    "status": "CANDIDATE_TESTED",
+    "scope": "Private drafts, no SEND or public payload. Voice policy only a test vector. Translation disabled. Group upload retirement and rejoin.",
+    "location": {
+      "latitude": 0,
+      "longitude": 0,
+      "accuracyMeters": 1
+    },
+    "voice": {
+      "mime": "audio/wav",
+      "codec": "PCM_S16LE",
+      "rate": 8000,
+      "samples": 80,
+      "millis": 10,
+      "bytes": 204
+    },
+    "translation": {
+      "consent": false,
+      "result": "denied"
+    }
+  }
+}

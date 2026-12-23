@@ -1,0 +1,5 @@
+<resources>
+    <string name="media_seek">Videoposition ändern</string>
+    <string name="media_open_pdf">PDF öffnen · %1$s</string>
+    <string name="media_share_item">Teilen · %1$s</string>
+</resources>

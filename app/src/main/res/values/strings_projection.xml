@@ -1,0 +1,8 @@
+<resources>
+    <string name="projection_user">NEXA user</string>
+    <string name="projection_group">NEXA group</string>
+    <string name="projection_file">File</string>
+    <string name="projection_all">All</string>
+    <string name="projection_unread">Unread</string>
+    <string name="projection_groups">Groups</string>
+</resources>

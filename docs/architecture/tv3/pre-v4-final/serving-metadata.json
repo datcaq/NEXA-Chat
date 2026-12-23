@@ -1,0 +1,93 @@
+{
+  "voice-direct": {
+    "accuracyMeters": null,
+    "bytes": 32044,
+    "codec": "PCM_S16LE",
+    "createdAt": "2026-12-20T06:30:01.187101Z",
+    "kind": "VOICE",
+    "latitude": null,
+    "longitude": null,
+    "messageId": "9aa52af8-4e86-40ea-90da-ed9a5bd3bd99",
+    "millis": 1000,
+    "mime": "audio/wav",
+    "rate": 16000,
+    "samples": 16000,
+    "serverSequence": "10",
+    "sha256": "643f8a8dc8bd9c19225afffad2becfec5426180b3749cb208abdf1a6c8354efc"
+  },
+  "voice-group": {
+    "accuracyMeters": null,
+    "bytes": 32044,
+    "codec": "PCM_S16LE",
+    "createdAt": "2026-12-20T06:30:55.399210Z",
+    "kind": "VOICE",
+    "latitude": null,
+    "longitude": null,
+    "messageId": "18de6c6f-19cd-45b9-a988-688964e0e4be",
+    "millis": 1000,
+    "mime": "audio/wav",
+    "rate": 16000,
+    "samples": 16000,
+    "serverSequence": "10",
+    "sha256": "643f8a8dc8bd9c19225afffad2becfec5426180b3749cb208abdf1a6c8354efc"
+  },
+  "ordered-media": {
+    "attachments": [
+      {
+        "attachmentId": "23742b62-61a0-41a1-9436-40a2f4e753e1",
+        "checksum": "4199e1bd01af4737cd1a96dacd00841424b2d0c7b95283ec6115d98365af39a4",
+        "mimeType": "application/pdf",
+        "sizeBytes": 516
+      },
+      {
+        "attachmentId": "f6e9f493-da89-414e-adc4-71c7140becda",
+        "checksum": "1628a127b54bce8e71abf4eb87ebb1aaf62bbb2199be3bbd4ed40279f970f57f",
+        "mimeType": "image/jpeg",
+        "sizeBytes": 633
+      },
+      {
+        "attachmentId": "ababf4f6-02ab-4867-84db-9e54a63c96d7",
+        "checksum": "8215867f594368ebdc9431bd9db66e9e3e5ef5057be134c233db1889fb530454",
+        "mimeType": "image/png",
+        "sizeBytes": 80
+      },
+      {
+        "attachmentId": "ea68f1fc-c85e-4d08-bd1f-fd3fcc6081c1",
+        "checksum": "a084159c1f5d417c01e7d2e5b34a9889a9b390120e1dcefb0f4e88d80cef5bd0",
+        "mimeType": "video/mp4",
+        "sizeBytes": 38
+      },
+      {
+        "attachmentId": "03bc1d25-b840-40de-bbaa-c2c57764596a",
+        "checksum": "4199e1bd01af4737cd1a96dacd00841424b2d0c7b95283ec6115d98365af39a4",
+        "mimeType": "application/pdf",
+        "sizeBytes": 516
+      },
+      {
+        "attachmentId": "700c40a2-5fe7-4d15-a987-de3649ce8466",
+        "checksum": "1628a127b54bce8e71abf4eb87ebb1aaf62bbb2199be3bbd4ed40279f970f57f",
+        "mimeType": "image/jpeg",
+        "sizeBytes": 633
+      },
+      {
+        "attachmentId": "fdd2619e-2b08-4960-94e9-af74bb852bde",
+        "checksum": "8215867f594368ebdc9431bd9db66e9e3e5ef5057be134c233db1889fb530454",
+        "mimeType": "image/png",
+        "sizeBytes": 80
+      },
+      {
+        "attachmentId": "cbf348d9-8b3d-485f-96f5-3cc484a89ddb",
+        "checksum": "a084159c1f5d417c01e7d2e5b34a9889a9b390120e1dcefb0f4e88d80cef5bd0",
+        "mimeType": "video/mp4",
+        "sizeBytes": 38
+      }
+    ],
+    "conversationId": "ca86404a-ea93-44f9-a001-71bfc852d22a",
+    "createdAt": "2026-12-20T06:32:14.855420Z",
+    "messageId": "135f7f7d-6f99-4290-bf9b-b63b4715ab50",
+    "messageType": "MEDIA",
+    "replyToMessageId": null,
+    "senderId": "75bc559c-4b0c-4a9e-a58d-53c2782d44b6",
+    "serverSequence": "3"
+  }
+}

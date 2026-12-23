@@ -1,0 +1,11 @@
+<resources>
+    <string name="group_manage_invite">Invite a member</string>
+    <string name="group_manage_leave">Leave group</string>
+    <string name="group_manage_remove">Remove member</string>
+    <string name="group_manage_transfer">Transfer ownership</string>
+    <string name="group_manage_owner_hint">Transfer ownership before leaving this group.</string>
+    <string name="group_manage_leave_confirm">Leave “%1$s”? You will need a new invitation to rejoin.</string>
+    <string name="group_manage_remove_confirm">Remove %1$s from this group? They will lose access to the chat.</string>
+    <string name="group_manage_transfer_confirm">Make %1$s the owner? You will become a member and lose owner controls.</string>
+    <string name="group_manage_invite_confirm">Invite %1$s to join this group?</string>
+</resources>

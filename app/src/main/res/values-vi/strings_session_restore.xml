@@ -1,0 +1,6 @@
+<resources>
+    <string name="session_restoring">Đang xác minh phiên…</string>
+    <string name="session_offline">Không thể xác minh phiên. Hãy kiểm tra kết nối.</string>
+    <string name="session_uncertain">Chưa rõ kết quả làm mới phiên. Hãy đăng xuất rồi đăng nhập lại.</string>
+    <string name="session_retry">Thử lại</string>
+</resources>

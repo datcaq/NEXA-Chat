@@ -1,0 +1,14 @@
+<resources>
+    <string name="requests_off">Запросы на переписку недоступны на этом сервере. Черновик останется на этом экране и не будет отправлен.</string>
+    <string name="requests_policy">Можно отправить только одно текстовое приветствие за раз. Запрос действует 30 дней. После отказа повторите попытку через 7 дней.</string>
+    <string name="requests_compose">Написать приветствие</string>
+    <string name="requests_text">Представьтесь</string>
+    <string name="requests_pending">Ожидается ответ. Начать переписку можно только после того, как сервер подтвердит принятие запроса.</string>
+    <string name="requests_accepted">Запрос принят. Вы не добавляетесь в друзья автоматически.</string>
+    <string name="requests_declined">Запрос отклонён. Повторный запрос можно отправить через 7 дней.</string>
+    <string name="requests_expired">Срок действия запроса истёк.</string>
+    <string name="requests_error">Не удалось обновить запросы на переписку. Повторите попытку.</string>
+    <string name="requests_new_intro">Написать новое приветствие</string>
+    <string name="requests_reverse">Этот человек уже отправил вам запрос. Просмотрите его перед началом чата.</string>
+    <string name="requests_view">Посмотреть запрос</string>
+</resources>

@@ -1,0 +1,7 @@
+# F04 subscription retirement
+
+The existing HTTP subscription action `POST /realtime/subscriptions` uses authenticated account and session, `X-Realtime-Connection` and the requested conversation. After retirement, an attempt to subscribe or refresh on the current connection returns `404 NOT_FOUND` with `Cache-Control: no-store`. The same concealment applies to inaccessible conversations. Enqueue and dispatch recheck current authorization. Delivery state is bound to the socket generation and the membership period. A new connection requires a fresh subscription after READY.
+
+The existing wire sends no unsolicited retirement event and has no group-specific close code. A revoked group subscription can become silent while the socket stays available for other subscriptions. An authorized foreground refresh or reconnect can observe the denial through the existing action. On concealed denial the proposed Android behavior is to clear the affected subscription binding and cached cursor, stop retrying that binding, and request a fresh subscription only upon current access or a user-driven refresh. TV2 owns confirmation of this behavior and any push signal.
+
+The rejoin regression proves the HTTP denial, queued LIVE suppression and recovery on a fresh generation. The focused enqueue and dispatch regressions cover revocation at both delivery boundaries. Backend evidence is **READY FOR REVIEW**. Approved Android observability and any unsolicited notification remain **BLOCKED — TV2**.

@@ -1,0 +1,21 @@
+# TV3 storage runbook · serving candidate 1
+
+## Ownership and transfer boundaries
+
+The durable object store is PostgreSQL in this candidate. DIRECT uses media_candidate_uploads and numbered media_candidate_chunks. GROUP and VOICE use private candidate_group_upload and candidate_typed_operation bytea respectively. The filesystem holds transient validation files only. Never serve these files via Caddy. No external object store, public download URL or independently mutable permanent media volume is supported. PostgreSQL supplies one transaction for object linkage, conversation writes and the authenticated sender. Quota pressure and large binary database backups still require capacity review.
+
+A new DIRECT upload checks the current grant before validation, each 65536 bytes read and before settlement. DIRECT download reauthorizes each chunk. Lab uploads use an actor-scoped lease, check session, lineage and visibility every 65536 bytes and recheck before storage. GROUP stream responses declare length. Abort on revocation, discard partial bodies and require matching checksum before exposing content. No previously transmitted bytes can be retracted. VOICE uses bounded authenticated playback with a fresh access decision per request. Do not infer mid-playback revocation guarantees for a buffered WAV. No media cap or codec below is product policy.
+
+## Disposable lab only
+
+NEXA_PREMIUM_LAB_BUDGET is a seven-integer CSV. The rehearsal uses 40000000 staged bytes per actor, 80000000 linked bytes per actor, 33554432 maximum object bytes, 3 active uploads, 12 pending objects, 200000000 total content bytes, 20000000 reserved. Replica settings must match the persisted policy. Budget is logical content size for GROUP and VOICE only. It excludes WAL, database overhead, DIRECT and local temp files. Require Content-Length. Upload leases last 120 seconds, refreshed at chunk boundaries and released on completion. Lab staging TTL is 900 seconds. A pending object can occupy capacity until cleanup. A full budget may reject a duplicate before idempotency lookup. Candidate 429 STORAGE_BUDGET is distinct from the serving limiter.
+
+A private policy row serializes reservations. Database triggers check final totals in the storage transaction, including settlement. The scheduled sweep takes a transaction advisory lock, works in batches of 100 every 30 seconds and skips locked rows. Linked GROUP rows and VOICE with infinite settled expiry are excluded. Rehearse crashes with an expired lease. Confirm outstanding leases and byte totals after a sweep. No physical disk exhaustion claim or production sizing.
+
+## Recovery
+
+Use the approved encrypted backup directory and a separate migration identity. Run serving-backup.sh with COMPOSE_FILE set only to the intended reviewed deployment, BACKUP_DIR and RETENTION_DAYS configured. The helper pins compose.serving.yaml. The backup action runs pg_dump -Fc, validates the archive listing, records configuration file digests and retention metadata, and only creates SHA256SUMS on success. Escrow the digest and secret references separately. Retention is recorded, deletion is a separate operator responsibility. The restore-test action verifies hashes, creates a fresh database and validates the revision, indexes, foreign keys, media bytes and message linkage. Never restore over a running database.
+
+For local verification use runtime/upgrade.py on the new serving rehearsal after serving_probe.py. It snapshots a seeded database without the serving overlay, restores to a generated database, exercises transaction failure and advisory contention, applies the overlay twice and validates message, visibility, progress, attachment and chunk evidence. runtime/probe.py restores a separate lab clone and checks GROUP and VOICE. A single pg_dump snapshot covers all durable bytes. If a future backend stores permanent files outside PostgreSQL, block this backup path until a coordinated snapshot barrier is available.
+
+After recovery keep ingress closed. Validate actual grants, block state and membership periods. Revoke sessions whose logout or block events might be newer than the restored snapshot. Verify retired tokens and multi-instance invalidation before cutover. A clone integrity check does not certify restored-session behavior. Preserve original volumes and prior JAR for rollback.

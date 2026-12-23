@@ -1,0 +1,7 @@
+<resources>
+    <string name="p1_unread_accessible">Số tin nhắn chưa đọc, %1$d</string>
+    <string name="p1_change_unknown">Chưa xác nhận được việc đổi mật khẩu. Hãy đăng nhập lại để kiểm tra mật khẩu có hiệu lực.</string>
+    <string name="p1_rate_limit">Bạn đã thử quá nhiều lần. Hãy chờ 5 phút rồi thử lại.</string>
+    <string name="p1_exchange_unavailable">Chưa thể kết nối với dịch vụ đổi mật khẩu. Hãy kiểm tra kết nối trước khi thử lại.</string>
+    <string name="p1_invalid_password">Kiểm tra mật khẩu mới rồi thử lại.</string>
+</resources>

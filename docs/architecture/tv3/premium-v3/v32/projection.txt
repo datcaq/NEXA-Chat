@@ -1,0 +1,11 @@
+TV2 source ac39dba931c549da8ce657af834fd95cb43c4cc5 parent 20f10302ac7498f2e6a735e9a9029730c0c51673
+PremiumInboxState.java 7ab3aab93d3f448b8be0dd940d62f3f17aa7deff8b458667c90314e847f7165c
+PremiumInboxStateTest.java 6d9a3e8623a9d3d2b87f49c9efaf046df1ed4e91672874d6b5b35d90301e0800
+
+JUnit version 4.13.2
+......
+Time: 0.16
+
+OK (6 tests)
+Projection constructors, snapshots, stale row and changed GROUP period passed
+REST examples 5 projection-only 2

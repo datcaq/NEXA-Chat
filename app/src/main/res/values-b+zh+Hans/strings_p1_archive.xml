@@ -1,0 +1,8 @@
+<resources>
+    <string name="p1_archive_loading">正在加载已归档的聊天…</string>
+    <string name="p1_archive_saving">正在保存…</string>
+    <string name="p1_archive_retry">重试归档同步</string>
+    <string name="p1_archive_error">无法同步已归档的聊天。</string>
+    <string name="p1_archive_empty">暂无已归档的聊天。</string>
+    <string name="p1_archive_badge">%1$s（%2$d）</string>
+</resources>

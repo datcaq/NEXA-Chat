@@ -1,0 +1,8 @@
+<resources>
+ <color name="groups_primary">@color/home_accent</color>
+ <color name="groups_secondary">@color/home_accent</color>
+ <color name="groups_background">@color/home_background</color>
+ <color name="groups_outgoing">@color/home_accent_container</color>
+ <color name="groups_accent">@color/nx_success</color>
+ <color name="groups_read">@color/home_accent</color>
+</resources>

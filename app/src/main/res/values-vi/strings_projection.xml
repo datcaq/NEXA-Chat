@@ -1,0 +1,8 @@
+<resources>
+    <string name="projection_user">Người dùng NEXA</string>
+    <string name="projection_group">Nhóm NEXA</string>
+    <string name="projection_file">Tệp</string>
+    <string name="projection_all">Tất cả</string>
+    <string name="projection_unread">Chưa đọc</string>
+    <string name="projection_groups">Nhóm</string>
+</resources>

@@ -1,0 +1,21 @@
+{
+  "zip": "6f407e06ef96d7d3811d1be3e2b5d80ae51dc64300fe76dad428d610fc10a9b0",
+  "jar": "87c2aeb0853920ee28305ad8ec6110180967a2baa180973c619fa455035f9b9c",
+  "outsideCheckout": true,
+  "exit": 0,
+  "logs": {
+    "gl-port-lifecycle.log": "44efe6bb53f1501a292e8068ecc7aee70cca8795f4440b27ce85fa520e0595d6",
+    "gl-port-start.log": "d85051adc82d9a61074af263198cd61222dfc653db49e6a4b76033ef6404c6e4"
+  },
+  "observations": [
+    "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
+    "H06 POST 2026-12-19T09:25:18.734639+00:00 2026-12-19T09:25:18.788522+00:00 2026-12-19T09:25:20.204081+00:00 1469 ms",
+    "PASS reconnect denied 2026-12-19T09:25:20.465845+00:00",
+    "PASS retired period LEFT duplicate 204, stale REST 404",
+    "PASS G14 new period, gap hidden, first LIVE and single history row 6",
+    "H06 DELETE 2026-12-19T09:25:23.094976+00:00 2026-12-19T09:25:23.173159+00:00 2026-12-19T09:25:23.887210+00:00 792 ms",
+    "PASS reconnect denied 2026-12-19T09:25:24.088730+00:00",
+    "PASS retired period REMOVED duplicate 204, stale REST 404",
+    "PASS transfer retry, conflict and reverse ownership"
+  ]
+}

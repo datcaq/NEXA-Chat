@@ -1,0 +1,21 @@
+{
+  "head": "a6598fa687ccca509ef9b70436d298ecb4299c8a",
+  "tree": "7f47834aafd9db83c61b3a21de632781f5ca7ce9",
+  "tests": [
+    "\"Suite\",\"Head\",\"DatabaseVersion\",\"Tests\",\"Pass\",\"Fail\",\"Error\",\"Skipped\",\"ExitCode\",\"Status\",\"StartedUtc\",\"FinishedUtc\"",
+    "\"GroupWss\",\"a6598fa687ccca509ef9b70436d298ecb4299c8a\",\"16.16\",\"28\",\"28\",\"0\",\"0\",\"0\",\"0\",\"PASS\",\"2026-12-18T06:55:49.8650160Z\",\"2026-12-18T06:58:14.9316652Z\""
+  ],
+  "candidate": {
+    "status": "CANDIDATE_TESTED",
+    "scope": "PostgreSQL bytea lab storage, captioned GROUP messages, no public upload or ACK route. Metadata revalidated per viewer.",
+    "request": {
+      "membershipPeriodId": "00000000-0000-4000-8000-000000000001",
+      "attachmentIds": [
+        "00000000-0000-4000-8000-000000000003",
+        "00000000-0000-4000-8000-000000000002"
+      ],
+      "body": "attachments",
+      "clientMessageId": "00000000-0000-4000-8000-000000000004"
+    }
+  }
+}

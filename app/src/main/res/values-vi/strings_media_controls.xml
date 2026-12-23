@@ -1,0 +1,5 @@
+<resources>
+    <string name="media_seek">Tua video</string>
+    <string name="media_open_pdf">Mở PDF · %1$s</string>
+    <string name="media_share_item">Chia sẻ · %1$s</string>
+</resources>

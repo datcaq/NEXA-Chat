@@ -1,0 +1,19 @@
+nexa-day7-premium-f3cb6c1dc8af nexa_day7_android_disposable 16.16
+127.0.0.1:29443 {'capabilities': {'read-receipt.v1': False, 'read-cursor.v1': False, 'inbox.v1': True}}
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+PASS backup/restore, rollback, upgrade restore_5c2484992d 3d4a213030f58e7ba04e88f0ab96d80c733cf27a839545e4e6b1e48c392e8317
+127.0.0.1:29444 {'capabilities': {'read-cursor.v1': True, 'inbox.v1': True, 'read-receipt.v1': False}}
+127.0.0.1:29445 {'capabilities': {'inbox.v1': True, 'read-cursor.v1': True, 'read-receipt.v1': False}}
+PASS two-node first observed prefix
+PASS UNREAD=1 and v3.1 projection
+PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2
+READ_ADVANCED|2
+Recipient evidence READ|2
+PASS GROUP observed prefix, outsider denial, retirement and fresh period
+PASS retired session rejected across instances
+Android emulator standalone probe
+auth/login 200
+capabilities 200
+inbox 200
+WSS 101 verified
+auth/logout 204

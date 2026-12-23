@@ -1,0 +1,14 @@
+<resources>
+    <string name="requests_off">Auf diesem Server sind keine Nachrichtenanfragen verfügbar. Der Entwurf bleibt auf diesem Bildschirm und wird nicht gesendet.</string>
+    <string name="requests_policy">Sie können jeweils eine Vorstellung als Text senden. Die Anfrage läuft nach 30 Tagen ab. Nach einer Ablehnung können Sie es nach 7 Tagen erneut versuchen.</string>
+    <string name="requests_compose">Vorstellung schreiben</string>
+    <string name="requests_text">Stellen Sie sich vor</string>
+    <string name="requests_pending">Ausstehend. Sie können erst chatten, wenn der Server die Annahme bestätigt hat.</string>
+    <string name="requests_accepted">Angenommen. Sie werden dadurch nicht automatisch Freunde.</string>
+    <string name="requests_declined">Abgelehnt. Nach 7 Tagen können Sie eine neue Anfrage senden.</string>
+    <string name="requests_expired">Diese Anfrage ist abgelaufen.</string>
+    <string name="requests_error">Nachrichtenanfragen konnten nicht aktualisiert werden. Versuchen Sie es erneut.</string>
+    <string name="requests_new_intro">Neue Vorstellung schreiben</string>
+    <string name="requests_reverse">Diese Person hat dir bereits eine Anfrage gesendet. Sieh sie dir vor dem Chatten an.</string>
+    <string name="requests_view">Anfrage ansehen</string>
+</resources>

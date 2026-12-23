@@ -1,0 +1,365 @@
+{
+  "tested": "17dd0707d4eceb85e6ea8d58b02edd911a9b3b98",
+  "android": "ae7243bcb9e9893be30d02e7093a5ecf577a5d39",
+  "jar": "7665a78d358f85970e52aa0223a73d1f889f6126434960bf71b840113204f9cb",
+  "zip": "5b0f6972172a2e6fcd01c4e726b31dc25f3ef11468cc35e31aba6676ed402eed",
+  "logs": {
+    "finalRemove": {
+      "sha256": "9de95f7b2f68faee264deb0929767d8456042c05fb93ee344ee63510454fa187",
+      "observations": [
+        "1797826360178 sfu 37881 docker,host,allocations (0, 0)",
+        "1797826371065 sfu 37881 docker,host,allocations (10, 10)",
+        "1797826378278 sfu 37881 docker,host,allocations (4, 4)",
+        "finalRemove 1797826359 1797826379 pass True",
+        "1797826379186 sfu 37881 docker,host,allocations (0, 0)",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "audio=252",
+        "video=9",
+        "candidate error 701 0",
+        "DTLS handshake complete 4",
+        "CA and IP SAN verified 0"
+      ]
+    },
+    "logout2": {
+      "sha256": "7cd9020cd04f6d5b62e661a9b3042605278894371dbfdd5ed1f98b35c1df017e",
+      "observations": [
+        "1797826425962 sfu 37881 docker,host,allocations (0, 0)",
+        "1797826431297 sfu 37881 docker,host,allocations (4, 4)",
+        "1797826434813 sfu 37881 docker,host,allocations (4, 0)",
+        "1797826435275 sfu 37881 docker,host,allocations (0, 0)",
+        "finalGroupLogout 1797826425 1797826435 pass True",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "audio=204",
+        "video=5",
+        "candidate error 701 0",
+        "DTLS handshake complete 4",
+        "CA and IP SAN verified 0"
+      ]
+    },
+    "turnNative4": {
+      "sha256": "c1499aae733075e647c4d80344d40b2af4169653522d74f0491e07b6a2edd942",
+      "observations": [
+        "1797826675832 turn 5349 docker,host,allocations (0, 0, 0)",
+        "1797826694576 turn 5349 docker,host,allocations (2, 2, 2)",
+        "1797826695099 turn 5349 docker,host,allocations (3, 3, 2)",
+        "1797826695643 turn 5349 docker,host,allocations (2, 2, 2)",
+        "1797826697502 turn 5349 docker,host,allocations (2, 2, 1)",
+        "1797826698081 turn 5349 docker,host,allocations (1, 1, 1)",
+        "finalRelay 1797826675 1797826698 pass True",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=515",
+        "remoteFrames=44",
+        "remoteTone=515",
+        "remoteFrames=45",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=182",
+        "remoteFrames=5",
+        "remoteTone=181",
+        "remoteFrames=7",
+        "candidate error 701 0",
+        "DTLS handshake complete 0",
+        "CA and IP SAN verified 6"
+      ]
+    },
+    "finalGroupLogout": {
+      "sha256": "81912771fac5b7cd9040541d54252cabfbcb9c9adcbd9e19b9d7f0b62f8955d4",
+      "observations": [
+        "1797826383022 sfu 37881 docker,host,allocations (0, 0)",
+        "finalGroupLogout 1797826382 1797826388 pass False",
+        "GroupSfuDevice.java:33",
+        "GroupLifecycleExecutableTest.java:222",
+        "GroupSfuDevice.java:33",
+        "GroupLifecycleExecutableTest.java:222",
+        "audio=0",
+        "video=0",
+        "pair ['prflx:udp', 'host:udp']",
+        "candidate error 701 0",
+        "DTLS handshake complete 0",
+        "CA and IP SAN verified 0"
+      ]
+    },
+    "finalRelay": {
+      "sha256": "a3f362dbf255c753e15b5bfc9cc1e31f02ee8daee0df31117cb1125d8b04abbe",
+      "observations": [
+        "1797826439825 turn 5349 docker,host,allocations (0, 0, 0)",
+        "finalRelay 1797826439 1797826454 pass False",
+        "CandidateCalls.java:47",
+        "CandidateCalls.java:34",
+        "LocalMediaPair.java:282",
+        "GroupLifecycleExecutableTest.java:501",
+        "CandidateCalls.java:47",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "candidate error 701 0",
+        "DTLS handshake complete 0",
+        "CA and IP SAN verified 0"
+      ]
+    },
+    "turnNative2": {
+      "sha256": "c9b3141e00598618ea9704711dd3f0219cf126f5b65c14286c7a23169298e11d",
+      "observations": [
+        "1797826520192 turn 5349 docker,host,allocations (0, 0, 0)",
+        "finalRelay 1797826519 1797826533 pass False",
+        "CandidateCalls.java:29",
+        "LocalMediaPair.java:282",
+        "GroupLifecycleExecutableTest.java:501",
+        "CandidateCalls.java:29",
+        "LocalMediaPair.java:282",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "candidate error 701 0",
+        "DTLS handshake complete 0",
+        "CA and IP SAN verified 0"
+      ]
+    },
+    "turnNative3": {
+      "sha256": "2bb8a6403f791aba2bdbfef2f8409f5ba0961a5e10a9016b26c5c67a2ab508f9",
+      "observations": [
+        "1797826596238 turn 5349 docker,host,allocations (0, 0, 0)",
+        "finalRelay 1797826595 1797826609 pass False",
+        "CandidateCalls.java:29",
+        "LocalMediaPair.java:282",
+        "GroupLifecycleExecutableTest.java:501",
+        "CandidateCalls.java:29",
+        "LocalMediaPair.java:282",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "candidate error 701 0",
+        "DTLS handshake complete 0",
+        "CA and IP SAN verified 0"
+      ]
+    },
+    "group1": {
+      "sha256": "6ba5d8ed38ae4dd3640aadb5f6af82344de2f476538193f6ea187e0a1bae0b0f",
+      "observations": [
+        "1797784303806 sfu 37881 ['0A']",
+        "1797784319289 sfu 37881 ['01', '01', '01', '01', '01', '01', '01', '01', '01', '01', '01', '0A']",
+        "1797784319733 sfu 37881 ['01', '01', '01', '01', '01', '01', '01', '01', '0A']",
+        "1797784320205 sfu 37881 ['01', '01', '01', '01', '01', '01', '0A']",
+        "1797784337212 sfu 37881 ['01', '01', '04', '04', '04', '0A']",
+        "1797784337639 sfu 37881 ['01', '01', '01', '01', '05', '05', '06', '06', '0A']",
+        "finalRemove 1797784303 1797784340 pass False",
+        "GroupSfuDevice.java:33",
+        "GroupLifecycleExecutableTest.java:222",
+        "GroupSfuDevice.java:33",
+        "GroupLifecycleExecutableTest.java:222",
+        "1797784340261 sfu 37881 ['06', '06', '06', '06', '0A']",
+        "CA and IP SAN verified 0"
+      ]
+    },
+    "group5": {
+      "sha256": "bad2842cc4d5d2fbc815f889f3ff68ab146a2389a1ce75d19d95f6031e3ad1b6",
+      "observations": [
+        "1797784586491 sfu 37881 ['0A']",
+        "1797784593443 sfu 37881 ['01', '01', '0A']",
+        "1797784593858 sfu 37881 ['01', '01', '01', '01', '01', '0A']",
+        "1797784594352 sfu 37881 ['01', '01', '01', '01', '0A']",
+        "1797784611977 sfu 37881 ['01', '01', '05', '06', '0A']",
+        "1797784612360 sfu 37881 ['01', '01', '01', '01', '06', '06', '0A']",
+        "finalRemove 1797784586 1797784614 pass False",
+        "GroupSfuDevice.java:33",
+        "GroupLifecycleExecutableTest.java:222",
+        "GroupSfuDevice.java:33",
+        "GroupLifecycleExecutableTest.java:222",
+        "1797784614366 sfu 37881 ['06', '06', '0A']",
+        "DTLS handshake complete 2",
+        "CA and IP SAN verified 0"
+      ]
+    },
+    "group7": {
+      "sha256": "006422b132a27fe283792439e8dcff9cdf46ce7ea75c3cb8b17569de0294a494",
+      "observations": [
+        "1797825643460 sfu 37881 docker,host,allocations (0, 0)",
+        "1797825649939 sfu 37881 docker,host,allocations (3, 6)",
+        "1797825670051 sfu 37881 docker,host,allocations (2, 2)",
+        "finalRemove 1797825643 1797825670 pass False",
+        "GroupSfuDevice.java:33",
+        "GroupLifecycleExecutableTest.java:222",
+        "GroupSfuDevice.java:33",
+        "GroupLifecycleExecutableTest.java:222",
+        "pair ['prflx:tcp', 'host:tcp']",
+        "pair ['prflx:tcp', 'host:tcp']",
+        "audio=0",
+        "video=0",
+        "candidate error 701 0",
+        "DTLS handshake complete 2",
+        "CA and IP SAN verified 0",
+        "1797825671024 sfu 37881 docker,host,allocations (0, 0)"
+      ]
+    },
+    "group9": {
+      "sha256": "79b1ea51171cdd616a4c61a5df62cc17ca36fd13c375d05917d8f0e367e363ca",
+      "observations": [
+        "1797825744234 sfu 37881 docker,host,allocations (0, 0)",
+        "1797825749632 sfu 37881 docker,host,allocations (2, 4)",
+        "1797825750533 sfu 37881 docker,host,allocations (5, 10)",
+        "1797825754890 sfu 37881 docker,host,allocations (2, 4)",
+        "1797825755397 sfu 37881 docker,host,allocations (2, 0)",
+        "finalRemove 1797825743 1797825755 pass True",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "audio=243",
+        "video=5",
+        "candidate error 701 0",
+        "DTLS handshake complete 4",
+        "CA and IP SAN verified 0",
+        "1797825756129 sfu 37881 docker,host,allocations (0, 0)"
+      ]
+    },
+    "group10": {
+      "sha256": "ed9c0b69e6924e92bb17d05bd0601a285291bd20c08407968ceb3654d69437ab",
+      "observations": [
+        "1797825782427 sfu 37881 docker,host,allocations (0, 0)",
+        "1797825789201 sfu 37881 docker,host,allocations (6, 12)",
+        "1797825790299 sfu 37881 docker,host,allocations (10, 20)",
+        "1797825790774 sfu 37881 docker,host,allocations (9, 18)",
+        "1797825794765 sfu 37881 docker,host,allocations (6, 12)",
+        "1797825795294 sfu 37881 docker,host,allocations (6, 4)",
+        "finalGroupLogout 1797825782 1797825795 pass True",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "pair ['prflx:udp', 'host:udp']",
+        "audio=125",
+        "video=5",
+        "candidate error 701 0",
+        "DTLS handshake complete 4",
+        "CA and IP SAN verified 0",
+        "1797825796115 sfu 37881 docker,host,allocations (0, 0)"
+      ]
+    },
+    "relay7": {
+      "sha256": "c2b7b065273b62a74d0aa64849e192ebfb97c3bbd5a58b8cb5bd5e3ad31edb31",
+      "observations": [
+        "1797825590899 turn 5349 docker,host,allocations (0, 0, 0)",
+        "1797825614792 turn 5349 docker,host,allocations (2, 4, 0)",
+        "1797825615564 turn 5349 docker,host,allocations (3, 4, 0)",
+        "1797825616296 turn 5349 docker,host,allocations (2, 4, 0)",
+        "finalRelay 1797825590 1797825635 pass False",
+        "Assert.java:89",
+        "LocalMediaPair.java:258",
+        "GroupLifecycleExecutableTest.java:526",
+        "Assert.java:89",
+        "LocalMediaPair.java:258",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=523",
+        "remoteFrames=26",
+        "remoteTone=528",
+        "remoteFrames=26",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "candidate error 701 3",
+        "DTLS handshake complete 0",
+        "CA and IP SAN verified 6"
+      ]
+    },
+    "relay9": {
+      "sha256": "9535efec1245fe6a097982e706ec7b84dab3f1cdea4f8c36495f92c7e36be286",
+      "observations": [
+        "1797825818380 turn 5349 docker,host,allocations (0, 0, 0)",
+        "1797825844514 turn 5349 docker,host,allocations (3, 6, 0)",
+        "1797825845251 turn 5349 docker,host,allocations (2, 4, 0)",
+        "finalRelay 1797825817 1797825865 pass False",
+        "Assert.java:89",
+        "LocalMediaPair.java:258",
+        "GroupLifecycleExecutableTest.java:526",
+        "Assert.java:89",
+        "LocalMediaPair.java:258",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=526",
+        "remoteFrames=25",
+        "remoteTone=530",
+        "remoteFrames=24",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "candidate error 701 3",
+        "DTLS handshake complete 0",
+        "CA and IP SAN verified 6"
+      ]
+    },
+    "relay10": {
+      "sha256": "e2145461f12c959af521b9b35e217bd64fa78059a172e6350c8a7d246cffa488",
+      "observations": [
+        "1797825926168 turn 5349 docker,host,allocations (0, 0, 0)",
+        "1797825949592 turn 5349 docker,host,allocations (2, 4, 3)",
+        "1797825950376 turn 5349 docker,host,allocations (3, 6, 2)",
+        "1797825952045 turn 5349 docker,host,allocations (2, 4, 2)",
+        "1797825953073 turn 5349 docker,host,allocations (2, 4, 1)",
+        "finalRelay 1797825925 1797825953 pass True",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=553",
+        "remoteFrames=42",
+        "remoteTone=560",
+        "remoteFrames=43",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=0",
+        "remoteFrames=0",
+        "remoteTone=223",
+        "remoteFrames=8",
+        "remoteTone=230",
+        "remoteFrames=5",
+        "candidate error 701 0",
+        "DTLS handshake complete 0",
+        "CA and IP SAN verified 6"
+      ]
+    },
+    "net": {
+      "sha256": "3c15bd7adba7a9c19c0e3ff4674eb7d4b0320530715a45664aa4322b4309ae77",
+      "observations": [
+        "OK"
+      ]
+    },
+    "prepare": {
+      "sha256": "82b1836e95746909dd911c2078883fc1353ece504dacdd58492ff4949bfff52b",
+      "observations": []
+    },
+    "gradle": {
+      "sha256": "ddb2f93134f8a2f39193680f17ee5dcd742f23a2b26f1fb3913f5cf2bbcf5bf8",
+      "observations": [
+        "BUILD SUCCESSFUL in 3m 55s"
+      ]
+    },
+    "final2-start": {
+      "sha256": "3917810f21c4feb499509b8bec3a9c3fc35b1daffea6608a12e71eeca788b07a",
+      "observations": []
+    },
+    "app-debug.apk": "4ed68c0138167cf53d92f78e1626fb58d771d4d797f8fd9d733442df9eebd442",
+    "app-debug-androidTest.apk": "7ebd3b264242fd70d721ceddb68e21930a9c32697432f5a3d35cf77fbc1e9ae8"
+  }
+}

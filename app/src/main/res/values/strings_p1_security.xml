@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">Active sessions</string>
+    <string name="p1_sessions_hint">Review where you are signed in and end a session.</string>
+    <string name="p1_session_details">Session details</string>
+    <string name="p1_this_device">This device</string>
+    <string name="p1_another_session">Other session</string>
+    <string name="p1_started">Signed in on %1$s</string>
+    <string name="p1_session_id">Session ID</string>
+    <string name="p1_end">Sign out of this session</string>
+    <string name="p1_end_here">You will be signed out on this device. Sign in again to continue.</string>
+    <string name="p1_end_other">This will sign out the selected session. You will stay signed in here.</string>
+    <string name="p1_ended">Session signed out</string>
+    <string name="p1_empty">No active sessions</string>
+    <string name="p1_session_error">Could not load sessions. Check your connection and try again.</string>
+    <string name="p1_end_error">Could not confirm sign-out. Reload your sessions to check.</string>
+    <string name="p1_unavailable">Session management is unavailable on this server.</string>
+    <string name="p1_password">Change password</string>
+    <string name="p1_password_off">Password changes are unavailable on this server. Your password will not be sent.</string>
+    <string name="p1_current">Current password</string>
+    <string name="p1_new">New password</string>
+    <string name="p1_confirm">Confirm new password</string>
+    <string name="p1_required">Enter a password.</string>
+    <string name="p1_length">Use at most 72 bytes in UTF-8. Some characters use more than one byte.</string>
+    <string name="p1_different">Choose a different password.</string>
+    <string name="p1_mismatch">The new passwords do not match.</string>
+    <string name="p1_warning">Changing your password signs you out on all devices, including this one. You will need to sign in again.</string>
+    <string name="p1_changed">Password changed. Sign in again.</string>
+    <string name="p1_change_error">Could not change your password. Check your current password and try again.</string>
+</resources>

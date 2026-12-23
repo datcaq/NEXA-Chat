@@ -1,0 +1,48 @@
+Isolated sender development probe, base 7326ceb5669f8040b45763720d8e91f193e54e45
+Before additional nexa.package2.isolated startup guard, rerun on cumulative artifact for publication
+Ports 41443/41444/41445, PostgreSQL 16.16, Java 21, local compose project nexa-day7-p0serv-3d87268e2126
+app 8afacff06aa08bdb59f3509df5329f432a16e6a2523f60367e855aaba6004dac  /run/stage/backend.jar
+replica 8afacff06aa08bdb59f3509df5329f432a16e6a2523f60367e855aaba6004dac  /run/stage/backend.jar
+legacy 8afacff06aa08bdb59f3509df5329f432a16e6a2523f60367e855aaba6004dac  /run/stage/backend.jar
+PASS fresh A/B derived disclosure and history without policy seed
+PASS sender DIRECT TEXT
+PASS self-reference concealed, different visible earlier reply target conflicts
+PASS sender DIRECT LOCATION
+PASS sender DIRECT VOICE
+PASS sender DIRECT MEDIA
+PASS authorized reaction invalidation 9 False
+PASS sender DIRECT TEXT
+PASS unsolicited DIRECT 41444 41445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]
+PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
+PASS sender DIRECT TEXT
+PASS self-reference concealed, different visible earlier reply target conflicts
+PASS sender DIRECT LOCATION
+PASS sender DIRECT VOICE
+PASS sender DIRECT MEDIA
+PASS authorized reaction invalidation 9 False
+PASS sender DIRECT TEXT
+PASS unsolicited DIRECT 41445 41444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]
+PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
+PASS sender GROUP TEXT
+PASS self-reference concealed, different visible earlier reply target conflicts
+PASS sender GROUP LOCATION
+PASS sender GROUP VOICE
+PASS sender GROUP MEDIA
+PASS authorized reaction invalidation 7 True
+PASS sender GROUP TEXT
+PASS unsolicited GROUP 41444 41445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]
+PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
+PASS sender GROUP TEXT
+PASS self-reference concealed, different visible earlier reply target conflicts
+PASS sender GROUP LOCATION
+PASS sender GROUP VOICE
+PASS sender GROUP MEDIA
+PASS authorized reaction invalidation 7 True
+PASS sender GROUP TEXT
+PASS unsolicited GROUP 41445 41444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]
+PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C
+PASS fresh A/B derived disclosure and history without policy seed
+PASS private sender, legacy null, outsider isolation, rename and snapshot
+PASS restart, unread, read cursor, work and archive
+PASS leave, removal, historical name withheld after rejoin
+PASS block, disband, logout

@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">Sesi aktif</string>
+    <string name="p1_sessions_hint">Periksa tempat Anda login dan akhiri sesi yang diinginkan.</string>
+    <string name="p1_session_details">Detail sesi</string>
+    <string name="p1_this_device">Perangkat ini</string>
+    <string name="p1_another_session">Sesi lain</string>
+    <string name="p1_started">Login pada %1$s</string>
+    <string name="p1_session_id">ID sesi</string>
+    <string name="p1_end">Logout dari sesi ini</string>
+    <string name="p1_end_here">Anda akan logout dari perangkat ini. Login kembali untuk melanjutkan.</string>
+    <string name="p1_end_other">Sesi yang dipilih akan berakhir. Anda akan tetap login di perangkat ini.</string>
+    <string name="p1_ended">Sesi telah berakhir</string>
+    <string name="p1_empty">Tidak ada sesi aktif</string>
+    <string name="p1_session_error">Tidak dapat memuat sesi. Periksa koneksi Anda lalu coba lagi.</string>
+    <string name="p1_end_error">Logout belum dapat dikonfirmasi. Muat ulang daftar sesi untuk memeriksa statusnya.</string>
+    <string name="p1_unavailable">Pengelolaan sesi tidak tersedia di server ini.</string>
+    <string name="p1_password">Ubah sandi</string>
+    <string name="p1_password_off">Server ini tidak mendukung perubahan sandi. Sandi Anda tidak akan dikirim.</string>
+    <string name="p1_current">Sandi saat ini</string>
+    <string name="p1_new">Sandi baru</string>
+    <string name="p1_confirm">Konfirmasi sandi baru</string>
+    <string name="p1_required">Masukkan sandi.</string>
+    <string name="p1_length">Gunakan maksimal 72 byte dalam UTF-8. Beberapa karakter menggunakan lebih dari satu byte.</string>
+    <string name="p1_different">Pilih sandi yang berbeda.</string>
+    <string name="p1_mismatch">Sandi baru tidak cocok dengan konfirmasinya.</string>
+    <string name="p1_warning">Jika Anda mengubah sandi, Anda akan logout dari semua perangkat, termasuk perangkat ini. Anda harus login kembali.</string>
+    <string name="p1_changed">Sandi telah diubah. Silakan login kembali.</string>
+    <string name="p1_change_error">Tidak dapat mengubah sandi. Periksa sandi Anda saat ini lalu coba lagi.</string>
+</resources>

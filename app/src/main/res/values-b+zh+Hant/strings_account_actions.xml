@@ -1,0 +1,14 @@
+<resources>
+    <string name="account_delete">刪除帳號</string>
+    <string name="account_delete_warning">你可能永久失去對聊天和群組的存取權。請在驗證身分後再確認。</string>
+    <string name="account_phone_hint">伺服器驗證新號碼前，目前號碼仍然有效。</string>
+    <string name="account_action_off">此伺服器尚未支援此操作，未做任何變更。</string>
+    <string name="account_resend">重新傳送驗證碼</string>
+    <string name="account_wait">請在 %1$d 秒後再試</string>
+    <string name="account_conflict">新號碼無法使用，請檢查。</string>
+    <string name="account_unconfirmed">伺服器未確認變更。請先檢查帳號再試。</string>
+    <string name="account_confirmed">伺服器已確認變更。</string>
+    <string name="account_register_off">此伺服器尚未支援註冊，請使用現有帳號。</string>
+    <string name="account_international">請輸入含 + 和國碼的號碼。</string>
+    <string name="account_code_required">請輸入驗證碼。</string>
+</resources>

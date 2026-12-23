@@ -1,0 +1,11 @@
+<resources>
+    <string name="call_busy">กำลังอยู่ในสายอื่น</string>
+    <string name="call_timeout">หมดเวลารอสาย</string>
+    <string name="call_declined">สายถูกปฏิเสธ</string>
+    <string name="call_cancelled">การโทรถูกยกเลิก</string>
+    <string name="call_permission">อนุญาตให้เข้าถึงไมโครโฟนหรือกล้องเพื่อใช้ฟีเจอร์นี้</string>
+    <string name="call_local_video">วิดีโอของคุณ</string>
+    <string name="call_remote_video">วิดีโอของอีกฝ่าย</string>
+    <string name="call_missed">สายที่ไม่ได้รับ</string>
+    <string name="call_peer_busy">สายไม่ว่าง</string>
+</resources>

@@ -1,0 +1,124 @@
+{
+  "ack": {
+    "clientMessageId": "2612491e-bc7c-496f-8029-422334e5bcb9",
+    "messageId": "d26f0569-a0d6-4a71-99e6-a0c8b8c55ff4",
+    "replyToMessageId": "57af223d-bc62-4540-8a7d-6b9368e5d650"
+  },
+  "reactions": [
+    {
+      "request": {
+        "emoji": "\ud83d\udc4d",
+        "expectedRevision": "0",
+        "operationId": "81c57ccf-f73f-45d0-9ee3-13d6646e98e1"
+      },
+      "result": {
+        "counts": {
+          "\ud83d\udc4d": "1"
+        },
+        "messageId": "d26f0569-a0d6-4a71-99e6-a0c8b8c55ff4",
+        "mine": "\ud83d\udc4d",
+        "revision": "1",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": "\u2764\ufe0f",
+        "expectedRevision": "1",
+        "operationId": "41f52e71-411b-4958-9a71-3594a58d88ec"
+      },
+      "result": {
+        "counts": {
+          "\u2764\ufe0f": "1"
+        },
+        "messageId": "d26f0569-a0d6-4a71-99e6-a0c8b8c55ff4",
+        "mine": "\u2764\ufe0f",
+        "revision": "2",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": "\ud83d\ude06",
+        "expectedRevision": "2",
+        "operationId": "d6bc9461-f75b-433e-bb2a-833fa402c051"
+      },
+      "result": {
+        "counts": {
+          "\ud83d\ude06": "1"
+        },
+        "messageId": "d26f0569-a0d6-4a71-99e6-a0c8b8c55ff4",
+        "mine": "\ud83d\ude06",
+        "revision": "3",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": "\ud83d\ude2e",
+        "expectedRevision": "3",
+        "operationId": "3327e749-08db-4cec-9ee4-59ff4651a4dd"
+      },
+      "result": {
+        "counts": {
+          "\ud83d\ude2e": "1"
+        },
+        "messageId": "d26f0569-a0d6-4a71-99e6-a0c8b8c55ff4",
+        "mine": "\ud83d\ude2e",
+        "revision": "4",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": "\ud83d\ude22",
+        "expectedRevision": "4",
+        "operationId": "786718d2-d7b5-4bdd-96a6-f91b83b4a0d0"
+      },
+      "result": {
+        "counts": {
+          "\ud83d\ude22": "1"
+        },
+        "messageId": "d26f0569-a0d6-4a71-99e6-a0c8b8c55ff4",
+        "mine": "\ud83d\ude22",
+        "revision": "5",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": "\ud83d\ude21",
+        "expectedRevision": "5",
+        "operationId": "beffd3c9-08cb-4803-9f10-7d3a4340c79f"
+      },
+      "result": {
+        "counts": {
+          "\ud83d\ude21": "1"
+        },
+        "messageId": "d26f0569-a0d6-4a71-99e6-a0c8b8c55ff4",
+        "mine": "\ud83d\ude21",
+        "revision": "6",
+        "scope": "SELF_ONLY"
+      }
+    },
+    {
+      "request": {
+        "emoji": null,
+        "expectedRevision": "6",
+        "operationId": "7b8b54d1-7395-443f-9265-7b5973cc1e08"
+      },
+      "result": {
+        "counts": {},
+        "messageId": "d26f0569-a0d6-4a71-99e6-a0c8b8c55ff4",
+        "mine": null,
+        "revision": "7",
+        "scope": "SELF_ONLY"
+      }
+    }
+  ],
+  "reply": {
+    "body": "lab reply",
+    "clientMessageId": "2612491e-bc7c-496f-8029-422334e5bcb9",
+    "replyToMessageId": "57af223d-bc62-4540-8a7d-6b9368e5d650"
+  }
+}

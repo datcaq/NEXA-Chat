@@ -1,0 +1,23 @@
+<resources>
+    <string name="quick_scan">Quét QR</string>
+    <string name="quick_plus">Thao tác nhanh</string>
+    <string name="quick_work">Công việc</string>
+    <string name="quick_move">Thêm vào Công việc</string>
+    <string name="quick_remove">Đưa về danh sách chính</string>
+    <string name="quick_add">Thêm bạn</string>
+    <string name="quick_group">Tạo nhóm</string>
+    <string name="quick_new">Tin nhắn mới</string>
+    <string name="quick_camera">Máy ảnh</string>
+    <string name="quick_photo">Chọn ảnh từ thư viện</string>
+    <string name="quick_invalid">Dùng QR chứa số điện thoại quốc tế hợp lệ.</string>
+    <string name="quick_choose">Chọn bạn để nhắn tin</string>
+    <string name="quick_unavailable">Không thể mở máy ảnh hoặc trình chọn ảnh</string>
+    <string name="quick_denied">Chưa có quyền máy ảnh. Bạn vẫn có thể chọn ảnh QR.</string>
+    <string name="quick_my">QR của tôi</string>
+    <string name="quick_my_unavailable">QR của tôi · Chưa hỗ trợ</string>
+    <string name="quick_empty">Chưa có hội thoại công việc. Nhãn chỉ lưu tạm trong phiên hộp thư này.</string>
+    <string name="quick_undo">Hoàn tác</string>
+    <string name="quick_removed">Đã bỏ nhãn tạm Công việc</string>
+    <string name="quick_added">Đã gắn nhãn tạm Công việc</string>
+    <string name="qr_group_manage">Mời vào nhóm · Chọn nhóm và lời mời đã gửi</string>
+</resources>

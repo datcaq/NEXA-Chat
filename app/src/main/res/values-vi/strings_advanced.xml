@@ -1,0 +1,4 @@
+<resources>
+    <string name="message_reply">Trả lời</string>
+    <string name="message_quoting">Trả lời %1$s · Hủy</string>
+</resources>

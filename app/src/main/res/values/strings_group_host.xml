@@ -1,0 +1,20 @@
+<resources>
+    <string name="group_host_title">Group chat</string>
+    <string name="group_host_checking">Checking access…</string>
+    <string name="group_host_denied">Group chat access could not be verified.</string>
+    <string name="group_host_no_history">History unavailable.</string>
+    <string name="group_host_empty">No messages yet.</string>
+    <string name="group_host_pending">Pending messages: %1$d</string>
+    <string name="group_host_input">Message</string>
+    <string name="group_host_send">Send</string>
+    <string name="group_host_restore">Restore previous draft</string>
+    <string name="group_host_invalid">Enter a valid message.</string>
+    <string name="group_host_failed">Unable to send. Check access.</string>
+    <string name="group_host_unconfirmed">Access interrupted. Delivery unconfirmed.</string>
+    <string name="group_host_read_only">Sending is not allowed.</string>
+    <string name="group_send_waiting">Sent. Waiting for server confirmation.</string>
+    <string name="group_send_saved">Saved by the server.</string>
+    <string name="group_send_rejected">Server rejected this message.</string>
+    <string name="group_send_unknown">Delivery unknown. Check history before sending again.</string>
+    <string name="group_send_retired">Session ended or send cancelled. Delivery unconfirmed.</string>
+</resources>

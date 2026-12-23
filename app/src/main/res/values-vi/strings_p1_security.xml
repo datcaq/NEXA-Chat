@@ -1,0 +1,29 @@
+<resources>
+    <string name="p1_sessions">Các phiên đăng nhập</string>
+    <string name="p1_sessions_hint">Xem và đăng xuất khỏi các phiên đang hoạt động.</string>
+    <string name="p1_session_details">Chi tiết phiên đăng nhập</string>
+    <string name="p1_this_device">Thiết bị này</string>
+    <string name="p1_another_session">Phiên đăng nhập khác</string>
+    <string name="p1_started">Đăng nhập lúc %1$s</string>
+    <string name="p1_session_id">ID phiên đăng nhập</string>
+    <string name="p1_end">Đăng xuất khỏi phiên này</string>
+    <string name="p1_end_here">Bạn sẽ đăng xuất trên thiết bị này. Hãy đăng nhập lại để tiếp tục.</string>
+    <string name="p1_end_other">Phiên đã chọn sẽ kết thúc. Bạn vẫn đăng nhập trên thiết bị này.</string>
+    <string name="p1_ended">Đã đăng xuất khỏi phiên</string>
+    <string name="p1_empty">Không có phiên đăng nhập nào đang hoạt động</string>
+    <string name="p1_session_error">Không thể tải danh sách phiên đăng nhập. Hãy kiểm tra kết nối rồi thử lại.</string>
+    <string name="p1_end_error">Chưa thể xác nhận đã đăng xuất. Hãy tải lại danh sách phiên để kiểm tra.</string>
+    <string name="p1_unavailable">Máy chủ này chưa hỗ trợ quản lý phiên đăng nhập.</string>
+    <string name="p1_password">Đổi mật khẩu</string>
+    <string name="p1_password_off">Máy chủ này chưa hỗ trợ đổi mật khẩu. Mật khẩu của bạn sẽ không được gửi đi.</string>
+    <string name="p1_current">Mật khẩu hiện tại</string>
+    <string name="p1_new">Mật khẩu mới</string>
+    <string name="p1_confirm">Xác nhận mật khẩu mới</string>
+    <string name="p1_required">Hãy nhập mật khẩu.</string>
+    <string name="p1_length">Mật khẩu không được vượt quá 72 byte khi mã hóa UTF-8. Một số ký tự chiếm nhiều hơn một byte.</string>
+    <string name="p1_different">Hãy chọn mật khẩu khác.</string>
+    <string name="p1_mismatch">Mật khẩu mới và phần xác nhận không khớp.</string>
+    <string name="p1_warning">Khi đổi mật khẩu, bạn sẽ đăng xuất trên tất cả thiết bị, kể cả thiết bị này. Bạn sẽ cần đăng nhập lại.</string>
+    <string name="p1_changed">Đã đổi mật khẩu. Hãy đăng nhập lại.</string>
+    <string name="p1_change_error">Không thể đổi mật khẩu. Hãy kiểm tra mật khẩu hiện tại rồi thử lại.</string>
+</resources>

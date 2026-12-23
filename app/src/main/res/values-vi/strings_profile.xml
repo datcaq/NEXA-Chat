@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_title">Hồ sơ</string>
+    <string name="profile_preview_notice">Bản xem trước dùng dữ liệu mẫu. Thay đổi chỉ được giữ trong màn hình này.</string>
+    <string name="profile_avatar_preview">Ảnh đại diện mẫu</string>
+    <string name="profile_name">Tên hiển thị</string>
+    <string name="profile_bio">Tiểu sử</string>
+    <string name="profile_edit">Chỉnh sửa hồ sơ</string>
+    <string name="profile_save">Lưu bản xem trước</string>
+    <string name="profile_cancel">Hủy</string>
+    <string name="profile_name_required">Vui lòng nhập tên hiển thị.</string>
+    <string name="profile_saving">Đang lưu bản xem trước…</string>
+    <string name="profile_saved_mock">Đã lưu trong bản xem trước.</string>
+    <string name="profile_save_error">Không thể lưu bản xem trước. Hãy thử lại.</string>
+    <string name="profile_update_unavailable">Chưa thể cập nhật hồ sơ. Bản nháp chưa được lưu.</string>
+    <string name="profile_check_draft">Kiểm tra bản nháp</string>
+    <string name="profile_language_title">Ngôn ngữ ứng dụng</string>
+    <string name="profile_language_en">English</string>
+    <string name="profile_language_vi">Tiếng Việt</string>
+    <string name="profile_language_system">Theo ngôn ngữ thiết bị</string>
+    <string name="profile_choose_avatar">Chọn ảnh</string>
+    <string name="profile_local_avatar">Ảnh chỉ được xem trước trên máy, chưa tải lên.</string>
+    <string name="profile_image_loading">Đang mở ảnh…</string>
+    <string name="profile_image_error">Không mở được ảnh. Hãy chọn ảnh khác hoặc ảnh nhỏ hơn.</string>
+    <string name="profile_image_replacement_error">Không mở được ảnh mới. Bạn vẫn đang chọn ảnh trước đó.</string>
+    <string name="profile_incomplete_unavailable">Hồ sơ của bạn chưa hoàn tất. Hiện chưa thể lưu thay đổi.</string>
+    <string name="profile_apply">Lưu</string>
+    <string name="profile_reload">Tải lại</string>
+    <string name="profile_bad_name">Nhập 1–80 ký tự, không dùng ký tự điều khiển.</string>
+    <string name="profile_bad_bio">Tiểu sử tối đa 500 ký tự hợp lệ.</string>
+    <string name="profile_wait">Đang cập nhật hồ sơ…</string>
+    <string name="profile_applied">Đã lưu hồ sơ.</string>
+    <string name="profile_network">Không thể xác nhận kết quả. Hãy tải lại trước khi lưu tiếp.</string>
+    <string name="profile_conflict">Hồ sơ đã thay đổi ở nơi khác. Tải lại để xem lại bản nháp.</string>
+    <string name="profile_invalid">Kiểm tra lại thông tin đã sửa.</string>
+    <string name="profile_unchanged">Tên và tiểu sử chưa thay đổi.</string>
+    <string name="profile_review">Đã tải hồ sơ mới nhất. Kiểm tra bản nháp trước khi lưu hoặc hủy để xem dữ liệu máy chủ.</string>
+    <string name="profile_remote_notice">Lưu thông tin và tải ảnh lên bằng hai thao tác riêng.</string>
+    <string name="profile_upload">Tải ảnh lên</string>
+    <string name="profile_uploaded">Đã lưu ảnh. Hãy lưu riêng các thay đổi về tên và tiểu sử.</string>
+    <string name="profile_upload_error">Không thể tải ảnh lên. Hãy chọn ảnh khác tối đa 2 MiB.</string>
+    <string name="profile_stored_avatar">Ảnh đại diện của bạn</string>
+    <string name="profile_read_failed">Không thể tải ảnh đại diện.</string>
+</resources>

@@ -1,0 +1,24 @@
+<resources>
+    <string name="media_voice_message">음성 메시지</string>
+    <string name="media_play_audio">오디오 재생</string>
+    <string name="media_location">공유 위치</string>
+    <string name="media_open_map">지도 열기</string>
+    <string name="media_copy_coordinates">좌표 복사</string>
+    <string name="media_map_unavailable">설치된 지도 앱이 없습니다</string>
+    <string name="media_unavailable">콘텐츠를 사용할 수 없습니다</string>
+    <string name="media_download">다운로드</string>
+    <string name="media_share">공유</string>
+    <string name="media_files">파일</string>
+    <string name="media_record">녹음</string>
+    <string name="media_hide">첨부 닫기</string>
+    <string name="media_shared">공유 콘텐츠</string>
+    <string name="media_working">처리 중…</string>
+    <string name="media_place">위치</string>
+    <string name="media_gps_prompt">대략적인 위치를 찾지 못했습니다. GPS를 한 번 사용할까요?</string>
+    <string name="media_gps_once">GPS 시도</string>
+    <string name="fix_wait">위치 확인 중…</string>
+    <string name="fix_confirm">이 위치를 보내시겠어요?</string>
+    <string name="fix_missing">위치를 확인할 수 없습니다. 다시 시도하세요.</string>
+    <string name="fix_off">위치 서비스가 꺼져 있습니다</string>
+    <string name="fix_denied">권한이 거부되었습니다</string>
+</resources>

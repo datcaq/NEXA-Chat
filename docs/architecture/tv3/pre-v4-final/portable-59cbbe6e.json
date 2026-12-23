@@ -1,0 +1,140 @@
+{
+  "source": "59cbbe6e6dc701bef44cf3f391d5533f0e40d4cd",
+  "zip": "ee3835b50eea65ec44a645f451decdc93563b200967f2ac9237dcc1f6328ee51",
+  "jar": "09a4f2c5483e18742ea3b17a23f6e62fcf44ac8ca1f7a107833b1aefceb8e3eb",
+  "exit": 0,
+  "historicalMedia404": "ROOT_CAUSE_UNRESOLVED",
+  "logs": {
+    "p17-direct_relay.log": {
+      "sha256": "34e3d1181122e2113662fced2524b261b7e903352fdee61927ac607de44ff7b3",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS DIRECT 36444 36445 round 0 WSS TEXT LIVE ms 609",
+        "PASS DIRECT 36444 36445 round 0 REST MEDIA LIVE ms 738",
+        "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 822",
+        "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 833",
+        "PASS DIRECT 36444 36445 round 1 WSS TEXT LIVE ms 498",
+        "PASS DIRECT 36444 36445 round 1 REST MEDIA LIVE ms 757",
+        "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 822",
+        "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 833",
+        "PASS DIRECT 36445 36444 round 0 WSS TEXT LIVE ms 174",
+        "PASS DIRECT 36445 36444 round 0 REST MEDIA LIVE ms 792",
+        "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 845",
+        "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 861",
+        "PASS DIRECT 36445 36444 round 1 WSS TEXT LIVE ms 394",
+        "PASS DIRECT 36445 36444 round 1 REST MEDIA LIVE ms 808",
+        "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 846",
+        "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 857"
+      ]
+    },
+    "p17-direct_reliability.log": {
+      "sha256": "726e0523b8c31e2f7d4208c150b28bf3656e2a3debb04b2dcc0b0a4278e25aca",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS media 0 replay + recipient download + unrelated concealment",
+        "PASS restart after upload and current grant check",
+        "PASS media 1 replay + recipient download + unrelated concealment",
+        "PASS media 2 replay + recipient download + unrelated concealment",
+        "PASS media 3 replay + recipient download + unrelated concealment"
+      ]
+    },
+    "p17-down.log": {
+      "sha256": "dc9ae527aee42a1fac768549f7926524f7a509a615438f1d69acf0efbc8be2a0",
+      "checks": []
+    },
+    "p17-legacy.log": {
+      "sha256": "100f300eddc318cca5b0187cb224bc6522debae10576e7da5faada8f318a31c8",
+      "checks": [
+        "PASS three independent logins without pre-authorized pairs"
+      ]
+    },
+    "p17-media_clock.log": {
+      "sha256": "baf11891d97dec706e47c194bda35231e61e6b62e6398ec276887047d1b04a63",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS simulated backward clock concealed, no sequence change phase=LOCK request=2d1f50184ffd62ae session=cca68ac45fc7b764 authority=736c89d6bb8dbc7d generation=1 file=901ba523982722fc jvm=2026-12-20T06:39:37.333621921Z decision=Decision[observed=2026-12-20T06:39:37.330858Z, future_creation=true, expired=false] facts={observed=2026-12-20 06:39:37.332542, tx_start=2026-12-20 06:39:37.293164, stmt_start=2026-12-20 06:39:37.332536, xid=1034, pid=125, snapshot=1034:1034:, visible=true, same_owner=true, same_room=true, same_grant=true, same_generation=true, linked=false, purged=false, created_at=2026-12-20 06:44:36.72428, upload_expires_at=2026-12-21 06:39:35.842806, future_at_diagnostic=true, expired=false}",
+        "PASS LINK future creation rolls back message, sequence and linkage phase=LINK request=2d1f50184ffd62ae session=cca68ac45fc7b764 authority=736c89d6bb8dbc7d generation=1 file=901ba523982722fc jvm=2026-12-20T06:39:39.726578742Z decision=Decision[observed=2026-12-20T06:39:39.725146Z, future_creation=true, expired=false] facts={observed=2026-12-20 06:39:39.725999, tx_start=2026-12-20 06:39:39.696621, stmt_start=2026-12-20 06:39:39.725995, xid=1039, pid=125, snapshot=1039:1039:, visible=true, same_owner=true, same_room=true, same_grant=true, same_generation=true, linked=false, purged=false, created_at=2026-12-20 06:44:39.723454, upload_expires_at=2026-12-21 06:39:35.842806, future_at_diagnostic=true, expired=false}",
+        "PASS original clock restored, 201 and 200 on identical operation"
+      ]
+    },
+    "p17-public_receipts.log": {
+      "sha256": "526a54fb9cce7586c29c3157df08c0ecfa19a92779403e1b9158830895dabb48",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS UNKNOWN, explicit delivery, owner and C denial, cross-node replay",
+        "PASS SEEN before delivery, scoped sender HISTORY",
+        "PASS sender HISTORY after replica restart"
+      ]
+    },
+    "p17-public_settlement.log": {
+      "sha256": "814941814ddf597e07a41824e2e0fd1c6b1baa969097e3ae4d773de73c47ca74",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS 36444 36445 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
+        "PASS 36445 36444 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
+        "PASS 36444 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY",
+        "PASS 36445 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY"
+      ]
+    },
+    "p17-reaction_disabled.log": {
+      "sha256": "08216e0db33a62981578de5f57996b83715c3b5080a1517bde9839f379083167",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS disabled GET and PUT, unchanged DIRECT_VISIBLE",
+        "PASS disabled reply, audio, typed and media routes False",
+        "PASS disabled GET and PUT, unchanged SELF_ONLY",
+        "PASS disabled reply, audio, typed and media routes True"
+      ]
+    },
+    "p17-serving_files.log": {
+      "sha256": "3c44132b838d4659ecc8b9c6f46256c96f2430c5097a6c9dbd6717414795e0da",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS GROUP 8 ordered PNG JPEG PDF MP4, cross-node concurrent replay, conflict and authorized streaming"
+      ]
+    },
+    "p17-serving_premium.log": {
+      "sha256": "4620e2d7bb2b47af95190969615dec3f6f5e8c97cfd13d88b9414d9544c59801",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 9 False",
+        "PASS unsolicited DIRECT 36444 36445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 9 False",
+        "PASS unsolicited DIRECT 36445 36444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 7 True",
+        "PASS unsolicited GROUP 36444 36445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 7 True",
+        "PASS unsolicited GROUP 36445 36444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C"
+      ]
+    },
+    "p17-serving_sync.log": {
+      "sha256": "968d0310b55fe543316551ad57240ee410c49036a583fdd74f066646c9fb8ad9",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS 36444 negotiated receipt, read and summary reconciliation, repeat deduplication",
+        "PASS 36445 negotiated receipt, read and summary reconciliation, repeat deduplication"
+      ]
+    },
+    "p17-start.log": {
+      "sha256": "6d99fae1bd173921d6459aa02a74e8014ca9160e54b25a5aab8bddfbdd2f1feb",
+      "checks": [
+        "PASS three independent logins without pre-authorized pairs"
+      ]
+    },
+    "p17-stop.log": {
+      "sha256": "a96ccb7e0df9f06e81cc2dfc9ae278dd679e74282f61a49e3041e92831811adb",
+      "checks": []
+    }
+  }
+}

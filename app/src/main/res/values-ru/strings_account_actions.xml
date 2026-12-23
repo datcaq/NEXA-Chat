@@ -1,0 +1,14 @@
+<resources>
+    <string name="account_delete">Удалить аккаунт</string>
+    <string name="account_delete_warning">Вы можете навсегда потерять доступ к чатам и группам. Подтверждайте удаление только после проверки личности.</string>
+    <string name="account_phone_hint">Текущий номер действует до проверки нового номера сервером.</string>
+    <string name="account_action_off">Сервер не поддерживает это действие. Данные не изменены.</string>
+    <string name="account_resend">Отправить код ещё раз</string>
+    <string name="account_wait">Повторите через %1$d с</string>
+    <string name="account_conflict">Новый номер нельзя использовать. Проверьте его.</string>
+    <string name="account_unconfirmed">Сервер не подтвердил изменение. Проверьте аккаунт перед новой попыткой.</string>
+    <string name="account_confirmed">Сервер подтвердил изменение.</string>
+    <string name="account_register_off">Регистрация на этом сервере недоступна. Используйте существующий аккаунт.</string>
+    <string name="account_international">Введите номер с плюсом и кодом страны.</string>
+    <string name="account_code_required">Введите код подтверждения.</string>
+</resources>

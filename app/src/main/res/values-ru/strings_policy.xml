@@ -1,0 +1,7 @@
+<resources>
+    <string name="p1_unread_accessible">Непрочитанных сообщений, %1$d</string>
+    <string name="p1_change_unknown">Не удалось подтвердить смену пароля. Войдите снова, чтобы проверить, какой пароль действует.</string>
+    <string name="p1_rate_limit">Слишком много попыток. Повторите через пять минут.</string>
+    <string name="p1_exchange_unavailable">Сервис паролей недоступен. Проверьте подключение перед повторной попыткой.</string>
+    <string name="p1_invalid_password">Проверьте новый пароль и повторите попытку.</string>
+</resources>

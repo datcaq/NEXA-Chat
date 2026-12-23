@@ -1,0 +1,11 @@
+<resources>
+    <string name="group_manage_invite">邀請成員</string>
+    <string name="group_manage_leave">退出群組</string>
+    <string name="group_manage_remove">移除成員</string>
+    <string name="group_manage_transfer">轉讓群組擁有權</string>
+    <string name="group_manage_owner_hint">退出群組前，請先轉讓群組擁有權。</string>
+    <string name="group_manage_leave_confirm">退出「%1$s」？重新加入需要新的邀請。</string>
+    <string name="group_manage_remove_confirm">將 %1$s 從群組移除？對方將無法再存取此聊天。</string>
+    <string name="group_manage_transfer_confirm">將群組擁有權轉讓給 %1$s？你將成為一般成員，並失去群組管理權限。</string>
+    <string name="group_manage_invite_confirm">邀請 %1$s 加入此群組？</string>
+</resources>

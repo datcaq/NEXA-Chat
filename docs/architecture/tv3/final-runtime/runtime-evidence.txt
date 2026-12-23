@@ -1,0 +1,76 @@
+p0-lab02-budget_race.log
+nexa-day7-p0lab-1cef0454af02 nexa_day7_android_disposable 16.16
+PASS active upload limit across two nodes and disconnected client lease release
+PASS repeated coordinated sweeps skip locked row, recover stale lease and preserve linked files
+p0-lab02-http.log
+nexa-day7-p0lab-1cef0454af02 nexa_day7_android_disposable 16.16
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+PASS two-node first observed prefix
+PASS UNREAD=1 and v3.1 projection
+PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2
+PASS recipient ACK and authorized sender history
+PASS negotiated WSS replay across replicas
+PASS reply + scoped reaction DIRECT_VISIBLE
+PASS fenced snapshot identity and quote
+PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial
+PASS reply + scoped reaction SELF_ONLY
+PASS fenced snapshot identity and quote
+PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial
+PASS GROUP upload/retry/settle/download
+PASS ordered GROUP captionless retry and reorder conflict
+PASS concurrent upload retry, pending/committed/capacity rejection, release
+PASS full file bytes 11000016
+PASS PNG JPEG MP4 structure, MIME, hash, expiry, cancellation, concurrent settlement, rollback, cross-account denial
+PASS voice and media after process restart
+bytes released before cutoff 262144
+bytes released before cutoff 1245184
+PASS cancellation, logout and removal during download plus interrupted upload
+PASS GROUP observed prefix, outsider denial, retirement and fresh period
+PASS retired session rejected across instances
+PASS restored 9 table digests including Flyway lineage on isolated clone
+PASS clone GROUP and VOICE byte checksums with linkage
+p0-lab02-start.log
+app 86aca0d0eecfe87a7078f331d24bb127c62154943888798072025b9c4a6aab6a  /run/stage/backend.jar
+replica 86aca0d0eecfe87a7078f331d24bb127c62154943888798072025b9c4a6aab6a  /run/stage/backend.jar
+legacy 86aca0d0eecfe87a7078f331d24bb127c62154943888798072025b9c4a6aab6a  /run/stage/backend.jar
+p0-serv02-friend_policy.log
+nexa-day7-p0serv-b8d5cd82d1dd nexa_day7_android_disposable 16.16
+POST friend 200
+POST friend 200
+POST friend 200
+POST open 404
+POST open 404
+PASS no implicit OPEN from friendship without disclosure
+p0-serv02-http.log
+nexa-day7-p0serv-b8d5cd82d1dd nexa_day7_android_disposable 16.16
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+PASS two-node first observed prefix
+PASS UNREAD=1 and v3.1 projection
+PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2
+PASS privileged paths denied
+shared history statuses [200, 200, 200, 200, 200, 200, 200, 200, 429, 429, 429, 429]
+avatar payload 631 request 800 status 200
+avatar payload 2097151 request 2097319 status 200
+avatar payload 2097152 request 2097320 status 200
+avatar payload 2097153 request 2097321 status 413
+avatar payload 69 request 238 status 415
+avatar payload 175 request 343 status 422
+avatar payload 7 request 176 status 422
+avatar payload 7 request 175 status 422
+avatar payload 69 request 237 status 409
+PASS avatar boundary, decoding and version rollback
+PASS avatar privacy and profile
+PASS DIRECT attachment-only identity and complete download 9000016
+PASS DIRECT block, concealment and stopped download
+PASS shared limiter recovery, logout and session revocation
+PASS internal readiness 204 503 204
+p0-serv02-reserve_probe.log
+PASS insufficient configured media reserve denied readiness
+p0-serv02-start.log
+app 86aca0d0eecfe87a7078f331d24bb127c62154943888798072025b9c4a6aab6a  /run/stage/backend.jar
+replica 86aca0d0eecfe87a7078f331d24bb127c62154943888798072025b9c4a6aab6a  /run/stage/backend.jar
+legacy 86aca0d0eecfe87a7078f331d24bb127c62154943888798072025b9c4a6aab6a  /run/stage/backend.jar
+p0-serv02-upgrade.log
+PASS restored DIRECT media chunks, checksum and linkage
+PASS restore, failed upgrade rollback, lock timeout, repeat apply, message and visibility digest c06e33bbd1620cbb78e092310826e955
+PASS clone session retirement

@@ -1,0 +1,26 @@
+<resources>
+    <item type="id" name="quick_brand"/>
+    <item type="id" name="quick_search_line"/>
+    <item type="id" name="quick_work_mark"/>
+    <string name="quick_scan">Scan QR</string>
+    <string name="quick_plus">Quick actions</string>
+    <string name="quick_work">Work</string>
+    <string name="quick_move">Add to Work</string>
+    <string name="quick_remove">Return to main list</string>
+    <string name="quick_add">Add friend</string>
+    <string name="quick_group">Create group</string>
+    <string name="quick_new">New message</string>
+    <string name="quick_camera">Camera</string>
+    <string name="quick_photo">Choose a photo</string>
+    <string name="quick_invalid">Use a QR with a valid international phone number.</string>
+    <string name="quick_choose">Choose a friend to message</string>
+    <string name="quick_unavailable">Camera or image picker unavailable</string>
+    <string name="quick_denied">Camera access denied. You can still choose a QR image.</string>
+    <string name="quick_my">My QR</string>
+    <string name="quick_my_unavailable">My QR · Unavailable</string>
+    <string name="quick_empty">Work is empty. Local labels last for this Inbox session only.</string>
+    <string name="quick_undo">Undo</string>
+    <string name="quick_removed">Moved out of Work · this session</string>
+    <string name="quick_added">Added to Work · this session</string>
+    <string name="qr_group_manage">Invite to group · Select a group and a sent invitation</string>
+</resources>

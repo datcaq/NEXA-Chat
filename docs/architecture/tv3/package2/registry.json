@@ -1,0 +1,150 @@
+{
+  "discovered": {
+    "127.0.0.1:36443": {
+      "read-cursor.v1": false,
+      "inbox.v1": true,
+      "read-receipt.v1": false
+    },
+    "127.0.0.1:36444": {
+      "session-management.v1": true,
+      "password-change.v1": true,
+      "read-cursor.v1": true,
+      "inbox.v1": true,
+      "voice.v1": true,
+      "canonical-timeline.v1": true,
+      "location.v1": true,
+      "reply.v1": true,
+      "work-classification.v1": true,
+      "premium-wss.v1": true,
+      "read-receipt.v1": true,
+      "reaction.v1": true,
+      "chat-archive.v1": true,
+      "global-unread.v1": true,
+      "group-media.v1": true
+    },
+    "127.0.0.1:36445": {
+      "location.v1": true,
+      "canonical-timeline.v1": true,
+      "voice.v1": true,
+      "inbox.v1": true,
+      "read-cursor.v1": true,
+      "password-change.v1": true,
+      "session-management.v1": true,
+      "group-media.v1": true,
+      "global-unread.v1": true,
+      "chat-archive.v1": true,
+      "reaction.v1": true,
+      "read-receipt.v1": true,
+      "premium-wss.v1": true,
+      "work-classification.v1": true,
+      "reply.v1": true
+    }
+  },
+  "newPublicCapabilities": [],
+  "newPublicWssEvents": [],
+  "isolatedDiagnostics": [
+    "A1",
+    "A2",
+    "C1",
+    "C2",
+    "D1"
+  ],
+  "disabled": [
+    "B1",
+    "B2",
+    "B3",
+    "E1",
+    "E2",
+    "E3",
+    "E4"
+  ],
+  "isolatedOptIn": {
+    "environment": "NEXA_LOCAL_CALL_PROBE=1",
+    "scope": "disposable only",
+    "events": [
+      "call.sync",
+      "call.ready",
+      "call.signal",
+      "call.ack",
+      "call.busy",
+      "call.history",
+      "call.incoming"
+    ],
+    "turn": "/api/v1/calls/{call}/turn-lease",
+    "flags": {
+      "NEXA_LOCAL_RECONNECT_PROBE": "only lab freshNegotiationV1 and PostgreSQL boundary witness",
+      "NEXA_LOCAL_TURN_PROBE": "coturn TLS private relay",
+      "NEXA_LOCAL_AVD_PROBE": "only with SFU probe, loopback TLS 446 and ICE TCP 37881 and UDP 37882",
+      "NEXA_LOCAL_SFU_PROBE": "LiveKit backend-managed control",
+      "NEXA_LOCAL_ACCOUNT_PROBE": "encrypted disposable provider",
+      "NEXA_LOCAL_PEER_PROBE": "NEXA_PACKAGE2_AVATARS_ENABLED on progress nodes; client must opt in",
+      "NEXA_LOCAL_GROUP_QR_PROBE": "NEXA_PACKAGE2_GROUP_QR_ENABLED on progress nodes; addressed invitation only"
+    },
+    "publicPackage2": false,
+    "groupInvitation": {
+      "when": "NEXA_LOCAL_CALL_PROBE=1 and NEXA_LOCAL_SFU_PROBE=1",
+      "method": "GET",
+      "path": "/api/v1/groups/{room}/calls",
+      "push": true,
+      "public": false,
+      "event": "SUMMARY_CHANGED",
+      "payload": {},
+      "delivery": "subscribed invalidation only; refetch on reconnect"
+    },
+    "profile": {
+      "title": "current authorized display name, null Inbox when absent",
+      "avatarRef": null,
+      "privateAvatar": "self only",
+      "refresh": "SUMMARY_CHANGED invalidation or authenticated refetch"
+    },
+    "modules": {
+      "qr": "NEXA_PACKAGE2_QR_ENABLED",
+      "messageRequests": "NEXA_PACKAGE2_REQUESTS_ENABLED",
+      "groupClosure": "NEXA_PACKAGE2_GROUPS_ENABLED",
+      "account": "NEXA_PACKAGE2_ACCOUNTS_ENABLED",
+      "directCalling": "NEXA_PACKAGE2_CALLS_ENABLED",
+      "groupCalling": "NEXA_PACKAGE2_SFU_ENABLED"
+    },
+    "discovery": "Lab configuration only. Never infer public availability from this manifest or premium-wss.v1.",
+    "foreground": {
+      "transport": "authenticated nexa.premium.v1 /realtime",
+      "beforeSubscription": [
+        "INVITE",
+        "CANCEL"
+      ],
+      "afterSubscription": "call.sync then call.ready before call.signal",
+      "automaticGrant": false,
+      "androidAccepted": false,
+      "public": false
+    },
+    "demo": {
+      "ports": [
+        36444,
+        36445
+      ],
+      "legacy": 36443,
+      "server": "127.0.0.1",
+      "emulator": "10.0.2.2",
+      "runtimeCa": "ca.pem",
+      "realSms": false,
+      "erasure": false,
+      "androidCombined": false,
+      "production": false
+    },
+    "peerAvatar": {
+      "public": false,
+      "androidAccepted": false,
+      "header": "X-Nexa-Peer-Avatar: 1",
+      "legacyInboxRef": null,
+      "contract": "e/peer.openapi.json"
+    },
+    "groupInvitationQr": {
+      "public": false,
+      "androidAccepted": false,
+      "ttlSeconds": 300,
+      "target": "existing invitee only",
+      "autoJoin": false,
+      "contract": "e/groupqr.openapi.json"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+<resources>
+    <string name="media_voice_message">Voice message</string>
+    <string name="media_play_audio">Play audio</string>
+    <string name="media_location">Shared location</string>
+    <string name="media_open_map">Open map</string>
+    <string name="media_copy_coordinates">Copy coordinates</string>
+    <string name="media_map_unavailable">No map app installed</string>
+    <string name="media_unavailable">Content unavailable</string>
+    <string name="media_download">Download</string>
+    <string name="media_share">Share</string>
+    <string name="media_files">Files</string>
+    <string name="media_record">Record voice</string>
+    <string name="media_hide">Close attachments</string>
+    <string name="media_shared">Shared content</string>
+    <string name="media_working">Working…</string>
+    <string name="media_place">Location</string>
+    <string name="media_gps_prompt">Approximate location unavailable. Try a single GPS fix?</string>
+    <string name="media_gps_once">Try GPS</string>
+    <string name="fix_wait">Finding your location…</string>
+    <string name="fix_confirm">Send this location?</string>
+    <string name="fix_missing">Location unavailable. Try again.</string>
+    <string name="fix_off">Location services are off</string>
+    <string name="fix_denied">Permission denied</string>
+</resources>

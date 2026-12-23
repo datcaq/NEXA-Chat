@@ -1,0 +1,20 @@
+{
+  "head": "11fc0bc00143fa426e265f33db92d9b6211d3797",
+  "tree": "a3d4ea5f6847686cde2e6e4a57eb392ced703be1",
+  "tests": [
+    "\"Suite\",\"Head\",\"DatabaseVersion\",\"Tests\",\"Pass\",\"Fail\",\"Error\",\"Skipped\",\"ExitCode\",\"Status\",\"StartedUtc\",\"FinishedUtc\"",
+    "\"GroupWss\",\"11fc0bc00143fa426e265f33db92d9b6211d3797\",\"16.16\",\"26\",\"26\",\"0\",\"0\",\"0\",\"0\",\"PASS\",\"2026-12-18T06:48:20.3113551Z\",\"2026-12-18T06:50:35.4672064Z\""
+  ],
+  "candidate": {
+    "scope": "Internal test classpath. Same authenticated parent ID on replay. No wire activation or legacy parser change.",
+    "request": {
+      "clientMessageId": "00000000-0000-4000-8000-000000000001",
+      "replyToMessageId": "00000000-0000-4000-8000-000000000002",
+      "body": "reply"
+    },
+    "visible": {
+      "replyToMessageId": "00000000-0000-4000-8000-000000000002"
+    },
+    "unavailable": null
+  }
+}

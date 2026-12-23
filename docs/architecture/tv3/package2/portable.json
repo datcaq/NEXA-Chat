@@ -1,0 +1,400 @@
+{
+  "testedSource": "ee2c7e39707a6a5af81aa8de0c1831f2391e0d97",
+  "jar": "7665a78d358f85970e52aa0223a73d1f889f6126434960bf71b840113204f9cb",
+  "zip": "284c7beb215d49f7d8e4be4d3787f4a946f9e8ba0d862e0a976d9923c6272327",
+  "status": "PARTIAL",
+  "logs": {
+    "start": {
+      "hash": "457e73d23a4c4b7cc4a77e33c89519fa8ecd77695c13ba298d6299b6ad5cd219",
+      "checks": [
+        "PASS three independent logins without pre-authorized pairs"
+      ]
+    },
+    "cross": {
+      "hash": "f56116dcf47857303483fa9dd60544d2f92068fd0b2d91e4775e38f21a8bd8a5",
+      "checks": [
+        "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
+        "H06 POST 2026-12-20T14:54:36.010120+00:00 2026-12-20T14:54:36.080632+00:00 2026-12-20T14:54:37.652937+00:00 1643 ms",
+        "PASS reconnect denied 2026-12-20T14:54:37.942595+00:00",
+        "PASS retired period LEFT duplicate 204, stale REST 404",
+        "PASS commit, node 2 history before LIVE 6",
+        "PASS G14 new period, gap hidden, first LIVE and single history row 6",
+        "H06 DELETE 2026-12-20T14:54:41.722346+00:00 2026-12-20T14:54:41.805110+00:00 2026-12-20T14:54:43.154448+00:00 1432 ms",
+        "PASS reconnect denied 2026-12-20T14:54:43.482652+00:00",
+        "PASS retired period REMOVED duplicate 204, stale REST 404",
+        "PASS transfer retry, conflict and reverse ownership",
+        "PASS cross-node burst B>A ['7', '8', '9', '10']",
+        "PASS cross-node burst A>B ['11', '12', '13', '14']",
+        "PASS concurrent two-publisher order ['15', '16']",
+        "PASS restart, history reconciliation, new generation LIVE"
+      ]
+    },
+    "relay": {
+      "hash": "47188ad0f99094eed853e133d089273c5151930f7a9f59d6d261e5a612d47aa6",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "LEASE 36444 1797778812486 1797778902000",
+        "LEASE 36445 1797778812615 1797778902000",
+        "PASS cross-node 36444 INVITE retry busy ACCEPT OFFER ANSWER ICE and both leases",
+        "PASS hangup, terminal ICE and lease denial, current history",
+        "LEASE 36445 1797778817468 1797778907000",
+        "LEASE 36444 1797778817605 1797778907000",
+        "PASS cross-node 36445 INVITE retry busy ACCEPT OFFER ANSWER ICE and both leases",
+        "PASS hangup, terminal ICE and lease denial, current history",
+        "PASS REJECT",
+        "PASS CANCEL",
+        "PASS 30s ring timeout and recipient missed history",
+        "PASS concurrent HANGUP HANGUP ENDED",
+        "PASS concurrent CANCEL ACCEPT ACCEPTED",
+        "LEASE 36444 1797778859500 1797778949000",
+        "LEASE 36445 1797778859587 1797778949000",
+        "WITNESS 36444 1797778865157536800 {\"db\" : \"2026-12-20T15:01:00.015233+00:00\", \"tx\" : \"2026-12-20T15:01:00.009527+00:00\", \"state\" : \"ACCEPTED\", \"revision\" : 2, \"route_xmin\" : \"4666\", \"caller_current\" : true, \"session\" : true, \"period\" : true, \"previous\" : \"2026-12-20T15:00:59.500625+00:00\", \"renewable\" : false}",
+        "LEASE 36444 1797778866760 1797778956000",
+        "WITNESS 36444 1797778871607601300 {\"db\" : \"2026-12-20T15:01:07.095481+00:00\", \"tx\" : \"2026-12-20T15:01:07.088866+00:00\", \"state\" : \"ACCEPTED\", \"revision\" : 2, \"route_xmin\" : \"4720\", \"caller_current\" : true, \"session\" : true, \"period\" : true, \"previous\" : \"2026-12-20T15:01:06.760629+00:00\", \"renewable\" : false}",
+        "PASS renewal, lease throttle, reconnect, stale generation and retired session binding",
+        "PASS revoked peer denies both leases and fresh signaling",
+        "PASS verified signaling vectors 114"
+      ]
+    },
+    "race": {
+      "hash": "59319f1daac3e57b090512a6f1421399580c4b5f82cccbb15f2d6870f614d2dc",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "cancel/accept (204, 409) CANCELLED",
+        "disband/send (204, 404) 0",
+        "PASS cancel/accept and disband/send database consistency"
+      ]
+    },
+    "session": {
+      "hash": "6cdd1629071f638cd7824dbaf8da52f144070a4dd52f30bc13d8d6b8020b1371",
+      "checks": [
+        "WITNESS 2026-12-20 15:01:19.5294+00|4856|2026-12-20 15:01:18.969739+00|2026-12-20 15:06:18.969739+00|t|t|t",
+        "PASS 300 seconds, parallel rotation, repeated scan, explicit revoke and issuing-session logout"
+      ]
+    },
+    "identity": {
+      "hash": "583ac31e58b7ea8a9e268f211a02670b3e49097f54c345ef5c439a38d3b2c3f8",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS QR current DISCOVER, cross-node, self, tamper, purpose, replace, expiry, legacy disabled"
+      ]
+    },
+    "closure": {
+      "hash": "af13232dfed22b399d203e94741f9ef1917fab885290623157ddf20690e2e8c7",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial"
+      ]
+    },
+    "send": {
+      "hash": "453f1e13ecf2a52a7d12544a5b87077112521643ad3bde97ed21097033ba9ac2",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "waiter 64 blocking chain root 1604 any",
+        "waiter 194 blocking chain root 64 exact",
+        "waiter 194 blocking chain root 1597 any",
+        "waiter 64 blocking chain root 194 exact",
+        "independent committed snapshot before closure 1|1|0",
+        "HTTP 204 201 durable state 1|1|1",
+        "WITNESS send retry concealed, no duplicate, subscription retired"
+      ]
+    },
+    "close": {
+      "hash": "a09d36fee418c0c9696b49818701950bc1871cca1e51be3a963e70bd09092f69",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "waiter 195 blocking chain root 1660 any",
+        "waiter 64 blocking chain root 195 any",
+        "HTTP 204 404 durable state 0|0|1",
+        "WITNESS close retry concealed, no duplicate, subscription retired"
+      ]
+    },
+    "revoke": {
+      "hash": "c1bbcb0c825df8df49024954fbc01fcad35b8798985deea6d941e34b4f56ce9f",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "waiter 66 blocking chain root 1731 any",
+        "waiter 194 blocking chain root 66 exact",
+        "waiter 194 blocking chain root 1724 any",
+        "waiter 66 blocking chain root 194 exact",
+        "independent committed snapshot before closure 1|1|0",
+        "HTTP 204 401 durable state 1|1|1",
+        "WITNESS revoke retry concealed, no duplicate, subscription retired"
+      ]
+    },
+    "media": {
+      "hash": "fa520d69717d6024173ef92f4e0b4c283842e573f7360bf6454781830f78508d",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "waiter 195 blocking chain root 1795 any",
+        "waiter 66 blocking chain root 195 any",
+        "HTTP 204 NOT_FOUND durable state 0|0|1",
+        "WITNESS media retry concealed, no duplicate, subscription retired"
+      ]
+    },
+    "mutation": {
+      "hash": "cb1f8db4f7911cee87eb6437e763881c4c5b0ab97d21841472592cb8f61c7387",
+      "checks": [
+        "PASS pinned TV2 SEND REJECT cooldown SEND ACCEPT revision timing paging refetch and scope retirement"
+      ]
+    },
+    "premium": {
+      "hash": "b652a148799c16b65e6404bc474556e20e7e571c17034b1b8d5dc8c118182ae3",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 9 False",
+        "PASS unsolicited DIRECT 36444 36445 [('TEXT', '5'), ('LOCATION', '6'), ('VOICE', '7'), ('MEDIA', '8'), ('TEXT', '9')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 9 False",
+        "PASS unsolicited DIRECT 36445 36444 [('TEXT', '10'), ('LOCATION', '11'), ('VOICE', '12'), ('MEDIA', '13'), ('TEXT', '14')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 7 True",
+        "PASS unsolicited GROUP 36444 36445 [('TEXT', '3'), ('LOCATION', '4'), ('VOICE', '5'), ('MEDIA', '6'), ('TEXT', '7')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS self-reference concealed, different visible earlier reply target conflicts",
+        "PASS authorized reaction invalidation 7 True",
+        "PASS unsolicited GROUP 36445 36444 [('TEXT', '8'), ('LOCATION', '9'), ('VOICE', '10'), ('MEDIA', '11'), ('TEXT', '12')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C"
+      ]
+    },
+    "block": {
+      "hash": "430d5ddc9a5600bc859c6d678d74b2ebc7e70b2ff663e6d5886aa9920163d7c8",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "LEASE 36444 1797779254854 1797779344000",
+        "PASS unauthorized C, block retires both subscriptions, denies both leases and releases call"
+      ]
+    },
+    "restore": {
+      "hash": "776d20a7cdf81b98f24a610b860b9434471cb2094f92d0abbddc9ac28237040b",
+      "checks": [
+        "PASS pg_dump and pg_restore 28 tables",
+        "PASS clone DDL rollback"
+      ]
+    },
+    "files": {
+      "hash": "01099e7c27996e1d587ccfa273c59593f719e81c66d8ceb2c3af41dae68a7ee3",
+      "checks": [
+        "PASS restored 13 table digests including Flyway lineage on isolated clone",
+        "PASS clone GROUP and VOICE byte checksums with linkage",
+        "PASS populated typed data rejected by migration precondition on restored clone"
+      ]
+    },
+    "upclosure": {
+      "hash": "1daeb19309f88c2395257146bdff72992a07e46fdb3b1788fbdda994dfff5fac",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS pending cancellation, replay, accept denial, disband, stale period, member denial, retained data and send denial"
+      ]
+    },
+    "before": {
+      "hash": "018b7bbdc02cf6ac6b0612172b0a4650db2cc69167c3fd04d14d2834022b525d",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS 515 populated with users, accounts, membership, DIRECT and closures"
+      ]
+    },
+    "after": {
+      "hash": "94e1f9613a63eaa366e680815226de7ddd6cb70c9f36e3d9ad64511306cac61b",
+      "checks": [
+        "PASS 515 to 517 migration on populated database, 5 table digests preserved"
+      ]
+    },
+    "sfu": {
+      "hash": "82b7a7de75348c89eae27e662a40f34f276af8cdf978981e334f12e52b75aa5b",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "CUTOFF 200 100 video 28 remaining [] []",
+        "PASS SFU participant removal, no further frames and room shutdown"
+      ]
+    },
+    "sfulogout": {
+      "hash": "efafa0648a20e791ac2c1dad57fe296e4c18c8913e31656538fd43c777dac1b1",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "CUTOFF 155 100 video 0 remaining [] []",
+        "PASS SFU participant removal, no further frames and room shutdown"
+      ]
+    },
+    "lifecycle": {
+      "hash": "bbce75e665daf163a2354d28fe0e71447b5a440c0e5dfad113a952f0536d5bc8",
+      "checks": [
+        "PASS disposable encrypted recovery, reset replay denial, change phone, stable identity, session retirement",
+        "PASS 720h grace, password reauthentication, cancellation replay denial and no session restore"
+      ]
+    },
+    "recovery": {
+      "hash": "f37c246360387a5bf107257a76d3ab9553385ffed4d3178f79adf22720d9b658",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS original replica restarted and healthy",
+        "PASS cross-node same-session recovery before OFFER, old generation denied, media negotiation retired",
+        "PASS recovery deadline, no duplicate or active call"
+      ]
+    },
+    "period": {
+      "hash": "8e75463b60d42f61400ce2c594beb9065fe81d5f74d53621d14bce013cf3d792",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "WITNESS concealed after leave",
+        "PASS owner guard, transfer both ways, concurrent leave, previous and new membership cannot inherit old call"
+      ]
+    },
+    "rebind": {
+      "hash": "38b105d54b0cea31ab2fd65925ebb873cdd4dc5d78cf71e15c342551426ffbf7",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS replacement account session rejected",
+        "PASS started negotiation recovery deadline",
+        "PASS simultaneous reconnect, one active call, terminal stays terminal",
+        "PASS logout during reconnect denies both session and peer lease"
+      ]
+    },
+    "history": {
+      "hash": "bbc32a27db30981845c40dd7d45696a00b9e97754eb378df585240332c180efb",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS OWNER guard and retirement of pending requests, invitations, sessions, QR and verification",
+        "PASS pending vs finalized historical author marker, retained message, old session revoked"
+      ]
+    },
+    "outage": {
+      "hash": "d5174e4dac010a01c7d6567c3a7921d04bac6e19bba56bd13994eb7262f20122",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS live audio before outage, admission unavailable, removal and disband durable",
+        "PASS both JVMs restarted, pending controls retried after SFU recovery, terminal scopes denied"
+      ]
+    },
+    "bridge": {
+      "hash": "1303d47a9a35c950a3123e09510f44aa55ba7205ca39c4dfe3d52e8c2a63ff85",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS real WSS SDP, relay-only decoded A/V both ways, epoch 1",
+        "PASS real WSS SDP, relay-only decoded A/V both ways, epoch 2"
+      ]
+    },
+    "fresh": {
+      "hash": "1a90be9ce8a2db342e1760616a8cdd069ed6d1e7cbececb75e04340a6a422e8c",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS authenticated WSS 36444 59999999us delivered once, 60000000us and 60000001us excluded",
+        "PASS authenticated WSS 36445 59999999us delivered once, 60000000us and 60000001us excluded",
+        "PASS bilateral fresh negotiation after OFFER no old generation or media events",
+        "PASS bilateral fresh negotiation after ANSWER no old generation or media events",
+        "PASS bilateral fresh negotiation after ICE no old generation or media events"
+      ]
+    },
+    "three": {
+      "hash": "b2f32bbd63e0cd10c897082d19c9917adf95b9e7cbbb9a3fd346607b3a61f2cd",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "CUTOFF 241 100 video 34 remaining [381] [55]",
+        "PASS SFU participant removal, no further frames and room shutdown"
+      ]
+    },
+    "clock": {
+      "hash": "788111df083301c5911a81abaa854649bd87ffe28f77980d770d8e5a58f858dc",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "LEASE 36444 1797778790772 1797778880000",
+        "WITNESS ACCEPTED|3918|2026-12-20 14:59:57.380344+00|2026-12-20 14:59:55.023479+00|f|t|t|t|t",
+        "LEASE 36444 1797778800063 1797778890000",
+        "WITNESS ACCEPTED|3943|2026-12-20 15:00:00.554178+00|2026-12-20 15:00:00.063106+00|f|t|t|t|t",
+        "PASS shared throttle strict after catch-up, monotonic elapsed 3.234720300000845",
+        "WITNESS ENDED|3994|2026-12-20 15:00:07.741908+00|2026-12-20 15:00:02.408181+00|t|t|t|t|t",
+        "PASS peer hangup committed during wait, stale renewal denied"
+      ]
+    },
+    "reliability": {
+      "hash": "f3d1d539bee5fb72518ddfbcf953a8ba8e0a6a935c934f1c3822fe6fb1935df4",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS simulated backward clock concealed, no sequence change",
+        "PASS LINK future creation rolls back message, sequence and linkage",
+        "PASS original clock restored, 201 and 200 on identical operation"
+      ]
+    },
+    "turn": {
+      "hash": "4d5b1a366ec7076b7c9d501c72fdf42e6e84317b49cf1dfd8db0a0f401360b45",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS cross-replica leases, throttle, C denied",
+        "PASS restart and Android emulator SAN validation",
+        "PASS STUN UDP and authenticated TLS channel",
+        "PASS two allocations, third denied",
+        "PASS selected relay/relay both directions",
+        "New allocation at expiry delta, seconds 3.524563789367676",
+        "PASS no new allocation after lease expiration; listener healthy",
+        "Post-expiry existing connection inbound RTP delta 107",
+        "PASS peers closed",
+        "PASS terminal lease denied"
+      ]
+    },
+    "final-avd": {
+      "hash": "204b99bca653525b0592fdbe691463858e56c3b522ddf66e9345e765378d0185",
+      "checks": [
+        "PASS AVD DNS, CA and SAN, external admin path concealed",
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "CUTOFF 62 10 50",
+        "PASS SFU participant removal, no further frames and room shutdown"
+      ]
+    },
+    "final-avdlogout": {
+      "hash": "261abaa8a2f17a5a56a83715847554b228a304f456e45f082ce20e94fabfb5f8",
+      "checks": [
+        "PASS AVD DNS, CA and SAN, external admin path concealed",
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "CUTOFF 93 17 50",
+        "PASS SFU participant removal, no further frames and room shutdown"
+      ]
+    },
+    "final-proof": {
+      "hash": "ab11bfd80fcb39d57e2f9bfc5ce99e3a2ba750f9e8f7d86ebe6030c3c2a80f0c",
+      "checks": [
+        "PASS 720h grace, password reauthentication, cancellation replay denial and no session restore",
+        "PASS expiry reset replay wrong session change phone UUID old login rejection QR sessions WSS and JVM secret scan"
+      ]
+    },
+    "final-start": {
+      "hash": "dd0e20dfa53803190cd8fc201d18284d9ae382347d7b0a55b3851c085317fb56",
+      "checks": [
+        "PASS three independent logins without pre-authorized pairs"
+      ]
+    }
+  },
+  "prior": {
+    "cl01-relay.log": "b1b182ff2ae8d1ca52561ff48127e76c6e2f46506d0699cdc7e1f55fcdb56413",
+    "cl01-firstbridge.log": "c53066a27a8bb404990d5a981da32c4724bb98b31dc324598c14f9d60a3b8676",
+    "cl01-witness.tsv": "f3fc134edf1ff1d2f75c510fbbd247bfdf48f5d5af129aa87867ecbe6849c15c",
+    "un01-initial-turn.log": "a74988e7481767ac32a5f4af0ccec43e3577e9ebe2fb5441f7189361c15bfeca",
+    "cs01-identity-first.log": "b4805a07b37b6653b0f43b9a83cf8070bd68bba684eb53870d2f0ca2f3485bce",
+    "cl03-attempt-fresh.log": "50a4876634b0d1fcdc240d73ddf69458be5d639b9466952b2ccea5d2cde13adb",
+    "cl04-avd.log": "9f00227d24168e06e87d476a6e28d35ddbcf493f1c1ee122ea8d0f10ec3c293e",
+    "cl04-tcp.log": "951b0f6d6b90f0a304653820a2d44d36f7d4e434a70c33fa973914d40ce48ff2",
+    "cl04-proof.log": "d331cc60862eb4b47c5386f9507860e8c31483ed949adfaa1bb83e2166d4e1b6",
+    "cl03-failed-call.tsv": "53ff1814b04a4963310aa936920e395d2f024d7a9f1053079eb83740ae424a0f",
+    "cl03-clock-witness.tsv": "669507d82f9f2bb01bd18991a85d4ebf0b00465be2ca2c9e92059455b9b9255d"
+  },
+  "activation": {
+    "privateAccountProbe": "opt-in only",
+    "publicRecovery": false,
+    "publicChangePhone": false,
+    "destructiveErasure": false,
+    "privateDirectCalling": "opt-in only",
+    "privateLiveKit": "opt-in only",
+    "publicGroupCalling": false,
+    "production": false
+  },
+  "unverified": [
+    "cross-NAT",
+    "physical devices",
+    "Android TURN and group media",
+    "real provider",
+    "destructive erasure"
+  ],
+  "avdBinary": "a8c034ecc5f594c980839bc709d6a496ea66cffea48acad882fd04c060c03574"
+}

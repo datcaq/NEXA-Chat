@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "properties": {
+    "connectionGeneration": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "subscriptionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "authorityId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "conversationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "call.sync"
+    },
+    "freshNegotiationV1": {
+      "const": true
+    }
+  },
+  "required": [
+    "connectionGeneration",
+    "subscriptionId",
+    "authorityId",
+    "conversationId",
+    "type",
+    "freshNegotiationV1"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,20 @@
+{
+  "request": {
+    "attachmentIds": [
+      "9afdc33f-2513-4631-80d2-08fa6ec6955a",
+      "0e222ae6-afaa-4113-b152-5539c84a51bd",
+      "5ec725dd-dd54-447c-a0ae-0e524a899aa9",
+      "c9712558-74d4-45de-83b4-1f19291f9abf",
+      "5bf14c47-a43c-4e34-80a6-5c76c0c87dbd",
+      "aeac74a3-9727-4e7f-bbf1-d1943a9ff52c",
+      "f059230e-fee5-4c8a-9b06-afbcee96817c",
+      "a240e1aa-4b0f-4997-b4fb-40ae07434a7f"
+    ],
+    "clientMessageId": "eeac13e0-7412-4811-8ccc-23de14bf520b"
+  },
+  "response": {
+    "messageId": "81c32ad5-b733-4c94-ac23-23dfec35d450"
+  },
+  "retryChangedOrder": 409,
+  "retryLiteralCaption": 409
+}

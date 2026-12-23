@@ -1,0 +1,26 @@
+{
+  "status": "ISOLATED_ONLY",
+  "reference": "0c95bd3a QrInvitationAdapter",
+  "capability": null,
+  "auth": "Bearer session",
+  "issue": "POST /api/v1/identity-codes -> 200 {opaque:string,expiresAt:epochMillis}",
+  "verify": "POST /api/v1/identity-codes/verify -> 200 {peer:UUID,expiresAt:epochMillis}",
+  "invalid": {
+    "opaque": "nexa.invite.v1.invalid"
+  },
+  "errors": [
+    400,
+    401,
+    404,
+    503
+  ],
+  "replay": "Until rotation, explicit revoke, issuing session retirement, account disable, expiry or current DISCOVER denial",
+  "ttl": "300 seconds",
+  "ttlSeconds": 300,
+  "revoke": "DELETE /api/v1/identity-codes -> 204",
+  "scanner": {
+    "input": "opaque string",
+    "pattern": "^nexa[.]identity[.]v1[.][A-Za-z0-9_-]{43}$",
+    "action": "POST only to configured origin /api/v1/identity-codes/verify as JSON {opaque}. Never launch a URL, log token or open conversation."
+  }
+}

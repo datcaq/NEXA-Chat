@@ -1,0 +1,7 @@
+<resources>
+    <string name="p1_unread_accessible">Pesan belum dibaca, %1$d</string>
+    <string name="p1_change_unknown">Perubahan kata sandi belum dapat dikonfirmasi. Masuk lagi untuk memeriksa kata sandi yang berlaku.</string>
+    <string name="p1_rate_limit">Terlalu banyak percobaan. Tunggu lima menit sebelum mencoba lagi.</string>
+    <string name="p1_exchange_unavailable">Layanan kata sandi tidak tersedia. Periksa koneksi sebelum mencoba lagi.</string>
+    <string name="p1_invalid_password">Periksa kata sandi baru dan coba lagi.</string>
+</resources>

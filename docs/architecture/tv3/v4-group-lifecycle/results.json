@@ -1,0 +1,222 @@
+{
+  "source": "2211c9f0255072221b23854fdac0a149b74e7f4f",
+  "tree": "cb936621ab86c7a96b1fc7b6aa4ae8db1067d178",
+  "backend": "e48045196242812e2d14426040b059eb7819aac1",
+  "sha256": "87c2aeb0853920ee28305ad8ec6110180967a2baa180973c619fa455035f9b9c",
+  "bytes": 61702056,
+  "maven": {
+    "tests": 376,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exit": 0,
+    "groupWssSubset": 30
+  },
+  "postgres": "16.16",
+  "db": "nexa_day7_android_disposable",
+  "configuration": {
+    "nexa.groups.lifecycle-candidate.enabled": {
+      "app": true,
+      "replica": true,
+      "legacy": false
+    },
+    "idleRevalidationSeconds": 2
+  },
+  "capabilities": {
+    "chat-archive.v1": true,
+    "global-unread.v1": true,
+    "inbox.v1": true,
+    "password-change.v1": true,
+    "read-cursor.v1": true,
+    "read-receipt.v1": false,
+    "session-management.v1": true,
+    "work-classification.v1": true
+  },
+  "before": "HTTP 404 e20bf316-406a-4aee-9b15-29b32908f4e7 ACTIVE revision=1 visibility=1 open before/after",
+  "projects": {
+    "serve": "nexa-day7-p0serv-3d85638effbb",
+    "lab": "nexa-day7-p0lab-6e63fe2b07de",
+    "policy": "nexa-day7-p0serv-3c58a95b7d9c",
+    "reg": "nexa-day7-p0serv-cc17c1bd6916",
+    "control": "nexa-day7-p0serv-509dfc2202d4"
+  },
+  "logs": {
+    "Verify.log": "d5d160e0b06a771a5d210570f878818cefe36f504ceafabd70e2a3cd3a002308",
+    "Verify.exit": "2095d5302e465922147e220c0389f7a923ea0c1509a23097f04b3c220798aef8",
+    "gl-before-result.log": "011f94785a43273af7205149f0bd725678e8e1643960564ae75bcf333a7c89da",
+    "gl-before.log": "0beac3ba838d431918094b391ef9e3d3575ffe7c7c5cae18d586578c65e2913a",
+    "gl-control-serving_probe.log": "36ad20d644062ea7c144a9fbbf8a82989f4637e5e7432d4881e89a842770b2fb",
+    "gl-control-start.log": "2e2f19368010fd4319707ff180b788e67bf23d719b67bf6337dba2230ee93720",
+    "gl-lab-budget_race.log": "b6c0997f548a811598017c84400a3a0ce3e1de2f07b9a854fe345950bd42efca",
+    "gl-lab-probe.log": "7d33ad7907c34ab8dabc94d10a1b41b61f80431ab2b4dd8bfdd34a12129023ef",
+    "gl-lab-start.log": "0cd0dd2aa95be40bf1c3b1e7d221649161f63122ad870d6cd1a709f0ce8650e2",
+    "gl-policy-badge.log": "a98a852e9491a264b57653eef67108d5e62bc828c94573eee7f947055cff4649",
+    "gl-policy-password.log": "f59d641484848d058efe602d68052e2c7dc5b3188cf5698bc7aa72b478ef8eb7",
+    "gl-policy-start.log": "f06e593c88959dc6553aabf3fec9041121aa403439aaa7b8f6b9ec8e56112824",
+    "gl-reg-avatar_envelopes.log": "3a453706a303900da4b6cba515c52dd40dd0a5565f62107786852d41dd066b30",
+    "gl-reg-friend_policy.log": "f178226476c05f3248d596f4a027d6168742c427e285b2ffb83df6d755adbf7d",
+    "gl-reg-orders.log": "e553b4f9a8da0fad4011130219f0c3201ae83bb8d7611080ebff84fdde32a0fb",
+    "gl-reg-resume.log": "a3f2348e5ec9013df2c81a031e23d6bc77167cee814afbd23a53a4626556394d",
+    "gl-reg-serving_probe.log": "49d0a884e5b860d1f636e123a0af87808c939b000ac95367540e3ced8ce9fbe1",
+    "gl-reg-start.log": "da3f6f4b72aed8c125adea5372f1a516cd0d8acf009cfd682286045ff4e667d1",
+    "gl-reg-upgrade.log": "5eb641c5bf66d6a4c1391e84b2efc95c4ba2475f2b09702f0333eed8c57b96dc",
+    "gl-serve-gap.log": "389ec08d55b5c738273d57474112d2d01d00d96522a61d5a7e59ad1b93631d88",
+    "gl-serve-lifecycle.log": "fc8df6564214fe27f9a004b7fe1b12a3dc8d85e896ff3588b05c8b37220bb8d9",
+    "gl-serve-lifecycle_extra.log": "14ab437637c668cbb2c56da94232117cc046bcf981163b10ed495c3bab9a27a8",
+    "gl-serve-lifecycle_races.log": "35ef2195dd6ca2e3ae1777d4860f2368b2fd8ff28e50c5ff4f92696fe37bb168",
+    "gl-serve-split.log": "61d961c28a991fd50006bb04130463a5f625e9cb9845c78d775a51803e7a9d4e",
+    "gl-serve-start.log": "e6490183ef20413adf7a0eea5b9cd81c3c0b94922d00d6b535521963eff41813",
+    "gl-tv2.log": "acafe87e7e29d64554b280e471c4798b407ebdd17a3c9e00cb17466f53d6cc80"
+  },
+  "checks": {
+    "gl-control-serving_probe.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS real HTTPS A/B/C, WSS v2, timestamp, preview",
+      "PASS two-node first observed prefix",
+      "PASS UNREAD=1 and v3.1 projection",
+      "PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2",
+      "PASS privileged paths denied",
+      "PASS credential-bound operator metrics on both replicas",
+      "PASS avatar boundary, decoding and version rollback",
+      "PASS avatar privacy and profile",
+      "PASS DIRECT owner budget across replicas, 201/429 and 200 replay",
+      "PASS DIRECT attachment-only identity and complete download 9000016",
+      "PASS DIRECT block, concealment and stopped download",
+      "PASS shared limiter recovery, logout and session revocation",
+      "PASS internal readiness 204 503 204"
+    ],
+    "gl-lab-budget_race.log": [
+      "PASS active upload limit across two nodes and disconnected client lease release",
+      "PASS repeated coordinated sweeps skip locked row, recover stale lease and preserve linked files"
+    ],
+    "gl-lab-probe.log": [
+      "PASS real HTTPS A/B/C, WSS v2, timestamp, preview",
+      "PASS two-node first observed prefix",
+      "PASS UNREAD=1 and v3.1 projection",
+      "PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2",
+      "PASS recipient ACK and authorized sender history",
+      "PASS negotiated WSS replay across replicas",
+      "PASS concealed self-reference and changed authorized parent conflict",
+      "PASS reply + scoped reaction DIRECT_VISIBLE",
+      "PASS fenced snapshot identity and quote",
+      "PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial",
+      "PASS concealed self-reference and changed authorized parent conflict",
+      "PASS reply + scoped reaction SELF_ONLY",
+      "PASS fenced snapshot identity and quote",
+      "PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial",
+      "PASS GROUP upload/retry/settle/download",
+      "PASS caption sentinel, eight attachments, duplicate and oversize rejection",
+      "PASS ordered GROUP captionless retry and reorder conflict",
+      "PASS concurrent upload retry, pending/committed/capacity rejection, release",
+      "PASS full file bytes 11000016",
+      "PASS PNG JPEG MP4 structure, MIME, hash, expiry, cancellation, concurrent settlement, rollback, cross-account denial",
+      "PASS voice and media after process restart",
+      "PASS cancellation, logout and removal during download plus interrupted upload",
+      "PASS GROUP observed prefix, outsider denial, retirement and fresh period",
+      "PASS HTTP leave during upload and download, stale settlement and old attachment after rejoin",
+      "PASS retired session rejected across instances",
+      "PASS restored 9 table digests including Flyway lineage on isolated clone",
+      "PASS clone GROUP and VOICE byte checksums with linkage",
+      "PASS populated typed data rejected by migration precondition on restored clone"
+    ],
+    "gl-policy-badge.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS unavailable preference storage returns 503",
+      "PASS two-node first observed prefix",
+      "PASS UNREAD=1 and v3.1 projection",
+      "PASS DIRECT unknown, Work, archive, incoming, unarchive, delivery and read races",
+      "PASS GROUP account isolation, multi-page aggregate and stale cursor",
+      "PASS restart, GROUP HTTP leave, rejoin, block and retirement"
+    ],
+    "gl-policy-password.log": [
+      "PASS revoked issuer and mismatched credential binding",
+      "PASS purpose, wrong credentials, 429, TTL, digest, ownership, session, unchanged, byte limit and expiry",
+      "PASS database failure rolled back proof and account",
+      "PASS active GROUP WSS retired within ms from race start 6142",
+      "PASS single winner, login race, 72 UTF-8 bytes, refresh/access retirement, replay, preservation and log scan"
+    ],
+    "gl-reg-avatar_envelopes.log": [
+      "PASS exact envelopes and normalized digest on replica",
+      "PASS storage rollback, malformed, transport ceiling, restart, revoked upload"
+    ],
+    "gl-reg-friend_policy.log": [
+      "PASS forced failure rolled back accepted state and policies",
+      "PASS concurrent accept, duplicate, OPEN and exactly two directions",
+      "PASS two-way ACK LIVE HISTORY and outsider denial",
+      "PASS bilateral retirement and fresh explicit OPEN",
+      "PASS accept and block deny both directions"
+    ],
+    "gl-reg-orders.log": [
+      "PASS populated V401 to V402 preserved revisions",
+      "PASS rollback, recovery, repeat validation premiumFirst=true",
+      "PASS populated V401 to V402 preserved revisions",
+      "PASS rollback, recovery, repeat validation premiumFirst=false",
+      "PASS populated digest both orders"
+    ],
+    "gl-reg-resume.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS same upload replay 200, original grant and attachment identity",
+      "PASS DIRECT owner budget across replicas, 201/429 and 200 replay",
+      "PASS DIRECT attachment-only identity and complete download 9000016",
+      "PASS DIRECT block, concealment and stopped download",
+      "PASS shared limiter recovery, logout and session revocation",
+      "PASS internal readiness 204 503 204"
+    ],
+    "gl-reg-serving_probe.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS real HTTPS A/B/C, WSS v2, timestamp, preview",
+      "PASS two-node first observed prefix",
+      "PASS UNREAD=1 and v3.1 projection",
+      "PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2",
+      "PASS privileged paths denied",
+      "PASS credential-bound operator metrics on both replicas",
+      "PASS avatar boundary, decoding and version rollback",
+      "PASS avatar privacy and profile"
+    ],
+    "gl-reg-upgrade.log": [
+      "PASS restored DIRECT media chunks, checksum and linkage",
+      "PASS restore, failed upgrade rollback, lock timeout, repeat apply, message and visibility digest",
+      "PASS clone session and refresh credential retirement"
+    ],
+    "gl-serve-gap.log": [
+      "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections"
+    ],
+    "gl-serve-lifecycle.log": [
+      "PASS create, invite, reject, accept, details, list, duplicate 409 and OWNER protections",
+      "H06 POST 2026-12-19T09:16:46.864599+00:00 2026-12-19T09:16:46.908769+00:00 2026-12-19T09:16:46.942131+00:00 78 ms",
+      "PASS reconnect denied 2026-12-19T09:16:47.141533+00:00",
+      "PASS retired period LEFT duplicate 204, stale REST 404",
+      "PASS G14 new period, gap hidden, first LIVE and single history row 6",
+      "H06 DELETE 2026-12-19T09:16:49.496828+00:00 2026-12-19T09:16:49.542182+00:00 2026-12-19T09:16:50.630385+00:00 1134 ms",
+      "PASS reconnect denied 2026-12-19T09:16:50.935632+00:00",
+      "PASS retired period REMOVED duplicate 204, stale REST 404",
+      "PASS transfer retry, conflict and reverse ownership"
+    ],
+    "gl-serve-lifecycle_extra.log": [
+      "accept/reject [200, 409]",
+      "read/rejoin [404, 200]",
+      "logout/send [401, 204]",
+      "PASS read/rejoin and logout isolation"
+    ],
+    "gl-serve-lifecycle_races.log": [
+      "invite/accept [409, 200]",
+      "SEND/HISTORY/SUBSCRIBE/Leave [404, 204, 404, 404]",
+      "SEND/HISTORY/SUBSCRIBE/Remove [404, 204, 404, 404]",
+      "transfer/leave [404, 204]",
+      "transfer/remove [204, 403]",
+      "leave/remove [404, 204]",
+      "PASS all race outcomes serialized",
+      "PASS restart and clone preserve retired period, HTTP and reconnect refused"
+    ],
+    "gl-tv2.log": [
+      "PASS pinned TV2 capability and Inbox parsers",
+      "PASS pinned TV2 capability and Inbox parsers",
+      "PASS parser gates and duplicate suppression, no official handshake claimed"
+    ]
+  },
+  "exceptions": [
+    "Initial cursor probe omitted the prior visible ID. Retained 400 negative assertion and tested complete prefix.",
+    "Initial helper import syntax fixed before extra race.",
+    "First DIRECT 9MB media SEND on separate regression project received 404. No message persisted. Same upload and grant confirmed and redeemed with a fresh session and new operation. Cause unproven. See independent fresh control run."
+  ]
+}

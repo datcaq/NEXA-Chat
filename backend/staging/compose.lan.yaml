@@ -1,0 +1,9 @@
+services:
+  proxy:
+    environment:
+      NEXA_CADDY_GLOBAL_TLS: default_sni ${NEXA_LAN_ADDRESS:?Set the approved Wi-Fi IPv4 address}
+      NEXA_CADDY_SITE: ${NEXA_STAGE_HOST:?Set the internal JWKS hostname}, https://${NEXA_LAN_ADDRESS:?Set the approved Wi-Fi IPv4 address}
+      NEXA_CADDY_TLS: tls /run/tls/lan-cert.pem /run/tls/lan-key.pem
+      NEXA_CADDY_TUNNEL_IMPORT: ""
+    ports:
+      - "${NEXA_LAN_ADDRESS:?Set the approved Wi-Fi IPv4 address}:${NEXA_HTTPS_PORT:-18443}:443"

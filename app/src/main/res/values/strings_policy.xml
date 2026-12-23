@@ -1,0 +1,8 @@
+<resources>
+    <string name="p1_unread_limit" translatable="false">99+</string>
+    <string name="p1_unread_accessible">Unread messages, %1$d</string>
+    <string name="p1_change_unknown">The server could not confirm the password change. Sign in again to check which password works.</string>
+    <string name="p1_rate_limit">Too many attempts. Wait five minutes before trying again.</string>
+    <string name="p1_exchange_unavailable">Password service unavailable. Check your connection before trying again.</string>
+    <string name="p1_invalid_password">Check the new password and try again.</string>
+</resources>

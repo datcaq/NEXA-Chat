@@ -88,6 +88,33 @@ public final class AuthViewModelTest {
     }
 
     @Test
+    public void registrationServiceStopsBeforeDispatchAndOnlyExplicitRetryStartsAnotherAttempt() {
+        repository.onStart = call -> { throw new java.util.concurrent.RejectedExecutionException(); };
+        assertTrue(model.submit(PHONE, null));
+        assertFalse(state().loading);
+        assertFalse(model.isRegistrationPending());
+        assertEquals(REGISTER, state().screen);
+        assertSame(AuthFailure.UNAVAILABLE, state().failure);
+        assertEquals(1, repository.calls.size());
+        repository.onStart = null;
+        model.submit(PHONE, null);
+        repository.calls.get(0).callback.onChallenge(A);
+        assertTrue(state().loading);
+        repository.calls.get(1).callback.onChallenge(B);
+        assertSame(B, state().challenge);
+    }
+
+    @Test
+    public void missingRegistrationResultNeverOpensVerificationOrCreatesASession() {
+        model.submit(PHONE, null);
+        repository.calls.get(0).callback.onChallenge(null);
+        assertEquals(REGISTER, state().screen);
+        assertSame(AuthFailure.UNAVAILABLE, state().failure);
+        assertFalse(state().loading);
+        assertNull(state().challenge);
+    }
+
+    @Test
     public void challengeSuccessOnlyOpensCodeEntry() {
         model.submit(PHONE, null);
         repository.calls.get(0).callback.onChallenge(A);

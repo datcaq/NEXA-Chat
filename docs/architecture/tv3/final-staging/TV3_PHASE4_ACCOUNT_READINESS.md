@@ -1,0 +1,3 @@
+# TV3 PHASE4 ACCOUNT READINESS
+
+Existing disposable fixture reused from protected local devices.json after format and distinctness checks. No account insertion. Independent identities, distinct tokens, A refresh rotation, positive exp lifetimes, two privacy reads, bilateral unblocked reads, active friendship, A owner and B accepted. Three READY generations before restart, two after. Both first sessions logged out, HTTP and WSS rejected revoked bearer. Both post-restart sessions logged out. Natural expiry and mutating block/unblock NOT RUN to preserve the relationship. Existing unrelated sessions untouched. See [handoff](TV3_AB_ACCOUNT_HANDOFF.md).

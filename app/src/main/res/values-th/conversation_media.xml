@@ -1,0 +1,24 @@
+<resources>
+    <string name="media_voice_message">ข้อความเสียง</string>
+    <string name="media_play_audio">เล่นเสียง</string>
+    <string name="media_location">ตำแหน่งที่แชร์</string>
+    <string name="media_open_map">เปิดแผนที่</string>
+    <string name="media_copy_coordinates">คัดลอกพิกัด</string>
+    <string name="media_map_unavailable">ไม่ได้ติดตั้งแอปแผนที่</string>
+    <string name="media_unavailable">เนื้อหาไม่พร้อมใช้งาน</string>
+    <string name="media_download">ดาวน์โหลด</string>
+    <string name="media_share">แชร์</string>
+    <string name="media_files">ไฟล์</string>
+    <string name="media_record">บันทึกเสียง</string>
+    <string name="media_hide">ปิดไฟล์แนบ</string>
+    <string name="media_shared">เนื้อหาที่แชร์</string>
+    <string name="media_working">กำลังประมวลผล…</string>
+    <string name="media_place">ตำแหน่ง</string>
+    <string name="media_gps_prompt">ไม่พบตำแหน่งโดยประมาณ ต้องการลองใช้ GPS หนึ่งครั้งไหม</string>
+    <string name="media_gps_once">ลองใช้ GPS</string>
+    <string name="fix_wait">กำลังค้นหาตำแหน่ง…</string>
+    <string name="fix_confirm">ส่งตำแหน่งนี้ไหม</string>
+    <string name="fix_missing">ไม่พบตำแหน่ง โปรดลองอีกครั้ง</string>
+    <string name="fix_off">บริการตำแหน่งปิดอยู่</string>
+    <string name="fix_denied">ไม่ได้รับอนุญาต</string>
+</resources>

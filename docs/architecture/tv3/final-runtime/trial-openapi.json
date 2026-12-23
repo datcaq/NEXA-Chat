@@ -1,0 +1,1885 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TV3 isolated wire trial only",
+    "version": "1.0.0-rc1",
+    "description": "Not registered on serving. No public SEND extension. Use only with the explicit disposable wire trial. See TV3_PUBLIC_CONTRACT_DIFF.md and contract-vectors.json."
+  },
+  "paths": {
+    "/api/v1/conversations/{room}/messages/{message}/delivery": {
+      "put": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status."
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{room}/messages/{message}/receipt": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "deliveredAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "readAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "messageId",
+                    "deliveredAt",
+                    "readAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{room}/messages/{message}/reactions": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,18})$"
+                    },
+                    "mine": {
+                      "enum": [
+                        "❤️",
+                        "😆",
+                        "😮",
+                        "😢",
+                        "😡",
+                        "👍",
+                        null
+                      ]
+                    },
+                    "counts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "❤️",
+                          "😆",
+                          "😮",
+                          "😢",
+                          "😡",
+                          "👍"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]*$"
+                      }
+                    },
+                    "scope": {
+                      "enum": [
+                        "DIRECT_VISIBLE",
+                        "SELF_ONLY"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "messageId",
+                    "revision",
+                    "mine",
+                    "counts",
+                    "scope"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      },
+      "put": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,18})$"
+                    },
+                    "mine": {
+                      "enum": [
+                        "❤️",
+                        "😆",
+                        "😮",
+                        "😢",
+                        "😡",
+                        "👍",
+                        null
+                      ]
+                    },
+                    "counts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "❤️",
+                          "😆",
+                          "😮",
+                          "😢",
+                          "😡",
+                          "👍"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]*$"
+                      }
+                    },
+                    "scope": {
+                      "enum": [
+                        "DIRECT_VISIBLE",
+                        "SELF_ONLY"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "messageId",
+                    "revision",
+                    "mine",
+                    "counts",
+                    "scope"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,18})$"
+                  },
+                  "emoji": {
+                    "enum": [
+                      "❤️",
+                      "😆",
+                      "😮",
+                      "😢",
+                      "😡",
+                      "👍",
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "operationId",
+                  "expectedRevision",
+                  "emoji"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{room}/messages/{message}/typed": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "serverSequence": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,18})$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "kind": {
+                      "enum": [
+                        "VOICE",
+                        "LOCATION"
+                      ]
+                    },
+                    "latitude": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "longitude": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "accuracyMeters": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "sha256": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "messageId",
+                    "serverSequence",
+                    "createdAt",
+                    "kind",
+                    "latitude",
+                    "longitude",
+                    "accuracyMeters",
+                    "sha256"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{room}/messages/{message}/audio": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{room}/voice-uploads/{op}": {
+      "put": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "op",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          },
+          {
+            "name": "X-Content-SHA256",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mime": {
+                      "const": "audio/wav"
+                    },
+                    "codec": {
+                      "const": "PCM_S16LE"
+                    },
+                    "rate": {
+                      "const": 16000
+                    },
+                    "samples": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 960000
+                    },
+                    "millis": {
+                      "type": "integer",
+                      "maximum": 60000
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "maximum": 2000000
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": [
+                    "mime",
+                    "codec",
+                    "rate",
+                    "samples",
+                    "millis",
+                    "bytes",
+                    "sha256"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "audio/wav": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "op",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Direct-Authority",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status."
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{room}/uploads/{op}": {
+      "put": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "op",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Membership-Period",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          },
+          {
+            "name": "X-Content-SHA256",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "attachmentId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "attachmentId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "*/*": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "op",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Membership-Period",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status."
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{room}/messages/{message}/attachments": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Membership-Period",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "attachmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "mimeType": {
+                        "type": "string"
+                      },
+                      "sizeBytes": {
+                        "type": "integer"
+                      },
+                      "checksum": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
+                      "attachmentId",
+                      "mimeType",
+                      "sizeBytes",
+                      "checksum"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{room}/messages/{message}/attachments/{file}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Membership-Period",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{room}/messages/{message}/reactions": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Membership-Period",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,18})$"
+                    },
+                    "mine": {
+                      "enum": [
+                        "❤️",
+                        "😆",
+                        "😮",
+                        "😢",
+                        "😡",
+                        "👍",
+                        null
+                      ]
+                    },
+                    "counts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "❤️",
+                          "😆",
+                          "😮",
+                          "😢",
+                          "😡",
+                          "👍"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]*$"
+                      }
+                    },
+                    "scope": {
+                      "enum": [
+                        "DIRECT_VISIBLE",
+                        "SELF_ONLY"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "messageId",
+                    "revision",
+                    "mine",
+                    "counts",
+                    "scope"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      },
+      "put": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Membership-Period",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,18})$"
+                    },
+                    "mine": {
+                      "enum": [
+                        "❤️",
+                        "😆",
+                        "😮",
+                        "😢",
+                        "😡",
+                        "👍",
+                        null
+                      ]
+                    },
+                    "counts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "❤️",
+                          "😆",
+                          "😮",
+                          "😢",
+                          "😡",
+                          "👍"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]*$"
+                      }
+                    },
+                    "scope": {
+                      "enum": [
+                        "DIRECT_VISIBLE",
+                        "SELF_ONLY"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "messageId",
+                    "revision",
+                    "mine",
+                    "counts",
+                    "scope"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,18})$"
+                  },
+                  "emoji": {
+                    "enum": [
+                      "❤️",
+                      "😆",
+                      "😮",
+                      "😢",
+                      "😡",
+                      "👍",
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "operationId",
+                  "expectedRevision",
+                  "emoji"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{room}/messages/{message}/typed": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Membership-Period",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messageId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "serverSequence": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,18})$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "kind": {
+                      "enum": [
+                        "VOICE",
+                        "LOCATION"
+                      ]
+                    },
+                    "latitude": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "longitude": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "accuracyMeters": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "sha256": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "messageId",
+                    "serverSequence",
+                    "createdAt",
+                    "kind",
+                    "latitude",
+                    "longitude",
+                    "accuracyMeters",
+                    "sha256"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{room}/messages/{message}/audio": {
+      "get": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Membership-Period",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{room}/voice-uploads/{op}": {
+      "put": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "op",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Membership-Period",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          },
+          {
+            "name": "X-Content-SHA256",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mime": {
+                      "const": "audio/wav"
+                    },
+                    "codec": {
+                      "const": "PCM_S16LE"
+                    },
+                    "rate": {
+                      "const": 16000
+                    },
+                    "samples": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 960000
+                    },
+                    "millis": {
+                      "type": "integer",
+                      "maximum": 60000
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "maximum": 2000000
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": [
+                    "mime",
+                    "codec",
+                    "rate",
+                    "samples",
+                    "millis",
+                    "bytes",
+                    "sha256"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "audio/wav": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "op",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Membership-Period",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Visibility-Revision",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Authorized response. Never infer sender delivery from HTTP status."
+          },
+          "400": {
+            "description": "Malformed or ambiguous input"
+          },
+          "401": {
+            "description": "Session rejected"
+          },
+          "404": {
+            "description": "Concealed or missing"
+          },
+          "409": {
+            "description": "Changed operation, revision or membership"
+          },
+          "429": {
+            "description": "Storage limit"
+          },
+          "503": {
+            "description": "Authority unavailable"
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

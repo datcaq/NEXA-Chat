@@ -1,0 +1,15 @@
+<resources>
+    <string name="inbox_search">Search conversations</string>
+    <string name="inbox_none">No matching conversations</string>
+    <string name="inbox_yesterday">Yesterday</string>
+    <string name="inbox_copied">Copied</string>
+    <string name="inbox_photo">Photo</string>
+    <string name="inbox_pdf">PDF</string>
+    <string name="inbox_video">Video</string>
+    <string name="inbox_choose">Choose an attachment</string>
+    <string name="inbox_unread_number">%1$d unread</string>
+    <string name="inbox_own">You</string>
+    <string name="inbox_short_hint">Search</string>
+    <string name="inbox_all">All</string>
+    <string name="inbox_unread">Unread</string>
+</resources>

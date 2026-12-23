@@ -1,0 +1,10 @@
+<EditText xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginHorizontal="16dp" android:layout_marginBottom="6dp"
+    android:paddingHorizontal="16dp" android:paddingVertical="10dp"
+    android:hint="@string/inbox_search" android:textSize="16sp"
+    android:minHeight="48dp" android:drawableStart="@drawable/nx_search"
+    android:drawablePadding="10dp" android:background="@drawable/nx_query"
+    android:textColorHint="@color/home_secondary" android:textColor="@color/home_text"
+    android:inputType="textFilter|textNoSuggestions" android:imeOptions="actionSearch|flagNoPersonalizedLearning"
+    android:importantForAutofill="no" android:saveEnabled="false" />

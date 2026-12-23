@@ -1,0 +1,7 @@
+<resources>
+    <string name="p1_unread_accessible">未讀訊息 %1$d 則</string>
+    <string name="p1_change_unknown">無法確認密碼是否已變更。請重新登入以確認哪個密碼有效。</string>
+    <string name="p1_rate_limit">嘗試次數過多。請等候 5 分鐘再試。</string>
+    <string name="p1_exchange_unavailable">密碼服務無法使用。請先檢查網路連線。</string>
+    <string name="p1_invalid_password">請檢查新密碼後再試。</string>
+</resources>

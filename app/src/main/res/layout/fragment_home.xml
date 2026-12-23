@@ -9,27 +9,41 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="20dp"
-        android:paddingBottom="12dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/home_brand"
-            android:textAppearance="?attr/textAppearanceSubtitle2"
-            android:textColor="@color/home_accent" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
 
         <TextView
             android:id="@+id/home_tab_title"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:minHeight="48dp"
+            android:gravity="start|center_vertical"
             android:accessibilityHeading="true"
             android:textAppearance="?attr/textAppearanceHeadline4"
             android:textColor="@color/home_text"
             android:textStyle="bold" />
+        <ImageButton
+            android:id="@+id/quick_scan"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:visibility="gone"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/quick_scan"
+            app:tint="@color/home_accent"
+            android:src="@drawable/nx_quick_scan" />
+        <ImageButton
+            android:id="@+id/quick_plus"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:visibility="gone"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/quick_plus"
+            app:tint="@color/home_accent"
+            android:src="@drawable/nx_quick_plus" />
     </LinearLayout>
 
     <FrameLayout
@@ -55,6 +69,9 @@
             android:layout_height="match_parent"
             android:visibility="gone" />
 
+        <FrameLayout android:id="@+id/home_panel_menu" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:visibility="gone" />
+
         <FrameLayout
             android:id="@+id/home_panel_profile"
             android:layout_width="match_parent"
@@ -62,19 +79,22 @@
             android:visibility="gone" />
     </FrameLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:importantForAccessibility="no"
-        android:background="@color/home_outline" />
-
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/home_navigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/home_surface"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="8dp"
+        android:background="@drawable/nx_navigation"
         android:saveEnabled="false"
-        app:elevation="0dp"
+        app:elevation="3dp"
+        android:minHeight="64dp"
+        app:itemBackground="@drawable/nx_tab"
+        app:itemTextAppearanceActive="@style/NexaNav"
+        app:itemTextAppearanceInactive="@style/NexaNav"
+        app:itemPaddingTop="8dp"
+        app:itemPaddingBottom="8dp"
+        app:itemIconSize="24dp"
         app:itemIconTint="@color/home_nav_item"
         app:itemTextColor="@color/home_nav_item"
         app:labelVisibilityMode="labeled"

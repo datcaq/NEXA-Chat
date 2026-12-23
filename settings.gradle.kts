@@ -18,6 +18,8 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        maven("https://jitpack.io") { content { includeModule("com.github.davidliu","audioswitch") } }
+
         mavenCentral()
     }
 }

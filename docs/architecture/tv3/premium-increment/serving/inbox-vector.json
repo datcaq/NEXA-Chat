@@ -1,0 +1,27 @@
+{
+  "items": [
+    {
+      "avatarRef": null,
+      "conversationId": "e9419074-ed26-4cc7-bb45-e5d237ccc212",
+      "directAuthorityId": "f50a9fb5-ce77-455f-ac3d-027640aa6e55",
+      "lastVisibleMessage": {
+        "excerpt": "Premium runtime",
+        "id": "d6793e6b-0f47-4e80-8df6-2742ce9d54ea",
+        "kind": "TEXT",
+        "own": false,
+        "senderDisplayName": null,
+        "sequence": "1"
+      },
+      "membershipPeriod": null,
+      "readThrough": null,
+      "revision": "1",
+      "title": null,
+      "type": "DIRECT",
+      "unreadCount": null,
+      "visibilityRevision": "1",
+      "visibleUpdatedAt": "2026-12-19T07:35:55.755669Z"
+    }
+  ],
+  "nextCursor": null,
+  "snapshotRevision": "35684313001940804217511213539609749383393910668971371588912826080670993875986"
+}

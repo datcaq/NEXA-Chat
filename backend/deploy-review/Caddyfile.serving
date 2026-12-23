@@ -1,0 +1,23 @@
+{
+ admin off
+ auto_https disable_redirects
+}
+https://{$SERVER_NAME} {
+ tls /run/secrets/cert /run/secrets/key
+ header Strict-Transport-Security "max-age=300"
+ @api path /api/v1/* /realtime /realtime/*
+ handle @api {
+  request_body {
+   max_size 32MB
+  }
+  reverse_proxy api:8080 {
+   header_up -Forwarded
+   header_up X-Nexa-Source {remote_host}
+   transport http {
+    dial_timeout 5s
+    response_header_timeout 30s
+   }
+  }
+ }
+ respond 404
+}

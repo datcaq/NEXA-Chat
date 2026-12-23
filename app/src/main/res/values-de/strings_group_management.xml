@@ -1,0 +1,11 @@
+<resources>
+    <string name="group_manage_invite">Mitglied einladen</string>
+    <string name="group_manage_leave">Gruppe verlassen</string>
+    <string name="group_manage_remove">Mitglied entfernen</string>
+    <string name="group_manage_transfer">Gruppenleitung übertragen</string>
+    <string name="group_manage_owner_hint">Übertrage die Gruppenleitung, bevor du die Gruppe verlässt.</string>
+    <string name="group_manage_leave_confirm">„%1$s“ verlassen? Um wieder beizutreten, brauchst du eine neue Einladung.</string>
+    <string name="group_manage_remove_confirm">%1$s aus der Gruppe entfernen? Die Person verliert den Zugriff auf den Chat.</string>
+    <string name="group_manage_transfer_confirm">Die Gruppenleitung an %1$s übertragen? Du bist dann Mitglied ohne Verwaltungsrechte.</string>
+    <string name="group_manage_invite_confirm">%1$s in diese Gruppe einladen?</string>
+</resources>

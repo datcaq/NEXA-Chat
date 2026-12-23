@@ -1,0 +1,11 @@
+<resources>
+    <string name="call_busy">Hay otra llamada en curso</string>
+    <string name="call_timeout">Se agotó el tiempo de espera de la llamada</string>
+    <string name="call_declined">Llamada rechazada</string>
+    <string name="call_cancelled">Llamada cancelada</string>
+    <string name="call_permission">Permite el acceso al micrófono o a la cámara para usar esta función.</string>
+    <string name="call_local_video">Tu vídeo</string>
+    <string name="call_remote_video">Vídeo de la otra persona</string>
+    <string name="call_missed">Llamada perdida</string>
+    <string name="call_peer_busy">Línea ocupada</string>
+</resources>

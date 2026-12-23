@@ -1,0 +1,4 @@
+<resources>
+    <string name="message_reply">Reply</string>
+    <string name="message_quoting">Replying to %1$s · Cancel</string>
+</resources>

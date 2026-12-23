@@ -4,7 +4,8 @@ enum HomeTab {
     MESSAGES,
     CONTACTS,
     GROUPS,
-    PROFILE;
+    PROFILE,
+    MENU;
 
     static HomeTab restore(String savedName) {
         for (HomeTab tab : values()) {
