@@ -43,12 +43,20 @@ final class InboxCandidateController {
     this.sessions = sessions;
     database = jdbc;
     tx = new TransactionTemplate(manager);
-    capabilities = capabilities(env);
+    var registry = new java.util.HashMap<>(capabilities(env));
+    if (enabled(env,"v4.group-sender")) {
+      if (!registry.containsKey("premium-wss.v1") || !env.getProperty("nexa.package2.isolated",Boolean.class,false) ||
+          !env.matchesProfiles("serving-candidate & !direct-disposable-test & !prod & !production"))
+        throw new IllegalStateException("GROUP sender requires isolated serving");
+      registry.put("group-inbox-sender.v1",true);
+    }
+    capabilities = Map.copyOf(registry);
     if (capabilities.get("inbox.v1")) {
       byte[] key = Base64.getDecoder().decode(env.getRequiredProperty("nexa.premium.inbox.cursor-key"));
       if (key.length != 32) throw new IllegalStateException("Invalid Inbox key length");
       host = new InboxHost(jdbc, manager, sessions, groups, Clock.systemUTC(),
-          new SecretKeySpec(key, "HmacSHA256"), Duration.ofSeconds(300),env.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test")) && enabled(env,"premium.lab") && env.getProperty("nexa.premium.lab.canonical",Boolean.class,false) || capabilities.containsKey("premium-wss.v1"));
+          new SecretKeySpec(key, "HmacSHA256"), Duration.ofSeconds(300),env.acceptsProfiles(org.springframework.core.env.Profiles.of("direct-disposable-test")) && enabled(env,"premium.lab") && env.getProperty("nexa.premium.lab.canonical",Boolean.class,false) || capabilities.containsKey("premium-wss.v1"),
+          capabilities.containsKey("group-inbox-sender.v1"));
     } else {
       host = null;
     }
@@ -343,7 +351,8 @@ final class InboxCandidateController {
       return new Item(row.conversation(), row.type(), row.title(), row.avatarRef(), row.updatedAt(),
           Long.toString(message == null ? 0 : message.sequence()), Long.toString(row.visibilityRevision()),
           direct ? row.lineage() : null, direct ? null : row.lineage(), message == null ? null :
-          new Preview(message.id(), Long.toString(message.sequence()), message.own(), null,
+          new Preview(message.id(), Long.toString(message.sequence()), message.own(),
+              "GROUP".equals(row.type()) && !message.own() ? message.senderName() : null,
               message.kind(), message.excerpt()), row.unreadCount() == null || row.unreadCount() > Integer.MAX_VALUE ? null : row.unreadCount().intValue(),
               row.readThrough() == null ? null : row.readThrough().toString());
     }

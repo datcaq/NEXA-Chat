@@ -33,6 +33,7 @@ final class InboxHost {
   private final GroupMessageMembershipFence groups;
   private final InboxPages pages;
   private final boolean unified;
+  private final boolean groupSender;
 
   InboxHost(JdbcTemplate jdbc, PlatformTransactionManager manager, TransactionSessionFence sessions,
             GroupMessageMembershipFence groups, Clock clock, SecretKey key, Duration ttl) {
@@ -40,6 +41,12 @@ final class InboxHost {
   }
   InboxHost(JdbcTemplate jdbc, PlatformTransactionManager manager, TransactionSessionFence sessions,
             GroupMessageMembershipFence groups, Clock clock, SecretKey key, Duration ttl,boolean unified) {
+    this(jdbc,manager,sessions,groups,clock,key,ttl,unified,false);
+  }
+  InboxHost(JdbcTemplate jdbc, PlatformTransactionManager manager, TransactionSessionFence sessions,
+            GroupMessageMembershipFence groups, Clock clock, SecretKey key, Duration ttl, boolean unified,
+            boolean groupSender) {
+    this.groupSender = groupSender;
     this.unified=unified;
     this.jdbc = jdbc;
     this.groups = groups;
@@ -134,7 +141,7 @@ final class InboxHost {
           order by c.id for update of c
           """, UUID.class, id);
       var direct = new ArrayList<DirectMessageStore.DirectRow>();
-      if (filter != InboxPages.Filter.GROUP) {
+      if (filter != InboxPages.Filter.GROUP || groupSender) {
         UUID after = null;
         while (true) {
           var batch = store.directCandidates(id, after, 1024);
@@ -148,9 +155,19 @@ final class InboxHost {
       policy.requireCurrentSession(principal, id);
       if (!direct.isEmpty()) policy.lockAccounts(direct.stream().map(DirectMessageStore.DirectRow::pair).toList());
       var scopes = new ArrayList<InboxProjection.Scope>();
+      // Reuse fenced directional metadata. A shared room alone never authorizes a profile.
+      var names = new HashMap<UUID,String>();
       for (var row : direct) {
         var metadata = policy.metadata(principal, row.pair(), row.id());
         if (metadata.isEmpty()) continue;
+        if (groupSender) {
+          var pair = row.pair();
+          var peer = id.equals(pair.low()) ? pair.high() : pair.low();
+          String name = metadata.get().visiblePeerTitle();
+          if (name != null && !name.matches("[+0-9(). -]+") && name.codePoints().noneMatch(Character::isISOControl))
+            names.put(peer,name);
+          if (filter == InboxPages.Filter.GROUP) continue;
+        }
         long watermark = store.watermark(row.id());
         var history = policy.history(principal, row.pair(), row.id(), watermark);
         if (history.isEmpty()) continue;
@@ -161,13 +178,20 @@ final class InboxHost {
       for (UUID room : rooms) {
         groups.requireActive(actor, room);
         scopes.add(jdbc.queryForObject("""
-            select c.title,p.id,p.visibility_revision,s.last_sequence
+            select c.title,p.id,p.visibility_revision,s.last_sequence,m.id,sp.user_id
             from conversations c join group_candidate_membership_periods p on p.conversation_id=c.id
             join group_candidate_streams s on s.conversation_id=c.id
             join nexa_relationship_candidate.account_eligibility e on e.user_id=p.user_id and e.eligible
+            left join group_candidate_text_messages m on m.conversation_id=c.id
+              and m.server_sequence=s.last_sequence and m.server_sequence>=p.first_visible_sequence
+            left join group_candidate_membership_periods sp on sp.id=m.sender_period_id
+              and sp.conversation_id=c.id and sp.user_id=m.sender_id and sp.ended_at is null
+              and exists(select 1 from conversation_members cm where cm.conversation_id=c.id
+                         and cm.user_id=sp.user_id and cm.status='ACTIVE')
             where c.id=? and p.user_id=? and p.ended_at is null for share of p,e
             """, (rs, n) -> {
-              return new InboxProjection.Scope(room, rs.getObject(2, UUID.class), rs.getLong(4), rs.getLong(3), rs.getString(1));
+              return new InboxProjection.Scope(room, rs.getObject(2, UUID.class), rs.getLong(4), rs.getLong(3),
+                  rs.getString(1), null, rs.getObject(5,UUID.class), names.get(rs.getObject(6,UUID.class)));
             }, room, id));
       }
       T result = work.apply(actor, List.copyOf(scopes));

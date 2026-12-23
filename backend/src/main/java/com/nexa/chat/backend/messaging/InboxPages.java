@@ -136,9 +136,13 @@ final class InboxPages {
         .forEach(s -> binding.append('|').append(s.conversation()).append(':')
             .append(s.lineage()).append(':').append(s.watermark()).append(':').append(s.revision())
             .append(':').append(s.title() == null ? -1 : s.title().length()).append(':').append(s.title()).append(s.avatarRef()==null ? "" : ":avatar/"+s.avatarRef()));
-    for (var row : rows) binding.append('/').append(row.conversation()).append(':')
+    for (var row : rows) {
+      binding.append('/').append(row.conversation()).append(':')
         .append(row.visibilityRevision()).append(':').append(row.visibleUpdatedAt()).append(':')
         .append(row.last() == null ? "-" : row.last().id());
+      if (row.last() != null && row.last().senderName() != null)
+        binding.append(":sender/").append(row.last().senderName().length()).append(':').append(row.last().senderName());
+    }
     return signer().doFinal(binding.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
   }
 }

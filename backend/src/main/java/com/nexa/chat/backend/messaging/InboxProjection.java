@@ -12,7 +12,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * admission in this transaction. Never bind scopes from an HTTP request. Not a bean.
  */
 final class InboxProjection {
-  record Scope(UUID conversation, UUID lineage, long watermark, long revision, String title, String avatarRef) {
+  record Scope(UUID conversation, UUID lineage, long watermark, long revision, String title, String avatarRef,
+               UUID senderMessage, String senderName) {
+    Scope(UUID conversation, UUID lineage, long watermark, long revision, String title, String avatarRef) {
+      this(conversation,lineage,watermark,revision,title,avatarRef,null,null);
+    }
     Scope(UUID conversation, UUID lineage, long watermark, long revision, String title) {
       this(conversation,lineage,watermark,revision,title,null);
     }
@@ -21,7 +25,10 @@ final class InboxProjection {
       if (conversation == null || lineage == null || watermark < 0) throw new IllegalArgumentException();
     }
   }
-  record Preview(UUID id, long sequence, boolean own, String kind, String excerpt) {
+  record Preview(UUID id, long sequence, boolean own, String kind, String excerpt, String senderName) {
+    Preview(UUID id, long sequence, boolean own, String kind, String excerpt) {
+      this(id,sequence,own,kind,excerpt,null);
+    }
     @Override public String toString() { return "Preview[redacted]"; }
   }
   record Row(UUID conversation, String type, UUID lineage, long visibilityRevision,
@@ -44,6 +51,10 @@ final class InboxProjection {
     String statement=unified?SQL.replace("revision,message,seq,own,kind,excerpt,",
         "revision,message,seq,own,coalesce(k.kind,s.kind) kind,case when k.kind is null then excerpt end excerpt,")
         .replace("from summaries","from summaries s left join premium_kinds k on k.mid=s.message"):SQL;
+    var names = new java.util.HashMap<UUID,String>();
+    scopes.forEach(scope -> {
+      if (scope.senderName() != null) names.put(scope.senderMessage(),scope.senderName());
+    });
     var titles = new java.util.HashMap<UUID, String>();
     scopes.forEach(scope -> titles.put(scope.conversation(), scope.title()));
     var rows = jdbc.query(statement, ps -> {
@@ -58,7 +69,8 @@ final class InboxProjection {
       return new Row(rs.getObject("conversation_id", UUID.class), rs.getString("type"),
           rs.getObject("lineage", UUID.class), rs.getLong("revision"),
           rs.getTimestamp("visible_at").toInstant(), message == null ? null :
-              new Preview(message, rs.getLong("seq"), rs.getBoolean("own"), rs.getString("kind"), rs.getString("excerpt")),
+              new Preview(message, rs.getLong("seq"), rs.getBoolean("own"), rs.getString("kind"), rs.getString("excerpt"),
+                  names.get(message)),
           titles.get(rs.getObject("conversation_id", UUID.class)));
     });
     if (!actor.withinTokenLifetime()) throw new IllegalStateException("Expired admission");
