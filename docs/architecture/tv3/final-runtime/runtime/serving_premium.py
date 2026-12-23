@@ -5,6 +5,16 @@ src=Path(__file__).with_name("serving_probe.py").read_text()
 exec(src.split("def transmit():")[0])
 discovery(one,True)
 discovery(two,True)
+sender_probe="--group-sender" in sys.argv
+me="/api/v1/users/me"
+def rename(node,user,name):
+    version=node.request("GET",me,200,user)["version"]
+    node.request("PATCH",me,200,user,{"expectedVersion":version,"displayName":name})
+if sender_probe:
+    for node in (one,two):
+        require(node.request("GET",caps,200,a)["capabilities"].get("group-inbox-sender.v1"),"sender gate")
+    rename(one,a,"CqDat")
+    rename(two,b,"Phuc")
 one.request("POST",messages,201,a,dict(type="TEXT",clientMessageId=str(uuid4()),body="start",replyToMessageId=None,attachmentIds=[]),{"X-Direct-Authority":left["directAuthorityId"]})
 src=Path(__file__).with_name("probe.py").read_text()
 exec(src[src.index('groups="/api/v1/groups"'):src.index('period=group(one,a)')])
@@ -64,6 +74,13 @@ def run(grouped,tx,rx,author,viewer):
             require(not observed or int(payload["serverSequence"])>int(observed[-1]["payload"]["serverSequence"]),"order")
             require(matches[0]["messageType" if grouped else "type"]==kind,"canonical type in history")
             require(matches[0]["createdAt"]==payload["createdAt"],"canonical HISTORY/LIVE timestamp")
+            if sender_probe:
+                own=current(tx,author)["lastVisibleMessage"]
+                peer=current(rx,viewer)["lastVisibleMessage"]
+                name=("CqDat" if author==a else "Phuc") if grouped else None
+                require(own["id"]==mid and own["own"] and own["senderDisplayName"] is None,"own sender suppressed")
+                require(peer["id"]==mid and not peer["own"] and peer["senderDisplayName"]==name,"peer "+kind)
+                print("PASS sender", "GROUP" if grouped else "DIRECT",kind)
             observed.append(event)
         def post(path,body):
             kind={"reply":"TEXT","media":"MEDIA"}.get(path.split("/")[1],path.split("/")[-1])
