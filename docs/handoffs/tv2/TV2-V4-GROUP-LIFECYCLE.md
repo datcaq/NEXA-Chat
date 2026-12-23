@@ -31,9 +31,9 @@ adb -s emulator-5580 reverse tcp:36445 tcp:36445
 adb -s emulator-5580 shell am instrument -w -r -e class com.nexa.chat.feature.messaging.realtime.GroupLifecycleExecutableTest -e tv2GroupCandidate true -e tv2AdbReverse true -e tv2CrossNode $cross com.nexa.chat.deviceb.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-Both Gradle commands exited 0. GroupLifecycleTest JVM 5/5, zero failures/errors/skips. Both runner commands exited 0 with test status 0 and OK (1 test). [Sanitized runner and tagged logs](TV2-G14-ANDROID-EVIDENCE.txt). A final focused run used `./gradlew.bat --offline --console=plain :app:testDebugUnitTest --tests '*GroupLifecycleTest' --tests '*GroupIntegrationTest' --tests '*GroupChatWireTest'` with exit 0. JUnit XML reported 50/50 including the five lifecycle cases. No broad suite rerun because shared transport and test logic are unchanged.
+Both Gradle commands exited 0. GroupLifecycleTest JVM 5/5, zero failures/errors/skips. Both runner commands exited 0 with test status 0 and OK (1 test). [Sanitized runner and tagged logs](../../evidence/tv2/TV2-G14-ANDROID-EVIDENCE.txt). A final focused run used `./gradlew.bat --offline --console=plain :app:testDebugUnitTest --tests '*GroupLifecycleTest' --tests '*GroupIntegrationTest' --tests '*GroupChatWireTest'` with exit 0. JUnit XML reported 50/50 including the five lifecycle cases. No broad suite rerun because shared transport and test logic are unchanged.
 
-TV1 should consume this branch once, keep lifecycle debug-only and pass the independently verified release SHA to attach. Recheck Inbox/GlobalUnread, Archive/Work, cursor and restored session on the same artifact in TV1's integrated build. See [Premium freeze](TV2-PREMIUM-PUBLIC-CONTRACT-FREEZE.md). All previous artifact details below are historical.
+TV1 should consume this branch once, keep lifecycle debug-only and pass the independently verified release SHA to attach. Recheck Inbox/GlobalUnread, Archive/Work, cursor and restored session on the same artifact in TV1's integrated build. See [Premium freeze](../../contracts/TV2-PREMIUM-PUBLIC-CONTRACT-FREEZE.md). All previous artifact details below are historical.
 
 ## Historical baseline
 
