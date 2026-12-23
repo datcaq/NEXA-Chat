@@ -152,21 +152,18 @@ Máy chủ kiểm tra phiên, quyền thành viên nhóm và quyền truy cập 
 <table>
 <tr>
 <td width="33%" align="center" valign="top">
-<a href="https://github.com/datcaq"><img src="https://avatars.githubusercontent.com/u/239517475?v=4" width="84" alt="datcaq"><br><strong>Quốc Đạt</strong><br>@datcaq</a>
-<p><strong>TV1 · Android và tích hợp</strong></p>
-<p>Giao diện, tài khoản, danh bạ và nghiệm thu thiết bị</p>
+<a href="https://github.com/datcaq"><img src="https://avatars.githubusercontent.com/u/239517475?v=4" width="84" alt="datcaq"><br><strong>TV1 – Quốc Đạt</strong><br>@datcaq</a>
+<p>Quản lý chung, phát triển ý tưởng, định hướng sản phẩm, kiến trúc Android, UI/UX, xác thực, quản lý phiên, danh bạ, hồ sơ, tích hợp realtime, kiểm thử và tích hợp toàn hệ thống.</p>
 <a href="https://github.com/datcaq/NEXA-Chat/commits/main/?author=datcaq">Commit</a> · <a href="https://github.com/datcaq/NEXA-Chat/pulls?q=is%3Apr+author%3Adatcaq">PR</a> · <a href="docs/handoffs/tv1/TV1-PHYSICAL-HANDOFF.md">Bàn giao</a>
 </td>
 <td width="33%" align="center" valign="top">
-<a href="https://github.com/Tender0603"><img src="https://avatars.githubusercontent.com/u/184982405?v=4" width="84" alt="Tender0603"><br><strong>Tiến Đạt</strong><br>@Tender0603</a>
-<p><strong>TV2 · Messaging và Calling</strong></p>
-<p>Giao thức nhắn tin, media, cuộc gọi và kiểm thử Android</p>
+<a href="https://github.com/Tender0603"><img src="https://avatars.githubusercontent.com/u/184982405?v=4" width="84" alt="Tender0603"><br><strong>TV2 – Tiến Đạt</strong><br>@Tender0603</a>
+<p>Kiến trúc nhắn tin, chat cá nhân và nhóm, giao thức realtime, multimedia, gọi thoại/video, tích hợp API và kiểm thử Android.</p>
 <a href="https://github.com/datcaq/NEXA-Chat/commits/main/?author=Tender0603">Commit</a> · <a href="https://github.com/datcaq/NEXA-Chat/pulls?q=is%3Apr+author%3ATender0603">PR</a> · <a href="docs/handoffs/tv2/TV2-FINAL-DELIVERY.md">Bàn giao</a>
 </td>
 <td width="33%" align="center" valign="top">
-<a href="https://github.com/hphuc032"><img src="https://avatars.githubusercontent.com/u/184419478?v=4" width="84" alt="hphuc032"><br><strong>Nguyễn Hoàng Phúc</strong><br>@hphuc032</a>
-<p><strong>TV3 · Backend và dữ liệu</strong></p>
-<p>PostgreSQL, phân quyền nhóm, realtime và kiểm thử API</p>
+<a href="https://github.com/hphuc032"><img src="https://avatars.githubusercontent.com/u/184419478?v=4" width="84" alt="hphuc032"><br><strong>TV3 – Nguyễn Hoàng Phúc</strong><br>@hphuc032</a>
+<p>Kiến trúc backend, Spring Boot, PostgreSQL, REST API, WebSocket, xác thực, phân quyền, xử lý nghiệp vụ, kiểm thử backend và triển khai môi trường máy chủ.</p>
 <a href="https://github.com/datcaq/NEXA-Chat/commits/main/?author=hphuc032">Commit</a> · <a href="https://github.com/datcaq/NEXA-Chat/pulls?q=is%3Apr+author%3Ahphuc032">PR</a> · <a href="docs/tv3-full-p0/TV3_TV2_EVIDENCE_HANDOFF.md">Bàn giao</a>
 </td>
 </tr>
