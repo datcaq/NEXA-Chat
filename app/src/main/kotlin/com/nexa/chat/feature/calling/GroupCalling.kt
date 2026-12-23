@@ -25,6 +25,8 @@ class GroupCalling internal constructor(context: Context, private val api: Group
                    private val mode: GroupSfuHttp.Mode,
                    private val createRoom: (Context) -> Room = { LiveKit.create(it) }) : AutoCloseable {
     companion object {
+        private val releases = RoomReleaseQueue()
+
         /** Bind only from a foreground GROUP with a verified session and an advertised premium socket. */
         @JvmStatic
         fun bind(context: Context, reader: ReadCursorClient, auth: ForegroundAuthSession,
@@ -167,7 +169,10 @@ class GroupCalling internal constructor(context: Context, private val api: Group
         revision = snapshot.revision
         accepted = true
         releaseRoom()
+        releases.awaitIdle()
+        authorized()
         val lease = withContext(Dispatchers.IO) { api.admission(call) }
+        var job: Deferred<Unit>? = null
         accepted = true
         try {
             authorized()
@@ -179,7 +184,6 @@ class GroupCalling internal constructor(context: Context, private val api: Group
                     delay(200)
                 }
             }
-            var job: Deferred<Unit>? = null
             lease.consume { url, token, _ ->
                 job = scope.async {
                     withTimeout(15000) {
@@ -195,6 +199,8 @@ class GroupCalling internal constructor(context: Context, private val api: Group
             authorized()
             return room
         } catch (failure: Throwable) {
+            // connect runs in the binding scope, which may outlive a cancelled caller.
+            withContext(NonCancellable) { job?.cancelAndJoin() }
             releaseRoom()
             throw failure
         } finally { lease.close() }
@@ -226,21 +232,37 @@ class GroupCalling internal constructor(context: Context, private val api: Group
             else -> GroupSfuHttp.Action.CANCEL
         }
         val call = id
-        releaseRoom()
+        val cleanup = releaseRoom()
         try {
+            // A slow RTC worker must not delay the authoritative LEAVE/HANGUP.
             if (call != null && api.currentBinding()) change(action, call)
+            cleanup?.await()
         } finally { close() }
     }
 
-    private fun releaseRoom() {
-        val room = active ?: return
+    internal var beforeRelease: (() -> Unit)? = null
+
+    private fun releaseRoom(retiring: Boolean = false): Deferred<Unit>? {
+        val room = active ?: return null
         active = null
-        try { room.disconnect() } finally { room.release() }
+        val detach = beforeRelease
+        beforeRelease = null
+        detach?.invoke()
+        return releases.enqueue {
+            // A detach can interrupt an in-flight connect or device operation.
+            if (retiring) {
+                scope.coroutineContext.job.join()
+                serial.withLock { }
+            }
+            // LiveKit 2.32 release() already disconnects and marshals track work to RTC.
+            room.release()
+        }
     }
 
     override fun close() {
         scope.cancel()
         api.close()
-        releaseRoom()
+        releaseRoom(retiring = true)
+        beforeRelease = null
     }
 }

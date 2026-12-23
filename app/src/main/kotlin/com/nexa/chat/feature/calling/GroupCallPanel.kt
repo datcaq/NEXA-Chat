@@ -183,10 +183,17 @@ class GroupCallPanel private constructor(
 
     private suspend fun connected(call: GroupCalling, live: Room) {
         ensureLive()
+        call.beforeRelease = {
+            if (room === live) {
+                releaseTiles()
+                room = null
+            }
+        }
         room = live
         mic = call.microphone(true)
         ensureLive()
         camera = video() && call.camera(true)
+        ensureLive()
         since = SystemClock.elapsedRealtime()
         state = if (live.state == Room.State.CONNECTED) State.CONNECTED else State.CONNECTING
     }
