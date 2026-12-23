@@ -182,10 +182,10 @@
     <string name="nav_version">バージョン %1$s</string>
     <string name="nx_chat_emoji">エモジー入力</string>
     <string name="privacy_confirmed">サーバーによる確認</string>
-    <string name="privacy_hidden">他の人は電話番号であなたを検索できません。</string>
+    <string name="privacy_hidden">他の人は電話番号であなたを検索できません。 友だちもあなたを新しいグループに招待できません。</string>
     <string name="privacy_review">サーバーの設定が選択内容と異なります。確認してから再試行してください。</string>
     <string name="privacy_unavailable">情報が不利用。</string>
-    <string name="privacy_visible">他の人が電話番号であなたを検索できます。</string>
+    <string name="privacy_visible">他の人が電話番号であなたを検索できます。 権限のある友だちからグループへの招待も受け取れます。</string>
     <string name="privacy_wait">サーバーでチェック...</string>
     <string name="profile_applied">プロフィール保存</string>
     <string name="profile_avatar_preview">サンプルアバター</string>

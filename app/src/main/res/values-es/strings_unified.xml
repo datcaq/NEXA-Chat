@@ -182,10 +182,10 @@
     <string name="nav_version">Versión %1$s</string>
     <string name="nx_chat_emoji">Introducción Emoji</string>
     <string name="privacy_confirmed">Confirmado por el servidor.</string>
-    <string name="privacy_hidden">Nadie puede encontrarte por tu número de teléfono.</string>
+    <string name="privacy_hidden">Nadie puede encontrarte por tu número de teléfono. Ni siquiera tus amigos pueden invitarte a grupos nuevos.</string>
     <string name="privacy_review">Los ajustes del servidor no coinciden con tu elección. Revísalos antes de volver a intentarlo.</string>
     <string name="privacy_unavailable">Información no disponible.</string>
-    <string name="privacy_visible">Otras personas pueden encontrarte por tu número de teléfono.</string>
+    <string name="privacy_visible">Otras personas pueden encontrarte por tu número de teléfono. Tus amigos con permiso también pueden invitarte a grupos.</string>
     <string name="privacy_wait">Con el servidor de control...</string>
     <string name="profile_applied">El perfil se salvó.</string>
     <string name="profile_avatar_preview">El avatar</string>

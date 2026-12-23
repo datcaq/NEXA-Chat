@@ -182,10 +182,10 @@
     <string name="nav_version">버전 %1$s</string>
     <string name="nx_chat_emoji">에모지 삽입</string>
     <string name="privacy_confirmed">서버에 의해 확인된</string>
-    <string name="privacy_hidden">다른 사람이 전화번호로 나를 찾을 수 없습니다.</string>
+    <string name="privacy_hidden">다른 사람이 전화번호로 나를 찾을 수 없습니다. 친구도 나를 새 그룹에 초대할 수 없습니다.</string>
     <string name="privacy_review">서버 설정이 선택한 내용과 다릅니다. 확인 후 다시 시도하세요.</string>
     <string name="privacy_unavailable">정보가 없어지지 않습니다.</string>
-    <string name="privacy_visible">다른 사람이 전화번호로 나를 찾을 수 있습니다.</string>
+    <string name="privacy_visible">다른 사람이 전화번호로 나를 찾을 수 있습니다. 권한이 있는 친구는 나를 그룹에 초대할 수도 있습니다.</string>
     <string name="privacy_wait">서버를 확인하는 방법...</string>
     <string name="profile_applied">프로필이 저장된</string>
     <string name="profile_avatar_preview">샘플 아바타</string>

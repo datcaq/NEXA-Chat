@@ -182,10 +182,10 @@
     <string name="nav_version">รุ่น %1$s</string>
     <string name="nx_chat_emoji">ใส่ emoji</string>
     <string name="privacy_confirmed">ได้รับการยืนยันโดยเซิร์ฟเวอร์</string>
-    <string name="privacy_hidden">ผู้อื่นค้นหาคุณด้วยเบอร์โทรศัพท์ไม่ได้</string>
+    <string name="privacy_hidden">ผู้อื่นค้นหาคุณด้วยเบอร์โทรศัพท์ไม่ได้ แม้แต่เพื่อนก็เชิญคุณเข้ากลุ่มใหม่ไม่ได้</string>
     <string name="privacy_review">การตั้งค่าบนเซิร์ฟเวอร์ไม่ตรงกับที่เลือก โปรดตรวจสอบก่อนลองอีกครั้ง</string>
     <string name="privacy_unavailable">ข้อมูลไม่สามารถใช้ได้</string>
-    <string name="privacy_visible">ผู้อื่นค้นหาคุณได้ด้วยเบอร์โทรศัพท์</string>
+    <string name="privacy_visible">ผู้อื่นค้นหาคุณได้ด้วยเบอร์โทรศัพท์ เพื่อนที่มีสิทธิ์สามารถเชิญคุณเข้ากลุ่มได้ด้วย</string>
     <string name="privacy_wait">การตรวจสอบกับเซิร์ฟเวอร์</string>
     <string name="profile_applied">โปรไฟล์ที่บันทึกไว้</string>
     <string name="profile_avatar_preview">ตัวอย่าง Avatar</string>

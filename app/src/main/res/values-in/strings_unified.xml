@@ -182,10 +182,10 @@
     <string name="nav_version">Versi %1$s</string>
     <string name="nx_chat_emoji">Menggunakan Emoji</string>
     <string name="privacy_confirmed">disahkan oleh server.</string>
-    <string name="privacy_hidden">Orang lain tidak dapat menemukan Anda melalui nomor telepon.</string>
+    <string name="privacy_hidden">Orang lain tidak dapat menemukan Anda melalui nomor telepon. Teman pun tidak dapat mengundang Anda ke grup baru.</string>
     <string name="privacy_review">Pengaturan server berbeda dari pilihan Anda. Periksa sebelum mencoba lagi.</string>
     <string name="privacy_unavailable">Informasi yang tidak tersedia.</string>
-    <string name="privacy_visible">Orang lain dapat menemukan Anda melalui nomor telepon.</string>
+    <string name="privacy_visible">Orang lain dapat menemukan Anda melalui nomor telepon. Teman yang memenuhi syarat juga dapat mengundang Anda ke grup.</string>
     <string name="privacy_wait">Periksa dengan server</string>
     <string name="profile_applied">Profil yang disimpan.</string>
     <string name="profile_avatar_preview">Contoh avatar</string>

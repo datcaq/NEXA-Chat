@@ -182,10 +182,10 @@
     <string name="nav_version">版本 %1$s</string>
     <string name="nx_chat_emoji">插入 emoji</string>
     <string name="privacy_confirmed">由伺服器確認。</string>
-    <string name="privacy_hidden">其他人無法透過電話號碼找到你。</string>
+    <string name="privacy_hidden">其他人無法透過電話號碼找到你。 即使是好友也無法邀請你加入新群組。</string>
     <string name="privacy_review">伺服器設定與你的選擇不符，請確認後再試。</string>
     <string name="privacy_unavailable">資訊不可用。</string>
-    <string name="privacy_visible">其他人可以透過電話號碼找到你。</string>
+    <string name="privacy_visible">其他人可以透過電話號碼找到你。 有權限的好友也可以邀請你加入群組。</string>
     <string name="privacy_wait">與伺服器進行檢查</string>
     <string name="profile_applied">儲存的個人資料</string>
     <string name="profile_avatar_preview">模型Avatar</string>

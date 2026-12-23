@@ -1,6 +1,6 @@
 <resources>
-    <string name="privacy_visible">Người khác có thể tìm bạn bằng số điện thoại.</string>
-    <string name="privacy_hidden">Người khác không thể tìm bạn bằng số điện thoại.</string>
+    <string name="privacy_visible">Người khác có thể tìm bạn bằng số điện thoại. Bạn bè đủ điều kiện cũng có thể mời bạn vào nhóm.</string>
+    <string name="privacy_hidden">Người khác không thể tìm bạn bằng số điện thoại. Ngay cả bạn bè cũng không thể mời bạn vào nhóm mới.</string>
     <string name="privacy_disable">Ẩn tôi khỏi tìm kiếm theo số điện thoại</string>
     <string name="privacy_enable">Cho phép tìm tôi bằng số điện thoại</string>
     <string name="privacy_confirmed">Máy chủ đã xác nhận.</string>

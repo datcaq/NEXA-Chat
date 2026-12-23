@@ -86,17 +86,52 @@ final class QuickActions {
                 && active() && home.isResumed() && invitations.availableFor(issuerScope);
     }
 
+    private void showIdentityProgress() {
+        identityWindow = new AlertDialog.Builder(home.requireContext())
+                .setTitle(R.string.quick_my).setMessage(R.string.messaging_loading)
+                .setOnCancelListener(d -> discardIdentity()).show();
+    }
+
+    private void revokeIdentity() {
+        if (!mayIssue() || issuing) return;
+        discardIdentity();
+        int request = identityRequest;
+        var source = issuer;
+        var scope = issuerScope;
+        issuing = true;
+        showIdentityProgress();
+        var main = new android.os.Handler(android.os.Looper.getMainLooper());
+        Runnable failure = () -> {
+            if (request != identityRequest || !issuing) return;
+            discardIdentity();
+            if (mayIssue()) Toast.makeText(home.requireContext(), R.string.quick_unavailable, Toast.LENGTH_LONG).show();
+        };
+        main.postDelayed(failure, 15000);
+        new Thread(() -> {
+            try {
+                source.revoke(scope);
+                main.post(() -> {
+                    main.removeCallbacks(failure);
+                    if (request != identityRequest || !issuing) return;
+                    discardIdentity();
+                    if (mayIssue()) Toast.makeText(home.requireContext(), R.string.privacy_confirmed, Toast.LENGTH_SHORT).show();
+                });
+            } catch (RuntimeException unavailable) { main.post(failure); }
+        }, "identity-revoke").start();
+    }
+
     private void issueIdentity() {
         if (!mayIssue() || issuing) return;
         discardIdentity();
         issuing = true;
+        showIdentityProgress();
         int request = identityRequest;
         var source = issuer;
         var scope = issuerScope;
         var main = new android.os.Handler(android.os.Looper.getMainLooper());
         Runnable failure = () -> {
             if (identityRequest != request || !issuing) return;
-            issuing = false;
+            discardIdentity();
             if (mayIssue()) Toast.makeText(home.requireContext(), R.string.quick_unavailable, Toast.LENGTH_LONG).show();
         };
         main.postDelayed(failure, 15000);
@@ -121,6 +156,7 @@ final class QuickActions {
                                 return;
                             }
                             issuing = false;
+                            if (identityWindow != null) identityWindow.dismiss();
                             var image = new ImageView(home.requireContext());
                             image.setSaveEnabled(false);
                             image.setAdjustViewBounds(true);
@@ -138,6 +174,7 @@ final class QuickActions {
                             var window = new AlertDialog.Builder(home.requireContext())
                                     .setTitle(R.string.quick_my).setView(panel)
                                     .setPositiveButton(R.string.messaging_reload,(d,i)->issueIdentity())
+                                    .setNeutralButton(R.string.group_qr_revoke,(d,i)->revokeIdentity())
                                     .setNegativeButton(android.R.string.cancel,null).create();
                             identityWindow = window;
                             window.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);

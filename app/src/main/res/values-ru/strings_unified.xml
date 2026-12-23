@@ -182,10 +182,10 @@
     <string name="nav_version">Версия %1$s</string>
     <string name="nx_chat_emoji">Включение Emoji</string>
     <string name="privacy_confirmed">подтвержден сервером.</string>
-    <string name="privacy_hidden">Вас нельзя найти по номеру телефона.</string>
+    <string name="privacy_hidden">Вас нельзя найти по номеру телефона. Даже друзья не смогут приглашать вас в новые группы.</string>
     <string name="privacy_review">Настройки сервера отличаются от выбранных. Проверьте их перед повторной попыткой.</string>
     <string name="privacy_unavailable">Информация недоступна .</string>
-    <string name="privacy_visible">Вас можно найти по номеру телефона.</string>
+    <string name="privacy_visible">Вас можно найти по номеру телефона. Друзья с соответствующими правами также могут приглашать вас в группы.</string>
     <string name="privacy_wait">Проверка с сервером...</string>
     <string name="profile_applied">Профиль спасен</string>
     <string name="profile_avatar_preview">Шаблон Аватар</string>

@@ -182,10 +182,10 @@
     <string name="nav_version">Version %1$s</string>
     <string name="nx_chat_emoji">Emoji eingeben</string>
     <string name="privacy_confirmed">von Server bestätigt.</string>
-    <string name="privacy_hidden">Andere können dich nicht über deine Telefonnummer finden.</string>
+    <string name="privacy_hidden">Andere können dich nicht über deine Telefonnummer finden. Auch Freunde können dich nicht in neue Gruppen einladen.</string>
     <string name="privacy_review">Die Servereinstellungen weichen von deiner Auswahl ab. Prüfe sie vor dem nächsten Versuch.</string>
     <string name="privacy_unavailable">Informationen nicht verfügbar.</string>
-    <string name="privacy_visible">Andere können dich über deine Telefonnummer finden.</string>
+    <string name="privacy_visible">Andere können dich über deine Telefonnummer finden. Berechtigte Freunde können dich auch in Gruppen einladen.</string>
     <string name="privacy_wait">Überprüfen mit dem Server...</string>
     <string name="profile_applied">Profil gesichert ist.</string>
     <string name="profile_avatar_preview">Avatar ausprobieren</string>

@@ -8,6 +8,15 @@ public class InboxLabelsTest {
         assertEquals("", InboxLabels.preview(null, false, "You", "hidden"));
         assertEquals("", InboxLabels.preview("  ", true, "You", null));
     }
+    @Test public void typedPreviewsNeverSubstituteIdentifiersOrControlTextForNames() {
+        for (String body : new String[]{"Hello", "Image", "Video", "Voice", "File", "Location"}) {
+            assertEquals("Bạn: " + body, InboxLabels.preview(body, true, "Bạn", "Mai"));
+            assertEquals("Mai: " + body, InboxLabels.preview(body, false, "Bạn", " Mai "));
+            for (String invalid : new String[]{null, " ", "Mai\nA", "00000000-0000-0000-0000-000000000001"})
+                assertEquals(body, InboxLabels.preview(body, false, "Bạn", invalid));
+        }
+    }
+
     @Test public void countNeedsPositiveEvidence() {
         assertEquals("", InboxLabels.badge(null));
         assertEquals("", InboxLabels.badge(-1));
