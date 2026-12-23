@@ -1,0 +1,322 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Isolated Personal QR delta",
+    "version": "1.0.0"
+  },
+  "security": [
+    {
+      "session": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/capabilities": {
+      "get": {
+        "summary": "Current session capabilities, personal key omitted when disabled",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "capabilities": {
+                      "type": "object",
+                      "properties": {
+                        "personal-qr.v1": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "required": [
+                    "capabilities"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Absent or denied"
+          },
+          "default": {
+            "description": "Invalid input, conflict or authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/identity-codes": {
+      "post": {
+        "summary": "Issue or rotate for 300 seconds",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "opaque": {
+                      "type": "string",
+                      "pattern": "^nexa[.]identity[.]v1[.][A-Za-z0-9_-]{43}$"
+                    },
+                    "expiresAt": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  },
+                  "required": [
+                    "opaque",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Absent or denied"
+          },
+          "default": {
+            "description": "Invalid input, conflict or authority unavailable"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Revoke current code",
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Absent or denied"
+          },
+          "default": {
+            "description": "Invalid input, conflict or authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/identity-codes/verify": {
+      "post": {
+        "summary": "Verify under current DISCOVER authority",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "opaque": {
+                    "type": "string",
+                    "pattern": "^nexa[.]identity[.]v1[.][A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "required": [
+                  "opaque"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "peer": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "expiresAt": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  },
+                  "required": [
+                    "peer",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Absent or denied"
+          },
+          "default": {
+            "description": "Invalid input, conflict or authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/identity-codes/preview": {
+      "post": {
+        "summary": "Reverify and return authorized contacts display name",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "opaque": {
+                    "type": "string",
+                    "pattern": "^nexa[.]identity[.]v1[.][A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "required": [
+                  "opaque"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "peer": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "expiresAt": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "peer",
+                    "expiresAt",
+                    "displayName"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Absent or denied"
+          },
+          "default": {
+            "description": "Invalid input, conflict or authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/contacts/friend-requests": {
+      "post": {
+        "summary": "Explicit contacts request following user confirmation",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recipientId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "recipientId",
+                  "operationId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "ACCEPTED",
+                        "REJECTED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Absent or denied"
+          },
+          "default": {
+            "description": "Invalid input, conflict or authority unavailable"
+          }
+        }
+      }
+    }
+  }
+}

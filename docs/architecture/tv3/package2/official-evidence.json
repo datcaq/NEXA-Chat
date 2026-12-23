@@ -1,0 +1,59 @@
+{
+  "tested": "220d20086daa3d28291b721e83ea607bd4638b62",
+  "sha256": "75c9d5a4bf8efe1018413b1547287c3df1d9ca857fd9d413c051cbccb413a88d",
+  "tree": "bfd07c97cefb131b5cb143ccc6565b3107cc8f2a",
+  "backend": "e43ab4633725f8ca69b80a5fbd9567529e0045a9",
+  "baseline": "bb4313b1d2fc322201b5bc803e76fa6cfbc8f231",
+  "tests": 422,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "postgres": "16.16",
+  "command": "-o -B -f backend/pom.xml clean verify",
+  "checks": {
+    "probe2.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS capability registry, isolated module configuration",
+      "PASS two profile revisions across Contacts, Inbox and DIRECT detail/list",
+      "PASS terminal CANCELLED",
+      "PASS terminal REJECTED",
+      "PASS terminal MISSED",
+      "PASS concurrent invitations, one winner",
+      "PASS busy recipient in GROUP, duplicate DIRECT refusal without side effects",
+      "PASS GROUP duplicate, invitation, outsider, stale period, join, leave and host hangup",
+      "PASS disband retires invitation",
+      "PASS isolated contract vectors"
+    ],
+    "busy2.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS GROUP participant busy on two sessions, rollback, authorized retry after release",
+      "PASS revoked initiator retires visibility on both replicas"
+    ],
+    "relay.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS cross-node 36444 INVITE retry busy ACCEPT OFFER ANSWER ICE and both leases",
+      "PASS hangup, terminal ICE and lease denial, current history",
+      "PASS cross-node 36445 INVITE retry busy ACCEPT OFFER ANSWER ICE and both leases",
+      "PASS hangup, terminal ICE and lease denial, current history",
+      "PASS REJECT",
+      "PASS CANCEL",
+      "PASS 30s ring timeout and recipient missed history",
+      "PASS concurrent HANGUP HANGUP ENDED",
+      "PASS concurrent CANCEL ACCEPT ACCEPTED",
+      "PASS renewal, lease throttle, reconnect, stale generation and retired session binding",
+      "PASS revoked peer denies both leases and fresh signaling",
+      "PASS verified signaling vectors 114"
+    ]
+  },
+  "limitations": [
+    "Initial busy setup returned 409 after earlier relay/logout on reused lab. Cause unconfirmed. Independent retry passed.",
+    "No new Android acceptance. Private profile only. Peer avatar disabled."
+  ],
+  "logs_sha256": {
+    "verify1/Verify.log": "a5ddbcd02a20e232fe3fb8c342bd7e79549809afb07c0abc95a17a85c5af3d1b",
+    "probe2.log": "2f2d34f17caef2ea0b7a3520b752e3fd968ba5720bfacae4dd354ae4fb3f1511",
+    "busy.log": "074383ef390c2ef71ad5151fdbc1cdd0ead368db567c2be44fe59d15ee1d3251",
+    "busy2.log": "de027904ebed53afdf28a9d12bd267dcc37b0c39cae1049bc8b3b2a4a0858fca",
+    "relay.log": "daf1137c51b1e69a1dd14a18cdcd892dc7521243ba9588c87809ad76827e2ecb"
+  }
+}

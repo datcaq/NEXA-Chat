@@ -1,0 +1,248 @@
+{
+  "status": "SUMMARY_CHANGED invalidation accepted. W1 negotiation pending. Synthetic frames only.",
+  "current": {
+    "DIRECT": "00000000-0000-4000-8000-000000000002",
+    "GROUP": "00000000-0000-4000-8000-000000000005"
+  },
+  "visibilityRevision": "17",
+  "cases": [
+    {
+      "name": "valid",
+      "expected": "refetch",
+      "frame": {
+        "eventId": "00000000-0000-4000-8000-000000000006",
+        "kind": "SUMMARY_CHANGED",
+        "conversationId": "00000000-0000-4000-8000-000000000001",
+        "conversationType": "DIRECT",
+        "lineage": "00000000-0000-4000-8000-000000000002",
+        "revision": "10",
+        "visibilityRevision": "17",
+        "payload": {}
+      }
+    },
+    {
+      "name": "duplicate",
+      "expected": "drop",
+      "frame": {
+        "eventId": "00000000-0000-4000-8000-000000000006",
+        "kind": "SUMMARY_CHANGED",
+        "conversationId": "00000000-0000-4000-8000-000000000001",
+        "conversationType": "DIRECT",
+        "lineage": "00000000-0000-4000-8000-000000000002",
+        "revision": "10",
+        "visibilityRevision": "17",
+        "payload": {}
+      }
+    },
+    {
+      "name": "old",
+      "expected": "drop",
+      "frame": {
+        "eventId": "00000000-0000-4000-8000-000000000007",
+        "kind": "SUMMARY_CHANGED",
+        "conversationId": "00000000-0000-4000-8000-000000000001",
+        "conversationType": "DIRECT",
+        "lineage": "00000000-0000-4000-8000-000000000002",
+        "revision": "9",
+        "visibilityRevision": "17",
+        "payload": {}
+      }
+    },
+    {
+      "name": "jump",
+      "expected": "refetch",
+      "frame": {
+        "eventId": "00000000-0000-4000-8000-000000000008",
+        "kind": "SUMMARY_CHANGED",
+        "conversationId": "00000000-0000-4000-8000-000000000001",
+        "conversationType": "DIRECT",
+        "lineage": "00000000-0000-4000-8000-000000000002",
+        "revision": "20",
+        "visibilityRevision": "17",
+        "payload": {}
+      }
+    },
+    {
+      "name": "other-stream",
+      "expected": "read-snapshot",
+      "frame": {
+        "eventId": "00000000-0000-4000-8000-000000000009",
+        "kind": "READ_ADVANCED",
+        "conversationId": "00000000-0000-4000-8000-000000000001",
+        "conversationType": "DIRECT",
+        "lineage": "00000000-0000-4000-8000-000000000002",
+        "revision": "1",
+        "visibilityRevision": "17",
+        "payload": {
+          "throughMessageId": "00000000-0000-4000-8000-000000000003",
+          "serverSequence": "9"
+        }
+      }
+    },
+    {
+      "name": "receipt",
+      "expected": "history",
+      "frame": {
+        "eventId": "00000000-0000-4000-8000-000000000010",
+        "kind": "DELIVERY_CONFIRMED",
+        "conversationId": "00000000-0000-4000-8000-000000000001",
+        "conversationType": "DIRECT",
+        "lineage": "00000000-0000-4000-8000-000000000002",
+        "revision": "2",
+        "visibilityRevision": "17",
+        "payload": {
+          "messageId": "00000000-0000-4000-8000-000000000003",
+          "deliveredAt": "2026-12-18T01:00:00Z"
+        }
+      }
+    },
+    {
+      "name": "stale-direct",
+      "expected": "drop",
+      "frame": {
+        "eventId": "00000000-0000-4000-8000-000000000011",
+        "kind": "SUMMARY_CHANGED",
+        "conversationId": "00000000-0000-4000-8000-000000000001",
+        "conversationType": "DIRECT",
+        "lineage": "00000000-0000-4000-8000-000000000099",
+        "revision": "30",
+        "visibilityRevision": "17",
+        "payload": {}
+      }
+    },
+    {
+      "name": "retired-group",
+      "expected": "drop",
+      "frame": {
+        "eventId": "00000000-0000-4000-8000-000000000012",
+        "kind": "SUMMARY_CHANGED",
+        "conversationId": "00000000-0000-4000-8000-000000000004",
+        "conversationType": "GROUP",
+        "lineage": "00000000-0000-4000-8000-000000000098",
+        "revision": "40",
+        "visibilityRevision": "17",
+        "payload": {}
+      }
+    },
+    {
+      "name": "current-group",
+      "expected": "refetch",
+      "frame": {
+        "eventId": "00000000-0000-4000-8000-000000000013",
+        "kind": "SUMMARY_CHANGED",
+        "conversationId": "00000000-0000-4000-8000-000000000004",
+        "conversationType": "GROUP",
+        "lineage": "00000000-0000-4000-8000-000000000005",
+        "revision": "1",
+        "visibilityRevision": "17",
+        "payload": {}
+      }
+    },
+    {
+      "name": "visibility",
+      "expected": "purge-and-reauthorize",
+      "frame": {
+        "eventId": "00000000-0000-4000-8000-000000000014",
+        "kind": "SUMMARY_CHANGED",
+        "conversationId": "00000000-0000-4000-8000-000000000001",
+        "conversationType": "DIRECT",
+        "lineage": "00000000-0000-4000-8000-000000000002",
+        "revision": "50",
+        "visibilityRevision": "18",
+        "payload": {}
+      }
+    },
+    {
+      "name": "reconnect",
+      "expected": "discover-and-reload",
+      "frame": null,
+      "connection": "reconnected"
+    },
+    {
+      "name": "old-client",
+      "expected": "legacy",
+      "frame": null,
+      "negotiated": false
+    }
+  ],
+  "receipts": [
+    {
+      "source": "LIVE",
+      "expected": [
+        null,
+        null
+      ]
+    },
+    {
+      "source": "HISTORY",
+      "delivered": 8,
+      "expected": [
+        8,
+        null
+      ]
+    },
+    {
+      "source": "HISTORY",
+      "delivered": 5,
+      "read": 4,
+      "expected": [
+        8,
+        4
+      ]
+    },
+    {
+      "source": "device2",
+      "delivered": 8,
+      "read": 7,
+      "expected": [
+        8,
+        7
+      ]
+    },
+    {
+      "source": "restore",
+      "expected": [
+        null,
+        null
+      ]
+    },
+    {
+      "source": "old-session",
+      "read": 8,
+      "expected": [
+        null,
+        null
+      ]
+    },
+    {
+      "source": "HISTORY",
+      "read": 7,
+      "expected": [
+        null,
+        7
+      ]
+    },
+    {
+      "source": "unsupported",
+      "expected": [
+        null,
+        null
+      ]
+    },
+    {
+      "source": "retired",
+      "expected": [
+        null,
+        null
+      ]
+    },
+    {
+      "source": "old-lineage",
+      "read": 100,
+      "expected": [
+        null,
+        null
+      ]
+    }
+  ]
+}

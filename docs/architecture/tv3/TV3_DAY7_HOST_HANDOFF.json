@@ -1,0 +1,54 @@
+{
+  "repository": "datcaq/NEXA-Chat",
+  "branch": "integration/tv3-day7-host-handoff",
+  "reportSourceSha": "859a6aa9cce7c0991d754c1d6608b67466ce0201",
+  "executableSourceSha": "99456395b5a502b816294b1d9eeacb0303b9e62b",
+  "executableJarSha256": "a147894d5f3265450926c3ba5f2e7fde1c3a7194a78e0140fdeded2c30326929",
+  "tv2WebSocketSourceSha": "e322c2b4dbb770cd83c9650b3d9ed00a16f352e2",
+  "deployment": {
+    "state": "BLOCKED_EXTERNAL_INFRASTRUCTURE",
+    "httpsOrigin": null,
+    "wssEndpoint": null,
+    "restBaseUrl": null,
+    "dnsHostname": null,
+    "dnsRecords": [],
+    "tls": {
+      "issuer": null,
+      "subjectAlternativeNames": [],
+      "notAfterUtc": null,
+      "renewalVerified": false,
+      "androidTrustVerified": false
+    },
+    "requiredIngressTcpPorts": [80, 443],
+    "postgresqlPublic": false,
+    "externalConnectivity": "NOT_RUN",
+    "ownerAcceptance": "PENDING"
+  },
+  "runtime": {
+    "java": "21",
+    "springBoot": "3.5.16",
+    "postgresql": "16.16",
+    "caddy": "2.10.2",
+    "database": "nexa_day7_android_disposable",
+    "composeFile": "backend/staging/compose.yaml",
+    "correlationSql": "backend/staging/verify-correlation.sql"
+  },
+  "android": {
+    "nexaAuthBaseUrl": null,
+    "nexaContactsRemote": true,
+    "nexaContactsDemo": false,
+    "restBasePath": "/api/v1",
+    "webSocketPath": "/realtime",
+    "deviceBSourceSha": "d8ca865344d07b6ebf8cff2d16d356866bd15799",
+    "tv2OwnerSuppliedDebugApkSha256": "4f26808cab7e442ca99d4059890e8a1edab678d95071fbeb5b8d4c45aa41283c",
+    "tv2OwnerSuppliedInstrumentationApkSha256": "9090ff7ffec8cbc57b5fc7bf0e5478fc5411825c4efd37d6d22c116283cad34a"
+  },
+  "loopback": {
+    "projectType": "disposable",
+    "httpsOrigin": "https://nexa-stage.test:18443",
+    "wssEndpoint": "wss://nexa-stage.test:18443/realtime",
+    "bindAddress": "127.0.0.1",
+    "certificateTrust": "explicit test certificate with hostname verification",
+    "runner": "backend/staging/verify-loopback.ps1"
+  }
+}

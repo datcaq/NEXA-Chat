@@ -56,7 +56,7 @@ public class GroupsActivity extends AppCompatActivity {
     progress = findViewById(R.id.groups_progress);
     MaterialToolbar toolbar = findViewById(R.id.groups_toolbar);
     toolbar.setTitle(R.string.groups_title);
-    toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
+    toolbar.setNavigationIcon(R.drawable.groups_back);
     toolbar.setNavigationContentDescription(R.string.groups_cancel);
     toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
     dependencies = GroupsIntegration.get();

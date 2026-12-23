@@ -1,0 +1,42 @@
+[
+  [
+    "/auth/recovery/request",
+    {
+      "phone": "+12025550151"
+    },
+    202
+  ],
+  [
+    "/auth/recovery/reset",
+    {
+      "token": "${recovery}",
+      "password": "${newPassword}"
+    },
+    204
+  ],
+  [
+    "/users/me/phone/request",
+    {
+      "phone": "+12025550152",
+      "password": "${password}"
+    },
+    202
+  ],
+  [
+    "/users/me/phone/confirm",
+    {
+      "phone": "+12025550152",
+      "token": "${phoneToken}"
+    },
+    204
+  ],
+  [
+    "/users/me/deletion-requests",
+    {
+      "confirmed": true,
+      "password": "${password}",
+      "operationId": "${uuid}"
+    },
+    202
+  ]
+]

@@ -1,0 +1,25 @@
+{
+	{$NEXA_CADDY_GLOBAL_TLS}
+}
+
+{$NEXA_CADDY_SITE} {
+	{$NEXA_CADDY_TLS}
+
+	handle /.well-known/jwks.json {
+		root * /srv/public
+		header Cache-Control "no-store"
+		file_server
+	}
+
+	handle {
+		reverse_proxy app:8080 {
+			header_up -Forwarded
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 20s
+			}
+		}
+	}
+}
+
+{$NEXA_CADDY_TUNNEL_IMPORT}

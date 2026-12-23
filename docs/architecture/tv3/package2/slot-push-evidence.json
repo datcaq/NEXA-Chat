@@ -1,0 +1,158 @@
+{
+  "tested": "af5a2252b4af472ba8376b228d2e8cdb6a1515d4",
+  "sha256": "9a5fe58ac1fc1ee81e16a015b602accab9b6039d1dbfd205824d7adc0f6b57af",
+  "tree": "1f21e0313959e7d907601bd8f934d6294bcae0f3",
+  "backend": "f8641386a5b16f493252f15f9db8f113ccd5399f",
+  "baseline": "e7a87f1e1307c1c5446c2a041900534612f513c8",
+  "tests": 8,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "postgres": "16.16",
+  "command": "-o -B -f backend/pom.xml -Dtest=PackageCallsTest,ServingSignalTest clean package",
+  "logs": {
+    "pre.log": {
+      "sha256": "011560859bdf87e3f5255405f4f1bc88bf55ffa40bc8f7ac5bdac10ba97cd101",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed"
+      ],
+      "slot": [
+        {
+          "state": "ACCEPTED",
+          "phase": 0,
+          "revoked": false,
+          "occupied": true,
+          "disconnected": true,
+          "inWindow": true
+        },
+        {
+          "state": "ACCEPTED",
+          "phase": 0,
+          "revoked": false,
+          "occupied": true,
+          "disconnected": true,
+          "inWindow": true
+        },
+        {
+          "state": "ACCEPTED",
+          "phase": 0,
+          "revoked": false,
+          "occupied": true,
+          "disconnected": true,
+          "inWindow": true
+        },
+        {
+          "state": "ACCEPTED",
+          "phase": 0,
+          "revoked": true,
+          "occupied": true,
+          "disconnected": true,
+          "inWindow": true
+        },
+        {
+          "state": "ACCEPTED",
+          "phase": 0,
+          "revoked": true,
+          "occupied": true,
+          "disconnected": true,
+          "inWindow": true
+        }
+      ],
+      "baseline": "e7a87f1e. Reproduced HTTP 409 instead of 200 after revocation."
+    },
+    "post.log": {
+      "sha256": "a1eb91d515696e3ac7edabdd0db6b7657661afdb424a9962a09523b793d979ab",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS valid disconnect reserved, revoked peer released immediately"
+      ],
+      "slot": [
+        {
+          "state": "ACCEPTED",
+          "phase": 0,
+          "revoked": false,
+          "occupied": true,
+          "disconnected": true,
+          "inWindow": true
+        },
+        {
+          "state": "ACCEPTED",
+          "phase": 0,
+          "revoked": false,
+          "occupied": true,
+          "disconnected": true,
+          "inWindow": true
+        },
+        {
+          "state": "ACCEPTED",
+          "phase": 0,
+          "revoked": false,
+          "occupied": true,
+          "disconnected": true,
+          "inWindow": true
+        },
+        {
+          "state": "ACCEPTED",
+          "phase": 0,
+          "revoked": true,
+          "occupied": true,
+          "disconnected": true,
+          "inWindow": true
+        },
+        {
+          "state": "FAILED",
+          "phase": 0,
+          "revoked": true,
+          "occupied": false,
+          "disconnected": true,
+          "inWindow": true
+        }
+      ],
+      "result": "409 on valid disconnect, 200 after revocation, no waiting for reconnect expiry."
+    },
+    "push.log": {
+      "sha256": "ad0e0aed6f9793cd3f56c9524c244ad5156a7cadace668f3dc60e24c053ceec1",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS scoped invitation push, no duplicate, outsider denied, no pre-JOIN lease",
+        "PASS cross-node JOIN and terminal invalidation",
+        "PASS retired membership denied"
+      ]
+    },
+    "relay.log": {
+      "sha256": "be81f299c416926b3d02ba217d2715cb1b150518869a11dcc4b3856339599586",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS cross-node 36444 INVITE retry busy ACCEPT OFFER ANSWER ICE and both leases",
+        "PASS hangup, terminal ICE and lease denial, current history",
+        "PASS cross-node 36445 INVITE retry busy ACCEPT OFFER ANSWER ICE and both leases",
+        "PASS hangup, terminal ICE and lease denial, current history",
+        "PASS REJECT",
+        "PASS CANCEL",
+        "PASS 30s ring timeout and recipient missed history",
+        "PASS concurrent HANGUP HANGUP ENDED",
+        "PASS concurrent CANCEL ACCEPT ACCEPTED",
+        "PASS renewal, lease throttle, reconnect, stale generation and retired session binding",
+        "PASS revoked peer denies both leases and fresh signaling"
+      ]
+    },
+    "group_busy.log": {
+      "sha256": "e91f446fcdde6ed14aee906ce823da7d3ce94258d29b85bd9ea9e2e4ae270f05",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS GROUP participant busy on two sessions, rollback, authorized retry after release",
+        "PASS revoked initiator retires visibility on both replicas"
+      ]
+    },
+    "build.log": {
+      "sha256": "91859b594b88b82b5732874852aba51a31c92e95db1767d216bdfbf9263ad17e",
+      "checks": [
+        "[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.92 s -- in com.nexa.chat.backend.messaging.PackageCallsTest",
+        "[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in com.nexa.chat.backend.messaging.ServingSignalTest",
+        "[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    }
+  },
+  "scope": "Focused only. No new full Maven or Android acceptance. No public capability."
+}

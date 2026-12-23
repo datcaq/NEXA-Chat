@@ -1,0 +1,112 @@
+{
+  "source": "ea9ba8ee7db6e2ffdeff1030f09989273db33596",
+  "zip": "b5716154de2ebe2c25454200b6afefe370ca14478edb23b304b3eae9b55e861c",
+  "jar": "04043e106d0bb4d1c20398aee62a70f234497a0c2a5852112f8a5264444a5248",
+  "status": "PARTIAL",
+  "legacyFirstExit": 1,
+  "directRelayRecheckExit": 0,
+  "issue": "ROOT_CAUSE_UNRESOLVED. DIRECT MEDIA round 1 replica upload then POST on 36444 expected 201 received 404. Unmodified relay recheck passed 16 LIVE events. Post-recheck SQL counts in p12-media-db.log correspond to total uploads, distinct grants, owners, conversations, active unlinked nonpurged uploads. This does not establish the denial cause.",
+  "logs": {
+    "p12-direct_relay-recheck.log": {
+      "sha256": "03fc63a634c6a97048cde8b83af0b5f53136a28fd8d8fc793895bf143b85f8c3",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS DIRECT 36444 36445 round 0 WSS TEXT LIVE ms 903",
+        "PASS DIRECT 36444 36445 round 0 REST MEDIA LIVE ms 720",
+        "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 813",
+        "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 832",
+        "PASS DIRECT 36444 36445 round 1 WSS TEXT LIVE ms 389",
+        "PASS DIRECT 36444 36445 round 1 REST MEDIA LIVE ms 773",
+        "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 801",
+        "PASS DIRECT 36444 36445 round 1 concurrent REST TEXT LIVE ms 814",
+        "PASS DIRECT 36445 36444 round 0 WSS TEXT LIVE ms 381",
+        "PASS DIRECT 36445 36444 round 0 REST MEDIA LIVE ms 775",
+        "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 814",
+        "PASS DIRECT 36445 36444 round 0 concurrent REST TEXT LIVE ms 830",
+        "PASS DIRECT 36445 36444 round 1 WSS TEXT LIVE ms 440",
+        "PASS DIRECT 36445 36444 round 1 REST MEDIA LIVE ms 760",
+        "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 795",
+        "PASS DIRECT 36445 36444 round 1 concurrent REST TEXT LIVE ms 808"
+      ]
+    },
+    "p12-direct_relay.log": {
+      "sha256": "7d1303af81ae95c4058fa6b7d77b4090efd3397cb63fe5cae03b58faaaa04c85",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS DIRECT 36444 36445 round 0 WSS TEXT LIVE ms 927",
+        "PASS DIRECT 36444 36445 round 0 REST MEDIA LIVE ms 779",
+        "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 793",
+        "PASS DIRECT 36444 36445 round 0 concurrent REST TEXT LIVE ms 812",
+        "PASS DIRECT 36444 36445 round 1 WSS TEXT LIVE ms 522"
+      ]
+    },
+    "p12-down.log": {
+      "sha256": "0ccdf8a74ad4652b1c81eaca824ae0c8952bcd2e53e5951155fd1eb091d079fd",
+      "checks": []
+    },
+    "p12-legacy.log": {
+      "sha256": "f44d44621903b9e4dbe826a7f9b6368817c7dd0a3aedc74fe7e324261974eb94",
+      "checks": [
+        "PASS three independent logins without pre-authorized pairs"
+      ]
+    },
+    "p12-media-db.log": {
+      "sha256": "b620fd5dca48ca00b9217ed6f72c3e941b7bead88cd0b6aa39aee83965840e6a",
+      "checks": []
+    },
+    "p12-public_receipts.log": {
+      "sha256": "a0a2a49d36d82904893e594024e77474c2d6bf6f478bf72d2180ac49eea8383b",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS UNKNOWN, explicit delivery, owner and C denial, cross-node replay",
+        "PASS SEEN before delivery, scoped sender HISTORY",
+        "PASS sender HISTORY after replica restart"
+      ]
+    },
+    "p12-public_settlement.log": {
+      "sha256": "9ad43bc2a76681674c6c0d02ef5e224e08643033e96b0f22cc291f928e3fbf81",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS serving discovery both nodes, unauthenticated 401, outsider 404, disabled typed SEND 400",
+        "PASS 36444 36445 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
+        "PASS 36445 36444 expired 404, forced 503, atomic rollback, retry 201, replay 200, HISTORY",
+        "PASS 36444 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY",
+        "PASS 36445 DIRECT WSS local LIVE, committed identity, other JVM ACK replay and HISTORY"
+      ]
+    },
+    "p12-serving_premium.log": {
+      "sha256": "d0440c361d9d19ceb2e9f0e8e53ac9d06538a389c2c26ce67785c991199e5e51",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS unsolicited DIRECT 36444 36445 [('TEXT', '2'), ('LOCATION', '3'), ('VOICE', '4'), ('MEDIA', '5'), ('TEXT', '6')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS unsolicited DIRECT 36445 36444 [('TEXT', '7'), ('LOCATION', '8'), ('VOICE', '9'), ('MEDIA', '10'), ('TEXT', '11')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS unsolicited GROUP 36444 36445 [('TEXT', '2'), ('LOCATION', '3'), ('VOICE', '4'), ('MEDIA', '5'), ('TEXT', '6')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C",
+        "PASS unsolicited GROUP 36445 36444 [('TEXT', '7'), ('LOCATION', '8'), ('VOICE', '9'), ('MEDIA', '10'), ('TEXT', '11')]",
+        "PASS current scope replay, six reactions, self/peer visibility, invalid consent and denied C"
+      ]
+    },
+    "p12-serving_sync.log": {
+      "sha256": "18cad62ad88ccf7463613b4d7db722f18e7034c371b6006f96d223983359d0f9",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS 36444 negotiated receipt, read and summary reconciliation, repeat deduplication",
+        "PASS 36445 negotiated receipt, read and summary reconciliation, repeat deduplication"
+      ]
+    },
+    "p12-start.log": {
+      "sha256": "aa303c013d01918e982c53d507682281bb03b87807f1608707399d5bddf968dc",
+      "checks": [
+        "PASS three independent logins without pre-authorized pairs"
+      ]
+    },
+    "p12-stop.log": {
+      "sha256": "561e85cb83337c9c8bc34ebc16dbfc2de1c1830c0543d578ed40233a9b42bf68",
+      "checks": []
+    }
+  }
+}

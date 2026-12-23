@@ -1,0 +1,7 @@
+{
+  "capabilities": {
+    "inbox.v1": true,
+    "read-cursor.v1": true,
+    "read-receipt.v1": false
+  }
+}

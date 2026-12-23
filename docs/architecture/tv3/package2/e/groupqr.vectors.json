@@ -1,0 +1,33 @@
+{
+  "synthetic": true,
+  "issue": {
+    "operationId": "3ef8ba01-3fbd-44df-9bbd-e2468d7a2130"
+  },
+  "issued": {
+    "opaque": "3f8dd463-7a85-42a9-9e7f-1f5429dad24f",
+    "expiresAt": "2026-12-22T12:05:00Z"
+  },
+  "scannerPayload": "3f8dd463-7a85-42a9-9e7f-1f5429dad24f",
+  "previewOrConfirm": {
+    "opaque": "3f8dd463-7a85-42a9-9e7f-1f5429dad24f"
+  },
+  "refresh": {
+    "opaque": "3f8dd463-7a85-42a9-9e7f-1f5429dad24f",
+    "operationId": "ed2d648d-12ce-4d07-9c16-9a33251c2929"
+  },
+  "negative": [
+    {
+      "body": {
+        "opaque": "invalid"
+      },
+      "status": 404
+    },
+    {
+      "body": {
+        "opaque": "3f8dd463-7a85-42a9-9e7f-1f5429dad24f"
+      },
+      "context": "different user or expired or rotated",
+      "status": 404
+    }
+  ]
+}

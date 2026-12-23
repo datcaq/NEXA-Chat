@@ -1,0 +1,240 @@
+{
+  "source": "1e1147875a3769fb90b7d2eea0eca62bd617f94a",
+  "tree": "4232d140534230e11c7f174b3231eac5e2a6223a",
+  "backend": "b867d87f288d6de34441394adf5ad984c2c1cede",
+  "jar": "backend-0.1.0.jar",
+  "bytes": 61701947,
+  "sha256": "297f53fe45f4be47a7e6aa3bee38456bc4c4b6cafc580c184ae3bb5fbdfbc65f",
+  "reviewImage": "sha256:1a0179f104bf13454750ccc21fb1521dfc3463d7f386f982fab2950b963671a0",
+  "maven": {
+    "passed": 376,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exit": 0
+  },
+  "capabilities": {
+    "global-unread.v1": true,
+    "password-change.v1": true,
+    "inbox.v1": true,
+    "read-cursor.v1": true,
+    "read-receipt.v1": false,
+    "session-management.v1": true,
+    "work-classification.v1": true,
+    "chat-archive.v1": true
+  },
+  "profile": "serving-candidate",
+  "postgres": "16.16",
+  "database": "nexa_day7_android_disposable",
+  "projects": {
+    "serv01": {
+      "project": "nexa-day7-p0serv-af11a5cd1bff",
+      "runtimeImage": "eclipse-temurin:21-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c",
+      "mountedJarVerified": [
+        "app",
+        "replica",
+        "legacy"
+      ]
+    },
+    "lab01": {
+      "project": "nexa-day7-p0lab-88cfe0412425",
+      "runtimeImage": "eclipse-temurin:21-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c",
+      "mountedJarVerified": [
+        "app",
+        "replica",
+        "legacy"
+      ]
+    },
+    "p101": {
+      "project": "nexa-day7-p0serv-131a847727ac",
+      "runtimeImage": "eclipse-temurin:21-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c",
+      "mountedJarVerified": [
+        "app",
+        "replica",
+        "legacy"
+      ]
+    },
+    "proof01": {
+      "project": "nexa-day7-p0serv-027bc29dbeaa",
+      "runtimeImage": "eclipse-temurin:21-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c",
+      "mountedJarVerified": [
+        "app",
+        "replica",
+        "legacy"
+      ]
+    }
+  },
+  "logDigests": {
+    "pol-serv01-start.log": "20f9123fef3ff0a755b8ef7e2e6272804d8ebba67c64a5d65853cc7325616a55",
+    "pol-serv01-serving_probe.log": "44688b24b0dbcc89fc246229d4fd30173186c386ca7e2a300e688a02a6f252d1",
+    "pol-serv01-friend_policy.log": "ae27c99b4518a564002405035d3d2e85bd850ceb594b939a15c356aea7c67e3a",
+    "pol-serv01-avatar_envelopes.log": "90b387cd8e030b4eef5c6ab1313b7d2dacab9f3d88be91a40adbf6bef42166f6",
+    "pol-serv01-upgrade.log": "3d011ebb96201fe6de08bcd8bdb64c8833abd72659d158323e6636798d154f3d",
+    "pol-serv01-orders.log": "148e175a9e0b979859693bf07faa4d542c76e527d278e35c5bf69105338ea059",
+    "pol-lab01-start.log": "491448dbcd6036722d9a2d4b3441a434abbfa0e6521d9c34a391f49f2a7ea417",
+    "pol-lab01-probe.log": "50b83ce23aadc486f4ce1b862059ab76474a744e27d9cd135572213cd4e49bad",
+    "pol-lab01-budget_race.log": "01a1ba9e22a85264f84e0e118ea146c5418ef17b8f66a1ae24db9fd74d94158d",
+    "pol-p101-start.log": "aef24e29a9a04da53e84a1c597972bacab783fd5175a54144a189a1cb0cc5a28",
+    "pol-p101-vectors.log": "661d6b2fb75024f3438d186ba753cf87b237d3766ad4c94f678cec000132346c",
+    "pol-p101-restart.log": "5d9358f208f2d889a575df2fe254a5adfa6993af3ea499c257b29965c5876105",
+    "pol-p101-authority.log": "23ca1d7d3e24a2576143679223b65745dc70672a8dfa1cf774ea66f63d7bcaab",
+    "pol-p101-lineage.log": "3a3238c1938eeb7eec5e2278ef109b81a01d51c31a375b74ad49e1a4b69dad58",
+    "pol-p101-bounds.log": "483502b22a27e3b332653410381fd0c8acc061463f753ee162d9a3bdcf6ea0b5",
+    "pol-p101-before.log": "942eb641a9ea42debc9a07d02dfd6716da5b5af62f45ab500f477569f9484f01",
+    "pol-p101-internal.log": "dc4f2236335ca7fd3ddcb407287baed5c188e203ef36af0b59665a975f1a903a",
+    "pol-p101-after.log": "8f7273c9cafdc9b0a6b2134ce26e183024fb8e154fb7cd8a87dabb5c807af47f",
+    "pol-proof01-start.log": "830f011f04d0a4a9e5fca9ed8a132841f921f643d1afdba459f5b9070b2716a5",
+    "pol-proof01-badge.log": "6180efbbcb1b4d9e2bb06a930ab7ac59d3f386d68b340e0e6e98795fbafa364f",
+    "pol-proof01-password.log": "90e46c7cf8bbaab87234f1a6dfef3ae84bd7bf4e328dc99b01cbe8b5f966ec4b",
+    "pol-proof01-durable.log": "a719c08c53ec6cdd38415e56d143f6d3688b581828344f40c994aa9681c5ac2e",
+    "pol-tv2.log": "acafe87e7e29d64554b280e471c4798b407ebdd17a3c9e00cb17466f53d6cc80",
+    "Verify.log": "1ad18244a4e18df43ad6aa1c71635633e0d2433ec4884f0595fbc3a4c4c2fe6e",
+    "SOURCE.sha256": "271fa2c2acc61eb9d5c789fdc11522e0456a7efa7cbe02f7c046085e7421ccd9",
+    "pol-image.log": "af89c0808eb55d04fab69b705378492324b92107a4aa07bb8f356aa935fd61dd",
+    "pol-serv01-first-privacy-rejection.log": "3451f65ade33aeb3001b6fc4b8b07902cbdf2ea58d2a8af88eb0935fb8b4e4a3",
+    "pol-proof01-helper-error.log": "11880e48ee34ed6b6c2ebe31368c48159555e647679f0db84dfd116d19c5f8a0"
+  },
+  "checks": {
+    "pol-serv01-serving_probe.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS real HTTPS A/B/C, WSS v2, timestamp, preview",
+      "PASS two-node first observed prefix",
+      "PASS UNREAD=1 and v3.1 projection",
+      "PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2",
+      "PASS privileged paths denied",
+      "PASS credential-bound operator metrics on both replicas",
+      "PASS avatar boundary, decoding and version rollback",
+      "PASS avatar privacy and profile",
+      "PASS DIRECT owner budget across replicas, 201/429 and 200 replay",
+      "PASS DIRECT attachment-only identity and complete download 9000016",
+      "PASS DIRECT block, concealment and stopped download",
+      "PASS shared limiter recovery, logout and session revocation",
+      "PASS internal readiness 204 503 204"
+    ],
+    "pol-serv01-friend_policy.log": [
+      "PASS forced failure rolled back accepted state and policies",
+      "PASS concurrent accept, duplicate, OPEN and exactly two directions",
+      "PASS two-way ACK LIVE HISTORY and outsider denial",
+      "PASS bilateral retirement and fresh explicit OPEN",
+      "PASS accept and block deny both directions"
+    ],
+    "pol-serv01-avatar_envelopes.log": [
+      "PASS exact envelopes and normalized digest on replica",
+      "PASS storage rollback, malformed, transport ceiling, restart, revoked upload"
+    ],
+    "pol-serv01-upgrade.log": [
+      "PASS restored DIRECT media chunks, checksum and linkage",
+      "PASS restore, failed upgrade rollback, lock timeout, repeat apply, message and visibility digest",
+      "PASS clone session and refresh credential retirement"
+    ],
+    "pol-serv01-orders.log": [
+      "PASS populated V401 to V402 preserved revisions",
+      "PASS rollback, recovery, repeat validation premiumFirst=true",
+      "PASS populated V401 to V402 preserved revisions",
+      "PASS rollback, recovery, repeat validation premiumFirst=false",
+      "PASS populated digest both orders"
+    ],
+    "pol-lab01-probe.log": [
+      "PASS real HTTPS A/B/C, WSS v2, timestamp, preview",
+      "PASS two-node first observed prefix",
+      "PASS UNREAD=1 and v3.1 projection",
+      "PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2",
+      "PASS recipient ACK and authorized sender history",
+      "PASS negotiated WSS replay across replicas",
+      "PASS concealed self-reference and changed authorized parent conflict",
+      "PASS reply + scoped reaction DIRECT_VISIBLE",
+      "PASS fenced snapshot identity and quote",
+      "PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial",
+      "PASS concealed self-reference and changed authorized parent conflict",
+      "PASS reply + scoped reaction SELF_ONLY",
+      "PASS fenced snapshot identity and quote",
+      "PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial",
+      "PASS GROUP upload/retry/settle/download",
+      "PASS caption sentinel, eight attachments, duplicate and oversize rejection",
+      "PASS ordered GROUP captionless retry and reorder conflict",
+      "PASS concurrent upload retry, pending/committed/capacity rejection, release",
+      "PASS full file bytes 11000016",
+      "PASS PNG JPEG MP4 structure, MIME, hash, expiry, cancellation, concurrent settlement, rollback, cross-account denial",
+      "PASS voice and media after process restart",
+      "PASS cancellation, logout and removal during download plus interrupted upload",
+      "PASS GROUP observed prefix, outsider denial, retirement and fresh period",
+      "PASS retired session rejected across instances",
+      "PASS restored 9 table digests including Flyway lineage on isolated clone",
+      "PASS clone GROUP and VOICE byte checksums with linkage",
+      "PASS populated typed data rejected by migration precondition on restored clone"
+    ],
+    "pol-lab01-budget_race.log": [
+      "PASS active upload limit across two nodes and disconnected client lease release",
+      "PASS repeated coordinated sweeps skip locked row, recover stale lease and preserve linked files"
+    ],
+    "pol-p101-vectors.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS revoked WSS closed",
+      "PASS two replicas"
+    ],
+    "pol-p101-restart.log": [
+      "PASS exact envelopes and normalized digest on replica",
+      "PASS storage rollback, malformed, transport ceiling, restart, revoked upload",
+      "PASS archive and Work after PostgreSQL and API restart"
+    ],
+    "pol-p101-authority.log": [
+      "PASS refresh race",
+      "PASS GROUP both domains and unchanged Inbox",
+      "PASS block boundary PUT",
+      "PASS block boundary DELETE"
+    ],
+    "pol-p101-lineage.log": [
+      "PASS fresh DIRECT after block",
+      "PASS GROUP left including exact operation replay",
+      "PASS GROUP rejoined including exact operation replay"
+    ],
+    "pol-p101-bounds.log": [
+      "PASS stale partition cursor",
+      "PASS signed long ceiling and atomic rollback",
+      "PASS three uniqueness constraints"
+    ],
+    "pol-p101-before.log": [
+      "PASS marked before unfriend"
+    ],
+    "pol-p101-internal.log": [
+      "PASS concurrent password rotation, single winner and retired caller"
+    ],
+    "pol-p101-after.log": [
+      "PASS unfriend both preferences hidden",
+      "PASS refriend both preferences hidden"
+    ],
+    "pol-proof01-badge.log": [
+      "PASS fresh A/B derived disclosure and history without policy seed",
+      "PASS unavailable preference storage returns 503",
+      "PASS two-node first observed prefix",
+      "PASS UNREAD=1 and v3.1 projection",
+      "PASS DIRECT unknown, Work, archive, incoming, unarchive, delivery and read races",
+      "PASS GROUP account isolation, multi-page aggregate and stale cursor",
+      "PASS restart, GROUP fixture leave, rejoin, block and retirement"
+    ],
+    "pol-proof01-password.log": [
+      "PASS revoked issuer and mismatched credential binding",
+      "PASS purpose, wrong credentials, 429, TTL, digest, ownership, session, unchanged, byte limit and expiry",
+      "PASS database failure rolled back proof and account",
+      "PASS WSS retired within ms from race start 8865",
+      "PASS single winner, login race, 72 UTF-8 bytes, refresh/access retirement, replay, preservation and log scan"
+    ],
+    "pol-proof01-durable.log": [
+      "PASS durable proofs across database and app restart, distinct proofs and competing replacements, one winner"
+    ],
+    "tv2": [
+      "Compiled TV2 reference 4ca1d0c4d33844e506212fdb59082940fc025a2f",
+      "PASS pinned TV2 capability and Inbox parsers",
+      "PASS pinned TV2 capability and Inbox parsers",
+      "READ_ADVANCED invalidation parser only=true",
+      "SUMMARY_CHANGED invalidation parser only=true",
+      "DELIVERY_CONFIRMED invalidation parser only=false",
+      "PASS parser gates and duplicate suppression, no official handshake claimed"
+    ]
+  },
+  "migration": "progress raw V20261218_1 + V4 raw V20261219_401 + V20261221_402. Lab adds premium_lab_history 10 migrations including canonical V20261219_2 and caption V20261220_1. Clone-only v4_candidate_history with baseline 0.",
+  "initialHarnessFailures": [
+    "Vector privacy scan rejected capability name. Exact boolean registry validated separately.",
+    "Password-only entry referenced a badge-only default. Corrected helper and reran."
+  ]
+}

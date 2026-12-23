@@ -1,0 +1,811 @@
+{
+  "source": "a4e430db1483d89e4a4fb81d06fafb009221fb86",
+  "runtime": "ee2c7e39707a6a5af81aa8de0c1831f2391e0d97",
+  "apkSource": "ae7243bcb9e9893be30d02e7093a5ecf577a5d39",
+  "runs": {
+    "native07verify": {
+      "Suite": "Verify",
+      "Head": "a941e818e2109dc9f58903fbc597802f77f52bb1",
+      "DatabaseVersion": "16.16",
+      "Tests": 417,
+      "Pass": 416,
+      "Fail": 1,
+      "Error": 0,
+      "Skipped": 0,
+      "ExitCode": 1,
+      "Status": "FAIL",
+      "StartedUtc": "2026-12-21T04:07:03.2222333Z",
+      "FinishedUtc": "2026-12-21T04:14:03.4353735Z",
+      "nonPassing": [
+        "com.nexa.chat.backend.auth.AccountChallengesPostgresTest.recoveryRace:failure"
+      ]
+    },
+    "native07second": {
+      "Suite": "Verify",
+      "Head": "17dd0707d4eceb85e6ea8d58b02edd911a9b3b98",
+      "DatabaseVersion": "16.16",
+      "Tests": 417,
+      "Pass": 416,
+      "Fail": 1,
+      "Error": 0,
+      "Skipped": 0,
+      "ExitCode": 1,
+      "Status": "FAIL",
+      "StartedUtc": "2026-12-21T04:19:36.5445010Z",
+      "FinishedUtc": "2026-12-21T04:26:07.9544591Z",
+      "nonPassing": [
+        "com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.revocationWaitingDuringPersistencePreventsResponseAndKeepsCommittedRow:failure"
+      ]
+    },
+    "native07alone": {
+      "Suite": "Verify",
+      "Head": "c57db76c571eede42874eff479d76b10677492a5",
+      "DatabaseVersion": "16.16",
+      "Tests": 417,
+      "Pass": 416,
+      "Fail": 1,
+      "Error": 0,
+      "Skipped": 0,
+      "ExitCode": 1,
+      "Status": "FAIL",
+      "StartedUtc": "2026-12-21T04:31:46.4505481Z",
+      "FinishedUtc": "2026-12-21T04:38:11.9944951Z",
+      "nonPassing": [
+        "com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.multiNodeBlockRetiresRemoteSubscription:failure"
+      ]
+    },
+    "focused": {
+      "Suite": "Stability",
+      "Head": "a4e430db1483d89e4a4fb81d06fafb009221fb86",
+      "DatabaseVersion": "16.16",
+      "Tests": 29,
+      "Pass": 28,
+      "Fail": 1,
+      "Error": 0,
+      "Skipped": 0,
+      "ExitCode": 1,
+      "Status": "FAIL",
+      "StartedUtc": "2026-12-21T05:29:29.7708129Z",
+      "FinishedUtc": "2026-12-21T05:30:28.9484217Z",
+      "nonPassing": [
+        "com.nexa.chat.backend.auth.AccountChallengesPostgresTest.encryptedIntakeSurvivesRestartAndCompetingWorkers:failure"
+      ]
+    },
+    "clean1": {
+      "Suite": "Verify",
+      "Head": "a4e430db1483d89e4a4fb81d06fafb009221fb86",
+      "DatabaseVersion": "16.16",
+      "Tests": 420,
+      "Pass": 419,
+      "Fail": 1,
+      "Error": 0,
+      "Skipped": 0,
+      "ExitCode": 1,
+      "Status": "FAIL",
+      "StartedUtc": "2026-12-21T05:30:42.5638506Z",
+      "FinishedUtc": "2026-12-21T05:38:38.0047901Z",
+      "nonPassing": [
+        "com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.atomicGroupUploads(Path):failure"
+      ]
+    },
+    "clean2": {
+      "Suite": "Verify",
+      "Head": "a4e430db1483d89e4a4fb81d06fafb009221fb86",
+      "DatabaseVersion": "16.16",
+      "Tests": 420,
+      "Pass": 419,
+      "Fail": 1,
+      "Error": 0,
+      "Skipped": 0,
+      "ExitCode": 1,
+      "Status": "FAIL",
+      "StartedUtc": "2026-12-21T05:38:52.7084307Z",
+      "FinishedUtc": "2026-12-21T05:47:13.1666781Z",
+      "nonPassing": [
+        "com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.multiNodeBlockRetiresRemoteSubscription:failure"
+      ]
+    },
+    "clean3": {
+      "Suite": "Verify",
+      "Head": "a4e430db1483d89e4a4fb81d06fafb009221fb86",
+      "DatabaseVersion": "16.16",
+      "Tests": 420,
+      "Pass": 418,
+      "Fail": 2,
+      "Error": 0,
+      "Skipped": 0,
+      "ExitCode": 1,
+      "Status": "FAIL",
+      "StartedUtc": "2026-12-21T05:47:25.7489200Z",
+      "FinishedUtc": "2026-12-21T05:54:23.4763762Z",
+      "nonPassing": [
+        "com.nexa.chat.backend.auth.AccountChallengesPostgresTest.durablePrivateDispatch:failure",
+        "com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.settlementRollbackAndConcurrentReuse:failure"
+      ]
+    }
+  },
+  "time": {
+    "hostclock.tsv": {
+      "samples": 240,
+      "columns": [
+        {
+          "min": 106,
+          "backwards": 0,
+          "max": 112
+        },
+        {
+          "min": 105877000,
+          "backwards": 0,
+          "max": 112039100
+        }
+      ]
+    },
+    "vmclock.tsv": {
+      "samples": 12000,
+      "columns": [
+        {
+          "min": 21644400,
+          "backwards": 0,
+          "max": 161024400
+        },
+        {
+          "min": 21645000,
+          "backwards": 0,
+          "max": 161024100
+        },
+        {
+          "min": -7109568118,
+          "backwards": 260,
+          "max": 5906089144
+        },
+        {
+          "min": 100114614,
+          "backwards": 0,
+          "max": 112041470
+        }
+      ]
+    },
+    "clock1.json": {
+      "samples": 48,
+      "issues": [
+        [
+          8,
+          "offset discontinuity"
+        ],
+        [
+          10,
+          "database reversal"
+        ],
+        [
+          10,
+          "offset discontinuity"
+        ],
+        [
+          24,
+          "offset discontinuity"
+        ],
+        [
+          26,
+          "database reversal"
+        ],
+        [
+          26,
+          "offset discontinuity"
+        ],
+        [
+          40,
+          "offset discontinuity"
+        ],
+        [
+          43,
+          "database reversal"
+        ],
+        [
+          43,
+          "offset discontinuity"
+        ]
+      ],
+      "backward_us": [
+        -5657387,
+        -5681748,
+        -5719930
+      ]
+    },
+    "clock2.json": {
+      "samples": 48,
+      "issues": [
+        [
+          11,
+          "offset discontinuity"
+        ],
+        [
+          13,
+          "database reversal"
+        ],
+        [
+          13,
+          "offset discontinuity"
+        ],
+        [
+          39,
+          "offset discontinuity"
+        ],
+        [
+          41,
+          "database reversal"
+        ],
+        [
+          41,
+          "offset discontinuity"
+        ]
+      ],
+      "backward_us": [
+        -5664641,
+        -5722132
+      ]
+    }
+  },
+  "probes": {
+    "av1-net": [
+      0
+    ],
+    "av1-prepare": [
+      0
+    ],
+    "av1-finalRemove": [
+      0
+    ],
+    "av1-finalGroupLogout": [
+      1
+    ],
+    "av1-finalRelay": [
+      0
+    ],
+    "av2-net": [
+      0
+    ],
+    "av2-prepare": [
+      0
+    ],
+    "av2-finalRemove": [
+      0
+    ],
+    "av2-finalGroupLogout": [
+      0
+    ],
+    "av2-finalRelay": [
+      1
+    ],
+    "cross": [
+      0
+    ],
+    "requests": [
+      1
+    ],
+    "premium": [
+      0
+    ],
+    "qr": [
+      0
+    ],
+    "media": [
+      0
+    ],
+    "c1-send": [
+      0
+    ],
+    "c1-close": [
+      0
+    ],
+    "c1-revoke": [
+      0
+    ],
+    "c1-media": [
+      0
+    ],
+    "vectors": [
+      0
+    ],
+    "clock": [
+      0
+    ],
+    "std1-boundary": [
+      0
+    ],
+    "std1-bridge": [
+      0
+    ],
+    "std1-turn": [
+      0
+    ],
+    "std1-outage": [
+      1
+    ],
+    "proof": [
+      0
+    ],
+    "restore": [
+      0
+    ],
+    "prepareStd": [
+      0
+    ],
+    "std2-boundary": [
+      0
+    ],
+    "std2-bridge": [
+      0
+    ],
+    "std2-turn": [
+      0
+    ],
+    "std2-outage": [
+      0
+    ],
+    "three": [
+      0
+    ],
+    "requestsRest": [
+      0
+    ],
+    "timing": [
+      0
+    ],
+    "invitation": [
+      0
+    ]
+  },
+  "localSha256": {
+    "native07verify/TEST-com.nexa.chat.backend.auth.AccessTokensTest.xml": "cb710eb173b7921b09504a39c187a09d1e207e141aca3a2121c9f9f8affc4e41",
+    "native07verify/TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": "82e724ab713832afa5208ced8103674da61c5799a940e2deacb6df1b5c9301ae",
+    "native07verify/TEST-com.nexa.chat.backend.auth.AccountPasswordCheckTest.xml": "45ddec69a7e173020e4ebeda2b87a79b1f65dbddebbc8b3ddab6395ab8fe2dee",
+    "native07verify/TEST-com.nexa.chat.backend.auth.AuthRestContractTest.xml": "a022f13502dd5da927c7e4aa787faeb6189666c841f8cbc5976d52e982b2ff33",
+    "native07verify/TEST-com.nexa.chat.backend.auth.AuthRestUnavailableTest.xml": "4c95468c87f657ade249c4497455c6a35ac96001f28d5861bed6b39fab70a779",
+    "native07verify/TEST-com.nexa.chat.backend.auth.AvatarMultipartTest.xml": "61cfa589b04818357ad42fd4a82aee1d7b452e002831091e3a5e0b83e2767790",
+    "native07verify/TEST-com.nexa.chat.backend.auth.PasswordVerificationTest.xml": "158fe55bfce3a877970f26c160d0d18539ec60a69b67425197ea0002a098ef4f",
+    "native07verify/TEST-com.nexa.chat.backend.auth.PostgresAuthCandidateTest.xml": "aec48f997e3e91604df6dd24cb972a25feca08a3c89f730ede7d1a63d114f8ba",
+    "native07verify/TEST-com.nexa.chat.backend.auth.SessionLifecycleTest.xml": "d6ad6cef57aa6f1e4de712abc8850c8d1e5b610f49e17e26e51ea85959ca8088",
+    "native07verify/TEST-com.nexa.chat.backend.groups.CommittedGroupAckTest.xml": "84b9fd6365740f9eead88c443d277d13aa70c3d1e5749f10961f95c4a9a9ebdb",
+    "native07verify/TEST-com.nexa.chat.backend.groups.GroupClosureTest.xml": "71740b3393a9574baa3fb0082f7f28a9750e1fe30661504e8cadc1c188b8c692",
+    "native07verify/TEST-com.nexa.chat.backend.groups.GroupPostgresTest.xml": "fcbde5d09c7a9b7e920deb07953315a681553810fe1c8b1181b0186c868e60f0",
+    "native07verify/TEST-com.nexa.chat.backend.groups.GroupResourceJwtTest.xml": "6c643372e3718c6ad2dd266a56622b1989dc06e32c8b0c0733bfc8661e1d4998",
+    "native07verify/TEST-com.nexa.chat.backend.groups.GroupServiceTest.xml": "3b06d6f99568f434ec6ff227e5b90d6faed76cff0c8cfd65970ad9adf54dbd7d",
+    "native07verify/TEST-com.nexa.chat.backend.media.LocalMediaStagingTest.xml": "cb06454dcae85707eff954323fce8c3b70d3b574a3d08281412032dca1f0ee8b",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": "29bb70739641a8e68964daf0adba2d2af504930a2ed2ebf4485ca7980a189d50",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.ContactsHttpPostgresTest.xml": "1b03c4cc0a6e036f304a37ac085b4800f4c1162c746d62ccff0e25a187e20994",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest.xml": "720b1a8f92640d412bb1383e551f7fc8eda5f8366a9565a973b4ff31c84bbb91",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.Day8FeatureFlagTest.xml": "85cf03b7ef62da88622889cbef01088d2c920f2d79ea221d390d50317250d634",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.DirectAttachmentFingerprintProposalTest.xml": "9891d8ab483b0c414f51c43eb9d4748dedb797db9f6e4a9d8822a4a8a14b8cb7",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml": "fffe95c638eec052d4db49fca25b108244ac720c61cb4fd4558f21693c9bb032",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.DirectMessagingControllerTest.xml": "f87e3dbc8b56e7cad4f50a01aab8ac9bd78690ccb3c52a3b3f1fba6287ed430c",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.DirectPostgresTest.xml": "f2affc71b2cf5c69091c36e3468f6a463a1ce97232be2dff03750c107720fdd8",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest.xml": "da139cedd4ac5a0f063c14adf0702681463ae56dc8255e74c0be7f1fc7b641a1",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": "4229b76f335bd93de623b0302783ce583c15f64c9c058c41d80dbdd14b03d45a",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.DirectRestCursorTest.xml": "5ece2721469cca80bb46445a7bd1038aa6ec16a83d6b576a3cafc3bfc924d330",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest.xml": "64e478e6bad98cc955a836b5cc4a72f7babe6def36049b9e0ebef11d0428f123",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.DirectRestRegistrationTest.xml": "d51949375e885a5094c6054d4ea346624ae341347462817b0b187fb13b06299b",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml": "998180050b54cd2956df5b7daeaff88c8f82443d96ef3d690a82cdc924683317",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml": "5538123adf5d35193d21190e7247e4b44d85be6b6a7d9d20ba6c2e5c4b6daa14",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.LeaseWindowTest.xml": "da6688ee1a540e4074285e88b21e183cca3391d23d64f68775df3222267d4ee6",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest.xml": "df0620b31b089281d9ee4195e4a80abdfb34da4c589fb066158bf8a3bc2d0557",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.PackageCallsTest.xml": "ab59a6d13379efb3698a37cfb252fe33e3237595745c7f5fc79b0906c40dea40",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest.xml": "e924659550d61d4137ba13c8bcec907c6a188e8b1b04a07a829464ba19d7194b",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest.xml": "5cdacad1edf7cb06ff866720fc73ca416cfe3e3ffa3ae9c63412bee9873a7762",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.ServingSignalTest.xml": "efe85a45548906e315b6181ec1f09de6e9800aa2a08dab16bfd5a695b2c35982",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.TranslationProviderTest.xml": "cfb1a857ac7233d27854178ea74ee8c5b0cfe910375e1c7ed6ad3af9b80111eb",
+    "native07verify/TEST-com.nexa.chat.backend.messaging.TurnLeaseTest.xml": "cf89b8a5651197fc6dd3a4024f69b8ca5c493c46bcf871a3492cb011b758cd23",
+    "native07verify/TEST-com.nexa.chat.backend.privacy.IdentityCodeTest.xml": "d348eff1810ee1dc1269e082cdb20c10b7b962e5ec7fb44c7d0a83709b5c1bbb",
+    "native07verify/TEST-com.nexa.chat.backend.privacy.MessageRequestsTest.xml": "1eb5969127649f74334223e7323f16cf2d3985ff7f32d3fb8a42126e50abe071",
+    "native07verify/TEST-com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest.xml": "37e1d7492e6e8af5399871b797f2bbdfb2f6ad1f47addff206ada5f80f4094e4",
+    "native07verify/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest.xml": "26199b1bd2399a1b0adad918835b46c02be2bcdc3e6e714eaa5b517d9d80f29f",
+    "native07verify/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityTest.xml": "a4b6ab031f1826087b3ed733e806f9ed2b41f8fba48eabbf024857bc83c53272",
+    "native07verify/TEST-com.nexa.chat.backend.privacy.RelationshipPrivacyTest.xml": "a865b249e1a8e4207138adc95897c199bcf9d118e92a5e1fcaca52d0f988abe3",
+    "native07verify/Verify.result.json": "713fb92e20b30726818ede623bffbfd775486cb1ad48f200ece1a258b1955f40",
+    "native07verify/Verify.log": "1fc392c4e680ae8fd96ead68e467d5d3c3303e818f3437a166faca55f53eebb5",
+    "native07verify/Verify.command": "e2c570110b26f371470ffd273c22a6045fd8bf973acdb0ff6b6928d6752967c6",
+    "native07verify/SOURCE.sha256": "4a4a4052250c69bb65b57caea6c6840eaab8561d7e6f6cf2a8cf503aff54969f",
+    "native07second/TEST-com.nexa.chat.backend.auth.AccessTokensTest.xml": "957133377855e40ade19f01c06813c42feb45b59a2b869f72473de2bec8f4f9b",
+    "native07second/TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": "43b7cf9abfd3c0fcaf82d4b7a393c70d315dd1e810b4ec863f7b0964758e440e",
+    "native07second/TEST-com.nexa.chat.backend.auth.AccountPasswordCheckTest.xml": "c86f2122e5fef3d224296d4a616d1077252cd46e6a44befb76191ebc52f7e309",
+    "native07second/TEST-com.nexa.chat.backend.auth.AuthRestContractTest.xml": "a3d55cf1da99c8c0a8b1a31a4f47d7bf00829eff0c009800230fe944ffabcb15",
+    "native07second/TEST-com.nexa.chat.backend.auth.AuthRestUnavailableTest.xml": "b16d1adcc38589ff21736ddb988241c6d3157a370224391d312efd5db0ee9ecf",
+    "native07second/TEST-com.nexa.chat.backend.auth.AvatarMultipartTest.xml": "5e1561c02f14584d5929740d0139e8f1431decc9fc531d8092ef27c6fecda15a",
+    "native07second/TEST-com.nexa.chat.backend.auth.PasswordVerificationTest.xml": "8859cac4867092d3b658aa7cb7f27a2904fdc50e8832cad50b33c36819657bfa",
+    "native07second/TEST-com.nexa.chat.backend.auth.PostgresAuthCandidateTest.xml": "827fcea1f0e7e539a4b2413c04cf9dda562e3f8576aa08fb66e23173d386ae5e",
+    "native07second/TEST-com.nexa.chat.backend.auth.SessionLifecycleTest.xml": "fd939ce5037aedb18527ba697755f3c9de905f8b80d9c565524b84237b9e9fec",
+    "native07second/TEST-com.nexa.chat.backend.groups.CommittedGroupAckTest.xml": "a800574998228fe5519dba34077dec400f044047bb88d7e66472845f28ed4635",
+    "native07second/TEST-com.nexa.chat.backend.groups.GroupClosureTest.xml": "91dc4e0abed735b3206a0de94083a772daea33ae4dda2bcd24579441454eced0",
+    "native07second/TEST-com.nexa.chat.backend.groups.GroupPostgresTest.xml": "cb49272ea52ed2ea6e3101b71027f112abfb5b53d73f0c6854af85ce80dec3cd",
+    "native07second/TEST-com.nexa.chat.backend.groups.GroupResourceJwtTest.xml": "112eccc12264bd40a443cb8bb68abded9059c22bf5f1fb9750ea232684851ec5",
+    "native07second/TEST-com.nexa.chat.backend.groups.GroupServiceTest.xml": "c9e84a35d4811545a2a6e009ee4ca779e036d0dec0195d4dd1ded2bd6c5b0e73",
+    "native07second/TEST-com.nexa.chat.backend.media.LocalMediaStagingTest.xml": "be4a738e5946c2d387889363b602901960604b8519292aa824e3728dc279c029",
+    "native07second/TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": "afe8cb37da3775eb8b9ddeaa3bd437f3aa361f6f52af21b50aa2411b57001958",
+    "native07second/TEST-com.nexa.chat.backend.messaging.ContactsHttpPostgresTest.xml": "70146e11edb23d647b442c72050791342c3f3aa3c392a5eb7fb24df767c0c312",
+    "native07second/TEST-com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest.xml": "4f740490996467f7aa8a1c97a966abdf7896d591f5adcd190e6275206f86f31a",
+    "native07second/TEST-com.nexa.chat.backend.messaging.Day8FeatureFlagTest.xml": "7db73d236b73f9a5a6b668b6f9a1229e7437d2e7e0f12da68c6d03555c8045d7",
+    "native07second/TEST-com.nexa.chat.backend.messaging.DirectAttachmentFingerprintProposalTest.xml": "199a97acd603a89203328a9386054e4091d4e3fe8312909b36747d6a6ddfb9f5",
+    "native07second/TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml": "78c042a2ca22733bd14b52c501ea4867fc56a6dd5adc0cf6d5db928771cede05",
+    "native07second/TEST-com.nexa.chat.backend.messaging.DirectMessagingControllerTest.xml": "3b9a14da8a6d681e47e4464bec5b6e3e869aab7c5257cf9af08f376f36316951",
+    "native07second/TEST-com.nexa.chat.backend.messaging.DirectPostgresTest.xml": "36892d16584414d32564408dbe8dd7cc3d1bae53bb311933e7202053ee55bfdb",
+    "native07second/TEST-com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest.xml": "c60e2ba975b788b1c9209ec2414bdf6446c6c6f7115b449031cd9591428ad4ab",
+    "native07second/TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": "26c77c1b2a064a2c09c69a7c86799222c38b0c82ca6927c3a58574bd195974d8",
+    "native07second/TEST-com.nexa.chat.backend.messaging.DirectRestCursorTest.xml": "80aa4746772f7197eaa5fc0f74001c4e48515ea5280d36bdb005ddbc5fe81d2d",
+    "native07second/TEST-com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest.xml": "d6727a3f1969236e96b2cc7ffd243a99082ae516b4727a9573723b65a2aa8ef0",
+    "native07second/TEST-com.nexa.chat.backend.messaging.DirectRestRegistrationTest.xml": "fc67b49f7ce120d411001b6a0d339b373e6025f062fdf79c3788a01a8203e4ca",
+    "native07second/TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml": "33c48b159b45164f53fcf0a44d5e2f0f2d7c372053337f94135751ebf2a342a1",
+    "native07second/TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml": "ab176332cdfed6269f8ec2a2d65bd2bfd51375d74b33137cab5b233d80cc8aa4",
+    "native07second/TEST-com.nexa.chat.backend.messaging.LeaseWindowTest.xml": "4cbcf60ec56c747237c77cd87fbb77217520a14110787d49c2800b89226148bc",
+    "native07second/TEST-com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest.xml": "e52648a5fd2abe832f2c04ccad039371a889012441473e39309d140e49df03d9",
+    "native07second/TEST-com.nexa.chat.backend.messaging.PackageCallsTest.xml": "4d2c481eedc6d53245ae4fd787e990b25984b8c089793de50804a98ad3dbdc08",
+    "native07second/TEST-com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest.xml": "64a95a6ee83eaf5c04d65b8cf98bbd4ae5e4daa6911dd0daab01403a68a2cc26",
+    "native07second/TEST-com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest.xml": "0b7cc2e28c1e497136835a3cc0cce87f7e7ef0329a25482c281cfb357b43a5a6",
+    "native07second/TEST-com.nexa.chat.backend.messaging.ServingSignalTest.xml": "1b7f2e829af22e6020158eea50a70473f41f5774fd951d48d01d1dde46c88ac3",
+    "native07second/TEST-com.nexa.chat.backend.messaging.TranslationProviderTest.xml": "d9da3981f60767b410fd4b929f21d94595dc2c1830e6b048955d61202b963242",
+    "native07second/TEST-com.nexa.chat.backend.messaging.TurnLeaseTest.xml": "d3b51789915a3ca1cff6ca176e783a9b8574241374cb4b18fa83c12db7c6823e",
+    "native07second/TEST-com.nexa.chat.backend.privacy.IdentityCodeTest.xml": "16467509ac48e9f93335ea9be9d1e618453d33740ff4f3db72bc4db23aea6d07",
+    "native07second/TEST-com.nexa.chat.backend.privacy.MessageRequestsTest.xml": "3dabf7b5a84baf17cacaefb7857715bd110d4b2941ea84df7b10655c5ba63b75",
+    "native07second/TEST-com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest.xml": "a921541d35b7f847b7d14cb2a5e7205e0a6159f51ce6ff03fafa05d9e09ba046",
+    "native07second/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest.xml": "69f461d46cbc9f263fa2e6b42f46ef6fd54c2d2c300ceb5192660bc9595c22eb",
+    "native07second/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityTest.xml": "d7c3be433a895e12ca3c6f65879c79f7009aec820b36db95c2a75819709abe37",
+    "native07second/TEST-com.nexa.chat.backend.privacy.RelationshipPrivacyTest.xml": "bb53273e6261f236093db7f8ecda7508857ff9c1fdb2188114071eef369ff96d",
+    "native07second/Verify.result.json": "3634ed8ba3df2d5210949bb4a6789c3460241d7b7332aa83d8290e8714fbdeee",
+    "native07second/Verify.log": "5c1c7bde2ee560d7840e34f425e5eee671a78956917cbbc4b33f5273ff381cbc",
+    "native07second/Verify.command": "a4786af58c778a60da6d2edba0cb799f41eee7f9f53fe8eed2985918b10bf8ab",
+    "native07second/SOURCE.sha256": "4a4a4052250c69bb65b57caea6c6840eaab8561d7e6f6cf2a8cf503aff54969f",
+    "native07alone/TEST-com.nexa.chat.backend.auth.AccessTokensTest.xml": "968d3440813ecd72f1b59f792d4d43f6957d057085868b89cae600b57c33ac2d",
+    "native07alone/TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": "ca062a73ade80a7e12c18f383184db9237099c56d932bb8f32297cb2975db29b",
+    "native07alone/TEST-com.nexa.chat.backend.auth.AccountPasswordCheckTest.xml": "38af1f2eb9a956da7d154dfc8c74c8b7f5531439f1964a5dc2dbbcad03485482",
+    "native07alone/TEST-com.nexa.chat.backend.auth.AuthRestContractTest.xml": "f793784d4e8c0508d614ff1cb731e993fc3140b660211ca0cf98e818f2834c1b",
+    "native07alone/TEST-com.nexa.chat.backend.auth.AuthRestUnavailableTest.xml": "d0cafa1d6a44936d1694035688e1d1eacd09ac38468f557c27f23603d0167790",
+    "native07alone/TEST-com.nexa.chat.backend.auth.AvatarMultipartTest.xml": "b6a5e3f214320322aa07126fc6b82413fe6cea7c50290197cee22f4246f52ae6",
+    "native07alone/TEST-com.nexa.chat.backend.auth.PasswordVerificationTest.xml": "66966c881538643f8f8a7b3667468c9f8fdc24e180eb1f55fed8c27cdb045c5c",
+    "native07alone/TEST-com.nexa.chat.backend.auth.PostgresAuthCandidateTest.xml": "6567506e95a8c4d915dabd2b2673f43277204345aa5de68b0f770b560b835633",
+    "native07alone/TEST-com.nexa.chat.backend.auth.SessionLifecycleTest.xml": "b0eb9676154a97906622800edfd06249b51b0c8862eaae1efcfea8eebbecfbdd",
+    "native07alone/TEST-com.nexa.chat.backend.groups.CommittedGroupAckTest.xml": "d41ebc274f40298a113edff3320d5e9ac399d3f12a9607e1d0c6f11c619e953a",
+    "native07alone/TEST-com.nexa.chat.backend.groups.GroupClosureTest.xml": "4ba45f590edc484fe1e5513abb604d72bff9cd5311e500f7b215316db987d01b",
+    "native07alone/TEST-com.nexa.chat.backend.groups.GroupPostgresTest.xml": "83b960b263f736ff9eda1d743a9ddd0484d08fd2f7fa64c4e69ab9a7010c595d",
+    "native07alone/TEST-com.nexa.chat.backend.groups.GroupResourceJwtTest.xml": "7b3a2bdf1c8eb43b2ade02cc02e7d1fa352a5925f5b16427584ea26557523cde",
+    "native07alone/TEST-com.nexa.chat.backend.groups.GroupServiceTest.xml": "a6472a6bbe2b062ee9f7666990488eb81c5242d03648cbfbbc47ed7b04e86c27",
+    "native07alone/TEST-com.nexa.chat.backend.media.LocalMediaStagingTest.xml": "60408e0033069f1f8ae5847dc1add395710d6e2865cdd3be10aefd4db712ee11",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": "05b00537c6d924d1361df7f30322222353046652ffeebb603a858a2dbf3999e1",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.ContactsHttpPostgresTest.xml": "beff8661c119a148d99f1e47c41bf48c3494a43ac773ee49b735a1b054e5eeb8",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest.xml": "0b691b9b504f463c5f150cedb974332bed75ca642dddbf9be9e1dbd2f058779b",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.Day8FeatureFlagTest.xml": "481531f1b0db86bc4b99178fc673d0328321f1c65c6854882c649b88c9576f64",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.DirectAttachmentFingerprintProposalTest.xml": "7603bee9d3b73774a1454ef21d85ea0d6430e8e3afb3531d31567e52d6590c58",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml": "de22ad4fa3fee040dd0c36286ef69cbfc04c6fc955792416d89ed8b01ced1f85",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.DirectMessagingControllerTest.xml": "db0b38ec0e566cdba033ae2faa1e8cd3c6fcae4a6f63308f9c8131a3e7c9ea12",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.DirectPostgresTest.xml": "802c302758187551eb5e8ff4c342c69ba6cfb33b243fc6eefb31e681c1571c43",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest.xml": "0f9384b06d558809cf7b1da36929209abd1caf2aff94436d53d879d1fe0f1ae0",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": "6cb06174c31917d58a41b3d3ea147ce8a79fe6aff268b5d6331178b75b7cc2ec",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.DirectRestCursorTest.xml": "ab3c87195e828426a0dc59d7570548257f1f29e949effe103845bef920b48b70",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest.xml": "b6d5701b3d0e04cd40b7c414a2c198beeb42c4cb172b89c57ad3c662c08bd095",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.DirectRestRegistrationTest.xml": "b60d8a9ed1bb349f7ed7da13ea27bc30e28e80041373446b2fe5773277c741ef",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml": "585f2a8ecfe7928c73c0dc252d9b733b71dd9cf43cd51838498994dedeb491c6",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml": "401474f44287dd956136a69e796b722f8856d1a637bc2ddfdf8311b4b217f2df",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.LeaseWindowTest.xml": "a1c5a798423568e61f3e6522acee0a2a5baae9f33601c9751f9031dbeeb8d5f3",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest.xml": "0316b5c76df0bed3073518be0411221ccd7dd97968870970414db729ac23df56",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.PackageCallsTest.xml": "7c291309a3c02775b7950f8c18aff22ed269b926f7491c69755de5f7e94e7390",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest.xml": "12ae9e0bfc389d44ced08eccd530f628e30b012074dd1cfbe8cde59993e61887",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest.xml": "52d07ec8ea6228a609a55b4efd407920a75aa9fc3039bb70be15bb7ec53f93df",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.ServingSignalTest.xml": "b49851c94a24f2012da5f483d3b83c32f34295cb95eefabad4bbb56b7128a4a3",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.TranslationProviderTest.xml": "64ff168f73ed35891bf48064d561320448605597158438f5207dfd7d7c3aa32c",
+    "native07alone/TEST-com.nexa.chat.backend.messaging.TurnLeaseTest.xml": "87b2d1bcf961063cc38879ed417e92a41db2c039e2925d099bd1a3ececeb3afc",
+    "native07alone/TEST-com.nexa.chat.backend.privacy.IdentityCodeTest.xml": "a3daf0d7c0066230cdf6f77d8b59961dc115ea8f668c170f9f914b3ffce9f5ed",
+    "native07alone/TEST-com.nexa.chat.backend.privacy.MessageRequestsTest.xml": "2e5d98fb0d2795dda81a3dabf51aef65ea1342b0568f8908c4124ddf6887f808",
+    "native07alone/TEST-com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest.xml": "f7d297939ae01c7593d107654655e9a575212099354a8270c028099c3ceda1e3",
+    "native07alone/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest.xml": "120c137eb80206791eb59fcb72af5b0cbea93ff84534ee6801e471ec0557f0c6",
+    "native07alone/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityTest.xml": "0a2f00b5ff0c74e14629dc7916425d27bf8d3dd8abc42b735a07e3abf6342f81",
+    "native07alone/TEST-com.nexa.chat.backend.privacy.RelationshipPrivacyTest.xml": "a634c69599036c078ed985edaa98633c88db9eb1a652bb349c5f567696f12c5c",
+    "native07alone/Verify.result.json": "98859b9b30bc00b9e46a87187fd29d6d50c635214f8e8d022245b4866627fa0c",
+    "native07alone/Verify.log": "9ff5837715a7711fe70ae24813c56cc5f19db2dd0174b32cfea3715f41ccb06d",
+    "native07alone/Verify.command": "858b6ef75c5cbb5e7804dc4e82241ce03dd74dcca38fd611e57da9c1b6828497",
+    "native07alone/SOURCE.sha256": "4a4a4052250c69bb65b57caea6c6840eaab8561d7e6f6cf2a8cf503aff54969f",
+    "focused/TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": "6f023996f1d3577cf7db040d6f4257608058f050a8d9bd5f178ed9d4d38e2183",
+    "focused/TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": "c2580c9f2a5860b4ee987c10939f296023f2e455f97978e4506f5f8f12f8aa36",
+    "focused/TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": "d6938f852cd60e0f92c7b0111d628f71bbb383706d38d4cff3843d33ccea4bbf",
+    "focused/Stability.result.json": "95c0a3410aea7ab23c2695c6170f4b4f90b524217dc02bb742b6f913952be218",
+    "focused/Stability.log": "c3917a8a6383669845ee3d7f2deb9997458a20d3eae1ab05b24a8dff1fc9f468",
+    "focused/Stability.command": "6d751424bfdcc18cb077631b6dcfed3ba2a8121bc6f99f0d903ec2a97af44c45",
+    "focused/SOURCE.sha256": "ca1f0c587e67ed9d2bfbae7191fe7e2723afc2755ef0f51005e6a4c236c7dab4",
+    "clean1/TEST-com.nexa.chat.backend.auth.AccessTokensTest.xml": "81596b40e19bc5537be5ce0f3fafec97522c6b94770781fd4f6b9dc7323483cf",
+    "clean1/TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": "4ac9379fe20de5796410bbd0eee85e7b29395b7a35ead225341cb898abb366a2",
+    "clean1/TEST-com.nexa.chat.backend.auth.AccountPasswordCheckTest.xml": "fbfe54bff9b2f4a806cffcf76012287b228aa456ff34ee6f6d1828bbb12ad908",
+    "clean1/TEST-com.nexa.chat.backend.auth.AuthRestContractTest.xml": "d48c4579701cd08c8b3ee4858bf341d4803ad0f4aa378a07f68d96c29ab87754",
+    "clean1/TEST-com.nexa.chat.backend.auth.AuthRestUnavailableTest.xml": "879623697d6a190b08153410f5ef204b13050705d1027426b4237ff4e0a5f45b",
+    "clean1/TEST-com.nexa.chat.backend.auth.AvatarMultipartTest.xml": "eb737440127b270439d6e22553a2aea272aacf1e5206792b54392273e05d9ea5",
+    "clean1/TEST-com.nexa.chat.backend.auth.PasswordVerificationTest.xml": "289fcededc982ee540aeeeb59022181c82c875fbf19282493ecd11f60839d1e3",
+    "clean1/TEST-com.nexa.chat.backend.auth.PostgresAuthCandidateTest.xml": "69d75508ed48e24604ef426d1a341b361adb58c246687f1e9a3df87b30ccd2bb",
+    "clean1/TEST-com.nexa.chat.backend.auth.SessionLifecycleTest.xml": "c59aa4f71de7e764dba5dc3296ce67eae3406cd2dcfb68702b3e5f0823469d9a",
+    "clean1/TEST-com.nexa.chat.backend.groups.CommittedGroupAckTest.xml": "44a428f6a13b61638c1f0cc4facfd8760ef2e420545b24fd77738ee26528988c",
+    "clean1/TEST-com.nexa.chat.backend.groups.GroupClosureTest.xml": "705dbc48a1e6c1572831681fb8474aa31e9a745c1f8651e356da0ff404cf791c",
+    "clean1/TEST-com.nexa.chat.backend.groups.GroupPostgresTest.xml": "1e50ed582ceeb127f784f80779fbaaaa84be35396ea5a93984f87c9279dcc09b",
+    "clean1/TEST-com.nexa.chat.backend.groups.GroupResourceJwtTest.xml": "57d9d439dc5a71fd8cb22c4a630d527b5db41e0d27a77dcb8e394b6019f5fe6c",
+    "clean1/TEST-com.nexa.chat.backend.groups.GroupServiceTest.xml": "58ec1e47cda1f3b4edc38862a434fbbd5ecd9f26d418ec06d248b4a8101b904f",
+    "clean1/TEST-com.nexa.chat.backend.media.LocalMediaStagingTest.xml": "677e0f2efc08c8c8c95c5313723552dacefe8667ea87dc688c813ce08061e815",
+    "clean1/TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": "03edcaaf93f6ecce95e4a28171561b5bcb75797c4396c6f8a204968978c2e54c",
+    "clean1/TEST-com.nexa.chat.backend.messaging.ContactsHttpPostgresTest.xml": "84307209f243442d90104402bed65c6b34439c67c4b734e0128b9f4156f29fdf",
+    "clean1/TEST-com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest.xml": "bef96f12c4a1abc0f0c3aa2de7dd5c134547407f64e6629c60637e5e5d3214a4",
+    "clean1/TEST-com.nexa.chat.backend.messaging.Day8FeatureFlagTest.xml": "c826de03e0562940fac85c24533faaf5820a9f2a9b60937b4a4c6461c0eccbd2",
+    "clean1/TEST-com.nexa.chat.backend.messaging.DirectAttachmentFingerprintProposalTest.xml": "1e3334494b8c15332d8d66e62546af21298468251b7a62212c294699569e38cf",
+    "clean1/TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml": "56f382e4f85e120350d4565722095a02915898a0453e6c46cb2980e6d4af7d7e",
+    "clean1/TEST-com.nexa.chat.backend.messaging.DirectMessagingControllerTest.xml": "e2d87f83489aaab08719af746e94ae8572507ad9b79f62c85dc597206a4d82b8",
+    "clean1/TEST-com.nexa.chat.backend.messaging.DirectPostgresTest.xml": "22b35443a9843b5b80165065a6ef9d0d416bbceb1610c1fd21fdef7a526a7754",
+    "clean1/TEST-com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest.xml": "a0337999cbc6a3271f25f7a605fba3e17561abdab94a0a57195c0dea609eab68",
+    "clean1/TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": "60ae96f27cd3699dbc52adbfd21c1b173587a42f8223949b6f73809e0506ab44",
+    "clean1/TEST-com.nexa.chat.backend.messaging.DirectRestCursorTest.xml": "7092189ac257564e49dccb327928644e0fc698e05bbd00670d63f0260989cf02",
+    "clean1/TEST-com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest.xml": "afa2c22e2016b35c59b858a2626d9704e30487034037d30d8aecfdac09175fb4",
+    "clean1/TEST-com.nexa.chat.backend.messaging.DirectRestRegistrationTest.xml": "e03360ab75e0bbad45903b822e0185d2e024e88853c474e41c47dcb7d160afe0",
+    "clean1/TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml": "6be09f83239326511c2196e629357612be56dba2841d85f24f44597d974a5549",
+    "clean1/TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml": "fbbd23a56b8852c658c66cfa057004092dd3acb9bb24daffd31d2cfce530659d",
+    "clean1/TEST-com.nexa.chat.backend.messaging.LeaseWindowTest.xml": "04aee247c7b4d48388e669a3c4f022a0b4e1a9b47762e78408002ffb0782507f",
+    "clean1/TEST-com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest.xml": "3bfc06131404a8b186bc577a17fe2b26da93a404ea226b0f68cf2a93ef0498e6",
+    "clean1/TEST-com.nexa.chat.backend.messaging.PackageCallsTest.xml": "aaf348a7dd6878abca73105b29070805b268c2541e346b32542152a941bd068a",
+    "clean1/TEST-com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest.xml": "77bfdd642b0ae16ca58d7814feda84bccc48500b3340a27e8bc4cce337ff6cb5",
+    "clean1/TEST-com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest.xml": "be6e5d0d4e92646b09f2730765a901043b725b643663981b8c69bc7716d3c78b",
+    "clean1/TEST-com.nexa.chat.backend.messaging.ServingSignalTest.xml": "c546ad034063bc1396376fc0ca542127cda82ca3f1ad0278e0887ee9cc763903",
+    "clean1/TEST-com.nexa.chat.backend.messaging.TranslationProviderTest.xml": "bb61a22137f0b69334bc474ee92eb517e63869c8eb09e540d245b54607ae0f49",
+    "clean1/TEST-com.nexa.chat.backend.messaging.TurnLeaseTest.xml": "5b48c24a35b2bb1fa376e739854e9889a9c103db78ea1c4e815429dd55b02455",
+    "clean1/TEST-com.nexa.chat.backend.privacy.IdentityCodeTest.xml": "fbda37ede1dc32766155caa50207dfee7f8c061c9414ea15a6fe379626421693",
+    "clean1/TEST-com.nexa.chat.backend.privacy.MessageRequestsTest.xml": "a5102eeac3ff3466dda1bb4c027165f4bd7163190b64518ea8db39fb3829fa36",
+    "clean1/TEST-com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest.xml": "297e61f4696a8241cb1169e9b1fdac7f30ee14c7783e2c24d6a8bd1905f1fda8",
+    "clean1/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest.xml": "d9b75a0241e03535a786c11615a144128a2996f7e0d13a13b0d43e2a7e5c99d7",
+    "clean1/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityTest.xml": "ba0b97e88e83f0336d7422ee8fa360b9c214b658b012b5d15d0808a8d3fe6b09",
+    "clean1/TEST-com.nexa.chat.backend.privacy.RelationshipPrivacyTest.xml": "b433ffcf008f942f7c887d273084bbd4751a3cadeb41c43b28be1f0ef6a21251",
+    "clean1/Verify.result.json": "1430f968b26c66b7e7027016d23445d3d90a065f8b8fb48667ada94c5b03e539",
+    "clean1/Verify.log": "e2e31b4dfda944cbceb7e8d094e44f5cef250a9dc38441d4780fd24ce883ea34",
+    "clean1/Verify.command": "3b6e5e2b30f6d0010300c022e4b1c723641e475ac74dc58e8688fd7a265f5ec1",
+    "clean1/SOURCE.sha256": "ca1f0c587e67ed9d2bfbae7191fe7e2723afc2755ef0f51005e6a4c236c7dab4",
+    "clean2/TEST-com.nexa.chat.backend.auth.AccessTokensTest.xml": "5c0c197f94b7f5696f585770a9374ceaaec2c308886411b3c95048734a434ff4",
+    "clean2/TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": "85807d7a2075f04eaaaa2d843074af96457cfe4a03282dda4480c8e0202808ae",
+    "clean2/TEST-com.nexa.chat.backend.auth.AccountPasswordCheckTest.xml": "8eea5b5caa121b2f3c8ae2dd312f8c8c2c43104202c9c0570d488f8dd4d10ad9",
+    "clean2/TEST-com.nexa.chat.backend.auth.AuthRestContractTest.xml": "d3fcbe316e73eca2fb6e8139e26e005112620e27b1fff019aecca08300dd6947",
+    "clean2/TEST-com.nexa.chat.backend.auth.AuthRestUnavailableTest.xml": "84b46db3626e8d0a019a381313aa9d67a31a4c215a344d8c997a731bd17a7226",
+    "clean2/TEST-com.nexa.chat.backend.auth.AvatarMultipartTest.xml": "d8067dcfe4a668c5bf37e6acda62f424e5dd2a138e8e946683661935ab3d9240",
+    "clean2/TEST-com.nexa.chat.backend.auth.PasswordVerificationTest.xml": "7e1ae4687ccf063a6b60175f2bd32dcd525aad539652a0299d9a508de2856713",
+    "clean2/TEST-com.nexa.chat.backend.auth.PostgresAuthCandidateTest.xml": "831b00651bc9a2fdc50909a649ef9e6c7adf0ce36f7d18067118bc7f83d1eed3",
+    "clean2/TEST-com.nexa.chat.backend.auth.SessionLifecycleTest.xml": "8d83472df7778e3bae44c5c3cbd1e8d2ee19a755a7463095303184e7754c7728",
+    "clean2/TEST-com.nexa.chat.backend.groups.CommittedGroupAckTest.xml": "395ac9ea04ec7891ce4b8a9b70709ae8c6562974cc8550586d1217273de59324",
+    "clean2/TEST-com.nexa.chat.backend.groups.GroupClosureTest.xml": "16f24d20994a319e989a3bb00b9e7ba2dd0b8971b5bfe24cc8f28b63614c8897",
+    "clean2/TEST-com.nexa.chat.backend.groups.GroupPostgresTest.xml": "9a6594ac583fa7a53c62c1e347107da9019e79de9cbfe91d6cc50a44837a18c0",
+    "clean2/TEST-com.nexa.chat.backend.groups.GroupResourceJwtTest.xml": "0ecd90261bbef487178a0d617ac4e71dcffe2e896327706bc0a9ae1873cb82a7",
+    "clean2/TEST-com.nexa.chat.backend.groups.GroupServiceTest.xml": "5552cd6591ce5ee3b503622bcc4a3ca6dc5e2de04c7b5566f6479e5084cbab4d",
+    "clean2/TEST-com.nexa.chat.backend.media.LocalMediaStagingTest.xml": "ab0ae54eb60989a9322d0ccb80f1bfda5d8012185adad0968d773f6c66890d22",
+    "clean2/TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": "6a23185c10513c8c9496ef54e168b5f19434eb937c45c414e259a1218d5eea28",
+    "clean2/TEST-com.nexa.chat.backend.messaging.ContactsHttpPostgresTest.xml": "bfe1442de8b1fe589d9ea7ec357dbe62a7e823a34f2582673a64f63911e4fd42",
+    "clean2/TEST-com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest.xml": "c03afa80232d7d1ffd6c3f1391904c1e580ef3029afead6fb39f662994da0536",
+    "clean2/TEST-com.nexa.chat.backend.messaging.Day8FeatureFlagTest.xml": "1a7efa43d0889e943de3be2d7327bc4cfef1d54818d7662448465881341934a5",
+    "clean2/TEST-com.nexa.chat.backend.messaging.DirectAttachmentFingerprintProposalTest.xml": "fa79a7b54f21ae20be518d4ac568aded60bc77d5d985ca031c1839af6a038675",
+    "clean2/TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml": "6a346ae34a9989ac7e4c32af77d5825d670ec547b51edf3b4be8203ecca1e010",
+    "clean2/TEST-com.nexa.chat.backend.messaging.DirectMessagingControllerTest.xml": "5c0f52f37b1c5c1e823f73a51f62f40705692f55a5db9af23bd2450064103174",
+    "clean2/TEST-com.nexa.chat.backend.messaging.DirectPostgresTest.xml": "78772795aef74789a9d241ab50145b049350f39916e67f4e01effa1688d7bad7",
+    "clean2/TEST-com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest.xml": "4d451fb23c3b42da6fabe9a0f5cc388ba95da07623cbe210c09caa25177bdf1e",
+    "clean2/TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": "f7cf3fcf1992da871f7f4fe7351321f6cf5bfdf90d4ff2f7358a0348558d2689",
+    "clean2/TEST-com.nexa.chat.backend.messaging.DirectRestCursorTest.xml": "858bdbbda45f9bfcdfb008b65461420df6738aa066bf73f44ccddeddabeec2db",
+    "clean2/TEST-com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest.xml": "c31ee2fe421b730f9a6dcbaa8ed710ce0a3f91ef150d3ed9770b96f83ed6a2ee",
+    "clean2/TEST-com.nexa.chat.backend.messaging.DirectRestRegistrationTest.xml": "9412a773ac69b33f2dec8574c0aae659489998d00ba7596f0825baaa94516080",
+    "clean2/TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml": "7629b891e9ca7cf9a41be6ebe81baa0e0e644728bfa03dca43844532f4397497",
+    "clean2/TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml": "816abffdd92870d5157e0f999c3abc30a5aea53ee5896eeb0c383df554f94085",
+    "clean2/TEST-com.nexa.chat.backend.messaging.LeaseWindowTest.xml": "37c2c67e2c6570254afe1b8229cb455c7d97e82134a235148ee391cf2f6177a5",
+    "clean2/TEST-com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest.xml": "5ed14475f539bf72814346e012f086e47595c0d5a4ae43f83ebaf20a0edb8dde",
+    "clean2/TEST-com.nexa.chat.backend.messaging.PackageCallsTest.xml": "8154a46fcaa7a8fcfe2aafcf03ce2e8e82572b95d38ee93787d00354860bebe8",
+    "clean2/TEST-com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest.xml": "11b5e26e9836fa23d09a2378ace63b35ab9e02a0663632043fa5fc25ee7a2f9c",
+    "clean2/TEST-com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest.xml": "447ef7c18235350c4984595dd9fd4e21c90f421de1abed7505c866b087ae5394",
+    "clean2/TEST-com.nexa.chat.backend.messaging.ServingSignalTest.xml": "f6705cf7e2afa7b0e2ee7e749467d66fa5def4410ca04850272ee69436a0d241",
+    "clean2/TEST-com.nexa.chat.backend.messaging.TranslationProviderTest.xml": "47dd50f560fbd7f4368ebbce8bd94f3f0aad7d2ab454cb80b1bd01fb2ba3cb4f",
+    "clean2/TEST-com.nexa.chat.backend.messaging.TurnLeaseTest.xml": "8fab8af26a650be8777b6e2adef40fb51f91eb5592029405afec680e25711936",
+    "clean2/TEST-com.nexa.chat.backend.privacy.IdentityCodeTest.xml": "6e7dc4626bfc76ebe04c9fcb2b134b3256917010d9eb5ad5fea5713674350e16",
+    "clean2/TEST-com.nexa.chat.backend.privacy.MessageRequestsTest.xml": "e7a5948b1177638176f19eb6a3b3876a37626302a476ef4e650814e65716aa5c",
+    "clean2/TEST-com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest.xml": "71a4c380e56367a42ed8f8e2e11ab4b95bb4b51cf5e4b3051fc610b04c64bf76",
+    "clean2/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest.xml": "b7f4bc77a10d9a6906f64afcc81ab962dcbf939f9a1cdb594fc46780b6d239b4",
+    "clean2/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityTest.xml": "47373d739bbac6c69fa48a7f651dcc6b1ababa59b4da2f6d154091261f9c17eb",
+    "clean2/TEST-com.nexa.chat.backend.privacy.RelationshipPrivacyTest.xml": "3df2901a382a2194be375275fe95077f91ccb5128d764a212943f55fa66d9dc1",
+    "clean2/Verify.result.json": "10ff23a0b38eec5d14a1e3242ad793cd67774b540caf1aca09405b731b07e381",
+    "clean2/Verify.log": "ff8712c41123ef1e85a3692d9b6cb9ff6a97a57fc60a23ff42610b4c0b2f68bb",
+    "clean2/Verify.command": "71363b17075f8dc8b38ed2b38b5cb0b64d565d2e260ca100a53fa3d8380d32f5",
+    "clean2/SOURCE.sha256": "ca1f0c587e67ed9d2bfbae7191fe7e2723afc2755ef0f51005e6a4c236c7dab4",
+    "clean3/TEST-com.nexa.chat.backend.auth.AccessTokensTest.xml": "d92362658fb902e2186e482a96bdc0db6f2469e83532e2963d6f7795fc2be8bb",
+    "clean3/TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": "2674d814b028c94b17050605c9e0eb88cd19c52d2fda650dc86ed8ed81836755",
+    "clean3/TEST-com.nexa.chat.backend.auth.AccountPasswordCheckTest.xml": "dcf52e1c889756def30401830016b4d1cedeee0d64d7d0c7594eff2726c4fd55",
+    "clean3/TEST-com.nexa.chat.backend.auth.AuthRestContractTest.xml": "dd9382cbcce4269516413e8587b72e0aebc77711afc77c7c6161b12dbcb3ee7a",
+    "clean3/TEST-com.nexa.chat.backend.auth.AuthRestUnavailableTest.xml": "8e0d7e8d368101097d40c89b98210681bf2604ffb8c6f19cc67c8320af983ba4",
+    "clean3/TEST-com.nexa.chat.backend.auth.AvatarMultipartTest.xml": "107d816707d24b8c4542590675969cd5d723cffdb6aa3cf836be4aff885d4773",
+    "clean3/TEST-com.nexa.chat.backend.auth.PasswordVerificationTest.xml": "95ea8f9e497e1b597af888f7c476d7712a692ec8db94d62ec07ce72bf3e7f30f",
+    "clean3/TEST-com.nexa.chat.backend.auth.PostgresAuthCandidateTest.xml": "f8af0811b54f321eba9cedd47a48467ed3f098dbe713701895e5cd705126cc84",
+    "clean3/TEST-com.nexa.chat.backend.auth.SessionLifecycleTest.xml": "ace8935abfa1c5fabc5beccff039d875e6e754cd70064c1e1ed5ba8e9984a9df",
+    "clean3/TEST-com.nexa.chat.backend.groups.CommittedGroupAckTest.xml": "631100ed6784849755c536f099d8e15448e20dea2f1daaa9cc5eb990ba6cd17f",
+    "clean3/TEST-com.nexa.chat.backend.groups.GroupClosureTest.xml": "127eaa86e5123662b7dc54f1076484c16d4be56d3dd275bb9319700746e0a280",
+    "clean3/TEST-com.nexa.chat.backend.groups.GroupPostgresTest.xml": "c94d96939484d58465655a20deaaca82cd5b06ed2106fde6cd17fd6065cbab06",
+    "clean3/TEST-com.nexa.chat.backend.groups.GroupResourceJwtTest.xml": "c036913a00e548966efda0930f84cdd8387d39280b162a1b6091525ac73c9066",
+    "clean3/TEST-com.nexa.chat.backend.groups.GroupServiceTest.xml": "d9386c9a2ce348fc778847093cbe4f2de32452c4cb98fbc337a52bd32a582568",
+    "clean3/TEST-com.nexa.chat.backend.media.LocalMediaStagingTest.xml": "258673da9cd492c0b766874446dfaba6fdf48d8e6bf57ee9c7b46618dc2688aa",
+    "clean3/TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": "592cd0fa6b0c8d2ca162a88ed238baf93cae7086e68ee7cd1cff5e3f3bcc9583",
+    "clean3/TEST-com.nexa.chat.backend.messaging.ContactsHttpPostgresTest.xml": "29ea0fb66fd1ddc5cce03aa34ef19bd154be4eb86e31f351fb326ac3eba88140",
+    "clean3/TEST-com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest.xml": "836c0fec04517c03b4c7bc24ca39a42beadaeb4dbe2b8bb96fba8e215130ecfb",
+    "clean3/TEST-com.nexa.chat.backend.messaging.Day8FeatureFlagTest.xml": "4ccb3db4235910da92d564bdc6a805b0c7815f3aa4aee301a1d2266bc85ea475",
+    "clean3/TEST-com.nexa.chat.backend.messaging.DirectAttachmentFingerprintProposalTest.xml": "5f87e3645f17607ba7a21ce74f0b0b3c164786792a3db7ff697f3481c8291230",
+    "clean3/TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml": "ed138de13971aa49fdde9fc8c66f11ed335c55d03c16f103d2c3b5c65870b774",
+    "clean3/TEST-com.nexa.chat.backend.messaging.DirectMessagingControllerTest.xml": "4bef5af05045d524aac01418088bb5ebe3abcf521c4a9a6fbc3640b898cc0751",
+    "clean3/TEST-com.nexa.chat.backend.messaging.DirectPostgresTest.xml": "1f1d3102c0916414082cd4d6e3a46d2ffe8ecb8111fa5574a9ac14bb6226bda2",
+    "clean3/TEST-com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest.xml": "210aaf9c34befc1a6b5cb5ddf95fb6e446500429c93cf851b7124ee4704c0368",
+    "clean3/TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": "aebb1f07e0982c7cfbfc9b544fd2b3bfb8ac7cb9fd9ece5954080a47b441e0c9",
+    "clean3/TEST-com.nexa.chat.backend.messaging.DirectRestCursorTest.xml": "44c709cb3194d55cdcb9a9d7c9440aea6d0edb74fd613befa8338fa69040cfc2",
+    "clean3/TEST-com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest.xml": "458ad681d4f312fe44a036beff74230f5b98365649bf41d5242867d00d3de134",
+    "clean3/TEST-com.nexa.chat.backend.messaging.DirectRestRegistrationTest.xml": "b2f39dde1e4c955d513ca0badba4a937fa9cd244f2f77ead9a34af624dad9128",
+    "clean3/TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml": "1bd128836069885222617824d36333f95e58378cfa1d4d17dcd547dfa5c4b0bc",
+    "clean3/TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml": "112e34bf2b69c4c187ee994b6e90791b94519838cc824020b066d3213f094315",
+    "clean3/TEST-com.nexa.chat.backend.messaging.LeaseWindowTest.xml": "fb978c9e0cf7ce966aa0a492d55efad5e65bcc234e608c6a8c35965828cf3707",
+    "clean3/TEST-com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest.xml": "3eadc57ebed4b17139a45ec5356578e9f7d246701eedad6efbe5dc533ecbf364",
+    "clean3/TEST-com.nexa.chat.backend.messaging.PackageCallsTest.xml": "f58405da6b76f432f592c96725bfa1835448d848248754526241a8e61aa5ea03",
+    "clean3/TEST-com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest.xml": "4945146a442f21a0b48afbb1d09546ba3cccebf8f9cea69b7e085d2e82375145",
+    "clean3/TEST-com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest.xml": "b5e4438a13eeb3ca26eb9ee73771f280a574399fce222d00357ce241db24b28c",
+    "clean3/TEST-com.nexa.chat.backend.messaging.ServingSignalTest.xml": "e285cd330ae05f08d72ec48c1f555d014644c2addcc4255dac07caf71be27825",
+    "clean3/TEST-com.nexa.chat.backend.messaging.TranslationProviderTest.xml": "5b2e24fae18e5f97a1d7094da8f16f0114a9e4f9e3ea7bf0079a2ffb1d8a9a23",
+    "clean3/TEST-com.nexa.chat.backend.messaging.TurnLeaseTest.xml": "c75aad876bc447c421033d1224822992644de243e79af9df40760fb4fff38fb7",
+    "clean3/TEST-com.nexa.chat.backend.privacy.IdentityCodeTest.xml": "34e2f131b020050c156cd1d5faa710a46d8107ba80a9cb2ba0c6b9c949168d78",
+    "clean3/TEST-com.nexa.chat.backend.privacy.MessageRequestsTest.xml": "23068b4f10361477e25a4d9a59f78f901e09db4c4eb1c841e6d5ca87e94718d5",
+    "clean3/TEST-com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest.xml": "c3efb1e6817d1fc5766beb0219be10b2a4befacb9bf80b774f8c69497be9b148",
+    "clean3/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest.xml": "f97776d33ae01e4c33b288fa2932a9426fb5011e157c7326acf0ac39870f3c53",
+    "clean3/TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityTest.xml": "6e5812aca1fe4bee964d49a2f9977fe3318d1c9143eb718101f59da06cbac9e8",
+    "clean3/TEST-com.nexa.chat.backend.privacy.RelationshipPrivacyTest.xml": "a98efc1c5e003784055edfba1cf8ef93ce99c379a4bddbd3dcb4634cdc2ff5ff",
+    "clean3/Verify.result.json": "d66df09b27038db80a051672becb6773ca082b34e51cdc110c9e5b1d5707f594",
+    "clean3/Verify.log": "f9c65c65521e83dd35646caa385d0bef603ff67e4326a3b67ea178aba1a44975",
+    "clean3/Verify.command": "94599458ee1619f83da238be35c3af22e71b2db775f3bafc7c3755136b50d61d",
+    "clean3/SOURCE.sha256": "ca1f0c587e67ed9d2bfbae7191fe7e2723afc2755ef0f51005e6a4c236c7dab4",
+    "av1-finalGroupLogout.log": "debfe66248da83633298aab282c08b6969f42657b40f502c5b3e3de5bdc135a2",
+    "av1-finalRelay.log": "a80e8e73546aee4d4249cbfc76b4ea709f94b59fb1fb60077062ffbd5009c840",
+    "av1-finalRemove.log": "cae88f656632e3dd3c11b103d93be7ee78128c967439f573c738ea23a47ce246",
+    "av1-net.log": "7d5f7dee4714e8e1ab5869a99815a79dc5c22105a3745f4212da33efeaaa135f",
+    "av1-prepare.log": "cb29b0b1c86f6165566dca13ad645adef4d792af9802d3c5b7026af4d82e2021",
+    "av1-start.log": "66866bb1290cf89bdeafbcd5a7cadf080046794d4a91227ca9eb220e0146dad4",
+    "av1-stop.log": "bba923f501a3b2b40f7ad3df2fe40a8faa06d482f6421158f6a036c10af1c6f1",
+    "av2-finalGroupLogout.log": "2fe6664ba5e3cd7d09a99f816c970983c927fe8ada0efd3ff4ea592ec430bf13",
+    "av2-finalRelay.log": "85837bfba17fe6626573378d7e590e55b57e6c7726368de903192156ea8537fc",
+    "av2-finalRemove.log": "93ae22a3a6982b0a6dd3f0ec8ff96a6bac4623cedff6aedc943c6455e914191b",
+    "av2-net.log": "a1959a11b2563a4965f2250f496a5387e9546bee5bf06cad9a30201805693e75",
+    "av2-prepare.log": "f3069969303e4f5dbd08043be94f80961ca8eda2a3bb337e8edeacff9744c8f5",
+    "av2-start.log": "5fa7c83057e42f2e33ca1158ab43c21ca5fca3e6f36de3d7b935df7af5059068",
+    "av2-stop.log": "636ec3e6b264207c2616e8ab17ec9a29a8935111e01383384bb998c4058cd40a",
+    "c1-close.log": "c1701a2e050b592b25160f0085f260b444343b81d60f5477c3d219156dadbae2",
+    "c1-media.log": "e3a66f9543808b3322ef81aeff7c24705e2e82de99ede073f114f87cbd907f24",
+    "c1-revoke.log": "88c7718a22bb1bf102a26ef1c0d5b76bff4085ee8d65beb5533f5fa656c34347",
+    "c1-send.log": "f5292d398f8adf0551175270a0fe839eed8b209bbf6eb679d4736980455d2b60",
+    "clean1.log": "aa9ea65ded14df0ace1e2a4a65f609db178a2f35377160765f552c9341319be2",
+    "clean2.log": "63ba6038f193369e7d33b0cdad2538526c0e512d48a553cf28f6a8b88b25e1a2",
+    "clean3.log": "f143de1692868176d51ef3303897ab05ccfa03edf7038da483f6f3f16a5e8586",
+    "clock.log": "419e38a741db5dfb17850832312b2170a8472b54b368e23c4db869592fe73e8a",
+    "clock1.json": "4487cafd0dd36d13dd551f54217f489d37106318d3d3b14b2897fdd3e6b1435c",
+    "clock2.json": "3638d5b342b7bddad208da534649ab24cacc92585332bc5cf70a2d68d23e4e1e",
+    "cross.log": "770ff716645ed8f75839902d7e705ce47f3e265fbc3e3a6ad3c1ccfcaea34478",
+    "exits.tsv": "4ec561f50e3d6e7f1d73994a84f2ccf66921006cd20cc3611d3d3777cfd9bcab",
+    "focused.log": "dbdecfdb7b23e89a0df93a02e4311200209be9a36630970767674069e93dacc9",
+    "hostclock.tsv": "0975a424ed8847441f1a62a13347cf658d87bf1f0c6238b30b0d3b3382e7d6b5",
+    "invitation.log": "be9c33f759a45d2f012bf526cb4c4493c3cb0b19bf4edf4545b06297801c2ea3",
+    "media.log": "791153b3345ff665b2aa27d3e042fe4e39ed23a47834a8a6099a6af84907290f",
+    "postflight.log": "ec374eec7e48932e22393218d6213e837ef52ee082a7005f1b1ed4d4c04631ef",
+    "premium.log": "cdcb6ccc91379bc76131fa4fc1bf4724f8f127e39a3876fc0d048259955ca210",
+    "prepareStd.log": "957dc849f6be8d5c71e335bc481f72131703be01970127d62967327461f6abe2",
+    "proof.log": "ab11bfd80fcb39d57e2f9bfc5ce99e3a2ba750f9e8f7d86ebe6030c3c2a80f0c",
+    "qr.log": "deb44d683f64904323bdddee69478b5af92589725e44ffc1009b1a6da8c9b52e",
+    "quiet.log": "77709a0055ed57691659e3181dabc38e5757276677446e86e6814b38e5a340f4",
+    "requests.log": "37aeb122c6f5a56130aa52c48a4b3f66e24eb4457132f5fa4c6375a2b14a0a60",
+    "requestsRest.log": "5639d18d6c0039d7c339dde5ca27f47e6ff1380e397452ea704ed1d18aa946fc",
+    "restore.log": "efd298e570a823c7b4761e07550b709fc97686ab008844493134fd38be1e5f82",
+    "sfu-observed.log": "e45883d600a438c43b9fe4e17240b42257bb463556db392fe7ad02caeec39618",
+    "std1-boundary.log": "fc447ba47dbea17e64c3f7bdcc8a16835726279eac968beb22d92e8a041808e4",
+    "std1-bridge.log": "3dd938f2ce6d57c698bc7c7207871110537ab6a5a8e45f2b6aeca3759cf0d69c",
+    "std1-outage.log": "5f92ac83cea96b48fec3ce31b38665e1771de5b0c69a1ab965a30361151de4a5",
+    "std1-start.log": "bae5543c50ae61708babd57f86c0acbe69c115817dc79996df0284eb29432c75",
+    "std1-stop.log": "f1558b91ac13a762759bd2dcc50eb7f2aa58412cd4c9cee930c01e477daa7de2",
+    "std1-turn.log": "c560956ba4514816efe82372aebacacd0440d6e4802fdb503baa91d2d782c504",
+    "std2-boundary.log": "f7a074c14871f4597180ad655cd9feac1922378ee409410c8a577d361734196d",
+    "std2-bridge.log": "d75150cde79d2cdfaaaedb8ec72de98ef34f6e0e2b9c3afd622acaf83921b117",
+    "std2-outage.log": "c6bc37d265d67dc59acdab89ac08e3ad8ad4ee21f4f44cd2335ec6b5486d649e",
+    "std2-start.log": "20448d6c30c49c5ebdd603ae28e80b600c56774ed9b8dbf0e6e731d8922c590c",
+    "std2-stop.log": "61b122809f067f3a2342e232c82b05b94e49ed28b64bd2ffaf6314013622bf39",
+    "std2-turn.log": "c8da0427545dc1865e52bd0f8c029a3134d4d79e31b150c0aa4becebf33bced7",
+    "std3-start.log": "0ab73160815743ec314bc9aa5306c2005e562e30a2f6ef9df6a295395a6d3f45",
+    "std3-stop.log": "358607fdff76eb01a88b1749bdf004e3ed8efd21b0c5bf9b535c084a49a0dc16",
+    "three.log": "89afb344827ecb16c2ae680ecdfe0e9ea64e9f974b2c78d4151e19efcae58966",
+    "timing.log": "1cfa958daec1d8e3e2ed371d759aee2c69ebc826784ebaf51ddc81a537f3d01c",
+    "vectors.log": "8caf20ea3d518336224de78fa021e34607189a7c4eb2cb1e21956ab8f980c356",
+    "vmclock.tsv": "f9fef88fa10e703cd329679f0696464d6f2d74ebbd82d5f8af857c91060e1215",
+    "nexa-tv3-v4.jar": "7665a78d358f85970e52aa0223a73d1f889f6126434960bf71b840113204f9cb",
+    "tv3-stability-a4e430db.zip": "f480a8745c596c61962cd6d99df25f29af6ec9334579e268c5b5be7cb973f902",
+    "app-debug.apk": "4ed68c0138167cf53d92f78e1626fb58d771d4d797f8fd9d733442df9eebd442",
+    "app-debug-androidTest.apk": "7ebd3b264242fd70d721ceddb68e21930a9c32697432f5a3d35cf77fbc1e9ae8"
+  },
+  "clean1ClassTree": "6e95bdeeae9920c404e759fd257b15e6fbc1e4901a4c8008eaebc6a9ada530e9",
+  "clean2ClassTree": "6e95bdeeae9920c404e759fd257b15e6fbc1e4901a4c8008eaebc6a9ada530e9",
+  "clean3ClassTree": "6e95bdeeae9920c404e759fd257b15e6fbc1e4901a4c8008eaebc6a9ada530e9",
+  "rejections": [
+    {
+      "phase": "LOCK",
+      "jvm": "2026-12-21T04:33:20.319488500Z",
+      "observed": "2026-12-21T11:33:14.540639",
+      "future_creation": "true",
+      "expired": "false",
+      "tx_start": "2026-12-21T11:33:14.510332",
+      "stmt_start": "2026-12-21T11:33:14.540636",
+      "xid": "1655",
+      "visible": "true",
+      "same_owner": "true",
+      "same_room": "true",
+      "same_grant": "true",
+      "same_generation": "true",
+      "linked": "false",
+      "purged": "false",
+      "created_at": "2026-12-21T11:33:20.248203",
+      "upload_expires_at": "2026-12-22T11:33:20.248203",
+      "decisionUtc": "2026-12-21T04:33:14.539578Z",
+      "run": "native07alone",
+      "test": "multiNodeBlockRetiresRemoteSubscription"
+    },
+    {
+      "phase": "LOCK",
+      "jvm": "2026-12-21T05:41:24.000597700Z",
+      "observed": "2026-12-21T12:41:18.200232",
+      "future_creation": "true",
+      "expired": "false",
+      "tx_start": "2026-12-21T12:41:23.976846",
+      "stmt_start": "2026-12-21T12:41:18.200225",
+      "xid": "1650",
+      "visible": "true",
+      "same_owner": "true",
+      "same_room": "true",
+      "same_grant": "true",
+      "same_generation": "true",
+      "linked": "false",
+      "purged": "false",
+      "created_at": "2026-12-21T12:41:23.86086",
+      "upload_expires_at": "2026-12-22T12:41:23.86086",
+      "decisionUtc": "2026-12-21T05:41:18.198313Z",
+      "run": "clean2",
+      "test": "multiNodeBlockRetiresRemoteSubscription"
+    },
+    {
+      "phase": "LOCK",
+      "jvm": "2026-12-21T05:48:39.911614300Z",
+      "observed": "2026-12-21T12:48:34.117086",
+      "future_creation": "true",
+      "expired": "false",
+      "tx_start": "2026-12-21T12:48:34.076831",
+      "stmt_start": "2026-12-21T12:48:34.117081",
+      "xid": "866",
+      "visible": "true",
+      "same_owner": "true",
+      "same_room": "true",
+      "same_grant": "true",
+      "same_generation": "true",
+      "linked": "false",
+      "purged": "false",
+      "created_at": "2026-12-21T12:48:39.789034",
+      "upload_expires_at": "2026-12-22T12:48:39.789034",
+      "decisionUtc": "2026-12-21T05:48:34.114199Z",
+      "run": "clean3",
+      "test": "settlementRollbackAndConcurrentReuse"
+    },
+    {
+      "phase": "LOCK",
+      "jvm": "2026-12-21T05:48:39.968482400Z",
+      "observed": "2026-12-21T12:48:34.184086",
+      "future_creation": "true",
+      "expired": "false",
+      "tx_start": "2026-12-21T12:48:34.138634",
+      "stmt_start": "2026-12-21T12:48:34.18408",
+      "xid": "868",
+      "visible": "true",
+      "same_owner": "true",
+      "same_room": "true",
+      "same_grant": "true",
+      "same_generation": "true",
+      "linked": "false",
+      "purged": "false",
+      "created_at": "2026-12-21T12:48:39.789034",
+      "upload_expires_at": "2026-12-22T12:48:39.789034",
+      "decisionUtc": "2026-12-21T05:48:34.182374Z",
+      "run": "clean3",
+      "test": "settlementRollbackAndConcurrentReuse"
+    }
+  ],
+  "shutdown": "No remaining containers for the five owned projects"
+}

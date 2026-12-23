@@ -1,0 +1,86 @@
+[
+  {
+    "case": "authorized",
+    "type": "GROUP",
+    "lastVisibleMessage": {
+      "id": "3c0b55ec-e9e4-4fc2-a8a3-22c10db70114",
+      "sequence": "2",
+      "own": false,
+      "senderDisplayName": "CqDat",
+      "kind": "TEXT",
+      "excerpt": "ping582"
+    }
+  },
+  {
+    "case": "blocked",
+    "type": "GROUP",
+    "lastVisibleMessage": {
+      "id": "3c0b55ec-e9e4-4fc2-a8a3-22c10db70114",
+      "sequence": "2",
+      "own": false,
+      "senderDisplayName": null,
+      "kind": "TEXT",
+      "excerpt": "ping582"
+    }
+  },
+  {
+    "case": "retiredSenderPeriod",
+    "type": "GROUP",
+    "lastVisibleMessage": {
+      "id": "3c0b55ec-e9e4-4fc2-a8a3-22c10db70114",
+      "sequence": "2",
+      "own": false,
+      "senderDisplayName": null,
+      "kind": "TEXT",
+      "excerpt": "ping582"
+    }
+  },
+  {
+    "case": "missingGrant",
+    "type": "GROUP",
+    "lastVisibleMessage": {
+      "id": "3c0b55ec-e9e4-4fc2-a8a3-22c10db70114",
+      "sequence": "2",
+      "own": false,
+      "senderDisplayName": null,
+      "kind": "TEXT",
+      "excerpt": "ping582"
+    }
+  },
+  {
+    "case": "disabled",
+    "type": "GROUP",
+    "lastVisibleMessage": {
+      "id": "3c0b55ec-e9e4-4fc2-a8a3-22c10db70114",
+      "sequence": "2",
+      "own": false,
+      "senderDisplayName": null,
+      "kind": "TEXT",
+      "excerpt": "ping582"
+    }
+  },
+  {
+    "case": "own",
+    "type": "GROUP",
+    "lastVisibleMessage": {
+      "id": "3c0b55ec-e9e4-4fc2-a8a3-22c10db70114",
+      "sequence": "2",
+      "own": true,
+      "senderDisplayName": null,
+      "kind": "TEXT",
+      "excerpt": "ping582"
+    }
+  },
+  {
+    "case": "direct",
+    "type": "DIRECT",
+    "lastVisibleMessage": {
+      "id": "3c0b55ec-e9e4-4fc2-a8a3-22c10db70114",
+      "sequence": "2",
+      "own": false,
+      "senderDisplayName": null,
+      "kind": "TEXT",
+      "excerpt": "ping582"
+    }
+  }
+]

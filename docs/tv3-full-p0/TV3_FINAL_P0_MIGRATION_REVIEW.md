@@ -1,0 +1,35 @@
+# Final P0 migration review
+
+Status: **APPROVE WITH CONDITIONS for disposable schema execution; production migration activation BLOCKED.** Flyway V1 remains unchanged. No new production Flyway version is allocated and no shared or production database is reset or modified by this candidate. Exact blob comparison with TV3 `5e66f4be6ff3c8806e22ceffe104c9fb3db49e53` belongs to the final source manifest and release checks.
+
+| Order | Source | Review / rollout boundary |
+| --- | --- | --- |
+| 1 | Existing `db/migration/V1__shared_conversations_and_group_invitations.sql` | Shared users, conversations, memberships, invitation and key constraints. Preserve byte-for-byte. |
+| 2 | Existing disposable DIRECT foundation `db/direct-candidate/V2__direct_text_candidate.sql` | Test-local version only. Rejects existing DIRECT lineage ambiguity; not an allocated production migration. |
+| 3 | Existing Auth candidate, then RelationshipAuthority candidate | Candidate session/account authority and relationship rows must exist before adapters run. Preserve existing Auth fixture sources. |
+| 4 | Existing `db/groups-candidate/membership-periods.sql` | Capture current GROUP membership periods and subsequent retirement/rejoin under the existing stable V1 member identity. No inferred history boundary. |
+| 5 | New `db/groups-candidate/group-text.sql` | GROUP streams and immutable text messages; adds sequence visibility evidence to periods. Existing first-visible sequence stays NULL and messaging fails closed. |
+| 6 | Media candidate schema and cleanup additions | Independent disposable media metadata/chunk storage and bounded cleanup infrastructure. Activation requires approved retention settings; never delete message-linked content due to an upload TTL. |
+
+The test runner applies complete candidate scripts inside transactions to isolated PostgreSQL 16.16 instances. There is no automatic production schema discovery or runtime `CREATE TABLE` path. Production rollout requires a separately reviewed forward Flyway migration, version reservation and an inventory of existing schema/lineage before any DDL is activated.
+
+| GROUP invariant | Database evidence | Query/index use |
+| --- | --- | --- |
+| Shared GROUP identity | Stream PK/FK references `conversations(id)`; trigger requires type GROUP and immutable stream identity. | Direct lookup/serialized sequence update by conversation UUID. |
+| One active period/account/group | Existing partial unique index on `(conversation_id,user_id)` where `ended_at IS NULL`; revision unique per account/group. | Current period admission uses that active index. |
+| Account and sender-period isolation | Composite FK `(sender_period_id,conversation_id,sender_id)` references period identity `(id,conversation_id,user_id)`, which anchors to V1 membership. | A different account's period cannot be linked to a message. |
+| Idempotency | Unique `(conversation_id,sender_id,client_message_id)`. Sender period and unchanged payload are revalidated before replay/conflict. | Exact operation lookup after current admission; concurrent retry shares conversation lock. |
+| Transactional sequence | Positive sequence; unique `(conversation_id,server_sequence)`; sequence allocation and message insertion in one transaction. | History uses equality on conversation plus sequence range/order. Unique B-tree covers the scan. |
+| Immutable message | Trigger rejects UPDATE/DELETE of candidate text messages. | Send retry reads the original immutable operation. |
+| Period and visibility evidence | Period identity/start/revision immutable; visibility revision cannot decrease; boundary changes require increasing revision and cannot broaden existing visibility. Retired periods cannot reopen. | Cursor/subscription admission compares exact period, revision and frontier. |
+| Legacy disclosure denial | Existing periods receive NULL `first_visible_sequence`; no timestamp-to-sequence backfill. | Any message/history/subscription use fails 503 pending an approved bootstrap frontier. |
+
+GROUP writers set a per-transaction PostgreSQL `lock_timeout` (explicit candidate value, at most 8000 ms), then lock the shared conversation before current session/account directory authority, current period and stream/message state. Timeout fails closed as 503 and consumes no sequence. Existing invitation writers already take the conversation lock first. A fresh period records the next committed sequence under the conversation/stream lock, preventing a concurrent SEND from creating an ambiguous boundary. Trusted retirement fixtures use the same lock before changing V1 membership, and the period capture runs in that transaction. The sender's message insert, idempotency evidence and sequence commit together. A failed insert or transaction rolls back the sequence. No network writes occur while these locks are held.
+
+The existing DIRECT pair/key/session/account lock order and C5 fencing remain separate and unchanged by GROUP storage. No GROUP writer interprets DIRECT grant or relationship disclosure rows as membership authorization. Invitations continue to use current RelationshipAuthority. Policy for blocks between already-active GROUP members remains an owner decision; it is not silently invented from DIRECT rules.
+
+Before a production proposal can be accepted, owners must inventory current Flyway history and checksums; reserve the next forward migration version; review real row counts and duplicate/null membership or storage anomalies; decide the legacy period frontier and active-member block policy; review temporary/unlinked retention and message-linked retention separately; validate index build/locking and deployment transaction duration against production volume; rehearse backup/restore and forward recovery on a copy; and approve default-off deployment before any separate activation. These checks are pending, not claimed completed by disposable tests.
+
+Recovery is forward-only. If an approved migration has committed, disable candidate capabilities and prepare a reviewed correcting migration. Do not edit V1, rewrite an applied Flyway checksum, drop message-linked data, or rerun disposable scripts against shared data. If a disposable schema transaction fails, retain its diagnostic evidence and discard only the uniquely created test instance; rerun on a fresh disposable instance. A legacy boundary correction must preserve retired periods and message sender lineage. Storage cleanup retries must preserve message linkage and recheck eligibility under the cleanup transaction before deletion.
+
+Evidence gates: fresh-schema application, existing-period fail-closed behavior, composite FK rejection, immutable rows, concurrency/replay, sequence rollback, period retirement/rejoin and cursor revision tests are in the new GROUP PostgreSQL suite. The completion report and PostgreSQL matrix record actual commands, source HEAD, PostgreSQL version, result counts, logs and Surefire XML. Candidate test success does not approve a production migration or Android integration.

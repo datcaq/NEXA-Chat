@@ -10,7 +10,8 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -27,19 +28,45 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
           rs.getObject("id", UUID.class),
           rs.getObject("absolute_expires_at", OffsetDateTime.class).toInstant(),
           rs.getBoolean("enabled"), rs.getObject("revoked_at") != null);
+  @org.springframework.beans.factory.annotation.Value("${nexa.user-api.enabled:false}")
+  private boolean userApi;
+  private final DataSource dataSource;
   private final JdbcTemplate jdbc;
   private final TransactionTemplate writes;
   private final SessionLifecycle lifecycle;
 
-  PostgresAuthStore(DataSource dataSource, Clock clock) {
+  PostgresAuthStore(DataSource dataSource, PlatformTransactionManager transactionManager, Clock clock) {
+    this.dataSource = dataSource;
     jdbc = new JdbcTemplate(dataSource);
-    writes = new TransactionTemplate(new JdbcTransactionManager(dataSource));
+    writes = new TransactionTemplate(transactionManager);
     writes.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     writes.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     lifecycle = new SessionLifecycle(this, clock);
   }
 
   SessionLifecycle authority() { return lifecycle; }
+
+  boolean lockCurrentSession(UUID user, UUID session) {
+    if (!TransactionSynchronizationManager.isActualTransactionActive()
+        || !TransactionSynchronizationManager.hasResource(dataSource)
+        || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+      throw new IllegalStateException("Session fence requires a writable transaction on the shared DataSource");
+    }
+    // Same account/session row locks as refresh and logout, held until the caller commits.
+    // Validate ownership before locking so mismatched claims cannot lock another account's rows.
+    // Match refresh and password rotation. A joined FOR UPDATE alone may lock the session
+    // first while rotation owns the account and is revoking all of its sessions.
+    return first("""
+        with owner_lock as materialized (
+          select user_id from nexa_auth_candidate.accounts
+          where user_id=? and user_id=(select user_id from nexa_auth_candidate.sessions where id=?)
+          for update
+        )
+        """ + SESSION_STATE + " AND s.user_id=(select user_id from owner_lock) FOR UPDATE OF s, a",
+        SESSION, user, session, session)
+        .isPresent() && lifecycle.isCurrent(user, session);
+  }
+
 
   @Override
   public Optional<AccountPasswordCheck.Account> findByCanonicalPhone(String phone) {
@@ -51,6 +78,21 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
 
   @Override
   public Optional<AuthRestController.Profile> profile(UUID user) {
+    if (userApi) {
+      return first("""
+          SELECT a.user_id, a.display_name, a.bio, a.profile_complete, a.profile_version,
+                 v.avatar_id,v.content_type,v.width,v.height,v.revision,v.updated_at
+          FROM nexa_auth_candidate.accounts a LEFT JOIN nexa_auth_candidate.private_avatars v USING(user_id)
+          WHERE a.user_id=? AND a.enabled
+          """, (rs, row) -> {
+        UUID avatar = rs.getObject("avatar_id", UUID.class);
+        return new AuthRestController.Profile(user, rs.getString("display_name"), rs.getString("bio"),
+            avatar == null ? null : "/api/v1/users/me/avatar", rs.getBoolean("profile_complete"),
+            rs.getLong("profile_version"), avatar == null ? null : new AuthRestController.Avatar(avatar,
+            rs.getString("content_type"), rs.getInt("width"), rs.getInt("height"),
+            rs.getLong("revision"), rs.getTimestamp("updated_at").toInstant()));
+      }, user);
+    }
     return first("""
         SELECT * FROM nexa_auth_candidate.accounts WHERE user_id = ? AND enabled
         """, (rs, row) -> new AuthRestController.Profile(rs.getObject("user_id", UUID.class),
@@ -60,12 +102,17 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
 
   @Override
   public Optional<AuthRestService.Opened> open(UUID user, String hash, Instant now, Instant expiry) {
+    return openVerified(user,hash,now,expiry,() -> true);
+  }
+
+  Optional<AuthRestService.Opened> openVerified(UUID user, String hash, Instant now, Instant expiry,
+      java.util.function.BooleanSupplier stillValid) {
     return writes.execute(status -> {
       Optional<Boolean> complete = first("""
           SELECT profile_complete FROM nexa_auth_candidate.accounts
           WHERE user_id = ? AND enabled FOR UPDATE
           """, (rs, row) -> rs.getBoolean(1), user);
-      if (complete.isEmpty()) return Optional.empty();
+      if (complete.isEmpty() || !stillValid.getAsBoolean()) return Optional.empty();
       UUID session = UUID.randomUUID();
       jdbc.update("""
           INSERT INTO nexa_auth_candidate.sessions(id, user_id, created_at, absolute_expires_at)
@@ -101,7 +148,13 @@ final class PostgresAuthStore implements AuthRestService.Store, AccountPasswordC
       UUID session = found.get();
       // Every generation locks the same session and account. Re-read the token after that lock.
       Optional<SessionLifecycle.SessionState> state =
-          first(SESSION_STATE + " FOR UPDATE OF s, a", SESSION, session);
+          first("""
+              with owner_lock as materialized (
+                select user_id from nexa_auth_candidate.accounts
+                where user_id=(select user_id from nexa_auth_candidate.sessions where id=?) for update
+              )
+              """ + SESSION_STATE + " AND s.user_id=(select user_id from owner_lock) FOR UPDATE OF s, a",
+              SESSION, session, session);
       if (state.isEmpty()) return Optional.empty();
       return first("""
           SELECT generation, consumed_at FROM nexa_auth_candidate.refresh_credentials

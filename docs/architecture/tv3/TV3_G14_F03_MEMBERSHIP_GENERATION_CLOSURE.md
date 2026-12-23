@@ -1,0 +1,7 @@
+# F03 membership generation
+
+The candidate uses the membership-period UUID as the canonical generation. Initial membership creates a period, invitation acceptance creates a fresh period after removal or leave, and retirement closes the old period. The conversation, actor, current eligibility epoch and period are checked under the existing transaction fences. GROUP SEND uses the current period and binds persisted operations to it. Subscription admission captures the period and watermark. Enqueue and dispatch independently revalidate the bound period. Reconnect requires current subscription admission. History cursors bind the actor, session, conversation, period, revision and snapshot.
+
+`removedMemberCannotReuseQueuedLiveOrHistoryCursorAfterHttpRejoin` uses real authenticated HTTP, TLS WSS and PostgreSQL. It pauses dispatch after the message has committed, removes the member, checks concealed subscription denial, accepts a fresh invitation and checks the database for a distinct active period and the closed old period. It rejects the old cursor, drops the queued event, rejects the old connection generation and observes a new subscription receiving a new message. Fresh history exposes only the new-period message. Existing lifecycle tests cover voluntary leave, competing transfer and the stale leave or removal race with invitation acceptance.
+
+**READY FOR REVIEW** for backend evidence. TV1 must accept period visibility and TV2 must independently verify the client behavior.

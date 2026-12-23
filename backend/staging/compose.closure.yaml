@@ -1,0 +1,31 @@
+# Optional overlay for a NEW isolated project and volume only. Never used by default.
+services:
+  db:
+    volumes:
+      - ../src/main/resources/user-api-candidate/V3__private_avatar.sql:/bootstrap/05-avatar.sql:ro
+      - ../src/main/resources/user-api-candidate/V4__privacy_versions.sql:/bootstrap/06-privacy.sql:ro
+      - ../src/test/resources/db/media-candidate/schema-candidate.sql:/bootstrap/07-media.sql:ro
+      - ../src/main/resources/media-settlement-candidate/V5__direct_media_projection.sql:/bootstrap/08-projection.sql:ro
+      - ../src/main/resources/revocation-candidate/V6__direct_epoch.sql:/bootstrap/09-epochs.sql:ro
+      - ../src/test/resources/db/groups-candidate/membership-periods.sql:/bootstrap/09a-periods.sql:ro
+      - ../src/test/resources/db/groups-candidate/group-text.sql:/bootstrap/09b-text.sql:ro
+      - ../src/test/resources/db/groups-candidate/g14-current-send.sql:/bootstrap/09c-current.sql:ro
+      - ../src/test/resources/db/groups-candidate/g14-prospective-cutoff.sql:/bootstrap/09d-history.sql:ro
+      - ../src/test/resources/db/groups-candidate/lifecycle.sql:/bootstrap/09e-lifecycle.sql:ro
+  app:
+    environment:
+      SPRING_PROFILES_ACTIVE: direct-disposable-test
+      NEXA_USER_API_ENABLED: "true"
+      NEXA_MESSAGING_DIRECT_EPOCHS_ENABLED: "true"
+      NEXA_MEDIA_DIRECT_CANDIDATE_ENABLED: "true"
+      NEXA_MEDIA_SETTLEMENT_CANDIDATE_ENABLED: "true"
+      NEXA_MEDIA_DIRECT_CANDIDATE_STAGING_DIRECTORY: /tmp
+      NEXA_GROUPS_POSTGRES_DIRECTORY_CANDIDATE_ENABLED: "true"
+      NEXA_GROUPS_RELATIONSHIP_INVITATIONS_CANDIDATE_ENABLED: "true"
+      NEXA_GROUPS_PEOPLE_DIRECTORY_CANDIDATE_ENABLED: "true"
+      NEXA_GROUPS_MEMBERSHIP_PERIOD_CANDIDATE_ENABLED: "true"
+      NEXA_GROUPS_LIFECYCLE_CANDIDATE_ENABLED: "true"
+      NEXA_MESSAGING_GROUP_CANDIDATE_ENABLED: "true"
+      NEXA_MESSAGING_GROUP_HISTORY_CANDIDATE_ENABLED: "true"
+      NEXA_MESSAGING_GROUP_SEND_CANDIDATE_ENABLED: "true"
+      NEXA_MESSAGING_GROUP_WSS_CANDIDATE_ENABLED: "true"

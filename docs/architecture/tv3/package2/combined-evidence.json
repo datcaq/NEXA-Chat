@@ -1,0 +1,407 @@
+{
+  "result": {
+    "tested": "2368712b47a60f8ba5c63982510df480695e9931",
+    "sha256": "91027e06b00d538e0f13b57793191ba70b3ccbd9e4322fc567260504470909e8",
+    "tree": "73df08391fdc0486ac9dbf4b69f500d7ee376a3f",
+    "backend": "dd5a5b2eb7153d7f990467ab25a5a75ceaa16bb3",
+    "baseline": "b984052ede61dc3a40c11ed604eac8d26bf3453e",
+    "tests": 426,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "postgres": "16.16",
+    "command": "-o -B -f backend/pom.xml clean verify"
+  },
+  "exitCode": 0,
+  "verifyLog": "125e5b7895302512c2b8e8546a726e1abbf25a74443cdc06d2e7138422016dc5",
+  "suiteColumns": [
+    "tests",
+    "failures",
+    "errors",
+    "skipped",
+    "xmlSha256"
+  ],
+  "suites": {
+    "TEST-com.nexa.chat.backend.auth.AccessTokensTest.xml": [
+      5,
+      0,
+      0,
+      0,
+      "e76e9c6c53821024d8c1cb3645c1ce31d59e187b388a5fd17bd4c5f8ad30591b"
+    ],
+    "TEST-com.nexa.chat.backend.auth.AccountChallengesPostgresTest.xml": [
+      16,
+      0,
+      0,
+      0,
+      "8a65e74928df845ef5b16cd054cd823208574f650fc2d865aeadc1ce6cf574db"
+    ],
+    "TEST-com.nexa.chat.backend.auth.AccountPasswordCheckTest.xml": [
+      5,
+      0,
+      0,
+      0,
+      "d7f7a085819f218faed6494dbbb649adb1516c0a508d58025102106aad3641d6"
+    ],
+    "TEST-com.nexa.chat.backend.auth.AuthRestContractTest.xml": [
+      8,
+      0,
+      0,
+      0,
+      "7e9f454692bb8b758e49ecba76f5225e022ae1d9da6ae6da104e9505a5aaa369"
+    ],
+    "TEST-com.nexa.chat.backend.auth.AuthRestUnavailableTest.xml": [
+      1,
+      0,
+      0,
+      0,
+      "f8ad19430b8ff6ad4d9f0327d325aa88cdfe20ef2fc9b27e177566f44d059ab6"
+    ],
+    "TEST-com.nexa.chat.backend.auth.AvatarMultipartTest.xml": [
+      2,
+      0,
+      0,
+      0,
+      "f79c569672aef7049f6476d400eeb1974e0d5953e81ce4627fbb29ba3b3e678e"
+    ],
+    "TEST-com.nexa.chat.backend.auth.PasswordVerificationTest.xml": [
+      5,
+      0,
+      0,
+      0,
+      "d87ba2bd7b06a58038172fb72804122220e47a3807e596efc2aff8510706d346"
+    ],
+    "TEST-com.nexa.chat.backend.auth.PostgresAuthCandidateTest.xml": [
+      15,
+      0,
+      0,
+      0,
+      "3aca41a4026bba4ad52093f1e7b85cb1cbbfc23e2ef91ab114049a4ecc07afd8"
+    ],
+    "TEST-com.nexa.chat.backend.auth.SessionLifecycleTest.xml": [
+      6,
+      0,
+      0,
+      0,
+      "cd3d80d16e6de1df4e50ff3799ae955aef280b8ce77489e8b1c2370c6218e223"
+    ],
+    "TEST-com.nexa.chat.backend.groups.CommittedGroupAckTest.xml": [
+      1,
+      0,
+      0,
+      0,
+      "2830a74168a198ae9aac8e0223f06fc0896c623500317b628b14289c1911edca"
+    ],
+    "TEST-com.nexa.chat.backend.groups.GroupClosureTest.xml": [
+      1,
+      0,
+      0,
+      0,
+      "8586c613efe197fd57487dddaa4d254090421bc2fe830e308ee88ed9f36aaebc"
+    ],
+    "TEST-com.nexa.chat.backend.groups.GroupPostgresTest.xml": [
+      20,
+      0,
+      0,
+      0,
+      "5744d2ab90700ec6dc7192bf16a1ea6dbd3e6dc3ead1ac0a08cae05c553241b1"
+    ],
+    "TEST-com.nexa.chat.backend.groups.GroupQrTest.xml": [
+      2,
+      0,
+      0,
+      0,
+      "33d25214ad9ce8e2f78749245817c30b654c584796446b0d8b75ea60a5665a2a"
+    ],
+    "TEST-com.nexa.chat.backend.groups.GroupResourceJwtTest.xml": [
+      10,
+      0,
+      0,
+      0,
+      "cb1d41a7a797762a614a8e4773b23203d528a932e2cd9b690f9b4550ccc8ce29"
+    ],
+    "TEST-com.nexa.chat.backend.groups.GroupServiceTest.xml": [
+      12,
+      0,
+      0,
+      0,
+      "81b697f617d3c164a37f1c2b5708fc5127cc7c8d9731d48b0dd1e2a3c90f205f"
+    ],
+    "TEST-com.nexa.chat.backend.media.LocalMediaStagingTest.xml": [
+      10,
+      0,
+      0,
+      0,
+      "76d5487c26459e78917e067cf38f8f0687fa9a7da2ae9f09ce2e1c99c2508eab"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.CombinedPersistentBackendPostgresTest.xml": [
+      43,
+      0,
+      0,
+      0,
+      "7f6fa09d53888a50cc1269db1a6fff0aac087ddd99a0756197eeb51a5ca4d2e3"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.ContactsHttpPostgresTest.xml": [
+      45,
+      0,
+      0,
+      0,
+      "85c29bc67f6d2c5ca873aeb5ae9b814834ff3335460f60d3e9ebb77b4a3d6226"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.Day7FullE2ePostgresTest.xml": [
+      19,
+      0,
+      0,
+      0,
+      "badd917d551e279e91247b1e22a4b794589bea7662e4746df4c6955c636b8730"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.Day8FeatureFlagTest.xml": [
+      2,
+      0,
+      0,
+      0,
+      "50c5b8c4a65b023f5e5ca03781fbcfcef261a0d5d3020daafaf67085c6872ec4"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.DirectAttachmentFingerprintProposalTest.xml": [
+      1,
+      0,
+      0,
+      0,
+      "6c7eb606153901e8b5febae6ca6b12640823c8ab91871d838c07e2dd5e89d7a2"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml": [
+      8,
+      0,
+      0,
+      0,
+      "3d1f7f25d433807fb26eb859a241aadc40c8c5e3de87dd4bd6d77507957fe62a"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.DirectMessagingControllerTest.xml": [
+      8,
+      0,
+      0,
+      0,
+      "6325ab8d86c104a3a40f5e78cde405355399f463ccca1f94804b31ee63a454cc"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.DirectPostgresTest.xml": [
+      21,
+      0,
+      0,
+      0,
+      "4e61e20b4862b6952acdb78971ea711d0382c28a57f4e49137584e29ab380ce1"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.DirectRealtimeHostConfigurationTest.xml": [
+      3,
+      0,
+      0,
+      0,
+      "6cd46f43c399dff80a4b167b3abea411f1545ac0a5ec704cea13f981b5957f1e"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.DirectResponseAdmissionPostgresTest.xml": [
+      9,
+      0,
+      0,
+      0,
+      "ceac448c26513468cfc2749a8f9781bc99199401a271f8afb5e3d3d4d3d3be42"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.DirectRestCursorTest.xml": [
+      5,
+      0,
+      0,
+      0,
+      "2b41a089e909051e08573f707caeae2049a980e9ce58533f581f6e9a1f254eb5"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.DirectRestOperationsPostgresTest.xml": [
+      18,
+      0,
+      0,
+      0,
+      "c26b0a859f13bfbc4278290d5f7cb98e94be6ee76dd6d929469a3682c6837b0f"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.DirectRestRegistrationTest.xml": [
+      2,
+      0,
+      0,
+      0,
+      "303d08280b30e9b88700497fb7121eb7e218218c78ec0e7e846ce50ffa1af868"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml": [
+      12,
+      0,
+      0,
+      0,
+      "38e89a3a84e072c5ec8481d0f4cf3acb0706b2aa0a7b6f0f5e7bd08f82746fb6"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml": [
+      35,
+      0,
+      0,
+      0,
+      "c2a02ce93f65c4c756e5e8fbadfef5a74d65e96502607f903b1a98665bd67c28"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.LeaseWindowTest.xml": [
+      1,
+      0,
+      0,
+      0,
+      "8e229554f1e7f28f34fd5796eda68da43dc53ae372e94e0e8ae36cd5c5f66b4b"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.P0CandidateFeatureFlagTest.xml": [
+      4,
+      0,
+      0,
+      0,
+      "4f16616f5d9656cac3ac7273f30f20ab9142911dde7cab5d1cbe571151e5486a"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.PackageCallsTest.xml": [
+      3,
+      0,
+      0,
+      0,
+      "0494b93fc1144239f7b55c3bb49443d1065ed94d1390a22686b6d8632fce482b"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.PersistentDirectRestOperationsPostgresTest.xml": [
+      7,
+      0,
+      0,
+      0,
+      "dceca9aad50195dd20f966c1642e1c05ea270a9592730ef8d4d0cd899d7e680a"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.PublicPremiumBoundaryTest.xml": [
+      7,
+      0,
+      0,
+      0,
+      "09fb3b1ae0031b874fdae8c565e59056b45bc3b504554cc0a06ef802790236cf"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.ServingSignalTest.xml": [
+      5,
+      0,
+      0,
+      0,
+      "3699399c786f901843e24a397d6d2e05f7a01ec040a5cdac41c1e5264dd875ac"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.TranslationProviderTest.xml": [
+      1,
+      0,
+      0,
+      0,
+      "f5400f31f8a45e39082c14062fca07d78903e2c2ce7d5090f0d8ed5370e99b21"
+    ],
+    "TEST-com.nexa.chat.backend.messaging.TurnLeaseTest.xml": [
+      1,
+      0,
+      0,
+      0,
+      "d3e4ff1ce05831bfc4f1f7618da3d0c6ac806c9a61e337a911c96dcb16bda0de"
+    ],
+    "TEST-com.nexa.chat.backend.privacy.IdentityCodeTest.xml": [
+      1,
+      0,
+      0,
+      0,
+      "c1f0b9f0ee87c44ee1d6c6c7a1deff13d6a6d82adb55174aa9a3e20ed85531d0"
+    ],
+    "TEST-com.nexa.chat.backend.privacy.MessageRequestsTest.xml": [
+      4,
+      0,
+      0,
+      0,
+      "21dafe71c8613cea3a11518b47c9b7d83812f8a12590397c389d46f615366e60"
+    ],
+    "TEST-com.nexa.chat.backend.privacy.PeerAvatarTest.xml": [
+      1,
+      0,
+      0,
+      0,
+      "5f5d9b64f1da8f11d6914ee418cd5f229ec9333e95a88844e0a77cbecf1b144c"
+    ],
+    "TEST-com.nexa.chat.backend.privacy.PostgresRelationshipCandidateTest.xml": [
+      34,
+      0,
+      0,
+      0,
+      "860303fddbac661d68b8f541f17862b4bfa6cab7d7d306848cd09564612088cf"
+    ],
+    "TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityPostgresTest.xml": [
+      1,
+      0,
+      0,
+      0,
+      "766e73575902f6ff11808c6f74ef18d13b2db6d2d1a0050ef175cd6e886ffb93"
+    ],
+    "TEST-com.nexa.chat.backend.privacy.RelationshipAuthorityTest.xml": [
+      2,
+      0,
+      0,
+      0,
+      "91a094ccfcbb69151ffb003f05cea815e09c8ad6b6115ae18e64cc03346a33d3"
+    ],
+    "TEST-com.nexa.chat.backend.privacy.RelationshipPrivacyTest.xml": [
+      4,
+      0,
+      0,
+      0,
+      "2f767adc5ec1c779be290882ff651ab2b8c9c125e7a77f12e51233de5ebc1d47"
+    ]
+  },
+  "clock": {
+    "before": [
+      48,
+      0,
+      "c8aa751255d2c8dcc8a806bdd271f0daf0acc1fbafa96e23d573134e13bc1f9f"
+    ],
+    "after": [
+      48,
+      0,
+      "bd334b4cebe8ced9e3c3d349789990e9abf5b012eb6b9c77407bf5706ab266be"
+    ]
+  },
+  "probes": {
+    "qr": {
+      "sha256": "4b84e049cfeef21c63d2d536e767fc3a4bc7cf5fdd22d26c023ba7ea00fe8430",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS discovery unchanged, isolated runtime flags and migration 519",
+        "PASS authorized preview, no side effect, unauthorized and tampered token denied after replica restart",
+        "PASS refresh, old token denial, repeated revoke",
+        "PASS cross-replica explicit concurrent confirm, one membership",
+        "PASS disband before confirm",
+        "PASS revoke/confirm serialized [204, 404]",
+        "PASS pending QR authorized before block"
+      ]
+    },
+    "avatar": {
+      "sha256": "ecfb2b4ac775f20710e93f41d395802e6c7879b048e192778139fb65f8976adc",
+      "checks": [
+        "PASS fresh A/B derived disclosure and history without policy seed",
+        "PASS PNG peer cross-node avatar, summary, title, C denial, legacy and replacement",
+        "PASS JPEG peer cross-node avatar, summary, title, C denial, legacy and replacement",
+        "PASS retired session",
+        "PASS concurrent replacement and block"
+      ]
+    },
+    "blocked": {
+      "sha256": "57295fdea4a2a5dabadbd7ee5a92b2ca2ea103afe2b3bb0617b76e11e52a0d40",
+      "checks": [
+        "PASS live pending QR denied after relationship block"
+      ]
+    },
+    "denial": {
+      "sha256": "e4efd679b2fbb8bdce93a6fbbb1ce3b05d3c142059195b641b6ae9941093b346",
+      "checks": [
+        "PASS stale reference denied on both replicas after metadata denial",
+        "PASS stale reference denied on both replicas after friendship retirement"
+      ]
+    }
+  },
+  "android": "PENDING",
+  "publicExtensions": false,
+  "production": false,
+  "realSms": false,
+  "mounted": [
+    "app 91027e06b00d538e0f13b57793191ba70b3ccbd9e4322fc567260504470909e8  /run/stage/backend.jar",
+    "replica 91027e06b00d538e0f13b57793191ba70b3ccbd9e4322fc567260504470909e8  /run/stage/backend.jar",
+    "legacy 91027e06b00d538e0f13b57793191ba70b3ccbd9e4322fc567260504470909e8  /run/stage/backend.jar"
+  ]
+}

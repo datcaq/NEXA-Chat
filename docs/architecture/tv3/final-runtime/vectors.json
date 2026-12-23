@@ -1,0 +1,70 @@
+{
+  "valid": [
+    {
+      "clientMessageId": "00000000-0000-4000-8000-000000000001",
+      "body": "reply",
+      "replyToMessageId": "00000000-0000-4000-8000-000000000001"
+    },
+    {
+      "operationId": "00000000-0000-4000-8000-000000000001",
+      "expectedRevision": "0",
+      "emoji": null
+    },
+    {
+      "consent": true,
+      "point": {
+        "latitude": 0,
+        "longitude": 0
+      }
+    },
+    {
+      "type": "premium.sync",
+      "conversationId": "00000000-0000-4000-8000-000000000001",
+      "lineage": "00000000-0000-4000-8000-000000000001",
+      "visibilityRevision": "1",
+      "afterRead": "0",
+      "afterDelivery": "0"
+    }
+  ],
+  "invalid": [
+    {
+      "consent": false,
+      "point": {
+        "latitude": 0,
+        "longitude": 0
+      }
+    },
+    {
+      "operationId": "00000000-0000-4000-8000-000000000001",
+      "expectedRevision": 0,
+      "emoji": null
+    },
+    {
+      "clientMessageId": "00000000-0000-4000-8000-000000000001",
+      "body": "caption",
+      "attachmentIds": [
+        "00000000-0000-4000-8000-000000000001",
+        "00000000-0000-4000-8000-000000000001"
+      ]
+    }
+  ],
+  "labResponses": [
+    {
+      "code": "STORAGE_BUDGET"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "sequence": "1",
+      "kind": "VOICE",
+      "lane": "typed",
+      "created_at": "2026-12-18T08:00:00Z",
+      "own": false,
+      "quote": null
+    }
+  ],
+  "servingResponses": [
+    {
+      "code": "RATE_LIMITED"
+    }
+  ]
+}

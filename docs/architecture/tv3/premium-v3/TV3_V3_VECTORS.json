@@ -1,0 +1,514 @@
+{
+  "status": "Synthetic V3.1 REST vectors. Projection-only future values and invalidations are separated below.",
+  "valid": [
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": null,
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "TEXT",
+            "excerpt": "Xin chào"
+          },
+          "unreadCount": null,
+          "readThrough": null
+        },
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000004",
+          "type": "GROUP",
+          "title": "Group",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "0",
+          "visibilityRevision": "2",
+          "directAuthorityId": null,
+          "membershipPeriod": "00000000-0000-4000-8000-000000000005",
+          "lastVisibleMessage": null,
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "1"
+    },
+    {
+      "items": [],
+      "nextCursor": null,
+      "snapshotRevision": "2"
+    },
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": null,
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "FILE",
+            "excerpt": null
+          },
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "1"
+    },
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": null,
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "TEXT",
+            "excerpt": "Xin chào"
+          },
+          "unreadCount": null,
+          "readThrough": null
+        },
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000004",
+          "type": "GROUP",
+          "title": "Nhóm",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "0",
+          "visibilityRevision": "2",
+          "directAuthorityId": null,
+          "membershipPeriod": "00000000-0000-4000-8000-000000000005",
+          "lastVisibleMessage": null,
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "14474011154664524427946373126085988481658748083205070504932198000989141204999"
+    },
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": null,
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "0",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": null,
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "14474011154664524427946373126085988481658748083205070504932198000989141204999"
+    }
+  ],
+  "invalid": [
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": "Example",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": null,
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "TEXT",
+            "excerpt": "Xin chào"
+          },
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "1"
+    },
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000004",
+          "type": "GROUP",
+          "title": "Nhóm",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": null,
+          "membershipPeriod": null,
+          "lastVisibleMessage": null,
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "1"
+    },
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": "Example",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "TEXT",
+            "excerpt": "Xin chào"
+          },
+          "unreadCount": null,
+          "readThrough": 1
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "1"
+    },
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "TEXT",
+            "excerpt": "Xin chào"
+          },
+          "unreadCount": null,
+          "readThrough": null
+        },
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000004",
+          "type": "GROUP",
+          "title": "Nhóm",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "0",
+          "visibilityRevision": "2",
+          "directAuthorityId": null,
+          "membershipPeriod": "00000000-0000-4000-8000-000000000005",
+          "lastVisibleMessage": null,
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "1"
+    },
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": null,
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "TEXT",
+            "excerpt": "Xin chào"
+          },
+          "unreadCount": 0,
+          "readThrough": "0"
+        },
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000004",
+          "type": "GROUP",
+          "title": "Nhóm",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "0",
+          "visibilityRevision": "2",
+          "directAuthorityId": null,
+          "membershipPeriod": "00000000-0000-4000-8000-000000000005",
+          "lastVisibleMessage": null,
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "14474011154664524427946373126085988481658748083205070504932198000989141204999"
+    },
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": null,
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "TEXT",
+            "excerpt": "Xin chào"
+          },
+          "unreadCount": 3,
+          "readThrough": "0"
+        },
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000004",
+          "type": "GROUP",
+          "title": "Nhóm",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "0",
+          "visibilityRevision": "2",
+          "directAuthorityId": null,
+          "membershipPeriod": "00000000-0000-4000-8000-000000000005",
+          "lastVisibleMessage": null,
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "14474011154664524427946373126085988481658748083205070504932198000989141204999"
+    }
+  ],
+  "eventVectors": "TV3_V3_WSS_VECTORS.json",
+  "coverage": {
+    "valid[0]": "Authorized DIRECT plus empty GROUP, equal timestamps sorted by UUID",
+    "valid[1]": "No authorized conversations",
+    "valid[2]": "Attachment only",
+    "valid[3]": "Hidden latest sequence 2 omitted. Visible sequence 1 only. Null title, avatar, unread and readThrough. Large snapshot equality token.",
+    "valid[4]": "Empty authorized DIRECT"
+  },
+  "projectionOnly": [
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": null,
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "TEXT",
+            "excerpt": "Xin chào"
+          },
+          "unreadCount": 0,
+          "readThrough": "0"
+        },
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000004",
+          "type": "GROUP",
+          "title": "Nhóm",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "0",
+          "visibilityRevision": "2",
+          "directAuthorityId": null,
+          "membershipPeriod": "00000000-0000-4000-8000-000000000005",
+          "lastVisibleMessage": null,
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "14474011154664524427946373126085988481658748083205070504932198000989141204999"
+    },
+    {
+      "items": [
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "type": "DIRECT",
+          "title": null,
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "1",
+          "visibilityRevision": "2",
+          "directAuthorityId": "00000000-0000-4000-8000-000000000002",
+          "membershipPeriod": null,
+          "lastVisibleMessage": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "sequence": "1",
+            "own": false,
+            "senderDisplayName": null,
+            "kind": "TEXT",
+            "excerpt": "Xin chào"
+          },
+          "unreadCount": 3,
+          "readThrough": "0"
+        },
+        {
+          "conversationId": "00000000-0000-4000-8000-000000000004",
+          "type": "GROUP",
+          "title": "Nhóm",
+          "avatarRef": null,
+          "visibleUpdatedAt": "2026-12-18T00:00:00Z",
+          "revision": "0",
+          "visibilityRevision": "2",
+          "directAuthorityId": null,
+          "membershipPeriod": "00000000-0000-4000-8000-000000000005",
+          "lastVisibleMessage": null,
+          "unreadCount": null,
+          "readThrough": null
+        }
+      ],
+      "nextCursor": null,
+      "snapshotRevision": "14474011154664524427946373126085988481658748083205070504932198000989141204999"
+    }
+  ],
+  "cursorErrors": [
+    {
+      "status": 409,
+      "body": {
+        "code": "MEMBERSHIP_CHANGED",
+        "message": "Conversation access changed",
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "details": null,
+        "retryAfterSeconds": null
+      }
+    },
+    {
+      "status": 409,
+      "body": {
+        "code": "CURSOR_EXPIRED",
+        "message": "Cursor expired",
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "details": null,
+        "retryAfterSeconds": null
+      }
+    },
+    {
+      "status": 400,
+      "body": {
+        "code": "INVALID_CURSOR",
+        "message": "Invalid cursor",
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "details": null,
+        "retryAfterSeconds": null
+      }
+    }
+  ],
+  "projectionOnlyNote": "Zero and positive unread are reducer inputs only. Reject on current V3.1 wire. Never advertise read support from these examples.",
+  "disposableC1": {
+    "direct": {
+      "throughMessageId": "00000000-0000-4000-8000-000000000001",
+      "visibilityRevision": "17",
+      "observedMessageIds": [
+        "00000000-0000-4000-8000-000000000009",
+        "00000000-0000-4000-8000-000000000001"
+      ]
+    },
+    "group": {
+      "membershipPeriodId": "00000000-0000-4000-8000-000000000005",
+      "throughMessageId": "00000000-0000-4000-8000-000000000001",
+      "visibilityRevision": "17",
+      "observedMessageIds": [
+        "00000000-0000-4000-8000-000000000001"
+      ]
+    },
+    "result": {
+      "throughMessageId": "00000000-0000-4000-8000-000000000001",
+      "serverSequence": "9",
+      "visibilityRevision": "17",
+      "revision": "3"
+    },
+    "gap": {
+      "throughMessageId": "00000000-0000-4000-8000-000000000001",
+      "visibilityRevision": "17",
+      "observedMessageIds": [
+        "00000000-0000-4000-8000-000000000001"
+      ]
+    },
+    "rejected": {
+      "code": "INVALID_REQUEST",
+      "message": "Invalid request",
+      "requestId": "00000000-0000-4000-8000-000000000010",
+      "details": null,
+      "retryAfterSeconds": null
+    },
+    "foreign": {
+      "throughMessageId": "00000000-0000-4000-8000-000000000099",
+      "visibilityRevision": "17",
+      "observedMessageIds": [
+        "00000000-0000-4000-8000-000000000099"
+      ]
+    },
+    "hidden": {
+      "code": "NOT_FOUND",
+      "message": "Resource not found",
+      "requestId": "00000000-0000-4000-8000-000000000011",
+      "details": null,
+      "retryAfterSeconds": null
+    }
+  }
+}

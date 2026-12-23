@@ -1,0 +1,38 @@
+{
+  "synthetic": true,
+  "discoveryFragment": {
+    "capabilities": {
+      "personal-qr.v1": true
+    }
+  },
+  "issue": {
+    "opaque": "nexa.identity.v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "expiresAt": 1700000300000
+  },
+  "scan": {
+    "opaque": "nexa.identity.v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "verify": {
+    "peer": "1dec8d20-5767-4e0b-b45d-c9acccd69657",
+    "expiresAt": 1700000300000
+  },
+  "preview": {
+    "peer": "1dec8d20-5767-4e0b-b45d-c9acccd69657",
+    "expiresAt": 1700000300000,
+    "displayName": "Minh"
+  },
+  "friendRequest": {
+    "recipientId": "1dec8d20-5767-4e0b-b45d-c9acccd69657",
+    "operationId": "9c7d254e-e09a-497b-89dc-0c19c4ed1374"
+  },
+  "receipt": {
+    "id": "9c7d254e-e09a-497b-89dc-0c19c4ed1374",
+    "status": "PENDING"
+  },
+  "denied404": {
+    "code": "NOT_FOUND"
+  },
+  "invalid400": {
+    "code": "INVALID_REQUEST"
+  }
+}

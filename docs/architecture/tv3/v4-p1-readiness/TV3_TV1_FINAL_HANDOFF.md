@@ -1,0 +1,3 @@
+# TV1
+
+Tested 681e45f2d7445a48ec63a0bc77825ecd9ad6dfeb · JAR 86aca0d0eecfe87a7078f331d24bb127c62154943888798072025b9c4a6aab6a. [Serving contract](../final-runtime/serving-openapi.json). Use disposable 34444 with trusted local CA. Fresh C/B friendship committed with zero disclosure rows and zero grants. Both OPEN requests returned concealed 404. Identify the authorized policy writer for openPermit plus metadataVisible or provide a redacted failing permitted-pair trace. Avatar PNG at 2097152 bytes returned 200, plus one byte returned 413. Please correlate APK encoded size, MIME, dimensions and total request length. No handset acceptance claimed.

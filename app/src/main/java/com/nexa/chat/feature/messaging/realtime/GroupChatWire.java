@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -53,6 +54,19 @@ public final class GroupChatWire {
             json.addProperty("schemaVersion", 1);
             json.addProperty("conversationId", conversation.toString());
             json.add("payload", payload());
+            return json.toString();
+        }
+
+        public String frameV2(UUID membershipPeriodId, UUID connectionGeneration, UUID subscriptionId) {
+            var json = new JsonObject();
+            json.addProperty("type", "group.message.send");
+            json.addProperty("schemaVersion", 2);
+            json.addProperty("conversationId", conversation.toString());
+            json.addProperty("connectionGeneration", Objects.requireNonNull(connectionGeneration).toString());
+            json.addProperty("subscriptionId", Objects.requireNonNull(subscriptionId).toString());
+            var fields = payload();
+            fields.addProperty("membershipPeriodId", Objects.requireNonNull(membershipPeriodId).toString());
+            json.add("payload", fields);
             return json.toString();
         }
     }

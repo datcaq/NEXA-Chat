@@ -37,6 +37,21 @@ public class GroupChatWireTest {
         assertThrows(IllegalArgumentException.class, () -> new GroupChatWire.Send(C, PENDING, "body\0NUL"));
     }
 
+    @Test public void bindsV2SendToTheResolvedPeriodAndSubscription() {
+        UUID period = UUID.randomUUID(), generation = UUID.randomUUID(), subscription = UUID.randomUUID();
+        var send = new GroupChatWire.Send(C, PENDING, "body");
+        var frame = JsonParser.parseString(send.frameV2(period, generation, subscription)).getAsJsonObject();
+        assertEquals(2, frame.get("schemaVersion").getAsInt());
+        assertEquals("group.message.send", frame.get("type").getAsString());
+        assertEquals(C.toString(), frame.get("conversationId").getAsString());
+        assertEquals(generation.toString(), frame.get("connectionGeneration").getAsString());
+        assertEquals(subscription.toString(), frame.get("subscriptionId").getAsString());
+        assertEquals(period.toString(), frame.getAsJsonObject("payload").get("membershipPeriodId").getAsString());
+        assertEquals(PENDING.toString(), frame.getAsJsonObject("payload").get("clientMessageId").getAsString());
+        assertEquals(send.frameV2(period, generation, subscription), send.frameV2(period, generation, subscription));
+        assertEquals(1, JsonParser.parseString(send.frame()).getAsJsonObject().get("schemaVersion").getAsInt());
+    }
+
     @Test public void admitsOnlyPersistedMatchingGroupAckFromCurrentGeneration() throws Exception {
         var active = new AtomicBoolean(true);
         var delivery = new GroupChatWire.Delivery(C, active::get);

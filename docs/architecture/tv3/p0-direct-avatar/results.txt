@@ -1,0 +1,77 @@
+consent-new01-avatar_envelopes-2.log
+nexa-day7-p0serv-4bc19cbd8c27 nexa_day7_android_disposable 16.16
+36444 64 324 496 200
+36444 512 788575 788747 200
+PASS exact envelopes and normalized digest on replica
+36445 64 324 496 503
+malformed 400
+36444 64 4194133 4194305 413
+36445 64 324 496 401
+PASS storage rollback, malformed, transport ceiling, restart, revoked upload
+consent-new01-friend_policy-2.log
+nexa-day7-p0serv-4bc19cbd8c27 nexa_day7_android_disposable 16.16
+POST friend 503
+PASS forced failure rolled back accepted state and policies
+POST friend 200
+POST friend 200
+POST open 201
+PASS concurrent accept, duplicate, OPEN and exactly two directions
+PASS two-way ACK LIVE HISTORY and outsider denial
+PASS bilateral retirement and fresh explicit OPEN
+POST friend 404
+PASS accept and block deny both directions
+consent-new01-friend_policy.log
+nexa-day7-p0serv-4bc19cbd8c27 nexa_day7_android_disposable 16.16
+consent-new01-identity-2.log
+nexa-day7-p0serv-4bc19cbd8c27 nexa_day7_android_disposable 16.16
+PASS cross-account userId injection 400 and unchanged avatars
+consent-new01-identity.log
+nexa-day7-p0serv-4bc19cbd8c27 nexa_day7_android_disposable 16.16
+consent-new01-multipart_negative-2.log
+nexa-day7-p0serv-4bc19cbd8c27 nexa_day7_android_disposable 16.16
+36443 64 324 496 503
+36443 512 788575 788747 503
+PASS disabled multipart service unavailable
+consent-new01-serving_probe.log
+nexa-day7-p0serv-4bc19cbd8c27 nexa_day7_android_disposable 16.16
+PASS fresh A/B derived disclosure and history without policy seed
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+PASS two-node first observed prefix
+PASS UNREAD=1 and v3.1 projection
+PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2
+PASS privileged paths denied
+avatar payload 631 request 800 status 200
+avatar payload 2097151 request 2097319 status 200
+avatar payload 2097152 request 2097320 status 200
+avatar payload 2097153 request 2097321 status 413
+avatar payload 69 request 238 status 415
+avatar payload 175 request 343 status 422
+avatar payload 7 request 176 status 422
+avatar payload 7 request 175 status 422
+avatar payload 69 request 237 status 409
+PASS avatar boundary, decoding and version rollback
+PASS avatar privacy and profile
+PASS DIRECT attachment-only identity and complete download 9000016
+DIRECT bytes before cutoff 589824
+PASS DIRECT block, concealment and stopped download
+PASS shared limiter recovery, logout and session revocation
+PASS internal readiness 204 503 204
+consent-new01-start.log
+app 2a3f13ac69724b7bf93966e1412fbd77451e1201fd623bba6b5760a9088b3f10  /run/stage/backend.jar
+replica 2a3f13ac69724b7bf93966e1412fbd77451e1201fd623bba6b5760a9088b3f10  /run/stage/backend.jar
+legacy 2a3f13ac69724b7bf93966e1412fbd77451e1201fd623bba6b5760a9088b3f10  /run/stage/backend.jar
+old-avatar.log
+nexa-day7-p0serv-f04e409d93f8 nexa_day7_android_disposable 16.16
+35443 64 324 496 413
+35444 64 324 496 200
+35443 512 788575 788747 413
+35444 512 788575 788747 200
+old-friend.log
+nexa-day7-p0serv-f04e409d93f8 nexa_day7_android_disposable 16.16
+POST friend 200
+POST friend 200
+POST friend 200
+POST open 404
+POST open 404
+PASS no implicit OPEN from friendship without disclosure
+consent-old02-start.log

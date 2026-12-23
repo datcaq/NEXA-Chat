@@ -1,0 +1,158 @@
+inc-lab01-budget.log
+nexa-day7-p0lab-743420e024ce nexa_day7_android_disposable 16.16
+PASS active upload limit across two nodes and disconnected client lease release
+PASS repeated coordinated sweeps skip locked row, recover stale lease and preserve linked files
+inc-lab01-legacy-recreate.log
+inc-lab01-probe-2.log
+nexa-day7-p0lab-743420e024ce nexa_day7_android_disposable 16.16
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+PASS two-node first observed prefix
+PASS UNREAD=1 and v3.1 projection
+inc-lab01-probe-3.log
+nexa-day7-p0lab-743420e024ce nexa_day7_android_disposable 16.16
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+PASS UNREAD=1 and v3.1 projection
+PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2
+READ_ADVANCED|2
+PASS recipient ACK and authorized sender history
+PASS negotiated WSS replay across replicas
+inc-lab01-probe.log
+nexa-day7-p0lab-743420e024ce nexa_day7_android_disposable 16.16
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+inc-lab01-resume.log
+nexa-day7-p0lab-743420e024ce nexa_day7_android_disposable 16.16
+inc-lab01-resume2.log
+nexa-day7-p0lab-743420e024ce nexa_day7_android_disposable 16.16
+PASS concealed self-reference and changed authorized parent conflict
+PASS reply + scoped reaction DIRECT_VISIBLE
+PASS fenced snapshot identity and quote
+PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial
+PASS concealed self-reference and changed authorized parent conflict
+PASS reply + scoped reaction SELF_ONLY
+PASS fenced snapshot identity and quote
+PASS typed sequence, consent, retry/conflict, authorized playback and outsider denial
+PASS GROUP upload/retry/settle/download
+PASS caption sentinel, eight attachments, duplicate and oversize rejection
+PASS ordered GROUP captionless retry and reorder conflict
+PASS concurrent upload retry, pending/committed/capacity rejection, release
+PASS full file bytes 11000016
+PASS PNG JPEG MP4 structure, MIME, hash, expiry, cancellation, concurrent settlement, rollback, cross-account denial
+PASS voice and media after process restart
+PASS cancellation, logout and removal during download plus interrupted upload
+PASS GROUP observed prefix, outsider denial, retirement and fresh period
+PASS retired session rejected across instances
+PASS restored 9 table digests including Flyway lineage on isolated clone
+PASS clone GROUP and VOICE byte checksums with linkage
+PASS populated typed data rejected by migration precondition on restored clone
+inc-lab01-start.log
+app d7015033bce7e6ea8fe55f204af7ea4adb4714f6837f7cda902cf0a467152a5c  /run/stage/backend.jar
+replica d7015033bce7e6ea8fe55f204af7ea4adb4714f6837f7cda902cf0a467152a5c  /run/stage/backend.jar
+legacy d7015033bce7e6ea8fe55f204af7ea4adb4714f6837f7cda902cf0a467152a5c  /run/stage/backend.jar
+inc-serv01-down.log
+inc-serv01-serving_probe.log
+nexa-day7-p0serv-fe5bb8bb87ff nexa_day7_android_disposable 16.16
+PASS fresh A/B derived disclosure and history without policy seed
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+PASS two-node first observed prefix
+PASS UNREAD=1 and v3.1 projection
+PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2
+READ_ADVANCED|2
+PASS privileged paths denied
+PASS credential-bound operator metrics on both replicas
+recovered 200
+avatar payload 631 request 800 status 200
+avatar payload 2097151 request 2097319 status 200
+avatar payload 2097152 request 2097320 status 200
+avatar payload 2097153 request 2097321 status 413
+avatar payload 69 request 238 status 415
+avatar payload 175 request 343 status 422
+avatar payload 7 request 176 status 422
+avatar payload 7 request 175 status 422
+avatar payload 69 request 237 status 409
+PASS avatar boundary, decoding and version rollback
+PASS avatar privacy and profile
+PASS DIRECT owner budget across replicas, 201/429 and 200 replay
+PASS DIRECT attachment-only identity and complete download 9000016
+DIRECT bytes before cutoff 458752
+PASS DIRECT block, concealment and stopped download
+PASS shared limiter recovery, logout and session revocation
+inc-serv01-start.log
+app d7015033bce7e6ea8fe55f204af7ea4adb4714f6837f7cda902cf0a467152a5c  /run/stage/backend.jar
+replica d7015033bce7e6ea8fe55f204af7ea4adb4714f6837f7cda902cf0a467152a5c  /run/stage/backend.jar
+legacy d7015033bce7e6ea8fe55f204af7ea4adb4714f6837f7cda902cf0a467152a5c  /run/stage/backend.jar
+inc-serv02-avatar_envelopes.log
+nexa-day7-p0serv-ae1d7d7e88e6 nexa_day7_android_disposable 16.16
+36444 64 324 496 200
+36444 512 788575 788747 200
+PASS exact envelopes and normalized digest on replica
+36445 64 324 496 503
+malformed 400
+36444 64 4194133 4194305 413
+36445 64 324 496 401
+PASS storage rollback, malformed, transport ceiling, restart, revoked upload
+inc-serv02-friend_policy.log
+nexa-day7-p0serv-ae1d7d7e88e6 nexa_day7_android_disposable 16.16
+POST friend 503
+PASS forced failure rolled back accepted state and policies
+POST open 404
+POST friend 200
+POST friend 200
+PASS concurrent accept, duplicate, OPEN and exactly two directions
+PASS two-way ACK LIVE HISTORY and outsider denial
+PASS bilateral retirement and fresh explicit OPEN
+POST friend 404
+PASS accept and block deny both directions
+inc-serv02-resume_serv.log
+nexa-day7-p0serv-ae1d7d7e88e6 nexa_day7_android_disposable 16.16
+PASS fresh A/B derived disclosure and history without policy seed
+PASS privileged paths denied
+PASS credential-bound operator metrics on both replicas
+recovered 200
+avatar payload 631 request 800 status 200
+avatar payload 2097151 request 2097319 status 200
+avatar payload 2097152 request 2097320 status 200
+avatar payload 2097153 request 2097321 status 413
+avatar payload 69 request 238 status 415
+avatar payload 175 request 343 status 422
+avatar payload 7 request 176 status 422
+avatar payload 7 request 175 status 422
+avatar payload 69 request 237 status 409
+PASS avatar boundary, decoding and version rollback
+PASS avatar privacy and profile
+PASS DIRECT owner budget across replicas, 201/429 and 200 replay
+PASS DIRECT attachment-only identity and complete download 9000016
+DIRECT bytes before cutoff 786432
+PASS DIRECT block, concealment and stopped download
+PASS shared limiter recovery, logout and session revocation
+actual recovery readiness 204
+PASS internal readiness 204 503 204
+inc-serv02-serving_probe.log
+nexa-day7-p0serv-ae1d7d7e88e6 nexa_day7_android_disposable 16.16
+PASS fresh A/B derived disclosure and history without policy seed
+PASS real HTTPS A/B/C, WSS v2, timestamp, preview
+PASS two-node first observed prefix
+PASS UNREAD=1 and v3.1 projection
+PASS restart and cross-instance REST reconciliation SUMMARY_CHANGED|2
+READ_ADVANCED|2
+PASS privileged paths denied
+PASS credential-bound operator metrics on both replicas
+recovered 429
+inc-serv02-start.log
+app d7015033bce7e6ea8fe55f204af7ea4adb4714f6837f7cda902cf0a467152a5c  /run/stage/backend.jar
+replica d7015033bce7e6ea8fe55f204af7ea4adb4714f6837f7cda902cf0a467152a5c  /run/stage/backend.jar
+legacy d7015033bce7e6ea8fe55f204af7ea4adb4714f6837f7cda902cf0a467152a5c  /run/stage/backend.jar
+inc-serv02-upgrade.log
+PASS restored DIRECT media chunks, checksum and linkage
+PASS restore, failed upgrade rollback, lock timeout, repeat apply, message and visibility digest c103b0ff5adbbe3cc60e55b41146b4c4
+PASS clone session and refresh credential retirement
+inc-tv2-final.log
+Compiled TV2 reference 4ca1d0c4d33844e506212fdb59082940fc025a2f
+PASS pinned TV2 capability and Inbox parsers
+PASS pinned TV2 capability and Inbox parsers
+READ_ADVANCED invalidation parser only=true
+SUMMARY_CHANGED invalidation parser only=true
+DELIVERY_CONFIRMED invalidation parser only=false
+PASS parser gates and duplicate suppression, no official handshake claimed
+inc-tv2-rest.log
+Compiled TV2 reference 4ca1d0c4d33844e506212fdb59082940fc025a2f
+PASS pinned TV2 capability and Inbox parsers
