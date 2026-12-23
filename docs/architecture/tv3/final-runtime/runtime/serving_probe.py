@@ -66,7 +66,7 @@ def vector(name,payload):
 receipts=config["services"]["app"]["environment"].get("NEXA_PREMIUM_READ_RECEIPT_ENABLED")=="true"
 def discovery(p,read):
     result=p.request("GET",caps,200,a)
-    print(p.origin.netloc,result)
+    flags=config["services"]["app"]["environment"]
     expected={"inbox.v1":True,"read-cursor.v1":read,"read-receipt.v1":read and receipts}
     if read:
         expected.update({"session-management.v1":True,"chat-archive.v1":True,"work-classification.v1":True})
@@ -79,7 +79,14 @@ def discovery(p,read):
         expected["canonical-timeline.v1"]=True
         expected["group-media.v1"]=True
         expected["reply.v1"]=True
-    require(result=={"capabilities":expected},"caps")
+        if flags.get("NEXA_PACKAGE2_ISOLATED")=="true" and flags.get("NEXA_PACKAGE2_QR_ENABLED")=="true":
+            expected["personal-qr.v1"]=True
+        if any(flags.get(k)=="true" for k in ("NEXA_V4_GROUP_SENDER_ENABLED","NEXA_V4_GROUPSENDER_ENABLED")):
+            expected["group-inbox-sender.v1"]=True
+    require(result=={"capabilities":expected} and
+            all(type(value) is bool for value in result["capabilities"].values()),"caps")
+    print(p.origin.netloc,expected)
+    return expected
 discovery(legacy,False)
 legacy.request("GET",inbox+"?filter=UNREAD",400,b)
 if not (root/"friends").exists():
@@ -131,14 +138,32 @@ first=row(legacy)
 require(first["lastVisibleMessage"]["excerpt"]=="Premium runtime" and first["unreadCount"] is None,"preview")
 datetime.fromisoformat(first["visibleUpdatedAt"])
 print("PASS real HTTPS A/B/C, WSS v2, timestamp, preview")
-require(sql("select version from serving_revision")=="1" and sql("select to_regclass('premium_lab_history') is null")=="t","serving lineage")
-discovery(one,True)
+def serving_lineage():
+    premium=config["services"]["app"]["environment"].get("NEXA_PREMIUM_SERVING_ENABLED")=="true"
+    for service in ("app","replica","legacy"):
+        env=config["services"][service]["environment"]
+        require(env.get("SPRING_PROFILES_ACTIVE")=="serving-candidate" and
+                not any(key.startswith("NEXA_PREMIUM_LAB_") for key in env) and
+                (env.get("NEXA_PREMIUM_SERVING_ENABLED")=="true")==(premium and service!="legacy"),
+                "isolated serving flags "+service)
+    require(sql("select version from serving_revision")=="1" and
+            sql("select to_regclass('public.premium_lab_opt_in') is null")=="t","serving lineage")
+    if premium:
+        # ServingRuntime uses the same Flyway ledger as canonical lab, with a distinct opt-in.
+        require(sql("select to_regclass('public.premium_serving_opt_in') is not null")=="t",
+                "premium serving opt-in")
+        require(sql("""select string_agg(type||':'||version,',' order by installed_rank)
+                       from public.premium_lab_history having count(*)=11 and bool_and(success)""")==
+                "BASELINE:0,SQL:1,SQL:2,SQL:3,SQL:4,SQL:5,SQL:6,SQL:20261218.2,"
+                "SQL:20261219.1,SQL:20261219.2,SQL:20261220.1","canonical serving migrations")
+    else:
+        require(sql("select to_regclass('premium_lab_history') is null")=="t" and
+                sql("select to_regclass('public.premium_serving_opt_in') is null")=="t","basic serving lineage")
+    print("PASS serving revision 1, lab isolated, premium",premium)
+serving_lineage()
+registry=discovery(one,True)
 discovery(two,True)
-# Closed public registry: reject additional fields and non-boolean values.
-# Never serialize raw response data from this sensitive discovery endpoint.
-registry={"inbox.v1":True,"read-cursor.v1":True,"read-receipt.v1":receipts,
-          "session-management.v1":True,"work-classification.v1":True,"chat-archive.v1":True,
-          "global-unread.v1":True,"password-change.v1":True}
+# Closed registry for the selected serving mode. Never serialize an unvalidated response.
 observed=one.request("GET",caps,200,a)
 require(observed=={"capabilities":registry} and
         all(type(value) is bool for value in observed["capabilities"].values()),"exact capability registry")
@@ -167,6 +192,7 @@ print("PASS UNREAD=1 and v3.1 projection")
 docker("restart","db")
 docker("restart","app","replica","legacy")
 docker("up","-d","--wait","--wait-timeout","200")
+serving_lineage()
 require(two.recover(inbox,b) and row(two)["unreadCount"]==1,"restored session and count")
 advance(two,unread[0])
 require(row(one)["unreadCount"]==0 and not one.request("GET",inbox+"?filter=UNREAD",200,b)["items"],"peer refresh")
