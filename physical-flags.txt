@@ -1,0 +1,15 @@
+-PnexaAuthBaseUrl=https://127.0.0.1:36444
+-PnexaCallingSfu=wss://nexa-stage.test:446
+-PnexaContactsRemote=true
+-PnexaContactsDemo=false
+-PnexaPremiumWireTrial=false
+-PnexaStageDisposableLab=false
+-PnexaDisposableUserCa=false
+-PnexaOfficialCalling=false
+-PnexaStageGroup=true
+-PnexaStageGroupLifecycle=true
+-PnexaStageDirectRetirement=true
+-PnexaStageMedia=true
+-PnexaStageCalling=true
+-PnexaStagePeerAvatar=true
+-PnexaStageGroupQr=true

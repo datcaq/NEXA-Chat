@@ -1,0 +1,11 @@
+# Release rehearsal only
+
+This template has no production approval. Do not launch against any existing database. It binds only a host loopback port and uses internal TLS. No production certificates or public network configuration are included. PostgreSQL and the API have no published ports. Caddy administration and access logging are off. Container logging is bounded, not a guarantee of application redaction. Review exception logging before forwarding any output.
+
+Use a dedicated offline machine with Docker Compose. Set the variables listed in .env.example. Use the pinned JAR checksum from an independently verified source. Supply a local backend.jar, then run docker compose config --quiet before an approved build. Never copy signing keys into the image. The application password file must be readable by UID 10001. Bootstrap is a different database role. Do not run application traffic as bootstrap.
+
+Before activation, implement a reviewed release profile with JWT, key rotation, secret injection, least-privileged nexa_app grants, supported migration history, filesystem retention and a readiness route. The TCP and Caddy checks indicate process/configuration health only. Require a real authenticated HTTPS request, WebSocket upgrade and database readiness before routing. Replace internal TLS with approved domain certificates, verify SAN and chain, set telemetry redaction, alert on unhealthy services, failed backups and resource saturation. Validate all limits under load.
+
+Use sh maintenance.sh monitor. On an approved rehearsal host set BACKUP_DIR to a private encrypted path, run sh maintenance.sh backup and preserve its printed directory and an independently retained signed digest. Only restore trusted archives. Run sh maintenance.sh restore-test /absolute/backup/path to create a fresh rehearsal database. Compare schema, history checksums and row digests before and after additive migrations, validate a second run and exercise restart and C5 concurrency. Do not use test schema overlays or change V1. No version has been allocated.
+
+Rollback by withholding traffic, disabling features and restoring the previous verified image only if compatible with the upgraded schema. Otherwise restore into a separate database, reconcile writes and verify integrity before approved cutover. Keep the original database and volumes intact.

@@ -7,6 +7,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GroupErrors {
@@ -30,6 +32,11 @@ public class GroupErrors {
   @ExceptionHandler(DataIntegrityViolationException.class)
   ResponseEntity<Error> conflict(Exception e) {
     return response(409, "CONFLICT", "Operation conflicts with current data");
+  }
+
+  @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+  ResponseEntity<Error> missingResource() {
+    return response(404, "NOT_FOUND", "Resource not found");
   }
 
   @ExceptionHandler(Exception.class)

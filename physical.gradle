@@ -1,0 +1,9 @@
+gradle.beforeProject { p ->
+ if (p.path == ':app') p.pluginManager.withPlugin('com.android.application') {
+  p.androidComponents.finalizeDsl { dsl ->
+   dsl.buildTypes.getByName('debug').applicationIdSuffix = '.physical2585'
+   dsl.sourceSets.getByName('debug').res.srcDir(System.getenv('NEXA_TV3_RES'))
+   dsl.buildTypes.getByName('debug').manifestPlaceholders['nexaDebugNetworkConfig'] = '@xml/nexa_consent_network'
+  }
+ }
+}

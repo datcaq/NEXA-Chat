@@ -9,4 +9,10 @@ public class GroupProblem extends RuntimeException {
     this.status = status;
     this.code = code;
   }
+
+  public GroupProblem(int status, String code, String message, Throwable cause) {
+    super(message, cause);
+    this.status = status;
+    this.code = code;
+  }
 }
