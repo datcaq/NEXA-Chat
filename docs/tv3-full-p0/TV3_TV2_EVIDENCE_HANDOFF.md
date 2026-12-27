@@ -11,11 +11,11 @@ The candidate remains **PARTIAL**. This handoff separates executable behavior an
 | Item | Location / command | Status |
 | --- | --- | --- |
 | Source diff | `git diff --name-status 5e66f4be6ff3c8806e22ceffe104c9fb3db49e53..6929a82b62b8bde91c9437ba1219269eda3a3d85 -- backend` | Available; owner source and Flyway V1 unchanged |
-| Source manifest | [`SOURCE.sha256`](../../SOURCE.sha256) and [`evidence/.../SOURCE.sha256`](../../evidence/tv3-full-p0-final-11/SOURCE.sha256) | Available |
-| Evidence manifest | [`EVIDENCE.sha256`](../../EVIDENCE.sha256) and [`evidence/.../EVIDENCE.sha256`](../../evidence/tv3-full-p0-final-11/EVIDENCE.sha256) | Available; excludes the manifest itself to avoid a circular hash |
-| Test matrix/counts | [`TV3_POSTGRESQL_TEST_MATRIX.md`](TV3_POSTGRESQL_TEST_MATRIX.md), [`test-totals.csv`](../../evidence/tv3-full-p0-final-11/test-totals.csv) | 309/309 PASS, 0 fail/error/skipped |
-| Focused logs/XML | [`evidence/tv3-full-p0-final-11`](../../evidence/tv3-full-p0-final-11) | Sanitized Maven logs and Surefire XML |
-| Runtime | [`runtime-versions.txt`](../../evidence/tv3-full-p0-final-11/runtime-versions.txt), [`postgresql-image.txt`](../../evidence/tv3-full-p0-final-11/postgresql-image.txt) | Java 21, Maven 3.9.16, PostgreSQL 16.16 |
+| Source manifest | [`SOURCE.sha256`](https://github.com/datcaq/NEXA-Chat/blob/6929a82b62b8bde91c9437ba1219269eda3a3d85/SOURCE.sha256) and [`evidence/.../SOURCE.sha256`](https://github.com/datcaq/NEXA-Chat/blob/6929a82b62b8bde91c9437ba1219269eda3a3d85/evidence/tv3-full-p0-final-11/SOURCE.sha256) | Available |
+| Evidence manifest | [`EVIDENCE.sha256`](https://github.com/datcaq/NEXA-Chat/blob/6929a82b62b8bde91c9437ba1219269eda3a3d85/EVIDENCE.sha256) and [`evidence/.../EVIDENCE.sha256`](https://github.com/datcaq/NEXA-Chat/blob/6929a82b62b8bde91c9437ba1219269eda3a3d85/evidence/tv3-full-p0-final-11/EVIDENCE.sha256) | Available; excludes the manifest itself to avoid a circular hash |
+| Test matrix/counts | [`TV3_POSTGRESQL_TEST_MATRIX.md`](TV3_POSTGRESQL_TEST_MATRIX.md), [`test-totals.csv`](https://github.com/datcaq/NEXA-Chat/blob/6929a82b62b8bde91c9437ba1219269eda3a3d85/evidence/tv3-full-p0-final-11/test-totals.csv) | 309/309 PASS, 0 fail/error/skipped |
+| Focused logs/XML | [`evidence/tv3-full-p0-final-11`](https://github.com/datcaq/NEXA-Chat/tree/6929a82b62b8bde91c9437ba1219269eda3a3d85/evidence/tv3-full-p0-final-11) | Sanitized Maven logs and Surefire XML |
+| Runtime | [`runtime-versions.txt`](https://github.com/datcaq/NEXA-Chat/blob/6929a82b62b8bde91c9437ba1219269eda3a3d85/evidence/tv3-full-p0-final-11/runtime-versions.txt), [`postgresql-image.txt`](https://github.com/datcaq/NEXA-Chat/blob/6929a82b62b8bde91c9437ba1219269eda3a3d85/evidence/tv3-full-p0-final-11/postgresql-image.txt) | Java 21, Maven 3.9.16, PostgreSQL 16.16 |
 | Exact commands | `Media.command`, `Groups.command`, `Wss.command`, `Verify.command` in the evidence directory | Available |
 
 The evidence runner archived the committed backend into an isolated directory, used a uniquely named loopback-only PostgreSQL container and ephemeral TLS material, sanitized logs, and removed only its own runtime artifacts. Pre-existing untracked reports/build artifacts were preserved.
@@ -24,7 +24,7 @@ The evidence runner archived the committed backend into an isolated directory, u
 
 ### Executable transfer contract and DTO
 
-The current executable transfer route is `POST /api/v1/conversations/{conversationId}/attachments` in [`DirectMediaController.java`](../../backend/src/main/java/com/nexa/chat/backend/messaging/DirectMediaController.java). The immutable transfer metadata record is `Metadata` in [`DirectMediaR1.java:61`](../../backend/src/main/java/com/nexa/chat/backend/messaging/DirectMediaR1.java:61). Its fields are:
+The current executable transfer route is `POST /api/v1/conversations/{conversationId}/attachments` in [`DirectMediaController.java`](../../backend/src/main/java/com/nexa/chat/backend/messaging/DirectMediaController.java). The immutable transfer metadata record is `Metadata` in [`DirectMediaR1.java:61`](https://github.com/datcaq/NEXA-Chat/blob/d2ed57b8f5e73259093378c9e0621576d2f1cfc9/backend/src/main/java/com/nexa/chat/backend/messaging/DirectMediaR1.java#L61). Its fields are:
 
 ```text
 attachmentId, conversationId, messageId, mediaType, mimeType,
@@ -37,7 +37,7 @@ Executable transfer behavior and limits are specified in [`TV3_MEDIA_CONTRACT_FI
 
 ### Fingerprint and attachment SEND boundary
 
-**BLOCKED / NOT RUN:** the approved immutable message attachment fingerprint does not exist in the pinned TV2 source. The current TV2 `DirectTextMapper` rejects a nonempty `attachmentIds` list, and the current TV3 `DirectRestContracts` parser accepts only an empty attachment list before creating a TEXT request ([`DirectRestContracts.java:30-50`](../../backend/src/main/java/com/nexa/chat/backend/messaging/DirectRestContracts.java:30)). Therefore TV3 does not invent:
+**BLOCKED / NOT RUN:** the approved immutable message attachment fingerprint does not exist in the pinned TV2 source. The current TV2 `DirectTextMapper` rejects a nonempty `attachmentIds` list, and the current TV3 `DirectRestContracts` parser accepts only an empty attachment list before creating a TEXT request ([`DirectRestContracts.java:30-50`](https://github.com/datcaq/NEXA-Chat/blob/d2ed57b8f5e73259093378c9e0621576d2f1cfc9/backend/src/main/java/com/nexa/chat/backend/messaging/DirectRestContracts.java#L30)). Therefore TV3 does not invent:
 
 - an attachment-only SEND request or response;
 - an immutable message fingerprint;
@@ -47,11 +47,11 @@ Executable transfer behavior and limits are specified in [`TV3_MEDIA_CONTRACT_FI
 
 The upload checksum and idempotency operation are **transfer** integrity/identity fields, not the missing message fingerprint. The available transfer test vectors cover concurrent same-key retry, exact replay, SHA mismatch, invalid MIME/content, oversize input, unauthorized/cross-account admission, storage failure rollback and in-flight logout/block/retirement/authority-outage revocation. They do not prove attachment SEND settlement.
 
-The current TEXT DTOs are in [`DirectRestContracts.java:122-145`](../../backend/src/main/java/com/nexa/chat/backend/messaging/DirectRestContracts.java:122): `TextMessage`, `Acknowledgement`, and `SendResult`. They contain no approved attachment metadata extension. The only fixture linkage used by media download tests is deliberately seeded test data; it is not a production SEND implementation and must not be interpreted as one.
+The current TEXT DTOs are in [`DirectRestContracts.java:122-145`](https://github.com/datcaq/NEXA-Chat/blob/d2ed57b8f5e73259093378c9e0621576d2f1cfc9/backend/src/main/java/com/nexa/chat/backend/messaging/DirectRestContracts.java#L122): `TextMessage`, `Acknowledgement`, and `SendResult`. They contain no approved attachment metadata extension. The only fixture linkage used by media download tests is deliberately seeded test data; it is not a production SEND implementation and must not be interpreted as one.
 
 ### Retention, expiry and cleanup
 
-**EXECUTABLE / PASS in disposable scope:** [`DirectMediaMaintenance.java`](../../backend/src/main/java/com/nexa/chat/backend/messaging/DirectMediaMaintenance.java) provides bounded operator-invoked cleanup, tombstone retention, linked-record protection, retry/rollback and checksum reconciliation. The schema is [`schema-candidate.sql`](../../backend/src/test/resources/db/media-candidate/schema-candidate.sql), including `storage_purged_at`, the linked-record check and the unlinked-expiry index. Focused XML is [`DirectMediaMaintenancePostgresTest.xml`](../../evidence/tv3-full-p0-final-11/Media-xml/TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml) with 5/5 PASS.
+**EXECUTABLE / PASS in disposable scope:** [`DirectMediaMaintenance.java`](../../backend/src/main/java/com/nexa/chat/backend/messaging/DirectMediaMaintenance.java) provides bounded operator-invoked cleanup, tombstone retention, linked-record protection, retry/rollback and checksum reconciliation. The schema is [`schema-candidate.sql`](../../backend/src/test/resources/db/media-candidate/schema-candidate.sql), including `storage_purged_at`, the linked-record check and the unlinked-expiry index. Focused XML is [`DirectMediaMaintenancePostgresTest.xml`](https://github.com/datcaq/NEXA-Chat/blob/6929a82b62b8bde91c9437ba1219269eda3a3d85/evidence/tv3-full-p0-final-11/Media-xml/TEST-com.nexa.chat.backend.messaging.DirectMediaMaintenancePostgresTest.xml) with 5/5 PASS.
 
 **BLOCKED for production activation:** the inherited disposable upload expiry is 24 hours. No approved production staging/unlinked retention duration or policy identifier has been supplied. No timer or public cleanup route is registered.
 
@@ -65,11 +65,11 @@ The current TEXT DTOs are in [`DirectRestContracts.java:122-145`](../../backend/
 - exact same-period replay returns the same message without allocating another sequence;
 - `history(caller, conversationId, limit, cursor)` returns an internal page;
 - `subscribe` and `requireDelivery` perform current membership/session/period admission;
-- `Message` and `Membership` records are defined at [lines 33-36](../../backend/src/main/java/com/nexa/chat/backend/groups/GroupCandidateOperations.java:33).
+- `Message` and `Membership` records are defined at [lines 33-36](https://github.com/datcaq/NEXA-Chat/blob/d2ed57b8f5e73259093378c9e0621576d2f1cfc9/backend/src/main/java/com/nexa/chat/backend/groups/GroupCandidateOperations.java#L33).
 
 The database schema is [`membership-periods.sql`](../../backend/src/test/resources/db/groups-candidate/membership-periods.sql) followed by [`group-text.sql`](../../backend/src/test/resources/db/groups-candidate/group-text.sql). It contains the GROUP stream, one active period index, period boundary/revision guards, sender-period composite foreign key, immutable message trigger, unique operation key and unique conversation sequence.
 
-The focused PostgreSQL source is [`GroupCandidateOperationsPostgresTest.java`](../../backend/src/test/java/com/nexa/chat/backend/messaging/GroupCandidateOperationsPostgresTest.java). Its XML is [`GroupCandidateOperationsPostgresTest.xml`](../../evidence/tv3-full-p0-final-11/Groups-xml/TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml): 12/12 PASS. Covered vectors include concurrent replay, payload conflict, cursor binding/tamper/revision, account eligibility epoch fencing, rejoin period isolation, sender/recipient revocation, lock timeout, insert rollback, cross-account FK rejection, NUL rejection and legacy NULL-boundary fail-closed behavior.
+The focused PostgreSQL source is [`GroupCandidateOperationsPostgresTest.java`](../../backend/src/test/java/com/nexa/chat/backend/messaging/GroupCandidateOperationsPostgresTest.java). Its XML is [`GroupCandidateOperationsPostgresTest.xml`](https://github.com/datcaq/NEXA-Chat/blob/6929a82b62b8bde91c9437ba1219269eda3a3d85/evidence/tv3-full-p0-final-11/Groups-xml/TEST-com.nexa.chat.backend.messaging.GroupCandidateOperationsPostgresTest.xml): 12/12 PASS. Covered vectors include concurrent replay, payload conflict, cursor binding/tamper/revision, account eligibility epoch fencing, rejoin period isolation, sender/recipient revocation, lock timeout, insert rollback, cross-account FK rejection, NUL rejection and legacy NULL-boundary fail-closed behavior.
 
 ### GROUP REST boundary
 
@@ -96,9 +96,9 @@ Content-Type: application/json
 {"conversationId":"<group-uuid>"}
 ```
 
-The response is `201` with `{subscriptionId,connectionGeneration}`. The endpoint and response record are in [`DirectWebSocketGateway.java:149-186`](../../backend/src/main/java/com/nexa/chat/backend/messaging/DirectWebSocketGateway.java:149). This is an executable proposal, not TV2 acceptance.
+The response is `201` with `{subscriptionId,connectionGeneration}`. The endpoint and response record are in [`DirectWebSocketGateway.java:149-186`](https://github.com/datcaq/NEXA-Chat/blob/d2ed57b8f5e73259093378c9e0621576d2f1cfc9/backend/src/main/java/com/nexa/chat/backend/messaging/DirectWebSocketGateway.java#L149). This is an executable proposal, not TV2 acceptance.
 
-The focused WSS source is [`GroupWssCandidatePostgresTest.java`](../../backend/src/test/java/com/nexa/chat/backend/messaging/GroupWssCandidatePostgresTest.java). Its XML is [`GroupWssCandidatePostgresTest.xml`](../../evidence/tv3-full-p0-final-11/Wss-xml/TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml): 6/6 PASS. The combined DIRECT WSS cases are in the same WSS evidence directory; the WSS suite total is 22/22 PASS.
+The focused WSS source is [`GroupWssCandidatePostgresTest.java`](../../backend/src/test/java/com/nexa/chat/backend/messaging/GroupWssCandidatePostgresTest.java). Its XML is [`GroupWssCandidatePostgresTest.xml`](https://github.com/datcaq/NEXA-Chat/blob/6929a82b62b8bde91c9437ba1219269eda3a3d85/evidence/tv3-full-p0-final-11/Wss-xml/TEST-com.nexa.chat.backend.messaging.GroupWssCandidatePostgresTest.xml): 6/6 PASS. The combined DIRECT WSS cases are in the same WSS evidence directory; the WSS suite total is 22/22 PASS.
 
 ### Cursor and membership-period binding
 

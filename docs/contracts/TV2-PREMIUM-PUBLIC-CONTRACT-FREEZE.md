@@ -25,7 +25,7 @@ The reserved registry keys premium-wss.v1, reply.v1, reaction.v1, group-media.v1
 
 ### TV1 integration
 
-The delivery branch already contains TV1 0baca2c6 and TV2 25896921. On that exact TV1 baseline fast-forward to the published delivery commit after verifying ancestry. Do not cherry-pick the merge, reapply older freezes or merge main. Keep requestRows, ownsRequest, pendingWith and snapshotReady together. Both GROUP pin conflicts were resolved with the verified 752325c3 release digest. No TV1 UI changes relative to 0baca2c6. Leave nexaPremiumWireTrial and nexaStageDisposableLab unset in the final APK. Production OFF, R08 DENY, R05 production REJECTED. See [Android evidence and TV3 reproducer](TV2-752325C3-ACCEPTANCE.md).
+The delivery branch already contains TV1 0baca2c6 and TV2 25896921. On that exact TV1 baseline fast-forward to the published delivery commit after verifying ancestry. Do not cherry-pick the merge, reapply older freezes or merge main. Keep requestRows, ownsRequest, pendingWith and snapshotReady together. Both GROUP pin conflicts were resolved with the verified 752325c3 release digest. No TV1 UI changes relative to 0baca2c6. Leave nexaPremiumWireTrial and nexaStageDisposableLab unset in the final APK. Production OFF, R08 DENY, R05 production REJECTED. See [Android evidence and TV3 reproducer](../acceptance/tv2/TV2-752325C3-ACCEPTANCE.md).
 
 ## Historical record
 
@@ -71,11 +71,11 @@ JAR SHA-256 67b3af28eba6de94a7490c4266abe1d318b99c34f9887070a8dceac69116fea7. Ve
 
 ## Earlier freeze record
 
-**Decision: freeze the existing boundary. Public Premium transport OFF.** This is the TV2 compatibility proposal for joint sign-off. TV3 has published no new serving fields. TV1 may consume the existing baseline and the [Android G14 retest](TV2-V4-GROUP-LIFECYCLE.md). This document neither registers an operation nor claims joint approval.
+**Decision: freeze the existing boundary. Public Premium transport OFF.** This is the TV2 compatibility proposal for joint sign-off. TV3 has published no new serving fields. TV1 may consume the existing baseline and the [Android G14 retest](../handoffs/tv2/TV2-V4-GROUP-LIFECYCLE.md). This document neither registers an operation nor claims joint approval.
 
 ## Immutable inputs
 
-* TV2 `e2a961e75e6eb8720cf2579a728b13ca75091b68`, [P2](TV2-P2-PREMIUM.md). Android paths below are relative to `app/src/main/java/com/nexa/chat/feature/messaging/`. Lab classes live exclusively under `app/src/debug/java/com/nexa/chat/lab/`.
+* TV2 `e2a961e75e6eb8720cf2579a728b13ca75091b68`, [P2](../handoffs/tv2/TV2-P2-PREMIUM.md). Android paths below are relative to `app/src/main/java/com/nexa/chat/feature/messaging/`. Lab classes live exclusively under `app/src/debug/java/com/nexa/chat/lab/`.
 * [TV3 publication](https://github.com/datcaq/NEXA-Chat/tree/b0c42bf09f5fe21baef8ea929545363f3a0615e9/docs/architecture/tv3) tested source `748d769244c0e83f7b632e41849108e17ba29664`. Under that docs root, use `pre-v4-final/TV3_PREMIUM_PUBLIC_CONTRACT.md`, `pre-v4-final/contract-vectors.json` (C = captured), `final-runtime/serving-openapi.json` (public), `final-runtime/openapi.json` (isolated), `final-runtime/events.schema.json` (lab replay only) and `final-runtime/vectors.json` (V, zero-based). Lab evidence below is supplied by TV3 and previous P2 fixtures. This retest ran serving G14 only.
 * Server implementation references below are relative to `backend/src/main/java/com/nexa/chat/backend/messaging/` at that publication. Suffixes in the lab descriptions are private operations within an authenticated room, lineage and revision. Never mount them under serving, derive public URLs from them or select by probing.
 

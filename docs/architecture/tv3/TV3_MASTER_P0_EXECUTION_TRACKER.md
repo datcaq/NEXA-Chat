@@ -96,7 +96,7 @@ Continuation audit verified all 87 IDs against the latest checkpoint. Full Verif
 | E11 | Evidence manifest | TV3 | DONE | B / exact-source evidence | — | TV2 | 2026-12-09 |
 | E12 | TV2 verdict | TV3 | BLOCKED | — | WAITING FOR OWNER APPROVAL | TV2 | — |
 
-[Exact-source evidence](../../../evidence/tv3-integrity-recovery-20261209-v1/reproduction/) · [Staging probe](TV3_FINAL_P0_ACCEPTANCE_REPORT.md).
+[Exact-source evidence](https://github.com/datcaq/NEXA-Chat/tree/8716c483555ec92592e85b4435a8a49e3d3d4962/evidence/tv3-integrity-recovery-20261209-v1/reproduction) · [Staging probe](TV3_FINAL_P0_ACCEPTANCE_REPORT.md).
 
 ### Verified handoff checkpoint
 
